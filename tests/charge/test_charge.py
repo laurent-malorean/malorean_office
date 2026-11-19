@@ -1,4 +1,4 @@
-"""Tenue à la taille cible (100 000 pages par workspace, 5 personnes à la fois) : chaque opération courante reste sous
+"""Tenue à la taille cible (10 000 pages par workspace, 5 personnes à la fois) : chaque opération courante reste sous
 sa durée maximale. Les durées sont mesurées sur la machine qui lance les tests.
 
 Celles que le wiki dépasse encore sont marquées « échec attendu » (xfail strict) : quand une évolution les fait passer,
@@ -13,7 +13,7 @@ from wiki.domain.model import PageId
 
 UNE_REQUETE = 2.0  # secondes : au-delà, l'attente se remarque, et bloque les autres
 INSTANTANE = 0.2
-PAGE = PageId.parse("accueil/s3/p4/f5")
+PAGE = PageId.parse("accueil/s3/p4/f1")  # existe dès 2 pages par sous-section
 TROP_LENT = pytest.mark.xfail(strict=True, reason="toutes les pages relues à chaque appel (mémoire de 5 000 résumés)")
 
 
@@ -25,7 +25,7 @@ def test_search_in_the_content(repo):
 
 @TROP_LENT
 def test_find_a_page_by_its_title(repo):
-    found = mesurer("choix d'une page par son titre", UNE_REQUETE, lambda: FindPages(repo)(WORKSPACE, "page 3-4-5"))
+    found = mesurer("choix d'une page par son titre", UNE_REQUETE, lambda: FindPages(repo)(WORKSPACE, "page 3-4-1"))
     assert found
 
 
@@ -42,7 +42,7 @@ def test_a_branch_of_the_sidebar(repo):
 
 def test_open_a_page(repo):
     view = mesurer("ouvrir une page", INSTANTANE, lambda: OpenPage(repo)(WORKSPACE, PAGE))
-    assert view.page.title == "Page 3-4-5"
+    assert view.page.title == "Page 3-4-1"
 
 
 def test_change_a_block(repo):

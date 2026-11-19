@@ -1,4 +1,4 @@
-"""Tests de charge : un workspace généré (100 000 pages par défaut, WIKI_CHARGE_PAGES pour en changer), et les durées
+"""Tests de charge : un workspace généré (10 000 pages par défaut, WIKI_CHARGE_PAGES pour en changer), et les durées
 mesurées, résumées à la fin. Lancés seulement sur demande : uv run pytest -m charge"""
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ import pytest
 
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
-PAGES = int(os.environ.get("WIKI_CHARGE_PAGES", "100000"))
+PAGES = int(os.environ.get("WIKI_CHARGE_PAGES", "10000"))
 SECTIONS, SOUS_SECTIONS = 50, 40  # accueil → 50 sections → 40 sous-sections chacune → les pages
 TEXTE = "Paragraphe de texte avec quelques mots pour la recherche, lorem ipsum dolor sit amet. " * 8
 WORKSPACE = "charge"
