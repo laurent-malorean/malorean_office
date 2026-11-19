@@ -1,4 +1,4 @@
-from wiki.domain.model import BulletItem, Callout, CodeBlock, Divider, Heading, Mark, NumberedItem, Paragraph, Quote, Span, Todo
+from wiki.domain.model import BulletItem, Callout, ExternalLink, CodeBlock, Divider, Heading, Mark, NumberedItem, Paragraph, Quote, Span, Todo
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_blocks, split_front_matter
 
 B = frozenset({Mark.BOLD})
@@ -66,9 +66,7 @@ def test_setext_heading_is_recognised():
 
 
 def test_unsupported_inline_element_keeps_its_text():
-    assert parse_blocks("voir [la doc](https://x.y) et `code`") == (
-        Paragraph((Span("voir la doc et code"),)),
-    )
+    assert parse_blocks("une ![image](i.png) ici") == (Paragraph((Span("une image ici"),)),)
 
 
 def test_adjacent_text_with_same_marks_is_merged():
@@ -216,3 +214,60 @@ def test_foldable_marker_is_ignored():
 
 def test_callout_with_several_paragraphs():
     assert parse_blocks("> [!note]\n> un\n>\n> deux") == (Callout("note", (), (Span("un\ndeux"),)),)
+
+
+S = frozenset({Mark.STRIKE})
+C = frozenset({Mark.CODE})
+
+
+def test_strikethrough_and_inline_code_become_marks():
+    assert parse_blocks("~~barré~~ et `code`") == (
+        Paragraph((Span("barré", S), Span(" et "), Span("code", C))),
+    )
+
+
+def test_external_link():
+    assert parse_blocks("voir [la **doc**](https://x.y/a?b=1)") == (
+        Paragraph(
+            (
+                Span("voir "),
+                Span("la ", link=ExternalLink("https://x.y/a?b=1")),
+                Span("doc", B, link=ExternalLink("https://x.y/a?b=1")),
+            )
+        ),
+    )
+
+
+def test_autolink_and_mailto():
+    assert parse_blocks("<https://x.y> [écrire](mailto:a@b.c)") == (
+        Paragraph(
+            (
+                Span("https://x.y", link=ExternalLink("https://x.y")),
+                Span(" "),
+                Span("écrire", link=ExternalLink("mailto:a@b.c")),
+            )
+        ),
+    )
+
+
+def test_unsafe_or_unknown_link_scheme_is_never_a_link():
+    (paragraph,) = parse_blocks("[clic](javascript:alert(1)) [ftp](ftp://x) [data](data:text/html,x)")
+
+    assert all(span.link is None for span in paragraph.spans)
+
+
+def test_relative_link_without_resolver_is_plain_text():
+    assert parse_blocks("[page](autre.md)") == (Paragraph((Span("page"),)),)
+
+
+def test_relative_links_go_through_the_resolver():
+    found = []
+
+    def resolver(href):
+        found.append(href)
+        return ExternalLink("resolu")
+
+    assert parse_blocks("[page](autre.md)", resolve_link=resolver) == (
+        Paragraph((Span("page", link=ExternalLink("resolu")),)),
+    )
+    assert found == ["autre.md"]

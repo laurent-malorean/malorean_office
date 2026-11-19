@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.api.app import create_app
 from wiki.application.ports import InvalidWorkspace
-from wiki.domain.model import BulletItem, Callout, CodeBlock, Divider, Heading, Mark, NumberedItem, Page, PageId, Paragraph, Quote, Span, Todo
+from wiki.domain.model import BulletItem, Callout, CodeBlock, ExternalLink, Divider, Heading, Mark, NumberedItem, Page, PageId, Paragraph, Quote, Span, Todo
 
 
 @pytest.fixture
@@ -170,4 +170,19 @@ def test_callout_serialization(repo, client):
             "title": [{"text": "Astuce", "marks": []}],
             "spans": [{"text": "corps", "marks": []}],
         }
+    ]
+
+
+def test_external_link_serialization_and_absent_link_is_omitted(repo, client):
+    repo._pages[("doc", PageId.parse("accueil"))] = Page(
+        PageId.parse("accueil"),
+        "Accueil",
+        (Paragraph((Span("voir "), Span("doc", frozenset({Mark.CODE}), ExternalLink("https://x.y")))),),
+    )
+
+    spans = client.get("/api/workspaces/doc/pages/accueil").json()["blocks"][0]["spans"]
+
+    assert spans == [
+        {"text": "voir ", "marks": []},
+        {"text": "doc", "marks": ["code"], "link": {"type": "external", "url": "https://x.y"}},
     ]

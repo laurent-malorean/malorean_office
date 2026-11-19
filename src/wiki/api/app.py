@@ -42,7 +42,7 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     def tree(workspace: str) -> PageTreeOut:
         return PageTreeOut.of(get_page_tree(workspace))
 
-    @app.get("/api/workspaces/{workspace}/pages/{page_id:path}")
+    @app.get("/api/workspaces/{workspace}/pages/{page_id:path}", response_model_exclude_none=True)
     def page(workspace: str, page_id: str) -> PageOut:
         try:
             parsed = PageId.parse(page_id)

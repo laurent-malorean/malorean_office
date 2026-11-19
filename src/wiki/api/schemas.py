@@ -13,7 +13,9 @@ from wiki.domain.model import (
     Callout,
     CodeBlock,
     Divider,
+    ExternalLink,
     Heading,
+    Link,
     NumberedItem,
     PageSummary,
     Paragraph,
@@ -52,13 +54,29 @@ class PageTreeOut(BaseModel):
         return cls(id=str(tree.page.id), title=tree.page.title, children=[cls.of(c) for c in tree.children])
 
 
+class ExternalLinkOut(BaseModel):
+    type: Literal["external"] = "external"
+    url: str
+
+
+LinkOut = ExternalLinkOut
+
+
+def link_out(link: Link) -> LinkOut:
+    match link:
+        case ExternalLink(url=url):
+            return ExternalLinkOut(url=url)
+    raise TypeError(f"lien non exposé : {type(link).__name__}")
+
+
 class SpanOut(BaseModel):
     text: str
     marks: list[str]
+    link: LinkOut | None = None
 
     @classmethod
     def of(cls, span: Span) -> SpanOut:
-        return cls(text=span.text, marks=sorted(span.marks))
+        return cls(text=span.text, marks=sorted(span.marks), link=link_out(span.link) if span.link else None)
 
 
 class ParagraphOut(BaseModel):

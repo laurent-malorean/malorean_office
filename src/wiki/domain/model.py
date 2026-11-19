@@ -47,14 +47,32 @@ class PageId:
 class Mark(StrEnum):
     BOLD = "bold"
     ITALIC = "italic"
+    STRIKE = "strike"
+    CODE = "code"
+
+
+@dataclass(frozen=True)
+class ExternalLink:
+    url: str
+
+
+@dataclass(frozen=True)
+class PageLink:
+    """Lien vers une page du même workspace."""
+
+    target: PageId
+
+
+Link = ExternalLink | PageLink
 
 
 @dataclass(frozen=True)
 class Span:
-    """Morceau de texte portant ses mises en forme."""
+    """Morceau de texte portant ses mises en forme et, éventuellement, un lien."""
 
     text: str
     marks: frozenset[Mark] = field(default_factory=frozenset)
+    link: Link | None = None
 
 
 @dataclass(frozen=True)
