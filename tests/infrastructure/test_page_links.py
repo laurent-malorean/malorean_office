@@ -106,3 +106,11 @@ def test_rebasing_recognises_every_form_of_link(markdown, expected):
     old, new = PageId.parse("accueil/a/b"), PageId.parse("accueil/b")
 
     assert rebase_links(markdown, old, new, (old, new)) == expected
+
+
+def test_rebasing_keeps_the_query_and_the_anchor_of_a_link():
+    from wiki.infrastructure.markdown_fs.page_links import rebase_links
+
+    old, new = PageId.parse("accueil/a/b"), PageId.parse("accueil/b")
+
+    assert rebase_links("[x](../a.md?v=2#s)", old, new, (old, new)) == "[x](a.md?v=2#s)"

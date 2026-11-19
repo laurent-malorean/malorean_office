@@ -81,7 +81,7 @@ def rebase_links(markdown: str, old: PageId, new: PageId, moved: tuple[PageId, P
         current = resolve_page_href(new, href)
         if current is not None and current.target == wanted:
             return href
-        fragment = href[len(href.split("#", 1)[0]) :]
+        fragment = href[len(re.split(r"[?#]", href, maxsplit=1)[0]) :]  # « ?… » et « #… » restent
         if href.startswith("/"):  # lien depuis la racine du workspace : il le reste
             return _href(["", *wanted.segments]) + fragment
         return page_href(new, wanted) + fragment
