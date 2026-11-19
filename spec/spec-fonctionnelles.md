@@ -143,7 +143,8 @@ Pas de soulignement.
 - La propriété **`transcript`** dit d'où vient le texte : `wiki` (récupéré par le wiki, complet) ou `ia` (fourni par une IA).
 - Une adresse de **PDF** est importée comme un PDF (voir 2.6).
 - Rien n'est créé si l'adresse est invalide, mène au réseau local, si ce n'est pas une page (image…), ou si le titre est déjà pris.
-- Sur un Raspberry Pi 3, seules les pages dont le texte est envoyé directement par le site sont récupérables (mesuré : ~0,4 s par page) ; les pages construites en JavaScript demanderaient un navigateur, trop lourd pour cette machine (essai abandonné après 3 minutes).
+- Les pages construites en JavaScript ne sont récupérables qu'avec le **navigateur** du wiki, une option à activer sur une machine assez puissante (mesuré : ~450 à 650 Mo de mémoire le temps d'un import). Il ne sert que si la page n'a pas de texte sans lui. Désactivé (par défaut, et sur un Raspberry Pi 3 : essai abandonné après 3 minutes), ces pages sont signalées comme aujourd'hui.
+- Le navigateur n'atteint jamais le réseau local : chaque requête de la page (scripts, images, appels, redirections) est vérifiée.
 
 ### 2.8 Pièce jointe
 

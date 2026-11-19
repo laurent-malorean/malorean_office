@@ -56,6 +56,8 @@ Tous les outils acceptent aussi `workspace`, facultatif avec une clé d'API. Les
 
 Quand `content_imported` est `false`, l'IA lit la page elle-même et donne son texte avec `set_transcript`.
 
+**Pages construites en JavaScript** : si le navigateur du wiki est activé (`WIKI_IMPORT_NAVIGATEUR=1`, voir [installation.md](installation.md)), `import_page` les affiche et récupère leur texte ; sinon, elles reviennent avec `content_imported` à `false`.
+
 **Origine du texte** : la propriété `transcript` vaut `wiki` quand le wiki a récupéré le texte lui-même (complet), `ia` quand une IA l'a fourni (souvent incomplet).
 
 **Import d'une page web** : la page créée a cette forme :

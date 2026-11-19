@@ -261,3 +261,8 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 37. **Déplacer une page** — *terminée*
     - Bouton « Déplacer… » (choix de la page de destination avec recherche) ; `move_page` pour MCP, `movePage` pour ChatGPT.
     - La page part avec ses sous-pages et pièces jointes ; son bloc passe de l'ancienne page parente à la fin de la nouvelle ; les liens du workspace sont corrigés.
+
+38. **Pages en JavaScript : import par un navigateur (option)** — *terminée*
+    - `WIKI_IMPORT_NAVIGATEUR=1` dans `.env` : une page web sans texte est affichée dans un navigateur sans écran (Playwright, Chromium), puis son texte extrait. Désactivé par défaut : comportement inchangé.
+    - Aucune requête de la page n'atteint le réseau local (redirections comprises).
+    - Mesures (Mac) : stockage ~350 Mo (bibliothèque 145 Mo, navigateur 203 Mo) ; mémoire 436 à 625 Mo pendant l'import, 0 sinon ; excalidraw.com : 0 mot sans navigateur, 86 avec.

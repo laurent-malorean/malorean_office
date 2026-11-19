@@ -126,6 +126,24 @@ Si le mode avec modèle tient confortablement, l'activer dans `.env` puis relanc
 WIKI_PDF_LAYOUT=1
 ```
 
+## Import des pages web construites en JavaScript (navigateur)
+
+Certaines pages web n'envoient pas leur texte : c'est un programme (JavaScript) qui l'affiche dans le navigateur. Par défaut, le wiki ne les récupère pas (la page est créée sans contenu, et ChatGPT peut fournir le texte). Avec un **navigateur sans écran**, le wiki les affiche et en récupère le texte. Il ne sert que pour ces pages : les autres sont importées comme d'habitude.
+
+La bibliothèque est installée d'office par `uv sync` ; le navigateur, lui, s'installe à part (une seule fois, ~200 Mo ; `--with-deps` installe aussi les bibliothèques système dont il a besoin, d'où le mot de passe `sudo`) :
+
+```sh
+uv run playwright install --with-deps --only-shell chromium
+```
+
+Puis l'activer dans `.env` et relancer le wiki :
+
+```sh
+WIKI_IMPORT_NAVIGATEUR=1
+```
+
+Mémoire mesurée (Mac) : ~450 à 650 Mo le temps d'un import (~1 à 3 s), rendus ensuite ; rien quand il ne sert pas. **Trop pour un Raspberry Pi 3** (1 Go) : le laisser désactivé. Pour le désactiver : retirer la ligne (ou `WIKI_IMPORT_NAVIGATEUR=0`) et relancer.
+
 ## Historique des pages
 
 Le wiki garde l'historique de chaque workspace dans git : `git` doit être installé sur la machine (`git --version`, sinon `sudo apt install git`). Rien à configurer : le dépôt de chaque workspace est créé à la première modification (ou repris s'il existe déjà).

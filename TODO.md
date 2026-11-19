@@ -47,6 +47,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 35. Mise à jour en direct des pages ouvertes (server-sent events)
 - [x] 36. Historique des pages (git) : versions signées, consulter, restaurer
 - [x] 37. Déplacer une page sous une autre (web et MCP)
+- [x] 38. Pages en JavaScript : import par un navigateur, en option (WIKI_IMPORT_NAVIGATEUR)
 - [ ] Sauvegarde hors du Pi (envoi du dépôt git ailleurs)
 
 ## Finitions
