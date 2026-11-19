@@ -195,6 +195,17 @@ class RenamePage:
         return self._repository.write_title(workspace, page_id, clean_title(title), version)
 
 
+class RenamePageNow:
+    """Change le titre d'une page sur sa version du moment (pour une IA qui ne suit pas les versions)."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+        self._rename = RenamePage(repository)
+
+    def __call__(self, workspace: str, page_id: PageId, title: str) -> PageSource:
+        return self._rename(workspace, page_id, title, self._repository.get_page(workspace, page_id).version)
+
+
 class CreateWorkspace:
     """Crée un workspace et sa page principale, tous deux nommés d'après le titre donné."""
 

@@ -15,6 +15,7 @@ from wiki.application.use_cases import (
     GetPageSource,
     OpenPage,
     ReadPage,
+    RenamePageNow,
     ReplacePage,
     ReplaceSection,
 )
@@ -160,3 +161,12 @@ def test_a_long_removed_block_is_shortened(repo):
     result = ReplacePage(repo)("doc", ACCUEIL, "Nouveau.", version)
 
     assert result.removed == ("x" * 80 + "…",)
+
+
+# --- Renommer, sur la version du moment ---
+
+
+def test_a_page_is_renamed_and_keeps_its_place(repo):
+    RenamePageNow(repo)("doc", PageId.parse("accueil/glossaire"), "  Lexique  ")
+
+    assert OpenPage(repo)("doc", PageId.parse("accueil/glossaire")).page.title == "Lexique"
