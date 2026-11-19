@@ -369,6 +369,18 @@ def test_a_page_linking_to_itself_is_not_a_backlink(repo):
     assert GetBacklinks(repo)("doc", ARCHI) == []
 
 
+def test_backlinks_do_not_open_every_page(repo, monkeypatch):
+    """Affichées sous chaque page : relire tout le wiki à chaque fois ralentit tout l'affichage."""
+    repo.set_blocks("doc", "accueil", (Paragraph((Span("a", link=PageLink(ARCHI)),)),))
+    opened = []
+    get_page = repo.get_page
+    monkeypatch.setattr(repo, "get_page", lambda ws, pid: opened.append(pid) or get_page(ws, pid))
+    monkeypatch.setattr(repo, "list_children", lambda *_: pytest.fail("enfants listés page par page"))
+
+    assert GetBacklinks(repo)("doc", ARCHI) == [summary("accueil", "Accueil")]
+    assert opened in ([], [ARCHI])
+
+
 def test_backlinks_of_an_unknown_page(repo):
     with pytest.raises(PageNotFound):
         GetBacklinks(repo)("doc", PageId.parse("accueil/absente"))

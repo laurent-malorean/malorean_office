@@ -410,8 +410,8 @@ class GetBacklinks:
         return sorted(
             (
                 page.summary
-                for page in _all_pages(self._repository, workspace)
-                if page.id != page_id and page_id in page_links(page.blocks)
+                for page in self._repository.outline(workspace)
+                if page.summary.id != page_id and page_id in page.links
             ),
             key=lambda summary: summary.title.casefold(),
         )
