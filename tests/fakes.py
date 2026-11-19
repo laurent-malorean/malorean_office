@@ -150,3 +150,7 @@ class InMemoryAccounts:
 
     def check(self, login: str, password: str) -> bool:
         return self._passwords.get(login) == password
+
+    def session_stamp(self, login: str) -> str | None:
+        password = self._passwords.get(login)
+        return None if password is None else hashlib.sha256(password.encode()).hexdigest()[:16]

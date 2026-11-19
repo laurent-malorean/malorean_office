@@ -1,7 +1,8 @@
 """Sessions et protection de la connexion.
 
-Une session est un cookie signé (HMAC-SHA256) : « login|expiration » + signature.
-Le serveur ne stocke rien d'autre que sa clé secrète ; changer la clé déconnecte tout le monde.
+Une session est un cookie signé (HMAC-SHA256) : « login|expiration|identifiant|marque du compte » + signature.
+Changer la clé secrète déconnecte tout le monde. La marque du compte change avec son mot de passe et
+disparaît avec lui ; l'identifiant permet de fermer la session à la déconnexion.
 """
 
 from __future__ import annotations
@@ -9,9 +10,19 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import secrets
 from collections.abc import Callable
+from dataclasses import dataclass
 
 Clock = Callable[[], float]
+
+
+@dataclass(frozen=True)
+class Session:
+    login: str
+    expires: int
+    id: str
+    stamp: str
 
 
 class SessionSigner:
@@ -20,24 +31,39 @@ class SessionSigner:
         self._duration = duration
         self._clock = clock
 
-    def issue(self, login: str) -> str:
-        payload = f"{login}|{int(self._clock()) + self._duration}".encode()
+    def issue(self, login: str, stamp: str | None) -> str:
+        session_id = secrets.token_urlsafe(16)
+        payload = f"{login}|{int(self._clock()) + self._duration}|{session_id}|{stamp or ''}".encode()
         return f"{_b64(payload)}.{_b64(self._sign(payload))}"
 
-    def read(self, token: str | None) -> str | None:
-        """Le login de la session, ou None si le cookie est absent, falsifié ou expiré."""
+    def read(self, token: str | None) -> Session | None:
+        """La session, ou None si le cookie est absent, falsifié ou expiré."""
         try:
             encoded, signature = (token or "").split(".")
             payload = _unb64(encoded)
             if not hmac.compare_digest(_unb64(signature), self._sign(payload)):
                 return None
-            login, expires = payload.decode().rsplit("|", 1)
+            login, expires, session_id, stamp = payload.decode().split("|")
+            session = Session(login, int(expires), session_id, stamp)
         except (ValueError, UnicodeDecodeError):
             return None
-        return login if self._clock() < int(expires) else None
+        return session if self._clock() < session.expires else None
 
     def _sign(self, payload: bytes) -> bytes:
         return hmac.new(self._key, payload, hashlib.sha256).digest()
+
+
+class InMemoryRevokedSessions:
+    """Sessions fermées, gardées en mémoire (perdues au redémarrage) : pour les tests."""
+
+    def __init__(self) -> None:
+        self._revoked: set[str] = set()
+
+    def revoke(self, session_id: str, expires: int) -> None:
+        self._revoked.add(session_id)
+
+    def is_revoked(self, session_id: str) -> bool:
+        return session_id in self._revoked
 
 
 class LoginThrottle:

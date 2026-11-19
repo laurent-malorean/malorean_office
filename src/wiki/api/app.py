@@ -15,7 +15,7 @@ from wiki.api.gpt import create_gpt_app
 from wiki.api.mcp import MCP_PATH, create_mcp
 from wiki.api.errors import install_error_handlers, parse_page_id
 from wiki.api.scope import key_workspace, workspace_in_path_allowed
-from wiki.api.security import Clock, LoginThrottle, SessionSigner
+from wiki.api.security import Clock, InMemoryRevokedSessions, LoginThrottle, SessionSigner
 from wiki.api.schemas import (
     BlockEditIn,
     ChildPageIn,
@@ -34,7 +34,7 @@ from wiki.api.schemas import (
     WorkspaceIn,
     WorkspaceOut,
 )
-from wiki.application.ports import Accounts, ApiKey, ApiKeys, WorkspaceRepository
+from wiki.application.ports import Accounts, ApiKey, ApiKeys, RevokedSessions, WorkspaceRepository
 from wiki.application.use_cases import (
     CreateChildPage,
     CreateWorkspace,
@@ -70,8 +70,10 @@ def create_app(
     api_keys: ApiKeys | None = None,
     public_url: str | None = None,
     secure_cookies: bool = False,
+    revoked_sessions: RevokedSessions | None = None,
     clock: Clock = time.time,
 ) -> FastAPI:
+    revoked = revoked_sessions or InMemoryRevokedSessions()
     mcp_routes, mcp_sessions = create_mcp(repository)
 
     @asynccontextmanager
@@ -88,7 +90,7 @@ def create_app(
     @app.middleware("http")
     async def require_login(request: Request, call_next):
         if request.url.path.startswith("/api/") and request.url.path not in PUBLIC_ROUTES:
-            login = sessions.read(request.cookies.get(SESSION_COOKIE))
+            login = session_login(request)
             workspace = None
             if login is None and (key := api_key(request)) is not None:
                 login, workspace = f"clé {key.name}", key.workspace
@@ -97,6 +99,14 @@ def create_app(
             request.state.login = login
             request.state.workspace = workspace  # None : tous les workspaces
         return await call_next(request)
+
+    def session_login(request: Request) -> str | None:
+        """Le login d'une session valide : bien signée, pas expirée, pas fermée, et dont le compte
+        existe toujours avec le même mot de passe."""
+        session = sessions.read(request.cookies.get(SESSION_COOKIE))
+        if session is None or revoked.is_revoked(session.id):
+            return None
+        return session.login if accounts.session_stamp(session.login) == session.stamp else None
 
     def api_key(request: Request) -> ApiKey | None:
         """Une IA s'identifie par « Authorization: Bearer <clé d'API> », ou, pour le serveur MCP,
@@ -121,7 +131,7 @@ def create_app(
         throttle.success(address)
         response.set_cookie(
             SESSION_COOKIE,
-            sessions.issue(body.login),
+            sessions.issue(body.login, accounts.session_stamp(body.login)),
             max_age=SESSION_DURATION,
             httponly=True,
             samesite="lax",
@@ -130,7 +140,11 @@ def create_app(
         return SessionOut(login=body.login)
 
     @app.post("/api/deconnexion", status_code=204)
-    def log_out(response: Response) -> None:
+    def log_out(request: Request, response: Response) -> None:
+        # La session est fermée côté serveur : une copie du cookie ne vaut plus rien.
+        session = sessions.read(request.cookies.get(SESSION_COOKIE))
+        if session is not None:
+            revoked.revoke(session.id, session.expires)
         response.delete_cookie(SESSION_COOKIE, httponly=True, samesite="lax", secure=secure_cookies)
 
     @app.get("/api/session")

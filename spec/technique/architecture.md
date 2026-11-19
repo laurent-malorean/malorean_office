@@ -87,7 +87,7 @@ workspaces/
 ## Connexion
 
 - Comptes : `_SECRET/comptes.txt` (exclu de git), une ligne `login:empreinte` ; empreinte scrypt salée (bibliothèque standard), vérification en temps constant, y compris pour un login inconnu. Géré par la commande `wiki-compte` (`src/wiki/accounts_cli.py`).
-- Session : cookie `wiki_session` signé HMAC-SHA256 (`login|expiration`), HttpOnly, SameSite=Lax, Secure si `WIKI_SECURE_COOKIES=1`, valable 12 h. Rien n'est stocké côté serveur hormis la clé ; la changer déconnecte tout le monde. La déconnexion efface le cookie du navigateur.
+- Session : cookie `wiki_session` signé HMAC-SHA256 (`login|expiration|identifiant|marque`), HttpOnly, SameSite=Lax, Secure si `WIKI_SECURE_COOKIES=1`, valable 12 h. Changer la clé secrète déconnecte tout le monde. **Révocable** : la marque est dérivée de l'empreinte du mot de passe (`Accounts.session_stamp`) et vérifiée à chaque requête, donc supprimer le compte ou changer son mot de passe ferme ses sessions aussitôt ; la déconnexion inscrit l'identifiant dans `_SECRET/sessions-revoquees.txt` (`identifiant:expiration`, oublié à l'expiration, survit aux redémarrages).
 - Un intergiciel refuse (401) toute route `/api/` sans session valide, sauf connexion et déconnexion. Le front statique est public : il ne contient aucune donnée.
 - Après 5 échecs en 5 minutes depuis une même adresse : refus (429) jusqu'à la fin de la fenêtre.
 - Un compte voit tous les workspaces.

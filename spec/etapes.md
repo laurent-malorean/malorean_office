@@ -206,3 +206,8 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Même clé d'API, même cloisonnement : une clé ne voit que son workspace. La clé se donne dans l'en-tête, ou dans l'adresse pour une IA qui ne sait pas envoyer d'en-tête (cas de ChatGPT sans OAuth).
     - Fonctionne aussi avec d'autres IA compatibles MCP (Claude…).
     - Les routes du GPT restent en place jusqu'à la disparition des GPT.
+
+28. **Avant la mise en ligne : sessions révocables** — *terminée*
+    - Se déconnecter ferme la session côté serveur : une copie du cookie ne marche plus.
+    - Supprimer un compte ou changer son mot de passe ferme toutes ses sessions aussitôt.
+    - Les sessions ouvertes avant cette version sont refusées : il faut se reconnecter une fois.

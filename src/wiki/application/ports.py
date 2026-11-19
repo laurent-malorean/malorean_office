@@ -37,6 +37,19 @@ class Accounts(Protocol):
 
     def check(self, login: str, password: str) -> bool: ...
 
+    def session_stamp(self, login: str) -> str | None:
+        """Marque inscrite dans les sessions du compte : elle change avec le mot de passe ;
+        None si le compte n'existe pas. Une session dont la marque ne correspond plus est refusée."""
+        ...
+
+
+class RevokedSessions(Protocol):
+    """Sessions fermées (déconnexion) avant leur expiration."""
+
+    def revoke(self, session_id: str, expires: int) -> None: ...
+
+    def is_revoked(self, session_id: str) -> bool: ...
+
 
 @dataclass(frozen=True)
 class ApiKey:

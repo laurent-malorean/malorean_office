@@ -22,6 +22,7 @@ from fastapi import FastAPI
 from wiki.api.app import create_app
 from wiki.infrastructure.accounts import FileAccounts
 from wiki.infrastructure.api_keys import FileApiKeys
+from wiki.infrastructure.revoked_sessions import FileRevokedSessions
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
@@ -74,7 +75,8 @@ def build_app(
 ) -> FastAPI:
     key = secret_key(env_file)
     root = workspaces_root or workspaces_dir()
-    accounts = FileAccounts(accounts_path or accounts_file())
+    accounts_path = accounts_path or accounts_file()
+    accounts = FileAccounts(accounts_path)
     if not accounts.logins():
         print("Aucun compte : créez-en un avec « uv run wiki-compte ajouter <login> ».")
     return create_app(
@@ -85,6 +87,8 @@ def build_app(
         public_url=os.environ.get("WIKI_PUBLIC_URL"),
         secret_key=key,
         secure_cookies=os.environ.get("WIKI_SECURE_COOKIES") == "1",
+        # À côté des comptes, dans le dossier des secrets.
+        revoked_sessions=FileRevokedSessions(accounts_path.parent / "sessions-revoquees.txt"),
     )
 
 

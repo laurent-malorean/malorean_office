@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from tests.fakes import InMemoryAccounts, InMemoryWorkspaceRepository
 from wiki.api.app import create_app
-from wiki.api.security import SessionSigner
+from wiki.api.security import InMemoryRevokedSessions, SessionSigner
 from wiki.application.ports import ApiKey
 
 TWELVE_HOURS = 12 * 3600
@@ -25,12 +25,27 @@ def clock() -> Clock:
 
 
 @pytest.fixture
-def client(clock, tmp_path: Path) -> TestClient:
+def accounts() -> InMemoryAccounts:
+    return InMemoryAccounts({"laurent": "s3cret"})
+
+
+@pytest.fixture
+def revoked() -> InMemoryRevokedSessions:
+    return InMemoryRevokedSessions()
+
+
+@pytest.fixture
+def client(clock, tmp_path: Path, accounts, revoked) -> TestClient:
     repo = InMemoryWorkspaceRepository()
     repo.add_page("doc", "accueil", "Accueil")
     (tmp_path / "index.html").write_text("<!doctype html>", encoding="utf-8")
     app = create_app(
-        repo, web_dir=tmp_path, accounts=InMemoryAccounts({"laurent": "s3cret"}), secret_key="cle-de-test", clock=clock
+        repo,
+        web_dir=tmp_path,
+        accounts=accounts,
+        revoked_sessions=revoked,
+        secret_key="cle-de-test",
+        clock=clock,
     )
     return TestClient(app)
 
@@ -77,6 +92,46 @@ def test_logout_closes_the_session(client):
     assert client.get("/api/workspaces").status_code == 401
 
 
+def test_after_logout_a_copy_of_the_cookie_no_longer_works(client):
+    login(client)
+    copy = client.cookies.get("wiki_session")
+
+    client.post("/api/deconnexion")
+    client.cookies.set("wiki_session", copy)
+
+    assert client.get("/api/workspaces").status_code == 401
+
+
+def test_logout_closes_only_this_session(client):
+    login(client)
+    other = client.cookies.get("wiki_session")
+    client.cookies.clear()
+    login(client)
+
+    client.post("/api/deconnexion")
+    client.cookies.set("wiki_session", other)
+
+    assert client.get("/api/workspaces").status_code == 200
+
+
+def test_deleting_the_account_closes_its_sessions_at_once(client, accounts):
+    login(client)
+
+    del accounts._passwords["laurent"]
+
+    assert client.get("/api/workspaces").status_code == 401
+
+
+def test_changing_the_password_closes_the_sessions_opened_before(client, accounts):
+    login(client)
+
+    accounts._passwords["laurent"] = "nouveau"
+
+    assert client.get("/api/workspaces").status_code == 401
+    assert client.post("/api/connexion", json={"login": "laurent", "password": "nouveau"}).status_code == 200
+    assert client.get("/api/workspaces").status_code == 200
+
+
 def test_a_tampered_cookie_is_refused(client):
     login(client)
     token = client.cookies.get("wiki_session")
@@ -87,8 +142,8 @@ def test_a_tampered_cookie_is_refused(client):
     assert client.get("/api/workspaces").status_code == 401
 
 
-def test_a_cookie_signed_with_another_key_is_refused(client, clock):
-    forged = SessionSigner("autre-cle", TWELVE_HOURS, clock).issue("laurent")
+def test_a_cookie_signed_with_another_key_is_refused(client, clock, accounts):
+    forged = SessionSigner("autre-cle", TWELVE_HOURS, clock).issue("laurent", accounts.session_stamp("laurent"))
     client.cookies.set("wiki_session", forged)
 
     assert client.get("/api/workspaces").status_code == 401
