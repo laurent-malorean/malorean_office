@@ -27,6 +27,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 
 - [x] 15. Menu « / » et bouton « + » (blocs et pages)
 - [x] 16. Glisser-déposer un bloc
+- [x] Tests du navigateur en Python (Playwright), dans le projet
 
 ## Finitions
 

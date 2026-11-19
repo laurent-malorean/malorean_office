@@ -6,7 +6,8 @@ Référence fonctionnelle : `spec/spec-fonctionnelles.md`. Périmètre et décis
 
 - Headless : l'API est le seul point d'entrée ; le front web est un client de l'API comme un autre (IA, futur MCP).
 - Les fichiers Markdown sont la seule source de vérité. Aucun cache : chaque requête relit le disque ; un fichier modifié à la main est visible au rechargement.
-- TDD, couche par couche (domaine → persistance → cas d'usage → API), front vérifié dans un navigateur piloté.
+- TDD, couche par couche (domaine → persistance → cas d'usage → API) ; le front est testé dans un vrai navigateur (Playwright pour Python, `tests/navigateur/`).
+- Les tests utilisent un jeu de données figé (`tests/donnees/`, copie des exemples) : ils ne dépendent pas des pages en cours d'écriture et ne les touchent jamais.
 - Markdown non reconnu : bloc rendu en texte brut (source d'origine) ; élément en ligne non reconnu rendu par son texte.
 - Hors périmètre actuel : connexion et sécurité de l'API (obligatoires avant toute mise en ligne).
 
@@ -16,7 +17,8 @@ Référence fonctionnelle : `spec/spec-fonctionnelles.md`. Périmètre et décis
 - Lancement : `uv run wiki` → serveur uvicorn sur le port **8090**.
 - Développement : `uv run uvicorn wiki.main:build_app --factory --reload --reload-dir src --port 8090`.
 - Variables d'environnement : `WIKI_WORKSPACES` (racine des workspaces, défaut `workspaces/`), `WIKI_WEB` (front), `WIKI_HOST` (défaut 127.0.0.1).
-- Tests : `uv run pytest`.
+- Tests : `uv run pytest` (tout) ; `uv run pytest -m "not navigateur"` (rapides, sans navigateur).
+- Première installation du navigateur de test : `uv run playwright install chromium` (téléchargé dans le cache de la machine, hors du projet).
 
 ## Couches
 
@@ -108,5 +110,5 @@ Codes d'erreur : 404 introuvable, 409 version périmée ou nom déjà pris, 422 
 | Contrats API | pydantic (couche `api` uniquement) |
 | Markdown → blocs | markdown-it-py (CommonMark + barré) ; cases à cocher et callouts reconnus sur les puces et les citations |
 | En-tête | PyYAML |
-| Tests | pytest, httpx2 (client de test) |
+| Tests | pytest, httpx2 (client de test), pytest-playwright (navigateur) — dépendances de développement uniquement |
 | Front | aucune : HTML, CSS et modules JavaScript natifs |
