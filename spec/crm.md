@@ -15,7 +15,7 @@ CRM (un ou plusieurs par workspace)
  │    └── Entreprise …
  └── Personnes
       └── Personne …
-           └── Actions (IN / OUT)
+           └── Actions (IN / OUT, avec un statut)
 ```
 
 ### 1.1 CRM
@@ -23,7 +23,7 @@ CRM (un ou plusieurs par workspace)
 - Un **type de page** du wiki, comme la carte mentale et le Kanban.
 - La commande **« /crm »** demande un nom et crée le CRM sous la page, à l'endroit de la commande (son lien y apparaît), avec l'entreprise **NODATA** ; le fichier porte le nom en kebab-case.
 - Un workspace peut avoir **plusieurs CRM** (ex. « Clients », « Partenaires »). Ils sont **indépendants** : chacun a ses entreprises, ses personnes, ses actions et son NODATA.
-- Le CRM est la porte d'entrée : la liste des entreprises, la liste des personnes, une recherche par nom, et les boutons « Nouvelle entreprise », « Nouvelle personne ».
+- Le CRM est la porte d'entrée : les **actions en cours** (voir 2.0), la liste des entreprises, la liste des personnes, une recherche par nom, et les boutons « Nouvelle entreprise », « Nouvelle personne ».
 - Les entreprises et les personnes sont rangées sous le CRM ; on n'y crée pas d'autres pages.
 
 ### 1.2 Entreprise
@@ -43,24 +43,47 @@ CRM (un ou plusieurs par workspace)
 
 - Un échange entre nous et une personne. Elle est toujours rattachée à **une personne précise** (jamais à une entreprise seule).
 - Champs :
-  - **sens** : **IN** (elle vient de la personne vers nous : elle nous contacte, répond, demande un devis…) ou **OUT** (elle vient de nous vers la personne : appel, envoi d'un livre blanc, relance…) ;
-  - **date** : au format `2026-10-26`, aujourd'hui par défaut, modifiable ;
+  - **sens** : **IN** (elle vient de la personne vers nous : elle nous contacte, répond, demande un devis…) ou **OUT** (elle vient de nous vers la personne : appel, envoi d'un livre blanc…) ;
+  - **statut** : voir 1.5 ;
+  - **date** : au format `2026-10-26`, aujourd'hui par défaut, modifiable. Pour une action en cours, c'est la date à laquelle elle est à faire ; pour une action terminée, celle où elle a été faite ;
   - **titre** : une ligne (ex. « Appel téléphonique pour proposer une démo ») ;
   - **canal** : appel, e-mail, rendez-vous, courrier, salon, réseau social, autre ;
   - **description** : Markdown, facultative ;
   - **auteur** : la personne connectée (ou la clé d'API d'une IA), fixé par le wiki ;
   - **entreprise** : celle de la personne au moment de l'action, fixée par le wiki. Une action passée reste ainsi attachée à l'ancienne entreprise quand la personne change.
-- On **modifie** et **supprime** une action (confirmation pour la suppression). Tout le monde peut modifier toutes les actions : l'équipe est petite.
+- On **modifie** et **supprime** une action (confirmation pour la suppression). Tout le monde peut modifier toutes les actions : l'équipe est petite. Une action n'est **affectée à personne**.
+
+### 1.5 Statut d'une action
+
+| Statut | Sens |
+|---|---|
+| **TODO** | à faire |
+| **Progress** | en cours |
+| **WaitingFor** | on attend la personne |
+| **Done** | fait |
+| **Cancel** | annulée |
+
+- Statut à la création : une action **IN** naît en **TODO** ; pour une action **OUT**, on le choisit, **Done** par défaut (un appel déjà passé).
+- On passe librement d'un statut à **n'importe quel autre**.
+- **WaitingFor** : on attend, c'est tout ; quand la personne revient, on change le statut de l'action.
+- **Cancel** : sans motif obligatoire (la description sert si besoin).
+- TODO, Progress et WaitingFor sont les **actions en cours** ; Done et Cancel sont **terminées**.
 
 ---
 
 ## 2. Les fiches
 
+### 2.0 Actions en cours (page CRM)
+
+- En haut de la page CRM, toutes les actions en cours du CRM, **groupées par statut** : TODO, Progress, WaitingFor.
+- Dans chaque groupe, par date à faire, la plus ancienne d'abord (une action en retard est marquée).
+- Chaque ligne : `2026-10-26 · IN · Demande de devis pour 3 postes — Jean Dupont (Globex)` ; un clic ouvre la fiche action, le statut se change directement sur la ligne.
+
 ### 2.1 Fiche entreprise
 
 - Le détail de l'entreprise (champs modifiables en cliquant dessus, comme les propriétés d'une page).
 - La **liste des personnes** de l'entreprise, par ordre alphabétique. Pour chacune, ses **10 dernières actions**, de la plus récente à la plus ancienne, au format :
-  `2026-10-26 · OUT · Appel téléphonique pour proposer une démo`
+  `2026-10-26 · OUT · Done · Appel téléphonique pour proposer une démo`
   et un lien « Toutes les actions » vers la fiche de la personne.
 - Une section repliée **« Anciens contacts »** : les personnes passées par l'entreprise, avec leurs actions faites pendant ce temps.
 - Bouton « Nouvelle personne » (déjà rattachée à l'entreprise).
@@ -68,15 +91,15 @@ CRM (un ou plusieurs par workspace)
 ### 2.2 Fiche personne
 
 - Le détail de la personne, son entreprise (lien vers sa fiche) et son **parcours**.
-- La **liste de toutes ses actions**, de la plus récente à la plus ancienne :
-  `2026-10-26 · IN · Demande de devis pour 3 postes`
+- La **liste de toutes ses actions** : d'abord celles **en cours**, puis les terminées (Done et Cancel), chaque groupe de la plus récente à la plus ancienne :
+  `2026-10-26 · IN · TODO · Demande de devis pour 3 postes`
 - Bouton **« Nouvelle action »**, avec le choix IN / OUT bien visible.
 - Bouton « Changer d'entreprise ».
 
 ### 2.3 Fiche action
 
 - S'ouvre dans une fenêtre depuis la fiche personne ou la fiche entreprise (comme une carte Kanban).
-- Montre : sens (IN/OUT), date, titre, canal, description (affichée mise en forme), auteur, entreprise au moment de l'action, et un lien vers la personne.
+- Montre : sens (IN/OUT), statut, date, titre, canal, description (affichée mise en forme), auteur, entreprise au moment de l'action, et un lien vers la personne.
 - Tout est modifiable sauf l'auteur et l'entreprise.
 
 ---
@@ -85,6 +108,18 @@ CRM (un ou plusieurs par workspace)
 
 - **Mise à jour en direct** : une fiche ouverte se met à jour quand elle change ailleurs (autre onglet, autre personne, IA, Obsidian), sauf pendant une saisie.
 - **Historique** : chaque modification d'une fiche est une version, restaurable.
+- **Une intention = une version** : un geste qui modifie plusieurs fichiers les enregistre **tous ensemble, en une seule version** (un seul commit). Interrompu en route (coupure, arrêt du serveur), il est **terminé au lancement suivant** : jamais une moitié de geste enregistrée.
+
+  | Intention | Fichiers modifiés |
+  |---|---|
+  | Créer, modifier, changer le statut, supprimer une action | la personne (1) |
+  | Créer, modifier une personne ; changer d'entreprise | la personne (1) |
+  | Créer, modifier une entreprise | l'entreprise (1) |
+  | Renommer une entreprise | l'entreprise + chacune de ses personnes, actuelles et anciennes (1 + N) |
+  | Supprimer une entreprise | l'entreprise (corbeille) + chacune de ses personnes, passées à NODATA (1 + N) |
+  | Créer un CRM | le CRM + NODATA + la page où « /crm » a été tapé (3) |
+
+  Les gestes fréquents (actions, statuts) ne touchent qu'**un seul fichier** : c'est pour cela que les actions sont écrites dans la fiche personne et que les listes des fiches entreprise et CRM sont calculées, jamais recopiées.
 - **Recherche** : la recherche du wiki trouve les entreprises, les personnes et le texte des actions.
 - **Corbeille** :
   - une personne supprimée part à la corbeille avec ses actions ;
@@ -139,15 +174,15 @@ Notes libres sur la personne.
 
 ## Actions
 
-### 2026-10-26 · OUT · Appel téléphonique pour proposer une démo
+### 2026-10-26 · OUT · Done · Appel téléphonique pour proposer une démo
 <!-- canal: appel · auteur: Laurent · entreprise: Globex -->
-Intéressé, rappeler après le 15 novembre.
+Intéressé par une démo.
 
-### 2026-10-02 · IN · Demande de devis pour 3 postes
+### 2026-10-02 · IN · TODO · Demande de devis pour 3 postes
 <!-- canal: e-mail · auteur: Marie · entreprise: Globex -->
 ```
 
-- Une action = un titre `###` « date · sens · titre », ses informations en commentaire (invisible dans Obsidian en lecture), sa description dessous.
+- Une action = un titre `###` « date · sens · statut · titre », ses informations en commentaire (invisible dans Obsidian en lecture), sa description dessous.
 - Les actions sont rangées de la plus récente à la plus ancienne.
 - Une personne sans entreprise porte `entreprise: "[[NODATA]]"`.
 
@@ -156,7 +191,6 @@ Intéressé, rappeler après le 15 novembre.
 ## 5. Hors périmètre de cette version
 
 - Opportunités, devis, montants, étapes de vente
-- Relances, rappels et tâches datées (« relancer le … »)
 - Import / export CSV, synchronisation avec une messagerie ou un agenda
 - Actions qui concernent plusieurs personnes à la fois (une action par personne)
 - Droits différents selon les fiches
