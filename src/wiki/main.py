@@ -8,6 +8,8 @@ Configuration (variables d'environnement, ou fichier .env à la racine du projet
     WIKI_SECRET_KEY      clé de signature des sessions (créée dans .env au premier lancement)
     WIKI_SECURE_COOKIES  1 quand le site est servi en HTTPS
     WIKI_HOST            adresse d'écoute (défaut : 127.0.0.1)
+    FORWARDED_ALLOW_IPS  relais dont on croit l'adresse du visiteur (X-Forwarded-For) ; défaut : la machine
+                         elle-même (Tailscale Funnel), en IPv4 comme en IPv6
 """
 
 from __future__ import annotations
@@ -128,7 +130,8 @@ LOCAL_PROXIES = "127.0.0.1,::1,::ffff:127.0.0.1"
 
 
 def server_config(app, host: str) -> uvicorn.Config:
-    return uvicorn.Config(app, host=host, port=PORT, forwarded_allow_ips=LOCAL_PROXIES)
+    proxies = os.environ.get("FORWARDED_ALLOW_IPS", LOCAL_PROXIES)  # le réglage habituel d'uvicorn l'emporte
+    return uvicorn.Config(app, host=host, port=PORT, forwarded_allow_ips=proxies)
 
 
 def run() -> None:

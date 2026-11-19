@@ -120,7 +120,7 @@ def test_listening_on_all_addresses_accepts_ipv4_and_ipv6():
 
 
 @pytest.mark.parametrize("proxy", ["127.0.0.1", "::1", "::ffff:127.0.0.1"])
-def test_local_proxy_forwards_the_real_client_address_even_on_a_dual_stack_socket(proxy):
+def test_local_proxy_forwards_the_real_client_address_even_on_a_dual_stack_socket(proxy, monkeypatch):
     """Avec WIKI_HOST=::, Tailscale Funnel arrive par « ::ffff:127.0.0.1 » : l'adresse réelle du visiteur
     (X-Forwarded-For) doit quand même être retenue, sinon tout Internet partage un seul compteur d'essais."""
     import asyncio
@@ -130,6 +130,7 @@ def test_local_proxy_forwards_the_real_client_address_even_on_a_dual_stack_socke
 
     from wiki.main import server_config
 
+    monkeypatch.delenv("FORWARDED_ALLOW_IPS", raising=False)
     seen = {}
 
     async def app(scope, receive, send):
@@ -143,3 +144,11 @@ def test_local_proxy_forwards_the_real_client_address_even_on_a_dual_stack_socke
         executor.submit(asyncio.run, middleware(scope, None, None)).result()
 
     assert seen["client"][0] == "203.0.113.7"
+
+
+def test_the_usual_proxy_setting_wins_over_the_default(monkeypatch):
+    from wiki.main import server_config
+
+    monkeypatch.setenv("FORWARDED_ALLOW_IPS", "10.0.0.1")
+
+    assert server_config(lambda *_: None, "::").forwarded_allow_ips == "10.0.0.1"
