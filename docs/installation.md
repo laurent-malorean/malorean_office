@@ -63,8 +63,10 @@ Le wiki écoute sur http://127.0.0.1:8090, c'est-à-dire seulement sur la machin
 Pour l'ouvrir aussi depuis les autres machines du réseau local (par exemple http://malorean.local:8090), ajouter dans le fichier `.env` du projet, puis relancer le wiki :
 
 ```sh
-WIKI_HOST=0.0.0.0
+WIKI_HOST=::
 ```
+
+`::` accepte l'IPv4 et l'IPv6. Avec `0.0.0.0` (IPv4 seulement), une machine qui joint malorean en IPv6 n'obtient aucune réponse.
 
 Une fois `WIKI_SECURE_COOKIES=1` ajouté pour Tailscale Funnel, la connexion ne marche plus qu'en HTTPS, donc par l'adresse en `.ts.net` : le navigateur refuse le cookie de session sur une adresse en `http://`.
 
