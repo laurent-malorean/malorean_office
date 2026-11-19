@@ -1,16 +1,35 @@
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
-from wiki.main import build_app
+from wiki.infrastructure.accounts import FileAccounts
+from wiki.main import build_app, load_env, secret_key
 
 
-def test_app_reads_markdown_files_end_to_end(tmp_path: Path):
-    (tmp_path / "doc/accueil").mkdir(parents=True)
-    (tmp_path / "doc/accueil.md").write_text("---\ntitle: Accueil\n---\nDu **gras**.", encoding="utf-8")
-    (tmp_path / "doc/accueil/fille.md").write_text("Texte.", encoding="utf-8")
+@pytest.fixture
+def setup(tmp_path: Path, monkeypatch) -> Path:
+    monkeypatch.chdir(tmp_path)
+    for name in ("WIKI_SECRET_KEY", "WIKI_ACCOUNTS", "WIKI_SECURE_COOKIES"):
+        monkeypatch.delenv(name, raising=False)
+    (tmp_path / "ws/doc/accueil").mkdir(parents=True)
+    (tmp_path / "ws/doc/accueil.md").write_text("---\ntitle: Accueil\n---\nDu **gras**.", encoding="utf-8")
+    (tmp_path / "ws/doc/accueil/fille.md").write_text("Texte.", encoding="utf-8")
+    FileAccounts(tmp_path / "comptes.txt").save("laurent", "s3cret")
+    return tmp_path
 
-    client = TestClient(build_app(workspaces_root=tmp_path))
+
+def app_for(root: Path) -> TestClient:
+    return TestClient(
+        build_app(workspaces_root=root / "ws", accounts_path=root / "comptes.txt", env_file=root / ".env")
+    )
+
+
+def test_app_reads_markdown_files_end_to_end_once_logged_in(setup):
+    client = app_for(setup)
+    assert client.get("/api/workspaces/doc/pages/accueil").status_code == 401
+
+    client.post("/api/connexion", json={"login": "laurent", "password": "s3cret"})
     page = client.get("/api/workspaces/doc/pages/accueil").json()
 
     assert page["title"] == "Accueil"
@@ -18,9 +37,40 @@ def test_app_reads_markdown_files_end_to_end(tmp_path: Path):
     assert page["children"] == [{"id": "accueil/fille", "title": "fille"}]
 
 
-def test_web_front_is_served_at_root(tmp_path: Path):
-    client = TestClient(build_app(workspaces_root=tmp_path))
-    response = client.get("/")
+def test_web_front_is_served_at_root(setup):
+    response = app_for(setup).get("/")
 
     assert response.status_code == 200
     assert "text/html" in response.headers["content-type"]
+
+
+def test_secret_key_is_created_once_in_the_env_file_and_reused(setup):
+    env = setup / ".env"
+
+    first = secret_key(env)
+    assert f"WIKI_SECRET_KEY={first}" in env.read_text(encoding="utf-8")
+    assert secret_key(env) == first
+    assert len(first) >= 40
+
+
+def test_sessions_survive_a_restart_with_the_same_secret_key(setup):
+    client = app_for(setup)
+    client.post("/api/connexion", json={"login": "laurent", "password": "s3cret"})
+
+    restarted = app_for(setup)
+    restarted.cookies = client.cookies
+
+    assert restarted.get("/api/workspaces").status_code == 200
+
+
+def test_load_env_reads_simple_assignments_without_overriding_the_environment(setup, monkeypatch):
+    (setup / ".env").write_text("# commentaire\nWIKI_A=1\nWIKI_B = deux \nWIKI_C=\"trois\"\n", encoding="utf-8")
+    monkeypatch.setenv("WIKI_A", "deja")
+    monkeypatch.delenv("WIKI_B", raising=False)  # restaurées après le test
+    monkeypatch.delenv("WIKI_C", raising=False)
+
+    load_env(setup / ".env")
+
+    import os
+
+    assert (os.environ["WIKI_A"], os.environ["WIKI_B"], os.environ["WIKI_C"]) == ("deja", "deux", "trois")

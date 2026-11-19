@@ -1,27 +1,79 @@
-"""Point d'assemblage : relie l'API au stockage Markdown et lance le serveur."""
+"""Point d'assemblage : relie l'API au stockage Markdown et aux comptes, et lance le serveur.
+
+Configuration (variables d'environnement, ou fichier .env à la racine du projet) :
+    WIKI_WORKSPACES      racine des workspaces (défaut : workspaces/)
+    WIKI_ACCOUNTS        fichier des comptes (défaut : _SECRET/comptes.txt)
+    WIKI_SECRET_KEY      clé de signature des sessions (créée dans .env au premier lancement)
+    WIKI_SECURE_COOKIES  1 quand le site est servi en HTTPS
+    WIKI_HOST            adresse d'écoute (défaut : 127.0.0.1)
+"""
 
 from __future__ import annotations
 
 import os
+import secrets
 from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI
 
 from wiki.api.app import create_app
+from wiki.infrastructure.accounts import FileAccounts
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_WORKSPACES_ROOT = PROJECT_DIR / "workspaces"
+DEFAULT_ACCOUNTS_FILE = PROJECT_DIR / "_SECRET" / "comptes.txt"
+ENV_FILE = PROJECT_DIR / ".env"
 WEB_DIR = PROJECT_DIR / "web"
 PORT = 8090
 
 
-def build_app(workspaces_root: Path | None = None) -> FastAPI:
+def load_env(path: Path) -> None:
+    """Lit les lignes « NOM=valeur » d'un .env ; une variable déjà définie n'est pas remplacée."""
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        name, sep, value = line.partition("=")
+        name = name.strip()
+        if sep and name and not name.startswith("#"):
+            os.environ.setdefault(name, value.strip().strip('"').strip("'"))
+
+
+def secret_key(env_file: Path) -> str:
+    """La clé de signature des sessions ; créée et enregistrée dans le .env si elle manque."""
+    load_env(env_file)
+    key = os.environ.get("WIKI_SECRET_KEY")
+    if not key:
+        key = secrets.token_urlsafe(48)
+        with env_file.open("a", encoding="utf-8") as env:
+            env.write(f"\n# Clé de signature des sessions (la changer déconnecte tout le monde)\nWIKI_SECRET_KEY={key}\n")
+        os.chmod(env_file, 0o600)
+        os.environ["WIKI_SECRET_KEY"] = key
+    return key
+
+
+def accounts_file() -> Path:
+    return Path(os.environ.get("WIKI_ACCOUNTS", DEFAULT_ACCOUNTS_FILE))
+
+
+def build_app(
+    workspaces_root: Path | None = None, accounts_path: Path | None = None, env_file: Path = ENV_FILE
+) -> FastAPI:
+    key = secret_key(env_file)
     root = workspaces_root or Path(os.environ.get("WIKI_WORKSPACES", DEFAULT_WORKSPACES_ROOT))
-    web_dir = Path(os.environ.get("WIKI_WEB", WEB_DIR))
-    return create_app(FileSystemWorkspaceRepository(root), web_dir=web_dir)
+    accounts = FileAccounts(accounts_path or accounts_file())
+    if not accounts.logins():
+        print("Aucun compte : créez-en un avec « uv run wiki-compte ajouter <login> ».")
+    return create_app(
+        FileSystemWorkspaceRepository(root),
+        web_dir=Path(os.environ.get("WIKI_WEB", WEB_DIR)),
+        accounts=accounts,
+        secret_key=key,
+        secure_cookies=os.environ.get("WIKI_SECURE_COOKIES") == "1",
+    )
 
 
 def run() -> None:
+    load_env(ENV_FILE)
     uvicorn.run(build_app(), host=os.environ.get("WIKI_HOST", "127.0.0.1"), port=PORT)

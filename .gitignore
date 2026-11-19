@@ -9,3 +9,9 @@ wheels/
 # Virtual environments
 .venv
 .pytest_cache/
+
+# Mot de passe de test et Clef PI de test 
+_SECRET
+
+# Configuration locale (clé de signature des sessions)
+.env
