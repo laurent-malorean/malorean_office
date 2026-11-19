@@ -10,7 +10,13 @@ Les commandes ci-dessous sont à taper sur le Raspberry Pi, en tant qu'utilisate
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-Puis fermer et rouvrir le terminal (ou `source ~/.bashrc`) pour que la commande `uv` soit connue. Vérifier avec `uv --version`.
+uv s'installe dans `~/.local/bin/`. Pour que le terminal déjà ouvert le connaisse :
+
+```sh
+source $HOME/.local/bin/env
+```
+
+(Les terminaux ouverts ensuite le connaissent d'office.) Vérifier avec `uv --version`. Si la réponse est « uv: command not found », vérifier que `~/.local/bin/uv` existe ; sinon, relancer l'installation.
 
 ## 2. Copier le projet
 
