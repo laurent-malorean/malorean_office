@@ -224,7 +224,7 @@ function renderBreadcrumb(workspace, items, root) {
 
 function closeMenus() {
   setMenuOpen(false);
-  setOutlineOpen(false);
+  if (outlineIsOverlay()) setOutlineOpen(false);
   for (const menu of breadcrumb.querySelectorAll(".crumb-menu")) menu.hidden = true;
   for (const button of breadcrumb.querySelectorAll("button.crumb")) button.setAttribute("aria-expanded", "false");
 }
@@ -257,7 +257,7 @@ function renderOutline() {
   const empty = outlineHeadings.length === 0;
   outline.hidden = empty;
   outlineButton.hidden = empty;
-  setOutlineOpen(false);
+  setOutlineOpen(!outlineIsOverlay() && load("outline", false));
   const minLevel = Math.min(...outlineHeadings.map(levelOf));
   outlineList.replaceChildren(
     ...outlineHeadings.map((heading) =>
@@ -270,7 +270,7 @@ function renderOutline() {
           onclick: (event) => {
             event.preventDefault(); // le hash sert à la navigation entre pages
             heading.scrollIntoView({ behavior: "smooth", block: "start" });
-            setOutlineOpen(false);
+            if (outlineIsOverlay()) setOutlineOpen(false);
           },
         },
         [heading.textContent],
@@ -293,9 +293,15 @@ function highlightOutline() {
   [...outlineList.children].forEach((link, i) => link.classList.toggle("active", i === active));
 }
 
+// Fermée par défaut. Sur grand écran, le choix est mémorisé dans ce navigateur.
 function setOutlineOpen(open) {
   outline.classList.toggle("open", open);
   outlineButton.setAttribute("aria-expanded", String(open));
+  if (open) highlightOutline();
+}
+
+function outlineIsOverlay() {
+  return window.matchMedia("(max-width: 1100px)").matches;
 }
 
 let scrollPending = false;
@@ -309,7 +315,9 @@ window.addEventListener("scroll", () => {
 });
 outlineButton.addEventListener("click", (event) => {
   event.stopPropagation();
-  setOutlineOpen(!outline.classList.contains("open"));
+  const open = !outline.classList.contains("open");
+  setOutlineOpen(open);
+  if (!outlineIsOverlay()) save("outline", open);
 });
 
 function renderError(message) {

@@ -254,6 +254,7 @@ h1 { font-size: 40px; line-height: 1.2; margin: 0 0 24px; overflow-wrap: anywher
 .page-area .content { flex: 1; min-width: 0; }
 
 .outline {
+  display: none;
   position: sticky;
   top: 45px;
   flex: 0 0 240px;
@@ -263,6 +264,8 @@ h1 { font-size: 40px; line-height: 1.2; margin: 0 0 24px; overflow-wrap: anywher
   padding: 24px 12px 24px 8px;
   font-size: 13px;
 }
+.outline.open { display: block; }
+.outline[hidden] { display: none; }
 .outline-title { font-size: 12px; font-weight: 600; color: var(--muted); padding: 0 8px 6px; }
 .outline-list a {
   display: block;
@@ -279,20 +282,24 @@ h1 { font-size: 40px; line-height: 1.2; margin: 0 0 24px; overflow-wrap: anywher
 .outline-list a.active { color: var(--fg); border-left-color: var(--fg); border-radius: 0 4px 4px 0; }
 
 .outline-button {
-  display: none;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
   margin-left: auto;
   border: 0;
   border-radius: 4px;
   background: none;
   color: var(--muted);
-  padding: 2px 8px;
+  padding: 0;
   cursor: pointer;
 }
+.outline-button[hidden] { display: none; }
 .outline-button:hover, .outline-button[aria-expanded="true"] { background: var(--hover); color: var(--fg); }
 
 @media (max-width: 1100px) {
   .outline {
-    display: none;
     position: fixed;
     top: 45px;
     right: 8px;
@@ -302,8 +309,6 @@ h1 { font-size: 40px; line-height: 1.2; margin: 0 0 24px; overflow-wrap: anywher
     box-shadow: var(--shadow);
     z-index: 12;
   }
-  .outline.open { display: block; }
-  .outline-button:not([hidden]) { display: block; }
 }
 
 .children { margin-top: 40px; border-top: 1px solid var(--border); padding-top: 16px; }
