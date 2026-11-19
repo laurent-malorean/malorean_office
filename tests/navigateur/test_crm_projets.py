@@ -7,11 +7,14 @@ from datetime import date, timedelta
 
 from playwright.sync_api import expect
 
+from tests.fakes import FIXED_DAY
+
 CRM = "accueil/glossaire-metier/clients.md"
 PROJECTS = "accueil/glossaire-metier/clients/projets"
 JEAN = "accueil/glossaire-metier/clients/personnes/jean-dupont.md"
 ACTIONS = "accueil/glossaire-metier/clients/actions"
-TODAY = date.today().isoformat()
+DAY = date.fromisoformat(FIXED_DAY)  # le jour du navigateur et du serveur de test (conftest)
+TODAY = FIXED_DAY
 
 
 def project_file(title, color):
@@ -113,7 +116,7 @@ def test_the_color_is_changed_from_a_palette_where_taken_colors_are_greyed(wiki)
 
 
 def test_a_project_shows_its_open_and_late_actions(wiki):
-    three_days_ago = (date.today() - timedelta(days=3)).isoformat()
+    three_days_ago = (DAY - timedelta(days=3)).isoformat()
     page = open_crm(wiki, [SITE, MOBILE], [
         ("retard", "Relancer Acme", "TODO", three_days_ago, "refonte-du-site"),
         ("aujourdhui", "Envoyer le devis", "Progress", TODAY, "refonte-du-site"),
@@ -315,7 +318,7 @@ def test_the_projects_tab_opens_the_kanban_filtered_on_a_project(wiki):
 
 
 def test_a_project_unfolds_on_its_open_actions_most_late_first(wiki):
-    three_days_ago = (date.today() - timedelta(days=3)).isoformat()
+    three_days_ago = (DAY - timedelta(days=3)).isoformat()
     page = open_crm(wiki, [SITE], [
         ("jour", "Envoyer le devis", "Progress", TODAY, "refonte-du-site"),
         ("retard", "Relancer Acme", "TODO", three_days_ago, "refonte-du-site"),
@@ -359,7 +362,7 @@ def worst_contrast(element):
 
 
 def test_project_and_late_pills_are_readable_in_light_and_dark(wiki):
-    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    yesterday = (DAY - timedelta(days=1)).isoformat()
     projects = [(f"p-{color}", f"Projet {color}", color) for color in COLORS]
     actions = [(f"a-{color}", f"Action {color}", "TODO", yesterday, f"p-{color}") for color in COLORS]
     actions.append(("a-jour", "Action du jour", "TODO", TODAY, "p-rouge"))

@@ -6,8 +6,35 @@ import { pageUrl } from "./api-client.js";
 import { el } from "./dom.js";
 import { confirmDialog } from "./confirm.js";
 import { PROJECT_COLORS, colorLabel, projectStyle } from "./crm-colors.js";
+import { unfoldButton } from "./crm-cards.js";
 import { lateCount, openByUrgency, openCount, today } from "./crm-model.js";
 import { actionItems, nameInput, send } from "./crm-parts.js";
+
+// Le nom d'un projet, modifiable en place : Entrée ou la sortie du champ l'enregistre, Échap l'abandonne.
+function nameField(project, rename) {
+  const name = el("input", { class: "crm-input crm-project-name", type: "text", value: project.title, "aria-label": `Renommer ${project.title}` });
+  name.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") name.blur();
+    if (event.key === "Escape") ((name.value = project.title), name.blur());
+  });
+  name.addEventListener("change", () => name.value.trim() && name.value.trim() !== project.title && rename(name.value));
+  return name;
+}
+
+// Les 20 couleurs : celles d'un autre projet du CRM sont grisées, et disent qui les a. pick(couleur) : la choisir.
+function palette(project, crm, pick) {
+  const taken = new Map(crm.projects.filter((p) => p.id !== project.id).map((p) => [p.color, p.title]));
+  return el("div", { class: "crm-palette", role: "group", "aria-label": `Couleurs pour ${project.title}` },
+    crm.colors.map((color) =>
+      el("button", {
+        type: "button", class: "crm-palette-color", style: `background: ${PROJECT_COLORS[color]}`, "aria-label": colorLabel(color),
+        "aria-pressed": String(color === project.color), disabled: taken.has(color),
+        title: taken.has(color) ? `Prise par « ${taken.get(color)} »` : colorLabel(color),
+        onclick: () => pick(color),
+      }),
+    ),
+  );
+}
 
 // Rend le panneau (rows, et le bouton « Nouveau projet » avec son champ), et render(crm) pour le redessiner.
 // onShow(projet) : ouvre le Kanban filtré sur ce projet ; openAction(action) : ouvre la fenêtre d'une action.
@@ -26,56 +53,33 @@ export function projectsPanel({ api, workspace, pageId, reload, onShow, openActi
   const change = (project, body, message) => send(() => api(url(project), { method: "PUT", body: { version: project.version, ...body } }), message, reload);
 
   function draw() {
-    const day = today();
-    rows.replaceChildren(...(crm.projects.length ? crm.projects.map((p) => projectRow(p, day)) : [el("p", { class: "crm-empty" }, ["Aucun projet pour l'instant."])]));
+    rows.replaceChildren(...(crm.projects.length ? crm.projects.map(projectRow) : [el("p", { class: "crm-empty" }, ["Aucun projet pour l'instant."])]));
   }
 
-  function projectRow(project, day) {
+  function projectRow(project) {
     const mine = crm.actions.filter((a) => a.project_id === project.id);
-    const late = lateCount(mine, day);
+    const late = lateCount(mine, today());
+    const isUnfolded = unfolded.has(project.id);
+    const fold = () => (isUnfolded ? unfolded.delete(project.id) : unfolded.add(project.id), draw());
     const swatch = el("button", {
       type: "button", class: "crm-swatch", style: projectStyle(project.color),
       "aria-label": `Couleur de ${project.title} : ${colorLabel(project.color)}`, "aria-expanded": String(paletteOf === project.id),
       onclick: () => ((paletteOf = paletteOf === project.id ? null : project.id), draw()),
     });
-    const name = el("input", { class: "crm-input crm-project-name", type: "text", value: project.title, "aria-label": `Renommer ${project.title}` });
-    name.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") name.blur();
-      if (event.key === "Escape") ((name.value = project.title), name.blur());
-    });
-    name.addEventListener("change", () => name.value.trim() && name.value.trim() !== project.title && change(project, { title: name.value }, "Projet renommé."));
-    const remove = el("button", { type: "button", class: "button danger crm-project-remove", "aria-label": `Supprimer ${project.title}`, onclick: () => confirmRemove(project, mine.length) }, ["Supprimer"]);
-    const isUnfolded = unfolded.has(project.id);
-    const fold = () => (isUnfolded ? unfolded.delete(project.id) : unfolded.add(project.id), draw());
     return el("div", { class: "crm-project" }, [
       el("div", { class: "crm-project-row" }, [
-        el("button", { type: "button", class: "crm-unfold", "aria-expanded": String(isUnfolded), "aria-label": `${isUnfolded ? "Replier" : "Déplier"} ${project.title}`, onclick: fold }, [isUnfolded ? "▾" : "▸"]),
+        unfoldButton(isUnfolded, project.title, fold),
         swatch,
-        name,
+        nameField(project, (title) => change(project, { title }, "Projet renommé.")),
         el("button", { type: "button", class: "crm-project-show", "aria-label": `Voir les actions de ${project.title}`, onclick: () => onShow(project) }, [
           el("span", { class: "crm-project-open" }, [`${openCount(mine)} en cours`]),
           ...(late ? [el("span", { class: "crm-project-late" }, [`${late} en retard`])] : []),
         ]),
-        remove,
+        el("button", { type: "button", class: "button danger crm-project-remove", "aria-label": `Supprimer ${project.title}`, onclick: () => confirmRemove(project, mine.length) }, ["Supprimer"]),
       ]),
-      ...(paletteOf === project.id ? [palette(project)] : []),
+      ...(paletteOf === project.id ? [palette(project, crm, (color) => ((paletteOf = null), change(project, { color }, "Couleur changée.")))] : []),
       ...(isUnfolded ? [el("div", { class: "crm-project-actions" }, [actionItems(openByUrgency(mine), openAction, "Aucune action en cours.")])] : []),
     ]);
-  }
-
-  // Les 20 couleurs : celles d'un autre projet du CRM sont grisées, et disent qui les a.
-  function palette(project) {
-    const taken = new Map(crm.projects.filter((p) => p.id !== project.id).map((p) => [p.color, p.title]));
-    return el("div", { class: "crm-palette", role: "group", "aria-label": `Couleurs pour ${project.title}` },
-      crm.colors.map((color) =>
-        el("button", {
-          type: "button", class: "crm-palette-color", style: `background: ${PROJECT_COLORS[color]}`, "aria-label": colorLabel(color),
-          "aria-pressed": String(color === project.color), disabled: taken.has(color),
-          title: taken.has(color) ? `Prise par « ${taken.get(color)} »` : colorLabel(color),
-          onclick: () => ((paletteOf = null), change(project, { color }, "Couleur changée.")),
-        }),
-      ),
-    );
   }
 
   async function confirmRemove(project, actions) {

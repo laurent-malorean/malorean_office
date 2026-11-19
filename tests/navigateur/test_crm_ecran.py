@@ -8,10 +8,13 @@ from datetime import date, timedelta
 
 from playwright.sync_api import expect
 
+from tests.fakes import FIXED_DAY
+
 CRM = "accueil/glossaire-metier/clients.md"
 JEAN = "accueil/glossaire-metier/clients/personnes/jean-dupont.md"
 ACTIONS = "accueil/glossaire-metier/clients/actions"
-TODAY = date.today().isoformat()
+DAY = date.fromisoformat(FIXED_DAY)  # le jour du navigateur et du serveur de test (conftest)
+TODAY = FIXED_DAY
 
 
 def saved(wiki, path, wanted, present=True):
@@ -376,7 +379,7 @@ def test_a_deleted_company_sends_its_people_to_nodata(wiki):
 
 def open_board_with_deadlines(wiki):
     """Des actions à toutes les échéances : en retard de 3 jours, de 1 jour, aujourd'hui, demain, et deux terminées."""
-    day = date.today()
+    day = DAY
     ago = lambda days: (day - timedelta(days=days)).isoformat()
     open_jean(
         wiki,
@@ -410,7 +413,7 @@ def test_tomorrows_and_finished_actions_carry_no_flag_but_their_date(wiki):
 
     tomorrow = board_column(page, "TODO").locator(".crm-card", has_text="Préparer la démo")
     expect(tomorrow.locator(".crm-card-badge")).to_have_count(0)
-    expect(tomorrow.locator(".crm-card-date")).to_contain_text((date.today() + timedelta(days=1)).isoformat())
+    expect(tomorrow.locator(".crm-card-date")).to_contain_text((DAY + timedelta(days=1)).isoformat())
     for status in ("Done", "Cancel"):
         expect(board_column(page, status).locator(".crm-card-badge")).to_have_count(0)
         expect(board_column(page, status).locator(".crm-card.late")).to_have_count(0)
@@ -447,7 +450,7 @@ def test_the_late_flag_is_a_vivid_red_and_the_due_today_flag_an_amber(wiki):
 
 
 def test_a_person_sheet_flags_late_and_due_today_actions_with_the_same_flags(wiki):
-    day = date.today()
+    day = DAY
     page = open_jean(
         wiki,
         ("retard", "Relancer Acme", "OUT", "TODO", (day - timedelta(days=3)).isoformat()),
@@ -493,7 +496,7 @@ def test_the_action_window_is_a_side_panel_on_the_right_with_a_tall_description(
 
 
 def test_the_companies_tab_is_a_tree_company_then_people_then_open_actions(wiki):
-    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    yesterday = (DAY - timedelta(days=1)).isoformat()
     open_jean(wiki, ("a-vieille", "Relance", "IN", "TODO", "2020-01-01"), ("b-hier", "Rappel", "OUT", "Progress", yesterday),
               ("c-jour", "Appel", "OUT", "TODO", TODAY), ("d-finie", "Envoi", "OUT", "Done", yesterday))
     with_acme(wiki)
@@ -521,7 +524,7 @@ def test_the_companies_tab_is_a_tree_company_then_people_then_open_actions(wiki)
 
 
 def test_done_shows_its_ten_most_recent_then_a_page_lists_them_all(wiki):
-    days = [(date.today() - timedelta(days=i)).isoformat() for i in range(12)]
+    days = [(DAY - timedelta(days=i)).isoformat() for i in range(12)]
     open_jean(wiki, *[(f"fait-{i}", f"Fait {i}", "OUT", "Done", day) for i, day in enumerate(days)])
     page = wiki.ouvrir("accueil/glossaire-metier/clients", "Clients")
 
@@ -538,7 +541,7 @@ def test_done_shows_its_ten_most_recent_then_a_page_lists_them_all(wiki):
 
 
 def test_my_day_lists_the_late_and_due_today_actions_of_the_crms(wiki):
-    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    yesterday = (DAY - timedelta(days=1)).isoformat()
     open_jean(wiki, ("a-hier", "Rappel", "OUT", "Progress", yesterday), ("b-jour", "Appel", "OUT", "TODO", TODAY),
               ("c-finie", "Envoi", "OUT", "Done", yesterday))
     page = wiki.ouvrir("accueil/glossaire-metier/clients", "Clients")
@@ -621,7 +624,7 @@ def day_column(page, day):
 
 
 def test_my_week_has_a_late_column_then_seven_days_with_the_open_actions_of_each(wiki):
-    monday = monday_of(date.today())
+    monday = monday_of(DAY)
     before = (monday - timedelta(days=3)).isoformat()
     tuesday = (monday + timedelta(days=1)).isoformat()
     page = open_week(wiki, ("a-vieille", "Relance", "IN", "TODO", before), ("b-mardi", "Appel", "OUT", "Progress", tuesday),
@@ -638,7 +641,7 @@ def test_my_week_has_a_late_column_then_seven_days_with_the_open_actions_of_each
 
 
 def test_the_arrows_go_to_the_next_and_previous_week_and_today_comes_back(wiki):
-    monday = monday_of(date.today())
+    monday = monday_of(DAY)
     page = open_week(wiki, ("a-suite", "Plus tard", "IN", "TODO", (monday + timedelta(days=8)).isoformat()))
     expect(page.locator(".crm-week-column .crm-card-title")).to_have_count(0)
 
@@ -653,7 +656,7 @@ def test_the_arrows_go_to_the_next_and_previous_week_and_today_comes_back(wiki):
 
 
 def test_dragging_a_card_to_another_day_changes_its_date(wiki):
-    monday = monday_of(date.today())
+    monday = monday_of(DAY)
     page = open_week(wiki, ("a", "Appel", "OUT", "TODO", (monday + timedelta(days=1)).isoformat()))
 
     page.locator(".crm-week-column .kanban-card").drag_to(day_column(page, monday + timedelta(days=4)).locator(".kanban-cards"))
@@ -663,7 +666,7 @@ def test_dragging_a_card_to_another_day_changes_its_date(wiki):
 
 
 def test_an_action_added_from_a_day_has_that_date_and_is_todo(wiki):
-    monday = monday_of(date.today())
+    monday = monday_of(DAY)
     page = open_week(wiki)
 
     day_column(page, monday + timedelta(days=2)).get_by_role("button", name="Ajouter une action").click()
@@ -691,3 +694,13 @@ def test_a_long_history_scrolls_inside_the_side_panel(wiki):
     page.locator(".crm-history-line").last.scroll_into_view_if_needed()
     last = page.locator(".crm-history-line").last.bounding_box()
     assert last["y"] + last["height"] <= 500  # la dernière ligne est atteinte, dans l'écran
+
+
+def test_the_action_window_says_when_its_history_cannot_be_read(wiki):
+    page = open_jean(wiki, DEVIS)
+    page.route("**/crm-action-history/**", lambda route: route.abort())
+
+    page.get_by_role("button", name=re.compile("Demande de devis")).click()
+
+    expect(page.locator(".crm-history-error")).to_have_text("Historique indisponible.")
+    expect(page.get_by_label("Titre de l'action")).to_have_value("Demande de devis")  # la fenêtre reste utilisable

@@ -56,6 +56,7 @@ export const filterCompanies = filterPeople;
 // à la plus récente ; Done et Cancel ne montrent que leurs 10 plus récentes, la plus récente d'abord (le reste : la page
 // du statut). `total` : le nombre d'actions du statut, montrées ou non.
 export const STATUSES = ["TODO", "Progress", "WaitingFor", "Done", "Cancel"];
+export const FIRST_OPEN_STATUS = STATUSES[0]; // où naît une action ajoutée depuis un jour de « Ma semaine »
 const CLOSED_SHOWN = 10;
 const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 

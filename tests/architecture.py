@@ -2,7 +2,9 @@
 chaque fichier de src/wiki/ (y compris ceux écrits dans une fonction), et les erreurs avalées en silence (§ 5)."""
 
 import ast
+import re
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 # Pour chaque couche, les couches du wiki qu'elle n'a pas le droit d'importer.
@@ -98,4 +100,41 @@ def long_files(roots: list[Path], max_lines: int) -> list[str]:
             length = len(path.read_text(encoding="utf-8").splitlines())
             if length > max_lines:
                 found.append(f"{root.name}/{path.relative_to(root).as_posix()} : {length} lignes ({max_lines} au plus)")
+    return found
+
+
+# Les fonctions JavaScript de plus de 60 lignes qui existaient avant ce contrôle : « fichier:nom » → leur longueur. On ne
+# les aggrave pas (elles ne grandissent pas) et on les réduit en y touchant ; suivies dans TODO.md (« Qualité du code »).
+JS_TOLERATED = {
+    "block-editor.js:attachBlockEditor": 406, "mindmap.js:attachMindMap": 387, "block-editor.js:edit": 303,
+    "kanban.js:attachKanban": 155, "page-tools.js:createPageTools": 133, "block-create.js:blockCreation": 125,
+    "block-handle.js:attachBlockHandle": 116, "offline-ui.js:createOfflineUi": 115, "sidebar-tree.js:createSidebarTree": 113,
+    "sidebar.js:createSidebar": 111, "properties.js:renderProperties": 97, "trash-view.js:renderTrash": 94,
+    "dictation-button.js:dictatable": 87, "crm-sheets.js:attachCrmPerson": 85, "source-editor.js:openSourceEditor": 81,
+    "synced-document.js:syncedDocument": 77, "app.js:renderPage": 76, "dictation-engines.js:webSpeechEngine": 71,
+}
+
+_JS_FUNCTION = re.compile(
+    r"^(?P<indent>\s*)(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*(?P<name>\w+)\s*\("
+    r"|^(?P<indent2>\s*)(?:export\s+)?const\s+(?P<name2>\w+)\s*=\s*(?:async\s+)?(?:\([^)]*\)|\w+)\s*=>\s*\{\s*$")
+
+
+def long_js_functions(web_root: Path, max_lines: int, tolerated: Mapping[str, int]) -> list[str]:
+    """Les fonctions JavaScript (function, ou const f = (…) => {) de plus de max_lines lignes, sauf celles tolérées à leur
+    longueur : « fichier:ligne : nom fait N lignes (limite au plus) ». Le bloc finit à l'accolade fermante de même retrait
+    (le code est mis en forme de façon régulière : une ligne contenant seulement « } » au retrait de la fonction)."""
+    found = []
+    for path in sorted(web_root.glob("*.js")):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for start, line in enumerate(lines):
+            match = _JS_FUNCTION.match(line)
+            if not match:
+                continue
+            indent = match.group("indent") if match.group("indent") is not None else match.group("indent2")
+            name = match.group("name") or match.group("name2")
+            end = next((i for i in range(start + 1, len(lines)) if re.fullmatch(rf"{indent}\}}[;),]*", lines[i])), None)
+            length = end - start + 1 if end is not None else 0
+            limit = tolerated.get(f"{path.name}:{name}", max_lines)
+            if length > limit:
+                found.append(f"{path.name}:{start + 1} : {name} fait {length} lignes ({limit} au plus)")
     return found

@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from tests.architecture import import_violations, long_files, long_functions, silenced_errors
+from tests.architecture import JS_TOLERATED, import_violations, long_files, long_functions, long_js_functions, silenced_errors
 
 SRC = Path(__file__).parents[1] / "src" / "wiki"
 WEB = Path(__file__).parents[1] / "web"
@@ -137,3 +137,17 @@ def test_a_file_longer_than_the_limit_is_reported_with_its_length(tmp_path):
     (tmp_path / "web" / "notes.md").write_text("x\n" * 9, encoding="utf-8")
 
     assert long_files([tmp_path / "web"], 5) == ["web/big.js : 7 lignes (5 au plus)"]
+
+
+def test_a_javascript_function_longer_than_the_limit_is_reported_unless_tolerated_at_that_length(tmp_path):
+    body = "".join(f"  x{i} = {i};\n" for i in range(5))
+    (tmp_path / "a.js").write_text(
+        f"export function long() {{\n{body}}}\n\nconst arrow = (a) => {{\n{body}}};\n\nfunction short() {{\n  return 1;\n}}\n", encoding="utf-8")
+
+    assert long_js_functions(tmp_path, 5, {}) == ["a.js:1 : long fait 7 lignes (5 au plus)", "a.js:9 : arrow fait 7 lignes (5 au plus)"]
+    assert long_js_functions(tmp_path, 5, {"a.js:long": 7, "a.js:arrow": 7}) == []
+    assert long_js_functions(tmp_path, 5, {"a.js:long": 6, "a.js:arrow": 7}) == ["a.js:1 : long fait 7 lignes (6 au plus)"]
+
+
+def test_no_javascript_function_is_longer_than_sixty_lines_beyond_the_ones_already_known():
+    assert long_js_functions(WEB, 60, JS_TOLERATED) == []

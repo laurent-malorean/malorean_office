@@ -342,6 +342,17 @@ window.addEventListener("beforeunload", (event) => {
   if (hasUnsavedChanges() || hasUnsavedBlock()) event.preventDefault();
 });
 
+// Les vues du workspace entier, sans page ouverte : la corbeille, « Ma journée ».
+const WORKSPACE_VIEWS = { [TRASH]: renderTrash, [DAY]: renderDay };
+
+function showWorkspaceView(workspaces, workspace, view) {
+  const main = workspaces.find((w) => w.name === workspace)?.main_page ?? "";
+  setSearchWorkspace(workspace);
+  sidebar.renderSwitcher(workspaces, workspace);
+  tree.renderTree(workspace, main, "");
+  return view(api, workspace);
+}
+
 async function route() {
   currentHash = location.hash;
   content.classList.remove("wide");
@@ -372,20 +383,7 @@ async function route() {
       tree.renderTree(workspace, main, rest.slice(1).join("/"));
       return await offlineUi.showCopy(workspace, rest.slice(1).join("/"), true);
     }
-    if (rest.length === 1 && rest[0] === DAY) {
-      const main = workspaces.find((w) => w.name === workspace)?.main_page ?? "";
-      setSearchWorkspace(workspace);
-      sidebar.renderSwitcher(workspaces, workspace);
-      tree.renderTree(workspace, main, "");
-      return await renderDay(api, workspace);
-    }
-    if (rest.length === 1 && rest[0] === TRASH) {
-      const main = workspaces.find((w) => w.name === workspace)?.main_page ?? "";
-      setSearchWorkspace(workspace);
-      sidebar.renderSwitcher(workspaces, workspace);
-      tree.renderTree(workspace, main, "");
-      return await renderTrash(api, workspace);
-    }
+    if (rest.length === 1 && WORKSPACE_VIEWS[rest[0]]) return await showWorkspaceView(workspaces, workspace, WORKSPACE_VIEWS[rest[0]]);
     const pageId = rest.join("/");
     const main = workspaces.find((w) => w.name === workspace)?.main_page ?? rest[0];
     // L'arborescence n'est pas attendue : la page s'affiche, la barre latérale suit quand ses branches arrivent.

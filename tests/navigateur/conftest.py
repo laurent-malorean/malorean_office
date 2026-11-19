@@ -17,6 +17,8 @@ import pytest
 import uvicorn
 from playwright.sync_api import Page, expect
 
+from tests.fakes import FIXED_DAY
+from wiki.application.clock import SYSTEM_CLOCK
 from wiki.infrastructure.accounts import FileAccounts
 from wiki.main import build_app
 
@@ -29,6 +31,17 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     for item in items:
         if here in Path(item.fspath).parents:
             item.add_marker(pytest.mark.navigateur)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def jour_fige():
+    """Le serveur de la session (dans ce processus) lit un jour fixe : les dates des tests ne dépendent pas de l'heure de la
+    machine (le navigateur a le même jour, voir la fixture wiki)."""
+    today, now = SYSTEM_CLOCK.today, SYSTEM_CLOCK.now
+    SYSTEM_CLOCK.today = lambda: FIXED_DAY
+    SYSTEM_CLOCK.now = lambda: f"{FIXED_DAY} 12:00"
+    yield
+    SYSTEM_CLOCK.today, SYSTEM_CLOCK.now = today, now
 
 
 @pytest.fixture(scope="session")
@@ -102,6 +115,7 @@ def wiki(serveur: str, racine: Path, page: Page):
     # Les fichiers cachés ajoutés par le système (.DS_Store du Finder…) ne font pas partie des données.
     shutil.copytree(DONNEES, racine, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".*"))
     page.set_viewport_size({"width": 1200, "height": 900})
+    page.clock.set_fixed_time(f"{FIXED_DAY}T12:00:00")
     page.on("dialog", lambda dialog: dialog.accept())
     erreurs: list[str] = []
     page.on("pageerror", lambda error: erreurs.append(str(error)))

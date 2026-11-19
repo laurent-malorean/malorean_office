@@ -1,0 +1,119 @@
+// CRM : les onglets « Personnes » et « Entreprises ». Une personne se déplie sur ses actions ; une entreprise sur ses
+// personnes, chacune sur ses actions en cours (la plus en retard d'abord). Entreprise et personne, même repliées, disent
+// combien d'actions sont en retard et à faire aujourd'hui.
+
+import { pageUrl } from "./api-client.js";
+import { plural, unfoldButton, urgencyPills } from "./crm-cards.js";
+import { actionsOf, filterCompanies, filterPeople, openByUrgency, openCount, today } from "./crm-model.js";
+import { actionItems, nameInput } from "./crm-parts.js";
+import { el, pageHref } from "./dom.js";
+
+const searchBox = (what) => el("input", { class: "crm-search", type: "search", placeholder: `Rechercher une ${what}`, "aria-label": `Rechercher une ${what}` });
+
+// L'ajout d'une fiche (« Nouvelle personne », « Nouvelle entreprise ») : son bouton, sa ligne de saisie.
+function newFiche({ workspace, api, pageId, route, button, label }) {
+  return nameInput({
+    workspace, button, label,
+    create: (title) => api(pageUrl(workspace, route, pageId), { method: "POST", body: { title, fields: {} } }),
+    created: (title) => `« ${title} » ajoutée au CRM.`,
+  });
+}
+
+// Le panneau de l'onglet : sa barre (recherche, bouton), sa ligne de saisie, sa liste.
+function panel(name, search, add, list) {
+  return el("div", { role: "tabpanel", "aria-label": name }, [el("div", { class: "crm-toolbar" }, [search, add.button]), add.row, list]);
+}
+
+// unfolded : les personnes dépliées, gardées quand la page est relue et communes aux deux onglets.
+export function peoplePanel({ workspace, api, pageId, openAction, crm, unfolded }) {
+  let query = "";
+  const search = searchBox("personne");
+  const add = newFiche({ workspace, api, pageId, route: "crm-people", button: "Nouvelle personne", label: "Prénom et nom" });
+  const list = el("div", { class: "crm-people" });
+  search.addEventListener("input", () => ((query = search.value), render()));
+
+  function row(p) {
+    const actions = actionsOf(crm().actions, p.id);
+    const isUnfolded = unfolded.has(p.id);
+    const fold = () => (isUnfolded ? unfolded.delete(p.id) : unfolded.add(p.id), render());
+    return el("div", { class: "crm-person" }, [
+      el("div", { class: "crm-person-row" }, [
+        unfoldButton(isUnfolded, p.title, fold),
+        el("a", { class: "crm-person-name", href: pageHref(workspace, p.id) }, [p.title]),
+        el("span", { class: "crm-person-meta" }, [[p.function, p.company].filter(Boolean).join(" · ")]),
+        el("span", { class: "crm-person-open" }, [`${openCount(actions)} en cours`]),
+      ]),
+      ...(isUnfolded ? [el("div", { class: "crm-person-actions" }, [actionItems(actions, openAction, "Aucune action.")])] : []),
+    ]);
+  }
+
+  function render() {
+    const shown = filterPeople(crm().people, query);
+    if (!crm().people.length) return list.replaceChildren(el("p", { class: "crm-empty" }, ["Aucune personne pour l'instant."]));
+    if (!shown.length) return list.replaceChildren(el("p", { class: "crm-empty" }, ["Aucune personne ne correspond."]));
+    list.replaceChildren(...shown.map(row));
+  }
+
+  return {
+    el: panel("Personnes", search, add, list),
+    render,
+    // Une saisie ou une recherche en cours : l'écran n'est pas relu par-dessus.
+    busy: () => add.open() || (search.matches(":focus") && query !== ""),
+  };
+}
+
+// NODATA d'abord (les personnes sans entreprise), puis les entreprises du CRM.
+export function companiesPanel({ workspace, api, pageId, openAction, crm, unfolded }) {
+  let query = "";
+  const unfoldedCompanies = new Set(); // NODATA : « nodata »
+  const search = searchBox("entreprise");
+  const add = newFiche({ workspace, api, pageId, route: "crm-companies", button: "Nouvelle entreprise", label: "Nom de l'entreprise" });
+  const list = el("div", { class: "crm-companies" });
+  search.addEventListener("input", () => ((query = search.value), render()));
+
+  // Une personne d'une entreprise : se déplie sur ses actions en cours.
+  function member(p, day) {
+    const actions = actionsOf(crm().actions, p.id);
+    const isUnfolded = unfolded.has(p.id);
+    const fold = () => (isUnfolded ? unfolded.delete(p.id) : unfolded.add(p.id), render());
+    return el("div", { class: "crm-person" }, [
+      el("div", { class: "crm-person-row" }, [
+        unfoldButton(isUnfolded, p.title, fold),
+        el("a", { class: "crm-person-name", href: pageHref(workspace, p.id) }, [p.title]),
+        urgencyPills(actions, day),
+        el("span", { class: "crm-person-open" }, [`${openCount(actions)} en cours`]),
+      ]),
+      ...(isUnfolded ? [el("div", { class: "crm-person-actions" }, [actionItems(openByUrgency(actions), openAction, "Aucune action en cours.")])] : []),
+    ]);
+  }
+
+  function node(c, day) {
+    const key = c.id ?? "nodata";
+    const members = crm().people.filter((p) => (p.company_id ?? null) === c.id);
+    const all = members.flatMap((p) => actionsOf(crm().actions, p.id));
+    const isUnfolded = unfoldedCompanies.has(key);
+    const fold = () => (isUnfolded ? unfoldedCompanies.delete(key) : unfoldedCompanies.add(key), render());
+    return el("div", { class: "crm-company-node" }, [
+      el("div", { class: "crm-company-row" }, [
+        unfoldButton(isUnfolded, c.title, fold),
+        c.id ? el("a", { class: "crm-company-name", href: pageHref(workspace, c.id) }, [c.title]) : el("span", { class: "crm-company-name nodata" }, [c.title]),
+        el("span", { class: "crm-company-people" }, [plural(members.length, "personne")]),
+        urgencyPills(all, day),
+        el("span", { class: "crm-company-open" }, [`${openCount(all)} en cours`]),
+      ]),
+      ...(isUnfolded ? [el("div", { class: "crm-company-members" }, members.map((p) => member(p, day)))] : []),
+    ]);
+  }
+
+  function render() {
+    const day = today();
+    const nodata = query.trim() ? [] : [{ id: null, title: "NODATA" }];
+    list.replaceChildren(...[...nodata, ...filterCompanies(crm().companies, query)].map((c) => node(c, day)));
+  }
+
+  return {
+    el: panel("Entreprises", search, add, list),
+    render,
+    busy: () => add.open() || (search.matches(":focus") && query !== ""),
+  };
+}

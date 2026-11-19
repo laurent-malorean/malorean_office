@@ -366,10 +366,14 @@ class InMemoryAccounts:
         return None if password is None else hashlib.sha256(password.encode()).hexdigest()[:16]
 
 
+# Le jour des tests : l'horloge arrêtée des cas d'usage, et celle du navigateur dans les tests d'écran.
+FIXED_DAY = "2026-10-27"
+
+
 class FixedClock:
     """Une horloge arrêtée : le jour, et l'heure du jour (« AAAA-MM-JJ HH:MM »)."""
 
-    def __init__(self, today: str = "2026-10-27", at: str = "09:30") -> None:
+    def __init__(self, today: str = FIXED_DAY, at: str = "09:30") -> None:
         self._today, self._at = today, at
 
     def today(self) -> str:

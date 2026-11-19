@@ -131,6 +131,8 @@ Audit du 28 octobre 2026 ; règles dans `spec/code.md`, vocabulaire dans `docs/o
 
 - [x] 10. Un verrou d'écriture par workspace (trouvé en refaisant le rapport d'architecture) : le déplacement d'une page à 100 000 pages (2,45 s) ne bloque plus les écritures des autres workspaces ; test `test_write_locks.py`
 
+- [ ] 11. Réduire les 18 fonctions JavaScript de plus de 60 lignes (`JS_TOLERATED` dans `tests/architecture.py`) : `attachBlockEditor` (406), `attachMindMap` (387), `edit` (303), `attachKanban` (155), `createPageTools` (133)… ; à chaque réduction, retirer l'entrée de la liste (le contrôle les fige à leur longueur)
+
 ## CRM — retard des actions
 
 Détail : `spec/crm.md` (§ 2.0). Une action en cours est en retard à partir du jour qui suit sa date ; « à faire aujourd'hui » le jour même ; jamais pour Done ni Cancel.

@@ -80,55 +80,78 @@ export function actionDialog() {
   return dialog;
 }
 
+// Les champs de la fenêtre d'une action, et read() qui rend à l'action ce qui y est saisi. people : la liste des personnes
+// d'une nouvelle action du Kanban (null : pas de liste) ; projects : ceux du CRM (la liste n'apparaît que s'il y en a).
+function actionControls(a, { isNew, statuses, channels, people, projects }) {
+  const status = el("select", { class: "crm-input", "aria-label": "Statut", disabled: isNew && a.direction === "IN" },
+    statuses.map((s) => el("option", { value: s, selected: s === a.status }, [s])));
+  const date = el("input", { class: "crm-input", type: "date", value: a.date, "aria-label": "Date", required: true });
+  const channel = el("select", { class: "crm-input", "aria-label": "Canal" },
+    [el("option", { value: "" }, ["—"]), ...channels.map((c) => el("option", { value: c, selected: c === a.channel }, [c]))]);
+  const title = el("input", { class: "crm-input crm-action-title", value: a.title, "aria-label": "Titre de l'action", placeholder: "Ex. : appel pour proposer une démo" });
+  const description = el("textarea", { class: "crm-textarea", rows: 8, "aria-label": "Description" });
+  description.value = a.description;
+  const person = people && el("select", { class: "crm-input", "aria-label": "Personne" }, [
+    el("option", { value: "" }, [people.length ? "— Choisir —" : "Aucune personne : créez-en une d'abord"]),
+    ...people.map((p) => el("option", { value: p.id, selected: p.id === a.personId }, [p.title])),
+  ]);
+  // Le projet : un seul, ou « Sans projet ».
+  const project = projects.length && el("select", { class: "crm-input", "aria-label": "Projet" }, [
+    el("option", { value: "" }, ["Sans projet"]),
+    ...projects.map((p) => el("option", { value: p.id, selected: p.id === a.project_id }, [p.title])),
+  ]);
+  const read = () => Object.assign(a, { status: status.value, date: date.value, channel: channel.value, title: title.value, description: description.value },
+    person ? { personId: person.value } : {}, project ? { project_id: project.value || null } : {});
+  return { status, date, channel, title, description, person, project, read };
+}
+
+// L'historique (statut, date) d'une action : lu à l'ouverture ; absent s'il n'y a rien d'enregistré, et il le dit s'il ne
+// peut pas être lu (la fenêtre reste utilisable sans lui).
+function historyBlock(history) {
+  const block = el("div", { class: "crm-history", hidden: true });
+  const show = (children) => (block.replaceChildren(...children), (block.hidden = false));
+  history().then((changes) => changes.length && show([
+    el("h3", {}, ["Historique"]),
+    el("ul", {}, changes.map((c) => el("li", { class: "crm-history-line" }, [
+      `${changeLabel(c)} · ${c.author} · ${new Date(c.when).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`,
+    ]))),
+  ])).catch(() => show([el("p", { class: "crm-meta crm-history-error" }, ["Historique indisponible."])]));
+  return block;
+}
+
+const field = (label, control) => el("label", { class: "crm-label" }, [el("span", {}, [label]), control]);
+
 // a : l'action saisie (id null : nouvelle). save(corps) et remove() l'envoient et rendent true si c'est fait. Une
 // action existante a des liens vers sa page (pièces jointes…) et, dans le Kanban, vers sa personne. people : pour une
 // nouvelle action du Kanban, la personne à choisir (a.personId) ; columnStatus : le statut de sa colonne.
 export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, history = null, people = null, columnStatus, projects = [] }) {
   const isNew = !a.id;
   const close = () => dialog.open && dialog.close();
+  const historyPart = !isNew && history ? [historyBlock(history)] : []; // sous les boutons : le formulaire et ses boutons restent ensemble
 
-  function render() {
-    const field = (label, control) => el("label", { class: "crm-label" }, [el("span", {}, [label]), control]);
-    const status = el("select", { class: "crm-input", "aria-label": "Statut", disabled: isNew && a.direction === "IN" },
-      statuses.map((s) => el("option", { value: s, selected: s === a.status }, [s])));
-    const date = el("input", { class: "crm-input", type: "date", value: a.date, "aria-label": "Date", required: true });
-    const channel = el("select", { class: "crm-input", "aria-label": "Canal" },
-      [el("option", { value: "" }, ["—"]), ...channels.map((c) => el("option", { value: c, selected: c === a.channel }, [c]))]);
-    const title = el("input", { class: "crm-input crm-action-title", value: a.title, "aria-label": "Titre de l'action", placeholder: "Ex. : appel pour proposer une démo" });
-    const description = el("textarea", { class: "crm-textarea", rows: 8, "aria-label": "Description" });
-    description.value = a.description;
-    const person = people && el("select", { class: "crm-input", "aria-label": "Personne" }, [
-      el("option", { value: "" }, [people.length ? "— Choisir —" : "Aucune personne : créez-en une d'abord"]),
-      ...people.map((p) => el("option", { value: p.id, selected: p.id === a.personId }, [p.title])),
-    ]);
-    // Le projet : un seul, ou « Sans projet » ; la liste n'apparaît que si le CRM a des projets.
-    const project = projects.length && el("select", { class: "crm-input", "aria-label": "Projet" }, [
-      el("option", { value: "" }, ["Sans projet"]),
-      ...projects.map((p) => el("option", { value: p.id, selected: p.id === a.project_id }, [p.title])),
-    ]);
-    const read = () => Object.assign(a, { status: status.value, date: date.value, channel: channel.value, title: title.value, description: description.value },
-      person ? { personId: person.value } : {}, project ? { project_id: project.value || null } : {});
+  function draw() {
+    const c = actionControls(a, { isNew, statuses, channels, people, projects });
     const direction = (d) =>
       el("button", {
         type: "button", class: `crm-toggle ${d.toLowerCase()}${a.direction === d ? " chosen" : ""}`, "aria-pressed": String(a.direction === d),
         onclick: () => {
-          read();
+          c.read();
           a.direction = d;
           if (isNew) a.status = initialStatus(d, columnStatus);
-          render();
+          draw();
         },
       }, [d === "IN" ? "← IN" : "OUT →"]);
     const submit = async () => {
-      read();
-      if (person && !a.personId) return person.focus();
-      if (!a.title.trim()) return title.focus();
+      c.read();
+      if (c.person && !a.personId) return c.person.focus();
+      if (!a.title.trim()) return c.title.focus();
       if (await save(actionBody(a))) close();
     };
     const confirmRemove = async () => {
       const confirmed = await confirmDialog({ title: "Supprimer cette action ?", message: `« ${a.title} » sera supprimée.`, confirm: "Supprimer" });
       if (confirmed && (await remove())) close();
     };
-    title.addEventListener("keydown", (event) => event.key === "Enter" && (event.preventDefault(), submit()));
+    c.title.addEventListener("keydown", (event) => event.key === "Enter" && (event.preventDefault(), submit()));
     dialog.replaceChildren(
       el("div", { class: "crm-dialog-head" }, [
         el("h2", {}, [isNew ? "Nouvelle action" : "Action"]),
@@ -138,37 +161,22 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
         el("a", { href: pageHref(workspace, a.id), onclick: close }, ["Ouvrir la page de l'action"]),
         ...(a.person ? [" · ", el("a", { href: pageHref(workspace, a.person.id), onclick: close }, [a.person.title])] : []),
       ])]),
-      ...(person ? [field("Personne", person)] : []),
+      ...(c.person ? [field("Personne", c.person)] : []),
       el("div", { class: "crm-toggles", role: "group", "aria-label": "Sens" }, [direction("IN"), direction("OUT")]),
-      el("div", { class: "crm-row" }, [field("Statut", status), field("Date", date), field("Canal", channel)]),
-      ...(project ? [field("Projet", project)] : []),
-      field("Titre", title),
-      field("Description", dictatable(description)),
+      el("div", { class: "crm-row" }, [field("Statut", c.status), field("Date", c.date), field("Canal", c.channel)]),
+      ...(c.project ? [field("Projet", c.project)] : []),
+      field("Titre", c.title),
+      field("Description", dictatable(c.description)),
       ...(isNew ? [] : [el("p", { class: "crm-meta" }, [`Saisie par ${a.author || "inconnu"} · entreprise : ${a.company || "NODATA"}`])]),
       el("div", { class: "crm-dialog-foot" }, [
         ...(isNew ? [] : [el("button", { type: "button", class: "button danger", "aria-label": "Supprimer l'action", onclick: confirmRemove }, ["Supprimer"])]),
         el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer l'action", onclick: submit }, ["Enregistrer"]),
       ]),
-      ...(isNew || !history ? [] : [historyBlock]), // sous les boutons : le formulaire et ses boutons restent ensemble
+      ...historyPart,
     );
   }
 
-  // L'historique (statut, date) : lu à l'ouverture ; absent s'il n'y a rien d'enregistré.
-  const historyBlock = el("div", { class: "crm-history", hidden: true });
-  if (!isNew && history) {
-    history().then((changes) => {
-      if (!changes.length) return;
-      historyBlock.replaceChildren(
-        el("h3", {}, ["Historique"]),
-        el("ul", {}, changes.map((c) => el("li", { class: "crm-history-line" }, [
-          `${changeLabel(c)} · ${c.author} · ${new Date(c.when).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`,
-        ]))),
-      );
-      historyBlock.hidden = false;
-    }).catch(() => {}); // l'historique est un plus : sans lui, la fenêtre reste utilisable
-  }
-
-  render();
+  draw();
   if (!dialog.open) dialog.showModal();
   dialog.querySelector(".crm-action-title").focus();
 }
