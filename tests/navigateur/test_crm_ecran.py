@@ -574,3 +574,23 @@ def test_the_action_window_shows_the_history_of_its_status_and_date(wiki):
     expect(lines.first).to_contain_text("clé chatgpt")
     expect(lines.last).to_contain_text("Créée (TODO · 2026-10-20)")
     expect(lines.last).to_contain_text("laurent")
+
+
+def test_the_kanban_is_searched_by_word_person_and_company(wiki):
+    open_jean(wiki, ("a", "Devis Élan", "IN", "TODO", "2026-10-20"), ("b", "Appel", "OUT", "TODO", "2026-10-21"))
+    wiki.ecrire(f"{ACTIONS}/b.md", wiki.fichier(f"{ACTIONS}/b.md").replace("personne: '[[jean-dupont]]'", "personne: '[[paul-martin]]'"))
+    wiki.ecrire("accueil/glossaire-metier/clients/personnes/paul-martin.md", "---\ntitle: Paul Martin\ntype: crm-personne\n---\n")
+    page = wiki.ouvrir("accueil/glossaire-metier/clients", "Clients")
+    titles = page.locator(".crm-board .crm-card-title")
+    expect(titles).to_have_text(["Devis Élan", "Appel"])
+
+    page.get_by_label("Rechercher une action").fill("elan")
+    expect(titles).to_have_text(["Devis Élan"])
+    page.get_by_label("Rechercher une action").fill("")
+    page.get_by_label("Filtrer par personne").select_option(label="Paul Martin")
+    expect(titles).to_have_text(["Appel"])
+    page.get_by_label("Filtrer par personne").select_option(label="Toutes les personnes")
+    page.get_by_label("Filtrer par entreprise").select_option(label="NODATA")
+    expect(titles).to_have_text(["Devis Élan", "Appel"])
+    page.get_by_label("Rechercher une action").fill("zzz")
+    expect(titles).to_have_count(0)

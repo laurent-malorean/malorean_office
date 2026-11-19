@@ -165,9 +165,10 @@ Décidées avec toi ; pas retenues pour l'instant : actions récurrentes, projet
 - [x] 61. Kanban — Done et Cancel n'affichent que les 10 plus récentes ; un lien « Voir tout » mène à une page dédiée qui les liste toutes
 - [x] 62. Vue « Ma journée » : les actions en retard et à faire aujourd'hui de tous les CRM, au même endroit
 - [x] 63. Historique d'une action : qui a changé son statut ou sa date, et quand
-- [ ] 64. Kanban — recherche d'une action par mot, filtre par personne et par entreprise (en plus des projets)
+- [x] 64. Kanban — recherche d'une action par mot, filtre par personne et par entreprise (en plus des projets)
 - [ ] 65. Onglet Projets — un projet se déplie sur ses actions en cours (même arbre que les entreprises)
 - [ ] 66. Mode sombre — contrôle des couleurs des projets et des pastilles de retard (contraste), corrections
+- [ ] 67. Onglet « Ma semaine » dans chaque CRM : une colonne par jour, du lundi au dimanche (toujours les sept), plus une colonne « En retard » à gauche ; seulement les actions en cours (TODO, Progress, WaitingFor) ; mêmes cartes que le Kanban ; flèches semaine précédente et suivante, bouton « Aujourd'hui », jour courant mis en évidence ; même filtre par projets ; glisser une carte d'un jour à l'autre change sa date ; « + Ajouter une action » au pied de chaque jour avec la date préremplie
 
 ## Dictée vocale
 

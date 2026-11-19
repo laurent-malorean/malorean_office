@@ -91,6 +91,16 @@ export function openLabel(count, late = 0) {
 // Les actions montrées : celles des projets cochés (une action sans projet n'est montrée que quand aucun n'est coché).
 export const visibleActions = (actions, selected) => (selected.size === 0 ? actions : actions.filter((a) => selected.has(a.project_id)));
 
+// La recherche d'actions : un mot du titre ou de la description (sans compter majuscules ni accents), une personne (sa page),
+// une entreprise (son titre, NODATA comprise) ; ce qui est donné s'additionne, ce qui ne l'est pas ne filtre pas.
+export function searchActions(actions, { query = "", person = "", company = "" }) {
+  const wanted = plain(query);
+  return actions.filter((a) =>
+    (!wanted || plain(`${a.title} ${a.description ?? ""}`).includes(wanted)) &&
+    (!person || a.person?.id === person) &&
+    (!company || a.company === company));
+}
+
 // Les projets cochés après un clic sur un projet : coché s'il ne l'était pas, décoché sinon. L'ensemble d'origine ne change pas.
 export function toggleProject(selected, projectId) {
   const next = new Set(selected);

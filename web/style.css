@@ -1057,3 +1057,6 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-history { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 8px; }
 .crm-history h3 { margin: 0 0 4px; font-size: 14px; }
 .crm-history ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+.crm-find { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
+.crm-find .crm-search { flex: 2; min-width: 180px; }
+.crm-find select { flex: 1; min-width: 150px; }

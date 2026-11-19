@@ -11,7 +11,7 @@ import { el, pageHref } from "./dom.js";
 import { cardList, cardTile } from "./board-view.js";
 import {
   actionsOf, allOfStatus, boardColumns, filterCompanies, filterPeople, initialStatus, isDueToday, keptProjects, lateCount, lateDays, lateLabel, openByUrgency, openCount, openLabel,
-  projectForNewAction, toggleProject, today, urgencyOf, visibleActions,
+  projectForNewAction, searchActions, toggleProject, today, urgencyOf, visibleActions,
 } from "./crm-model.js";
 import { actionBody, actionDialog, actionItems, actionOpener, nameInput, openActionDialog, projectTag, send } from "./crm-parts.js";
 
@@ -30,6 +30,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   let companyQuery = "";
   let dragging = null; // l'action glissée dans le Kanban
   let tab = "kanban"; // l'onglet affiché
+  let actionSearch = { query: "", person: "", company: "" }; // la recherche d'actions du Kanban
   let selected = new Set(); // les projets cochés dans le filtre du Kanban (aucun : tous) ; gardés quand la page est relue
   const unfoldedCompanies = new Set(); // les entreprises dépliées sur leurs personnes (NODATA : « nodata »)
   const unfolded = new Set(); // les personnes dépliées sur leurs actions (gardées quand la page est relue)
@@ -47,6 +48,16 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   search.addEventListener("input", () => ((query = search.value), renderPeople()));
   const searchCompany = el("input", { class: "crm-search", type: "search", placeholder: "Rechercher une entreprise", "aria-label": "Rechercher une entreprise" });
   searchCompany.addEventListener("input", () => ((companyQuery = searchCompany.value), renderCompanies()));
+  const findQuery = el("input", { class: "crm-search", type: "search", placeholder: "Rechercher une action", "aria-label": "Rechercher une action" });
+  const findPerson = el("select", { class: "crm-input", "aria-label": "Filtrer par personne" });
+  const findCompany = el("select", { class: "crm-input", "aria-label": "Filtrer par entreprise" });
+  const findBar = el("div", { class: "crm-find" }, [findQuery, findPerson, findCompany]);
+  const findChanged = () => {
+    actionSearch = { query: findQuery.value, person: findPerson.value, company: findCompany.value };
+    renderBoard();
+    renderStatusPage();
+  };
+  for (const input of [findQuery, findPerson, findCompany]) input.addEventListener(input === findQuery ? "input" : "change", findChanged);
   const newPerson = nameInput({
     workspace, button: "Nouvelle personne", label: "Prénom et nom",
     create: (title) => api(pageUrl(workspace, "crm-people", pageId), { method: "POST", body: { title, fields: {} } }),
@@ -86,6 +97,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     const open = openCount(crm.actions);
     count.textContent = openLabel(open, lateCount(crm.actions, today()));
     count.classList.toggle("none", open === 0);
+    renderFindOptions();
     renderFilter();
     renderBoard();
     renderStatusPage();
@@ -95,6 +107,20 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   }
 
   // --- Filtre par projets : « Tous les projets », puis un bouton arrondi par projet ; les projets cochés s'additionnent ---
+
+  // Les listes de la recherche : toutes les personnes, toutes les entreprises (NODATA comprise) ; le choix est gardé.
+  function renderFindOptions() {
+    const fill = (select, all, options) => {
+      const chosen = select.value;
+      select.replaceChildren(el("option", { value: "" }, [all]), ...options.map(([value, label]) => el("option", { value }, [label])));
+      select.value = options.some(([value]) => value === chosen) ? chosen : "";
+    };
+    fill(findPerson, "Toutes les personnes", crm.people.map((p) => [p.id, p.title]));
+    fill(findCompany, "Toutes les entreprises", [...crm.companies.map((c) => c.title), "NODATA"].map((title) => [title, title]));
+    actionSearch = { query: findQuery.value, person: findPerson.value, company: findCompany.value };
+  }
+
+  const shownActions = () => searchActions(visibleActions(crm.actions, selected), actionSearch);
 
   function renderFilter() {
     selected = keptProjects(selected, crm.projects);
@@ -109,7 +135,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
             return pill(p.title, selected.has(p.id), () => choose(toggleProject(selected, p.id)), `--project: ${color}; --ink: ${projectInk(color)}`);
           }),
         ])]
-      : []));
+      : []), findBar);
   }
 
   // Depuis l'onglet « Projets » : le Kanban, filtré sur ce projet seul.
@@ -125,7 +151,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   function renderBoard() {
     const day = today();
     board.replaceChildren(
-      ...boardColumns(visibleActions(crm.actions, selected)).map(({ status, cards, total }) =>
+      ...boardColumns(shownActions()).map(({ status, cards, total }) =>
         el("section", { class: "kanban-column" }, [
           el("div", { class: "kanban-column-header" }, [
             el("h2", { class: "kanban-column-title" }, [status]),
@@ -149,7 +175,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
 
   function renderStatusPage() {
     if (!statusShown) return;
-    const actions = allOfStatus(visibleActions(crm.actions, selected), statusShown);
+    const actions = allOfStatus(shownActions(), statusShown);
     statusPage.replaceChildren(
       el("div", { class: "crm-status-head" }, [
         el("button", { type: "button", class: "crm-status-back", onclick: () => show("kanban") }, ["← Kanban"]),

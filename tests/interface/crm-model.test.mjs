@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionLine, actionsOf, allOfStatus, boardColumns, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, openLabel,
+  actionLine, actionsOf, allOfStatus, boardColumns, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, openLabel,
   keptProjects, projectForNewAction, splitActions, toggleProject, today, visibleActions,
 } from "../../web/crm-model.js";
 
@@ -216,4 +216,19 @@ test("une ligne de l'historique d'une action", () => {
   assert.equal(changeLabel({ field: "status", before: "TODO", after: "Progress" }), "Statut : TODO → Progress");
   assert.equal(changeLabel({ field: "date", before: "2026-10-20", after: "2026-10-27" }), "Date : 2026-10-20 → 2026-10-27");
   assert.equal(changeLabel({ field: "created", before: "", after: "TODO · 2026-10-20" }), "Créée (TODO · 2026-10-20)");
+});
+
+test("recherche d'actions : un mot du titre ou de la description, une personne, une entreprise ; tout s'ajoute", () => {
+  const actions = [
+    { title: "Devis Élan", description: "", person: { id: "p/jean" }, company: "Acme" },
+    { title: "Appel", description: "parler du DEVIS", person: { id: "p/paul" }, company: "NODATA" },
+    { title: "Relance", description: "", person: { id: "p/jean" }, company: "Acme" },
+  ];
+  const titles = (list) => list.map((a) => a.title);
+  assert.deepEqual(titles(searchActions(actions, {})), ["Devis Élan", "Appel", "Relance"]);
+  assert.deepEqual(titles(searchActions(actions, { query: "devis" })), ["Devis Élan", "Appel"]);
+  assert.deepEqual(titles(searchActions(actions, { query: "devis el" })), ["Devis Élan"]);
+  assert.deepEqual(titles(searchActions(actions, { person: "p/jean" })), ["Devis Élan", "Relance"]);
+  assert.deepEqual(titles(searchActions(actions, { company: "NODATA" })), ["Appel"]);
+  assert.deepEqual(titles(searchActions(actions, { query: "devis", person: "p/jean" })), ["Devis Élan"]);
 });
