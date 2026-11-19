@@ -17,7 +17,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 10. Modifier le titre d'une page
 - [x] 11. Créer un workspace
 - [x] 12. Édition par blocs : modifier, insérer entre deux blocs, supprimer, monter, descendre
-- [ ] 13. Créer une page enfant depuis un endroit de la page
+- [x] 13. Créer une page enfant depuis un endroit de la page
 
 ## Suppression
 

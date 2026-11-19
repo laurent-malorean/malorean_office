@@ -110,7 +110,12 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Le fichier est recomposé à chaque modification : les éléments d'une même liste restent collés, les listes numérotées sont renumérotées dans l'ordre.
     - Chaque modification est refusée si la page a changé entre-temps ; la page est alors rechargée.
     - Front sans build conservé : l'édition par blocs n'en a pas eu besoin.
-13. **Créer une page enfant depuis un endroit de la page** : le lien vers la nouvelle page apparaît à cet endroit ; nom de fichier dérivé du titre ; refus si le nom existe déjà sous la même page.
+13. **Créer une page enfant depuis un endroit de la page** : le lien vers la nouvelle page apparaît à cet endroit ; nom de fichier dérivé du titre ; refus si le nom existe déjà sous la même page. — *terminée*
+    - Trois façons : « Nouvelle page en dessous » dans le menu d'un bloc ; taper « /page Titre » dans un nouveau bloc (comme dans Notion) ; « + Nouvelle page » en bas de page (le lien va alors à la fin).
+    - La nouvelle page s'ouvre aussitôt, prête à être complétée.
+    - Le lien est un paragraphe contenant seulement le lien vers la page.
+    - Refus si une page voisine porte déjà ce nom (majuscules, accents et ponctuation ignorés) : rien n'est créé.
+    - Si la page d'origine a changé entre-temps, la création est annulée : jamais de page sans lien.
 
 ### Suppression
 
