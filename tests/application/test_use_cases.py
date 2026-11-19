@@ -412,20 +412,15 @@ def test_create_page_at_end_links_it_after_the_last_block_of_its_parent(repo):
     assert GetPageSource(repo)("doc", child.id).markdown.strip() == "Contenu."
 
 
-def test_read_page_never_mixes_two_states_of_a_page_saved_meanwhile(repo, monkeypatch):
+def test_read_page_takes_view_and_markdown_from_one_single_read(repo, monkeypatch):
     repo.set_chunks("doc", "accueil", ("Avant.",))
-    read_source = repo.read_source
-    saves = [("Après.",)]
 
-    def saved_just_before(workspace, page_id):
-        if saves:
-            repo.set_chunks("doc", "accueil", saves.pop())
-        return read_source(workspace, page_id)
+    def second_read(*_):
+        raise AssertionError("une seconde lecture pourrait voir un autre état de la page")
 
-    monkeypatch.setattr(repo, "read_source", saved_just_before)
+    monkeypatch.setattr(repo, "read_source", second_read)
 
     reading = ReadPage(repo)("doc", PageId.parse("accueil"))
 
-    assert reading.source.markdown == "Après."
-    assert reading.view.page.block_sources == ("Après.",)
+    assert reading.source.markdown == "Avant."
     assert reading.view.page.version == reading.source.version

@@ -260,6 +260,8 @@ class Page:
     version: str = ""
     # Markdown de chaque bloc, dans le même ordre que blocks.
     block_sources: tuple[str, ...] = ()
+    # Markdown de la page (sans l'en-tête), tiré de la même lecture que le reste.
+    markdown: str = ""
 
     @property
     def summary(self) -> PageSummary:

@@ -50,8 +50,8 @@ class FileSystemWorkspaceRepository:
         self._root = root.resolve()
         # Vérifier la version puis écrire doit être indivisible entre deux requêtes simultanées.
         self._write_lock = threading.Lock()
-        # Page lue et son Markdown (sans l'en-tête), avec l'empreinte du fichier lu.
-        self._pages: OrderedDict[tuple[Path, PageId], tuple[tuple[int, int, int], Page, str]] = OrderedDict()
+        # Pages lues, avec l'empreinte du fichier lu.
+        self._pages: OrderedDict[tuple[Path, PageId], tuple[tuple[int, int, int], Page]] = OrderedDict()
         self._pages_lock = threading.Lock()  # les lectures, hors verrou d'écriture, se font en parallèle
 
     def list_workspaces(self) -> list[Workspace]:
@@ -72,29 +72,25 @@ class FileSystemWorkspaceRepository:
         return self._load(self._page_file(workspace, page_id), page_id)
 
     def _load(self, path: Path, page_id: PageId) -> Page:
-        return self._read(path, page_id)[0]
-
-    def _read(self, path: Path, page_id: PageId) -> tuple[Page, str]:
-        """La page et son Markdown, tirés d'une même lecture du fichier."""
         stamp = file_stamp(path.stat())
         with self._pages_lock:
             cached = self._pages.get((path, page_id))
             if stamp is not None and cached is not None and cached[0] == stamp:
                 self._pages.move_to_end((path, page_id))
-                return cached[1], cached[2]
+                return cached[1]
         raw = path.read_bytes()
         meta, body = split_front_matter(raw.decode("utf-8"))
         blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_page_href(page_id, href))
-        page = Page(page_id, _title(meta, path), blocks, _version(raw), chunks)
+        page = Page(page_id, _title(meta, path), blocks, _version(raw), chunks, body)
         with self._pages_lock:
             if stamp is None:
                 self._pages.pop((path, page_id), None)
             else:
-                self._pages[(path, page_id)] = (stamp, page, body)
+                self._pages[(path, page_id)] = (stamp, page)
                 self._pages.move_to_end((path, page_id))
                 while len(self._pages) > _MAX_CACHED_PAGES:
                     self._pages.popitem(last=False)
-        return page, body
+        return page
 
     def _forget(self, path: Path) -> None:
         """Oublie la page de ce fichier et celles de ses enfants (envoyées à la corbeille, supprimées)."""
@@ -104,8 +100,8 @@ class FileSystemWorkspaceRepository:
                 del self._pages[key]
 
     def read_source(self, workspace: str, page_id: PageId) -> PageSource:
-        page, body = self._read(self._page_file(workspace, page_id), page_id)
-        return PageSource(body, page.version)
+        page = self._load(self._page_file(workspace, page_id), page_id)
+        return PageSource(page.markdown, page.version)
 
     def write_source(self, workspace: str, page_id: PageId, markdown: str, expected_version: str) -> PageSource:
         def replace_body(text: str) -> str:

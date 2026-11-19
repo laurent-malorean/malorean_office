@@ -45,7 +45,8 @@ class InMemoryWorkspaceRepository:
         except KeyError:
             raise PageNotFound(str(page_id)) from None
         # Comme le vrai stockage : la version de la page est celle de son contenu.
-        return replace(page, version=_version(self._sources.get((workspace, page_id), "")))
+        markdown = self._sources.get((workspace, page_id), "")
+        return replace(page, version=_version(markdown), markdown=markdown)
 
     def list_children(self, workspace: str, page_id: PageId) -> list[PageSummary]:
         self.get_page(workspace, page_id)
