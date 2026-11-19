@@ -3,7 +3,6 @@ modifiées par le wiki (sinon « hors du wiki »)."""
 
 import asyncio
 
-import pytest
 
 from wiki.application.history import OUTSIDE_THE_WIKI, Authors, VersionRecorder
 from wiki.application.ports import PageChange

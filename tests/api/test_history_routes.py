@@ -3,7 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.application.test_page_history import V1, V2, History
+from tests.application.test_page_history import History
 from tests.fakes import InMemoryAccounts, InMemoryWorkspaceRepository
 from wiki.api.app import create_app
 from wiki.domain.model import PageId

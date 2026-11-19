@@ -173,5 +173,7 @@ uv run uvicorn wiki.main:build_app --factory --reload --reload-dir src --port 80
 uv run playwright install chromium         # une seule fois, pour les tests dans le navigateur
 uv run pytest                              # tous les tests
 uv run pytest -m "not navigateur"          # sans les tests dans le navigateur
+git config core.hooksPath .githooks       # une fois : contrôles avant chaque commit (analyse du code, tests rapides)
+node --test tests/interface/*.test.mjs     # tests de la logique de l'interface seuls (aussi joués par pytest)
 uv run pytest -m charge                    # tests de charge (10 000 pages générées ; WIKI_CHARGE_PAGES pour changer)
 ```
