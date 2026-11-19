@@ -37,16 +37,23 @@ const SHELL = [
   "notify.js",
   "offline-db.js",
   "offline-pages.js",
+  "offline-ui.js",
   "offline-view.js",
+  "outline.js",
+  "page-tools.js",
   "properties.js",
   "rebase-edit.js",
   "render.js",
   "save-queue.js",
   "search.js",
+  "shell.js",
+  "sidebar-tree.js",
+  "sidebar.js",
   "source-editor.js",
   "style.css",
   "synced-document.js",
   "text-editing.js",
+  "trash-view.js",
 ];
 
 self.addEventListener("install", (event) => {

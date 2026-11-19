@@ -63,7 +63,10 @@ src/wiki/
     mcp.py         serveur MCP (outils pour les IA) ; ai_models.py, ai_mindmaps.py : ses réponses
   main.py          point d'assemblage (API + stockage), lancement du serveur
 web/               front statique, modules ES sans build
-  app.js           navigation, barre latérale, fil d'Ariane, table des matières, corbeille
+  app.js           l'assemblage : connexion, affichage d'une page, navigation ; les parties de l'écran sont à part :
+                   shell.js (contenu, fil d'Ariane, boutons d'une page), sidebar.js (sélecteur de workspace, ouverture et
+                   repli), sidebar-tree.js (arborescence), outline.js (table des matières), page-tools.js (déplacer,
+                   versions), trash-view.js (corbeille), offline-ui.js (pages gardées hors connexion)
   render.js        rendu des blocs (un type = une fonction) et du texte (une marque = une balise)
   block-editor.js  édition bloc par bloc : la saisie d'un bloc (menu « / », lien « [[ », raccourcis) ; s'appuie sur
                    block-model.js (règles de la saisie, sans écran, testées par node --test), block-edits.js (envoi des
@@ -74,7 +77,7 @@ web/               front statique, modules ES sans build
                    fichier), erreurs lues même sans JSON, session expirée → écran de connexion
   config.js        les listes du serveur (/api/config)
   search.js, notify.js, dom.js, save-queue.js, synced-document.js, rebase-edit.js, merge-board.js
-                   barre latérale (app.js) : seulement les pages qui ont des sous-pages ; déplier une page demande sa
+                   barre latérale (sidebar-tree.js) : seulement les pages qui ont des sous-pages ; déplier une page demande sa
                    branche ; aller sur une page relit les branches de son chemin, affichées tout de suite avec celles
                    déjà reçues ; rien n'est gardé d'une visite à l'autre
 workspaces/        données d'exemple

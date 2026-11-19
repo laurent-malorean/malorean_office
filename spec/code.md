@@ -36,7 +36,7 @@ Une donnée gardée (mémoire, index, fichier) sert un besoin et ne contient que
 
 - **Nommer avec l'ontologie** : les mots de `docs/ontology.md`, partout. Pas de synonyme, pas de mot pour deux choses.
 - **Fonctions courtes** : 60 lignes au plus ; complexité (branches) 10 au plus ; 6 paramètres au plus (sans `self`). Au-delà : regrouper les paramètres dans un objet (`NewAction`, `Action`), ou découper. Seule exception : l'outil MCP ou la route dont les paramètres sont le contrat lu par l'IA ou le client, marqué `noqa` avec sa raison. *Vérifié avant chaque commit par `ruff` (C901, PLR0912, PLR0913 ; limites dans `pyproject.toml`) et par le test d'architecture (60 lignes).*
-- **Fichiers** : 400 lignes au plus ; au-delà, découper par sujet.
+- **Fichiers** : 400 lignes visées, 600 au plus ; au-delà, découper par sujet. *Vérifié par : test d'architecture (600 lignes, Python et JavaScript).* Six fichiers sont entre 400 et 600 lignes (`application/crm.py`, `api/schemas.py`, `application/ports.py`, `domain/model.py`, `web/block-editor.js`, `web/mindmap.js`) : on les découpe quand on y touche.
 - **Assemblages** (routes, outils MCP) : une fonction par sujet (`kanban_routes`, `crm_routes`), pas une fonction géante qui déclare tout.
 - **Immutabilité** : les objets du domaine ne se modifient pas ; on en fabrique un nouveau.
 - **Pas de valeur magique** : un nom pour chaque seuil, statut ou chaîne qui porte un sens.
@@ -69,7 +69,7 @@ Une donnée gardée (mémoire, index, fichier) sert un besoin et ne contient que
 
 ## 8. Interface (web/)
 
-- Un module = un sujet. Un fichier qui dépasse 400 lignes se découpe (aujourd'hui `app.js`, voir TODO).
+- Un module = un sujet, avec ses éléments de page cherchés une fois. Un fichier qui dépasse 400 lignes se découpe : `app.js` n'assemble que la connexion, l'affichage d'une page et la navigation ; le reste est dans `shell.js`, `sidebar.js`, `sidebar-tree.js`, `outline.js`, `page-tools.js`, `trash-view.js`, `offline-ui.js`.
 - Ce qui ne touche pas à l'écran (calculs, règles, modèles) va dans un module à part, testé sans navigateur.
 - Aucune règle métier propre à l'interface : elle appelle l'API.
 

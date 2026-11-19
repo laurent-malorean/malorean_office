@@ -88,3 +88,14 @@ def long_functions(source_root: Path, max_lines: int) -> list[str]:
                 if length > max_lines:
                     found.append(f"{path.relative_to(source_root).as_posix()}:{node.lineno} : {node.name} fait {length} lignes ({max_lines} au plus)")
     return found
+
+
+def long_files(roots: list[Path], max_lines: int) -> list[str]:
+    """Les fichiers source (.py, .js) de plus de max_lines lignes : « dossier/fichier : N lignes (max_lines au plus) »."""
+    found = []
+    for root in roots:
+        for path in sorted([*root.rglob("*.py"), *root.rglob("*.js")]):
+            length = len(path.read_text(encoding="utf-8").splitlines())
+            if length > max_lines:
+                found.append(f"{root.name}/{path.relative_to(root).as_posix()} : {length} lignes ({max_lines} au plus)")
+    return found

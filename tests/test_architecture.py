@@ -2,9 +2,10 @@
 
 from pathlib import Path
 
-from tests.architecture import import_violations, long_functions, silenced_errors
+from tests.architecture import import_violations, long_files, long_functions, silenced_errors
 
 SRC = Path(__file__).parents[1] / "src" / "wiki"
+WEB = Path(__file__).parents[1] / "web"
 
 
 def _tree(tmp_path: Path, files: dict[str, str]) -> Path:
@@ -123,3 +124,16 @@ def test_a_function_longer_than_the_limit_is_reported_with_its_length(tmp_path):
     root = _tree(tmp_path, {"a.py": f"def short():\n    return 1\n\n\ndef long():\n{body}", "b.py": "class C:\n    def method(self):\n" + body.replace("    x", "        x")})
 
     assert long_functions(root, 5) == ["a.py:5 : long fait 6 lignes (5 au plus)", "b.py:2 : method fait 6 lignes (5 au plus)"]
+
+
+def test_no_source_file_is_longer_than_six_hundred_lines():
+    assert long_files([SRC, WEB], 600) == []
+
+
+def test_a_file_longer_than_the_limit_is_reported_with_its_length(tmp_path):
+    (tmp_path / "web").mkdir()
+    (tmp_path / "web" / "big.js").write_text("x\n" * 7, encoding="utf-8")
+    (tmp_path / "web" / "small.js").write_text("x\n" * 3, encoding="utf-8")
+    (tmp_path / "web" / "notes.md").write_text("x\n" * 9, encoding="utf-8")
+
+    assert long_files([tmp_path / "web"], 5) == ["web/big.js : 7 lignes (5 au plus)"]

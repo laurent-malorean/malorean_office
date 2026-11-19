@@ -126,9 +126,9 @@ Audit du 28 octobre 2026 ; règles dans `spec/code.md`, vocabulaire dans `docs/o
 - [x] 5. 10 `except Exception` / `BaseException` : tous justifiés (6 nettoient puis relèvent, 4 sont des frontières qui journalisent ou écrivent l'échec) ; un test d'architecture interdit désormais d'avaler une erreur en silence
 - [x] 6. Découper les assemblages géants : `create_mcp` (outils rangés par sujet), `create_app` (connexion, en-têtes de sécurité, vie de l'application à part), `page_routes` et `crm_routes` ; plus aucune fonction de plus de 60 lignes, vérifié par le test d'architecture
 - [x] 7. Complexité : les 4 fonctions au-dessus de 10 sont simplifiées (`block_out`, `read_board`, `rebase_links`, `restore_page`) ; C901, PLR0912 et PLR0913 sont contrôlés au pré-commit (limites dans `pyproject.toml`)
-- [ ] 8. `web/app.js` (1 083 lignes) : découper par sujet
+- [x] 8. `web/app.js` (1 083 lignes) : découpé par sujet en 8 modules (405 lignes pour l'assemblage) ; le test d'architecture limite les fichiers source à 600 lignes
 - [ ] 9. Refaire `docs/rapport_archi.md` : il parle de `use_cases.py` et des routes GPT, qui n'existent plus
 
 ## Plus tard
 
-- [ ] Mise en ligne : Tailscale Funnel + `.env` (WIKI_SECURE_COOKIES) — voir docs/chatgpt.md
+- [x] Mise en ligne : Tailscale Funnel + `.env` (WIKI_SECURE_COOKIES) — voir docs/chatgpt.md
