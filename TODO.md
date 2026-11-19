@@ -254,7 +254,7 @@ Ce que le Kanban et le CRM font de la même façon passe par le même code (sans
 
 - [x] Une page vérifiée d'après son type (tableau, carte, CRM, personne, entreprise, action, projet) et les cartes ou les actions lues en laissant de côté celles rendues illisibles, par les mêmes fonctions ; une action supprimée pendant la lecture du CRM est laissée de côté, comme une carte
 - [x] La fenêtre d'une action du CRM enregistre geste par geste par la même file que le Kanban : sans réponse du serveur, le geste repart avec le suivant ; refusé, l'écran est relu
-- [ ] Mesurer de nouveau la part de code commun (même règle que la mesure précédente)
+- [x] Mesurer de nouveau la part de code commun (même règle que la mesure précédente). Avant : 753 lignes communes, CRM 19,6 % (3 850), Kanban 46,6 % (1 617). Après : 825 lignes communes, CRM 21,1 % (3 910), Kanban 50,8 % (1 625) ; le CRM compte maintenant la file d'enregistrement du Kanban
 
 ## Planning mensuel (décidé avec toi, pas commencé)
 
