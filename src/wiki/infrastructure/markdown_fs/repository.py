@@ -240,6 +240,8 @@ class FileSystemWorkspaceRepository:
             if not any(part.startswith(".") for part in child.parts)
         ]
         for file, page_id in pages:
+            if file.is_symlink() or not self._is_inside_root(file):
+                continue  # raccourci : on ne lit ni ne remplace ce qu'il désigne, peut-être hors du wiki
             old_id = PageId(original.segments + page_id.segments[len(restored.segments) :])
             try:
                 raw = file.read_text(encoding="utf-8")

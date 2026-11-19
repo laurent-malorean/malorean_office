@@ -289,3 +289,18 @@ def test_a_restore_that_fails_halfway_leaves_the_entry_whole_in_the_bin(root, re
     assert [e.pages for e in repo.list_trash("doc")] == [2]
     assert repo.restore_page("doc", entry.id, PageId.parse("accueil")) == ARCHI
     assert repo.page_exists("doc", API)
+
+
+def test_restoring_elsewhere_never_reads_nor_replaces_a_symlink_to_a_file_outside_the_wiki(root, repo, tmp_path_factory):
+    outside = tmp_path_factory.mktemp("dehors") / "secret.md"
+    outside.write_text("[G](../../glossaire.md) secret", encoding="utf-8")
+    (root / "doc/accueil/architecture/api").mkdir()
+    (root / "doc/accueil/architecture/api/lien.md").symlink_to(outside)
+    api_entry = repo.trash_page("doc", API)
+    repo.trash_page("doc", ARCHI)
+
+    repo.restore_page("doc", api_entry.id, PageId.parse("accueil"))
+
+    restored_link = root / "doc/accueil/api/lien.md"
+    assert restored_link.is_symlink()
+    assert outside.read_text(encoding="utf-8") == "[G](../../glossaire.md) secret"
