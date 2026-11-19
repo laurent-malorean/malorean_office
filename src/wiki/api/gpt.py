@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from wiki.api.errors import install_error_handlers, parse_page_id
 from wiki.api.ai_mindmaps import COLOR_FIELD, NODE_FIELD, AiMindMap, AiMindMaps, AiNodeChange
+from wiki.domain.kanban import is_kanban
 from wiki.domain.mindmap import is_mindmap
 from wiki.api.scope import check_workspace, key_workspaces
 from wiki.application.ports import LinkFix, PageNotFound, WorkspaceRepository
@@ -62,6 +63,12 @@ MINDMAP_FIELD = (
     "racine, les sous-puces pour ses enfants ; la note d'une idée est une citation « > … » juste sous sa puce), "
     "sans titres, paragraphes ni tableaux ; elle n'a pas de sous-pages. La lire et la modifier plutôt avec readMindMap "
     "et les actions *MindMapNode, nœud par nœud."
+)
+KANBAN_FIELD = (
+    "La page est un tableau Kanban, tout entier dans ce Markdown : « ## » une colonne, « ### » une carte (couleur "
+    "facultative « <!-- couleur: rouge --> » au bout du titre), sa description juste dessous, « #### Checklist : nom » "
+    "suivi de cases « - [ ] », « #### Commentaires » suivi de « - **auteur** · AAAA-MM-JJ HH:MM · texte ». Garder ce "
+    "format en le modifiant ; un tableau n'a pas de sous-pages."
 )
 WORKSPACE_FIELD = "Workspace sur lequel porte l'opération (les workspaces sont indépendants)."
 PROPERTIES_FIELD = (
@@ -119,6 +126,7 @@ class PageContent(BaseModel):
     children: list[ChildPage]
     properties: dict[str, str] = Field(description="Propriétés de la page (nom → valeur), par exemple sa source.")
     mindmap: bool = Field(False, description=MINDMAP_FIELD)
+    kanban: bool = Field(False, description=KANBAN_FIELD)
     links_to_fix: list[FixedLink] = Field(
         [], description="Liens écrits avec le chemin de la page dans le workspace : ils ne mènent nulle part ; "
         "fixed est le bon lien. Les réécrire, par exemple avec replacePage (le wiki les corrige à l'écriture)."
@@ -342,6 +350,7 @@ def page_content(workspace: str, page: str, reading: PageReading) -> PageContent
         children=[ChildPage(page=str(c.id), title=c.title) for c in view.children],
         properties={p.name: p.value for p in view.page.properties},
         mindmap=is_mindmap(view.page),
+        kanban=is_kanban(view.page),
         links_to_fix=[FixedLink(written=w, fixed=f) for w, f in reading.links.fixed] if reading.links else [],
         broken_links=list(reading.links.broken) if reading.links else [],
         unlinked_children=[ChildPage(page=str(c.id), title=c.title) for c in view.unlinked_children],

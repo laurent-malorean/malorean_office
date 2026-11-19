@@ -270,3 +270,12 @@ def test_reading_a_mindmap_says_it_is_one(client, repo):
 
     assert call(client, "read_page", page="accueil/architecture")["structuredContent"]["mindmap"] is True
     assert call(client, "read_page", page="accueil")["structuredContent"]["mindmap"] is False
+
+
+def test_reading_a_kanban_says_it_is_one(client, repo):
+    from wiki.domain.model import Property
+
+    repo.set_properties("doc", "accueil/architecture", (Property("type", "kanban"),))
+
+    assert call(client, "read_page", page="accueil/architecture")["structuredContent"]["kanban"] is True
+    assert call(client, "read_page", page="accueil")["structuredContent"]["kanban"] is False

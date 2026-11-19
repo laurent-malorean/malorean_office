@@ -87,6 +87,11 @@ les modifier nœud par nœud (add_mindmap_node, update_mindmap_node, move_mindma
 plutôt que de réécrire la page ; après chaque opération, utiliser les chemins de nœuds de la réponse. Une carte
 n'a pas de sous-pages.
 
+Tableaux Kanban (pages lues avec kanban à true) : tout le tableau est dans le Markdown de la page ; le modifier
+(replace_section sur une colonne, ou replace_page) en gardant son format : « ## » une colonne, « ### » une carte,
+sa description dessous, « #### Checklist : nom » et ses cases, « #### Commentaires » et
+« - **auteur** · AAAA-MM-JJ HH:MM · texte » (signer de son nom de clé). Un tableau n'a pas de sous-pages.
+
 Ajouter une page à partir d'une adresse (page web ou PDF : « ajoute une page avec ce lien / ce PDF ») : toujours
 import_page, jamais create_page avec un lien. import_page récupère le contenu complet de la page (ou du PDF, joint
 et transcrit en arrière-plan). Si sa réponse indique content_imported à false, lire la page soi-même et donner
