@@ -7,6 +7,7 @@ import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
 import { saveQueue } from "./save-queue.js";
+import { mergeBoard } from "./merge-board.js";
 
 const COLORS = [
   ["rouge", "Rouge"],
@@ -33,7 +34,8 @@ export async function attachKanban({ container, workspace, pageId, api, login })
 
   // --- Enregistrement : un à la fois, dans l'ordre ; relu ensuite si l'affichage dépend du serveur ---
 
-  const plain = () => JSON.parse(JSON.stringify(columns, (key, value) => (key.endsWith("_blocks") ? undefined : value)));
+  const plain = (of = columns) => JSON.parse(JSON.stringify(of, (key, value) => (key.endsWith("_blocks") ? undefined : value)));
+  let base = plain(); // le tableau tel que le serveur l'a, d'après le dernier enregistrement ou la dernière lecture
   // Une coupure : on le dit ; les changements restent à l'écran et partent avec le prochain enregistrement.
   const queue = saveQueue((error) => notify(`${error.message} Le tableau sera enregistré au prochain changement.`, "error"));
   function save({ reload = false } = {}) {
@@ -41,8 +43,10 @@ export async function attachKanban({ container, workspace, pageId, api, login })
     queue(async () => {
       try {
         version = (await api(url, { method: "PUT", body: { version, columns: snapshot } })).version;
+        base = snapshot;
         if (reload) adopt(await api(url));
       } catch (error) {
+        if (error.status === 409 && (await saveMerged(snapshot))) return;
         notify(`${error.message} Le tableau est rechargé.`, "error");
         adopt(await api(url));
       }
@@ -50,9 +54,21 @@ export async function attachKanban({ container, workspace, pageId, api, login })
     render();
   }
 
+  // Changé ailleurs entre-temps : nos changements et les siens sont fusionnés, s'ils ne touchent pas la même colonne.
+  async function saveMerged(snapshot) {
+    const fresh = await api(url);
+    const merged = mergeBoard(base, snapshot, plain(fresh.columns));
+    if (!merged) return false;
+    await api(url, { method: "PUT", body: { version: fresh.version, columns: merged } });
+    notify("Le tableau avait changé ailleurs : vos changements sont ajoutés aux siens.");
+    adopt(await api(url));
+    return true;
+  }
+
   function adopt(fresh) {
     columns = fresh.columns;
     version = fresh.version;
+    base = plain();
     if (opened && !columns[opened[0]]?.cards[opened[1]]) closeCard();
     render();
   }
@@ -459,7 +475,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
         el("button", { type: "button", class: "button primary", "aria-label": "Commenter", onclick: () => {
           if (!input.value.trim()) return;
           c.comments.push({ author: login, date: now(), text: input.value.trim() });
-          save();
+          save({ reload: true }); // relu : le wiki signe et date le commentaire
         } }, ["Commenter"]),
       ]),
       ...comments,

@@ -703,11 +703,19 @@ function editableTitle(workspace, page) {
       title.textContent = page.title;
       return;
     }
+    const path = page.id.split("/").map(encodeURIComponent).join("/");
+    const rename = (version) => api(`/workspaces/${encodeURIComponent(workspace)}/title/${path}`, {
+      method: "PUT",
+      body: { title: value, version },
+    });
     try {
-      await api(`/workspaces/${encodeURIComponent(workspace)}/title/${page.id.split("/").map(encodeURIComponent).join("/")}`, {
-        method: "PUT",
-        body: { title: value, version: page.version },
-      });
+      try {
+        await rename(page.version);
+      } catch (error) {
+        if (error.status !== 409) throw error;
+        // La page a changé ailleurs entre-temps : le titre saisi est enregistré sur sa nouvelle version.
+        await rename((await api(`/workspaces/${encodeURIComponent(workspace)}/pages/${path}`)).version);
+      }
       notify("Titre enregistré.");
       route();
     } catch (error) {

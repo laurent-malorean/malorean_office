@@ -47,7 +47,7 @@ web/               front statique, modules ES sans build
   render.js        rendu des blocs (un type = une fonction) et du texte (une marque = une balise)
   block-editor.js  édition bloc par bloc
   source-editor.js édition de tout le Markdown
-  search.js, notify.js, dom.js, save-queue.js
+  search.js, notify.js, dom.js, save-queue.js, rebase-edit.js, merge-board.js
 workspaces/        données d'exemple
 ```
 
@@ -84,6 +84,7 @@ workspaces/
 ## Écriture
 
 - **Version** : empreinte (SHA-256 tronquée) du fichier. Toute écriture porte la version lue ; si le fichier a changé (wiki ou éditeur extérieur), refus 409. Vérification et écriture sous un verrou ; écriture atomique (fichier temporaire puis remplacement).
+- **Refus 409 dans l'interface** : rien de ce qui a été saisi n'est perdu. Blocs : l'opération est refaite sur la nouvelle version (`web/rebase-edit.js` : blocs retrouvés par leur Markdown, au plus près de leur place ; un bloc remplacé qui a changé ailleurs n'est pas écrasé, le texte saisi est inséré juste avant lui ; un bloc à supprimer ou déplacer qui a changé : rien n'est fait). Titre : enregistré sur la nouvelle version. Kanban : fusion colonne par colonne avec la version d'ailleurs (`web/merge-board.js`) ; si une même colonne a changé des deux côtés, le tableau est rechargé. Carte mentale : l'opération est rejouée (`replay`).
 - **Blocs** : à la lecture, chaque bloc de premier niveau garde son Markdown d'origine (un élément de liste avec ses sous-éléments). Les opérations du domaine travaillent sur cette suite ; `markdown_writer.assemble` recompose le corps (éléments d'une même liste collés, listes numérotées renumérotées). Recomposer une page relue redonne les mêmes blocs (testé sur tous les exemples).
 - **Page enfant** : création du fichier, puis insertion du lien dans la page d'origine ; si celle-ci a changé entre-temps, la création est défaite.
 - **Corbeille** : la page et son dossier d'enfants sont déplacés dans une entrée de `.corbeille/`, avec l'emplacement d'origine. Restauration vers la page parente d'origine si elle existe, sinon sous la page principale ; refus si le nom y est pris.

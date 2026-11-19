@@ -172,3 +172,17 @@ def test_after_a_network_cut_the_next_change_is_saved_with_the_lost_one(wiki):
     page.keyboard.press("Enter")
 
     saved(wiki, "## À faire\n\n### Préparer la démo\n\n### Relire le contrat\n")
+
+
+def test_a_change_made_while_another_column_changed_elsewhere_keeps_both(wiki):
+    page = open_board(wiki, "## À faire\n\n## Fait\n")
+    page.wait_for_timeout(800)  # mise à jour en direct branchée
+    column(page, "À faire").get_by_role("button", name="Ajouter une carte").click()
+    page.keyboard.type("Préparer la démo")
+    wiki.ecrire(FILE, HEADER + "## À faire\n\n## Fait\n\n### Écrit par une IA\n")
+    page.wait_for_timeout(1500)
+
+    page.keyboard.press("Enter")
+    page.keyboard.press("Escape")
+
+    saved(wiki, "## À faire\n\n### Préparer la démo\n\n## Fait\n\n### Écrit par une IA\n")

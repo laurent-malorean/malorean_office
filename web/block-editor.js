@@ -1,6 +1,7 @@
 // Édition bloc par bloc, comme dans Notion.
 // Chaque bloc de premier niveau porte sa position (data-block) ; son Markdown est dans page.sources.
 
+import { rebaseEdit } from "./rebase-edit.js";
 import { el, pageHref } from "./dom.js";
 import { notify } from "./notify.js";
 import { currentLine, indent, indentAll, isListLine, makeLink, markerWidth, outdent, toggleWrap } from "./text-editing.js";
@@ -89,11 +90,32 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
       onChange(updated);
       return updated;
     } catch (error) {
+      if (error.status === 409) return sendAgain(action);
       notify(error.message, "error");
-      if (error.status === 409) {
-        openEditor = null;
-        onChange(await api(`/workspaces/${encodeURIComponent(workspace)}/pages/${page.id.split("/").map(encodeURIComponent).join("/")}`));
+      return null;
+    }
+  }
+
+  // La page a changé ailleurs (une IA, Obsidian, un autre onglet) : l'opération est refaite sur la nouvelle version,
+  // rien de ce qui a été saisi n'est perdu.
+  async function sendAgain(action) {
+    openEditor = null;
+    try {
+      const fresh = await api(`/workspaces/${encodeURIComponent(workspace)}/pages/${page.id.split("/").map(encodeURIComponent).join("/")}`);
+      const rebased = rebaseEdit(action, page.sources, fresh.sources);
+      if (!rebased) {
+        notify("La page a changé ailleurs : ce bloc n'y est plus tel quel, rien n'a été fait.", "error");
+        onChange(fresh);
+        return null;
       }
+      const updated = await api(path, { method: "POST", body: { ...rebased.edit, version: fresh.version } });
+      notify(rebased.kept
+        ? "Ce bloc avait changé ailleurs : votre texte est gardé juste avant lui."
+        : "La page avait changé ailleurs : votre modification est faite sur sa nouvelle version.");
+      onChange(updated);
+      return updated;
+    } catch (error) {
+      notify(error.message, "error");
       return null;
     }
   }
