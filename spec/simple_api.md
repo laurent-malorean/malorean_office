@@ -1,5 +1,7 @@
 # API — liste simple
 
+## Lire
+
 - Lister les workspaces
   - Connaître tous les workspaces disponibles et la page principale de chacun.
 - Consulter un workspace
@@ -7,4 +9,30 @@
 - Arborescence d'un workspace
   - Obtenir toutes les pages d'un workspace rangées les unes sous les autres, pour naviguer.
 - Consulter une page
-  - Lire une page : son titre, son contenu, son fil d'Ariane et ses pages enfants.
+  - Lire une page : son titre, ses blocs (et le Markdown de chacun), son fil d'Ariane, ses pages enfants, et savoir quels liens sont cassés.
+- Rechercher
+  - Trouver les pages d'un workspace qui contiennent tous les mots cherchés, avec un extrait.
+- Lire le Markdown d'une page
+  - Obtenir tout le Markdown d'une page et sa version, pour le modifier d'un coup.
+
+## Écrire
+
+- Enregistrer le Markdown d'une page
+  - Remplacer tout le contenu d'une page, refusé si elle a changé entre-temps.
+- Modifier un bloc
+  - Insérer un bloc entre deux blocs, remplacer, supprimer, monter ou descendre un bloc.
+- Renommer une page
+  - Changer le titre d'une page sans changer sa place.
+- Créer une page enfant
+  - Créer une page à un endroit d'une page ; son lien y apparaît.
+- Créer un workspace
+  - Créer un workspace et sa page principale.
+
+## Corbeille
+
+- Supprimer une page
+  - Envoyer une page et ses pages enfants dans la corbeille.
+- Consulter la corbeille
+  - Lister les pages supprimées d'un workspace.
+- Restaurer une page
+  - Remettre une page et ses enfants à leur place, ou sous la page principale.

@@ -1,42 +1,55 @@
-# Architecture technique — V1 lecture seule
+# Architecture technique
 
-Référence fonctionnelle : `spec/spec-fonctionnelles.md`.
+Référence fonctionnelle : `spec/spec-fonctionnelles.md`. Périmètre et décisions de chaque étape : `spec/etapes.md`.
 
-## Périmètre V1
+## Principes
 
-- Lecture seule : consulter les workspaces, les pages, le fil d'Ariane, les enfants, la recherche.
-- Les workspaces de test sont écrits à la main en Markdown.
-- Headless : l'API est le seul point d'entrée ; le front web est un client de l'API comme un autre.
-
-## Méthode et extension
-
-- Périmètre de chaque étape : `spec/etapes.md`.
-- TDD, couche par couche (domaine → persistance → cas d'usage → API → front).
-- Markdown non reconnu : bloc de niveau supérieur rendu comme paragraphe en texte brut (source d'origine) ; élément en ligne non reconnu rendu par son texte.
-
-Extension prévue : un nouveau type de bloc = un type dans `domain`, une règle de parsing dans `infrastructure`, un renderer dans `web`. Une nouvelle mise en forme en ligne = une nouvelle marque sur les segments de texte.
+- Headless : l'API est le seul point d'entrée ; le front web est un client de l'API comme un autre (IA, futur MCP).
+- Les fichiers Markdown sont la seule source de vérité. Aucun cache : chaque requête relit le disque ; un fichier modifié à la main est visible au rechargement.
+- TDD, couche par couche (domaine → persistance → cas d'usage → API), front vérifié dans un navigateur piloté.
+- Markdown non reconnu : bloc rendu en texte brut (source d'origine) ; élément en ligne non reconnu rendu par son texte.
+- Hors périmètre actuel : connexion et sécurité de l'API (obligatoires avant toute mise en ligne).
 
 ## Environnement
 
-- Python 3.13, environnement géré par **uv** (venv + lockfile).
-- Serveur sur le port **8090**.
-- Lancement : `uv run wiki` (serveur web Python uvicorn). Pas de Docker.
-- Variables d'environnement : `WIKI_WORKSPACES` (racine des workspaces), `WIKI_HOST` (127.0.0.1 par défaut).
+- Python 3.13, environnement géré par **uv** (venv + lockfile). Pas de Docker.
+- Lancement : `uv run wiki` → serveur uvicorn sur le port **8090**.
+- Développement : `uv run uvicorn wiki.main:build_app --factory --reload --reload-dir src --port 8090`.
+- Variables d'environnement : `WIKI_WORKSPACES` (racine des workspaces, défaut `workspaces/`), `WIKI_WEB` (front), `WIKI_HOST` (défaut 127.0.0.1).
+- Tests : `uv run pytest`.
 
 ## Couches
 
 ```
 src/wiki/
-  domain/          modèle pur (Workspace, Page, Bloc, fil d'Ariane, liens) — aucune I/O
-  application/     cas d'usage + ports (interfaces) implémentés par l'infrastructure
-  infrastructure/
-    markdown_fs/   adaptateur : fichiers .md → objets du domaine
-  api/             FastAPI, HTTP/JSON, appelle uniquement les cas d'usage
-web/               front statique (HTML/JS sans build), consomme l'API
-workspaces/        données (chemin racine configurable)
+  domain/
+    model.py       Workspace, Page, blocs, liens, titres et noms, corbeille — aucune I/O
+    editing.py     opérations d'édition par blocs (insérer, remplacer, supprimer, déplacer)
+    search.py      règles de recherche (normalisation, correspondance, score, extrait)
+  application/
+    ports.py       interface du stockage (WorkspaceRepository) et erreurs métier
+    use_cases.py   un cas d'usage par intention (OpenPage, EditBlocks, CreateChildPage, DeletePage…)
+  infrastructure/markdown_fs/
+    markdown_parser.py  Markdown → blocs (+ Markdown de chaque bloc)
+    markdown_writer.py  Markdown de chaque bloc → corps de page
+    page_links.py       chemins Markdown relatifs ↔ identifiants de page
+    repository.py       lecture/écriture des fichiers, versions, corbeille
+  api/
+    schemas.py     contrats JSON (pydantic) et conversion depuis le domaine
+    app.py         routes FastAPI ; erreurs métier → codes HTTP
+  main.py          point d'assemblage (API + stockage), lancement du serveur
+web/               front statique, modules ES sans build
+  app.js           navigation, barre latérale, fil d'Ariane, table des matières, corbeille
+  render.js        rendu des blocs (un type = une fonction) et du texte (une marque = une balise)
+  block-editor.js  édition bloc par bloc
+  source-editor.js édition de tout le Markdown
+  search.js, notify.js, dom.js
+workspaces/        données d'exemple
 ```
 
 Règle de dépendance : `api → application → domain` ; `infrastructure` implémente les ports d'`application`. Le domaine ne connaît ni fichiers, ni HTTP, ni pydantic (dataclasses uniquement).
+
+Extension : un nouveau type de bloc = un type dans `domain/model.py`, une règle dans `markdown_parser.py`, un schéma dans `api/schemas.py`, un renderer dans `web/render.js`. Une nouvelle mise en forme en ligne = une nouvelle marque.
 
 ## Stockage sur disque
 
@@ -48,32 +61,44 @@ workspaces/
       architecture.md
       architecture/
         api.md
-      glossaire-metier.md
+    .corbeille/               ← corbeille du workspace
+      20261012T170102…-api/   ← une entrée : api.md, api/, entry.json
 ```
 
 - Règle unique : les enfants de `x.md` sont dans le dossier `x/` à côté.
-- Nom de fichier en kebab-case, dérivé du titre, figé à la création.
-- Titre dans le front matter YAML (`title:`). Absent → repli sur le nom du fichier.
+- Nom de fichier tiré du titre (minuscules, sans accents, tirets), figé à la création ; unique parmi les voisines, sans distinction de casse.
+- Titre dans l'en-tête YAML (`title:`), seule ligne réécrite au renommage. Absent → nom du fichier.
 - Identifiant d'une page : chemin relatif au workspace, sans `.md` (ex. `accueil/architecture`).
-- Liens entre pages : liens Markdown relatifs ordinaires (`[API](architecture/api.md)`), résolus depuis le dossier du fichier courant. Stables car une page ne se déplace pas.
-- Callouts au format Obsidian : `> [!type] Titre facultatif`.
-- Ignorés : fichiers non `.md`, dossiers cachés, dossier `x/` sans `x.md`.
-- Workspace invalide (zéro ou plusieurs `.md` à sa racine) : signalé en erreur, non servi.
-- Plus tard (écriture) : corbeille = `.trash/` par workspace.
+- Liens entre pages : liens Markdown relatifs ordinaires (`[API](architecture/api.md)`), résolus depuis le dossier du fichier courant.
+- Ignorés : fichiers non `.md`, fichiers et dossiers cachés, dossier `x/` sans `x.md`, liens sortant du workspace.
+- Workspace invalide (zéro ou plusieurs `.md` à sa racine) : non listé, erreur 422 si demandé.
 
-## Fraîcheur
+## Écriture
 
-- Les fichiers sont la seule source de vérité. Aucun cache : chaque requête relit le disque.
-- Recherche V1 : parcours des fichiers à chaque recherche. Si un index (SQLite FTS5) devient nécessaire, il sera invalidé sur la date de modification des fichiers.
+- **Version** : empreinte (SHA-256 tronquée) du fichier. Toute écriture porte la version lue ; si le fichier a changé (wiki ou éditeur extérieur), refus 409. Vérification et écriture sous un verrou ; écriture atomique (fichier temporaire puis remplacement).
+- **Blocs** : à la lecture, chaque bloc de premier niveau garde son Markdown d'origine (un élément de liste avec ses sous-éléments). Les opérations du domaine travaillent sur cette suite ; `markdown_writer.assemble` recompose le corps (éléments d'une même liste collés, listes numérotées renumérotées). Recomposer une page relue redonne les mêmes blocs (testé sur tous les exemples).
+- **Page enfant** : création du fichier, puis insertion du lien dans la page d'origine ; si celle-ci a changé entre-temps, la création est défaite.
+- **Corbeille** : la page et son dossier d'enfants sont déplacés dans une entrée de `.corbeille/`, avec l'emplacement d'origine. Restauration vers la page parente d'origine si elle existe, sinon sous la page principale ; refus si le nom y est pris.
 
-## API (ébauche)
+## API
 
-| Méthode | Route | Retour |
+| Méthode | Route | Rôle |
 |---|---|---|
-| GET | `/api/workspaces` | liste des workspaces |
-| GET | `/api/workspaces/{ws}` | workspace + identifiant de la page principale |
-| GET | `/api/workspaces/{ws}/pages/{page_id:path}` | titre, blocs, Markdown brut, fil d'Ariane, enfants |
-| GET | `/api/workspaces/{ws}/search?q=` | pages correspondantes |
+| GET | `/api/workspaces` | workspaces |
+| POST | `/api/workspaces` | créer un workspace `{name}` |
+| GET | `/api/workspaces/{ws}` | workspace et page principale |
+| GET | `/api/workspaces/{ws}/tree` | arborescence des pages |
+| GET | `/api/workspaces/{ws}/search?q=` | recherche |
+| GET | `/api/workspaces/{ws}/pages/{page}` | page : titre, version, blocs, Markdown des blocs, fil d'Ariane, enfants, liens (existants ou non) |
+| DELETE | `/api/workspaces/{ws}/pages/{page}` | envoyer dans la corbeille |
+| GET / PUT | `/api/workspaces/{ws}/source/{page}` | lire / enregistrer tout le Markdown `{markdown, version}` |
+| POST | `/api/workspaces/{ws}/blocks/{page}` | éditer un bloc `{action: insert/replace/delete/move, position, markdown, offset, version}` |
+| PUT | `/api/workspaces/{ws}/title/{page}` | renommer `{title, version}` |
+| POST | `/api/workspaces/{ws}/children/{page}` | créer une page enfant `{title, position, version}` |
+| GET | `/api/workspaces/{ws}/trash` | corbeille |
+| POST | `/api/workspaces/{ws}/trash/{entrée}/restore` | restaurer |
+
+Codes d'erreur : 404 introuvable, 409 version périmée ou nom déjà pris, 422 donnée invalide (titre vide, position de bloc, page principale non supprimable, workspace invalide). Documentation interactive : `/docs` (OpenAPI).
 
 ## Librairies
 
@@ -81,10 +106,7 @@ workspaces/
 |---|---|
 | API | FastAPI + uvicorn |
 | Contrats API | pydantic (couche `api` uniquement) |
-| Parsing Markdown → blocs | markdown-it-py + mdit-py-plugins (front matter, tasklists, strikethrough) ; callouts détectés sur les citations |
-| Front matter | PyYAML |
-| Tests | pytest |
-
-## Écritures concurrentes (hors V1)
-
-Concurrence optimiste : chaque page lue porte une empreinte de version (ETag) ; une écriture avec une empreinte périmée est refusée (409). Pas de verrou.
+| Markdown → blocs | markdown-it-py (CommonMark + barré) ; cases à cocher et callouts reconnus sur les puces et les citations |
+| En-tête | PyYAML |
+| Tests | pytest, httpx2 (client de test) |
+| Front | aucune : HTML, CSS et modules JavaScript natifs |

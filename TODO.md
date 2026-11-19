@@ -25,5 +25,10 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 
 ## Finitions
 
-- [ ] Mettre à jour le Manuel complet (ce qui est pris en charge)
-- [ ] Mettre à jour la liste simple des API
+- [x] Mettre à jour le Manuel complet (ce qui est pris en charge)
+- [x] Mettre à jour la liste simple des API
+- [x] Mettre à jour les specs techniques
+
+## Plus tard
+
+- [ ] Connexion et sécurité de l'API (avant toute mise en ligne)
