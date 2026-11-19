@@ -132,3 +132,71 @@ def test_a_version_from_when_the_page_was_elsewhere_can_be_read(root):
     versions = history.versions("doc", PageId.parse("accueil/note"))
 
     assert history.page_at("doc", PageId.parse("accueil/note"), versions[1].id).endswith("avant\n")
+
+
+def test_only_the_changed_pages_given_are_looked_at(root):
+    """Vérifier tous les fichiers du workspace à chaque version ralentit avec sa taille."""
+    history = GitHistory(root)
+    history.record("doc", "laurent", "début")
+    edit(root, "v2")
+    (root / "doc/accueil").mkdir()
+    (root / "doc/accueil/rapport.pdf").write_bytes(b"%PDF")  # pièce jointe de la page
+    (root / "doc/accueil/autre.md").write_text("pas signalée", encoding="utf-8")
+
+    history.record("doc", "laurent", "Accueil modifiée", [ACCUEIL])
+
+    assert history.tracked("doc") == ["accueil.md", "accueil/rapport.pdf"]
+    assert history.page_at("doc", ACCUEIL, history.versions("doc", ACCUEIL)[0].id).endswith("v2\n")
+
+
+def test_a_given_page_unchanged_means_no_new_version(root):
+    history = GitHistory(root)
+    history.record("doc", "laurent", "a")
+
+    assert history.record("doc", "laurent", "b", [ACCUEIL]) is None
+
+
+def test_a_deleted_attachment_of_a_given_page_leaves_the_history(root):
+    history = GitHistory(root)
+    (root / "doc/accueil").mkdir()
+    (root / "doc/accueil/rapport.pdf").write_bytes(b"%PDF")
+    history.record("doc", "laurent", "avec pièce jointe")
+    (root / "doc/accueil/rapport.pdf").unlink()
+    edit(root, "sans pièce jointe")
+
+    history.record("doc", "laurent", "pièce jointe supprimée", [ACCUEIL])
+
+    assert history.tracked("doc") == ["accueil.md"]
+
+
+def test_a_given_page_followed_into_the_trash_then_deleted_for_good(root):
+    history = GitHistory(root)
+    (root / "doc/accueil").mkdir()
+    page = root / "doc/accueil/note.md"
+    page.write_text("---\ntitle: Note\n---\nnote\n", encoding="utf-8")
+    note = PageId.parse("accueil/note")
+    history.record("doc", "laurent", "créée", [note])
+    trash = root / "doc/.corbeille/1/accueil"
+    trash.mkdir(parents=True)
+    page.rename(trash / "note.md")
+    history.record("doc", "laurent", "à la corbeille", [note])
+    assert [v.message for v in history.versions("doc", note)] == ["à la corbeille", "créée"]
+
+    (trash / "note.md").unlink()
+
+    assert history.record("doc", "laurent", "supprimée", [note]) is not None
+    assert history.tracked("doc") == []  # l'accueil, jamais signalée, n'a pas été vérifiée
+
+
+def test_the_subpages_of_a_given_page_stay_in_the_history(root):
+    history = GitHistory(root)
+    (root / "doc/accueil/enfant").mkdir(parents=True)
+    (root / "doc/accueil/enfant.md").write_text("enfant", encoding="utf-8")
+    (root / "doc/accueil/enfant/petit.md").write_text("petit", encoding="utf-8")
+    (root / "doc/accueil/enfant/schema.png").write_bytes(b"png")
+    history.record("doc", "laurent", "début")
+    edit(root, "v2")
+
+    history.record("doc", "laurent", "Accueil modifiée", [ACCUEIL])
+
+    assert history.tracked("doc") == ["accueil.md", "accueil/enfant.md", "accueil/enfant/petit.md", "accueil/enfant/schema.png"]

@@ -40,7 +40,7 @@ class VersionRecorder:
         self._history = history
         self._authors = authors
         self._calm = calm
-        self._pending: dict[str, list[str]] = {}
+        self._pending: dict[str, list[PageId]] = {}
         self._timers: dict[str, asyncio.Task[None]] = {}
 
     async def run(self, changes: asyncio.Queue[PageChange]) -> None:
@@ -48,8 +48,8 @@ class VersionRecorder:
             while True:
                 change = await changes.get()
                 pages = self._pending.setdefault(change.workspace, [])
-                if str(change.page) not in pages:
-                    pages.append(str(change.page))
+                if change.page not in pages:
+                    pages.append(change.page)
                 if timer := self._timers.get(change.workspace):
                     timer.cancel()
                 self._timers[change.workspace] = asyncio.create_task(self._record_later(change.workspace))
@@ -63,7 +63,7 @@ class VersionRecorder:
         self._timers.pop(workspace, None)
         if pages:
             author = self._authors.take(workspace)
-            await asyncio.to_thread(self._history.record, workspace, author, _message(pages))
+            await asyncio.to_thread(self._history.record, workspace, author, _message([str(p) for p in pages]), pages)
 
 
 def _message(pages: list[str]) -> str:

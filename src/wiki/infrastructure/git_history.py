@@ -13,12 +13,14 @@ import re
 import subprocess
 import threading
 from datetime import datetime
+from collections.abc import Sequence
 from pathlib import Path
 
 from wiki.application.ports import Version, VersionNotFound
 from wiki.domain.model import PageId
 
 _EXTENSION = ".md"
+_TRASH = ".corbeille"
 _EXCLUDED = ".*.tmp\n.*.envoi\n.obsidian/\n"
 _SEPARATOR = "\x1f"
 _VERSION_ID = re.compile(r"[0-9a-f]{40}")
@@ -29,16 +31,53 @@ class GitHistory:
         self._root = root
         self._lock = threading.Lock()  # une seule écriture git à la fois
 
-    def record(self, workspace: str, author: str, message: str) -> str | None:
-        """Enregistre l'état du workspace comme une version ; None s'il n'a pas changé."""
+    def record(self, workspace: str, author: str, message: str, pages: Sequence[PageId] | None = None) -> str | None:
+        """Enregistre l'état du workspace comme une version ; None s'il n'a pas changé. Avec pages, seuls leurs
+        fichiers, leurs pièces jointes et la corbeille sont vérifiés, pas tout le workspace."""
         with self._lock:
             if not self._ensure_repository(workspace):
                 return None
-            self._git(workspace, "add", "-A")
-            if not self._git(workspace, "status", "--porcelain").strip():
-                return None
-            self._git(workspace, "commit", "-q", "--no-verify", f"--author={author} <wiki@local>", "-m", message)
-            return self._git(workspace, "rev-parse", "HEAD").strip()
+            if pages is None:
+                self._git(workspace, "add", "-A")
+            else:
+                self._stage(workspace, pages)
+            committed = self._run(
+                workspace, ("commit", "-q", "--no-verify", f"--author={author} <wiki@local>", "-m", message), check=False
+            )
+            if committed.returncode != 0:
+                if "nothing" in committed.stdout or "no changes" in committed.stdout:
+                    return None  # rien n'a changé
+                raise subprocess.CalledProcessError(committed.returncode, "git commit", committed.stdout, committed.stderr)
+            return self._head(workspace)
+
+    def _stage(self, workspace: str, pages: Sequence[PageId]) -> None:
+        """Deux appels à git, quelle que soit la taille du workspace : retirer ce qui a pu disparaître (page,
+        pièces jointes, corbeille), puis ajouter ce qui est sur le disque."""
+        directory = self._dir(workspace)
+        present, maybe_gone = [], []
+        for page in pages:
+            page_file = _page_path(page)
+            (present if (directory / page_file).is_file() else maybe_gone).append(f":(literal){page_file}")
+            folder = "/".join(page.segments)
+            # Pièces jointes : dans le dossier de la page (ses pages enfants sont signalées à part).
+            maybe_gone += [f":(glob){_glob_escape(folder)}/*", f":(exclude,glob){_glob_escape(folder)}/*{_EXTENSION}"]
+            if (directory / folder).is_dir():
+                present += [
+                    f":(literal){folder}/{entry.name}" for entry in (directory / folder).iterdir()
+                    if entry.is_file() and entry.suffix != _EXTENSION and not _is_excluded(entry.name)
+                ]
+        (present if (directory / _TRASH).is_dir() else maybe_gone).append(_TRASH)  # une page y passe
+        self._git(workspace, "rm", "-r", "--cached", "-q", "--ignore-unmatch", "--", *maybe_gone)
+        if present:
+            self._git(workspace, "add", "-A", "--", *present)
+
+    def _head(self, workspace: str) -> str:
+        """L'identifiant de la dernière version, lu dans le dépôt sans relancer git."""
+        git_dir = self._dir(workspace) / ".git"
+        head = (git_dir / "HEAD").read_text(encoding="utf-8").strip()
+        if head.startswith("ref: ") and (git_dir / head[5:]).is_file():
+            return (git_dir / head[5:]).read_text(encoding="utf-8").strip()
+        return self._git(workspace, "rev-parse", "HEAD").strip()
 
     def versions(self, workspace: str, page_id: PageId, limit: int = 100) -> list[Version]:
         """Les versions d'une page, la plus récente d'abord, en la suivant si elle a été déplacée (corbeille)."""
@@ -93,12 +132,24 @@ class GitHistory:
         return self._root / workspace
 
     def _git(self, workspace: str, *args: str) -> str:
-        environment = {**os.environ, "GIT_COMMITTER_NAME": "Wiki", "GIT_COMMITTER_EMAIL": "wiki@local"}
-        result = subprocess.run(
+        return self._run(workspace, args, check=True).stdout
+
+    def _run(self, workspace: str, args: tuple[str, ...], check: bool) -> subprocess.CompletedProcess:
+        # Messages de git en anglais quelle que soit la langue de la machine : « nothing to commit » est reconnu.
+        environment = {**os.environ, "GIT_COMMITTER_NAME": "Wiki", "GIT_COMMITTER_EMAIL": "wiki@local", "LC_ALL": "C"}
+        return subprocess.run(
             ["git", "-C", str(self._dir(workspace)), "-c", "core.quotepath=false", *args],
-            capture_output=True, text=True, check=True, env=environment,
+            capture_output=True, text=True, check=check, env=environment,
         )
-        return result.stdout
+
+
+def _glob_escape(path: str) -> str:
+    return "".join(f"[{c}]" if c in "*?[]" else c for c in path)
+
+
+def _is_excluded(name: str) -> bool:
+    """Fichiers temporaires du wiki (voir _EXCLUDED)."""
+    return name.startswith(".") and (name.endswith(".tmp") or name.endswith(".envoi"))
 
 
 def _page_path(page_id: PageId) -> str:

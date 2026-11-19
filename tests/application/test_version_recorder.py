@@ -14,8 +14,9 @@ class History:
     def __init__(self):
         self.records = []
 
-    def record(self, workspace, author, message):
+    def record(self, workspace, author, message, pages=None):
         self.records.append((workspace, author, message))
+        self.pages = pages
         return "v"
 
 
@@ -42,6 +43,7 @@ def test_changes_close_together_make_one_version_signed_by_their_author():
     asyncio.run(feed(VersionRecorder(history, authors, calm=0.1), [change("doc", "accueil"), change("doc", "accueil/a")]))
 
     assert history.records == [("doc", "laurent", "Modifié : accueil, accueil/a")]
+    assert history.pages == [PageId.parse("accueil"), PageId.parse("accueil/a")]  # seuls fichiers à vérifier
 
 
 def test_a_change_from_outside_the_wiki_is_signed_as_such():

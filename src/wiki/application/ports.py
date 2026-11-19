@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from collections.abc import AsyncIterator, Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from typing import Any, BinaryIO
 from typing import Protocol
 
@@ -90,8 +90,9 @@ class Version:
 
 
 class History(Protocol):
-    def record(self, workspace: str, author: str, message: str) -> str | None:
-        """Enregistre l'état du workspace comme une version ; None s'il n'a pas changé."""
+    def record(self, workspace: str, author: str, message: str, pages: Sequence[PageId] | None = None) -> str | None:
+        """Enregistre l'état du workspace comme une version ; None s'il n'a pas changé. pages : les pages
+        modifiées, seules à vérifier (avec leurs pièces jointes) ; None : tout le workspace."""
         ...
 
     def versions(self, workspace: str, page_id: PageId, limit: int = 100) -> list[Version]: ...
