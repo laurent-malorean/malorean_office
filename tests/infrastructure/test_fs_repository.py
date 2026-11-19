@@ -1,0 +1,133 @@
+from pathlib import Path
+
+import pytest
+
+from wiki.application.ports import InvalidWorkspace, PageNotFound, WorkspaceNotFound
+from wiki.domain.model import Paragraph, PageId, PageSummary, Span, Workspace
+from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
+
+
+def write(root: Path, relative: str, content: str = "") -> None:
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+
+
+@pytest.fixture
+def root(tmp_path: Path) -> Path:
+    write(tmp_path, "exemple1/accueil.md", "---\ntitle: Accueil\n---\nBienvenue.")
+    write(tmp_path, "exemple1/accueil/architecture.md", "---\ntitle: Architecture\n---\n")
+    write(tmp_path, "exemple1/accueil/architecture/api.md", "Sans titre.")
+    write(tmp_path, "exemple1/accueil/glossaire-metier.md", "---\ntitle: Glossaire métier\n---\n")
+    write(tmp_path, "exemple2/index.md")
+    return tmp_path
+
+
+@pytest.fixture
+def repo(root: Path) -> FileSystemWorkspaceRepository:
+    return FileSystemWorkspaceRepository(root)
+
+
+def test_each_subdirectory_is_a_workspace_whose_main_page_is_its_only_root_file(repo):
+    assert repo.list_workspaces() == [
+        Workspace("exemple1", PageId.parse("accueil")),
+        Workspace("exemple2", PageId.parse("index")),
+    ]
+
+
+def test_invalid_and_hidden_directories_are_not_listed(root, repo):
+    write(root, "vide/notes.txt")
+    write(root, "double/a.md")
+    write(root, "double/b.md")
+    write(root, ".cache/x.md")
+
+    assert [w.name for w in repo.list_workspaces()] == ["exemple1", "exemple2"]
+
+
+def test_get_workspace(repo):
+    assert repo.get_workspace("exemple1") == Workspace("exemple1", PageId.parse("accueil"))
+
+
+def test_get_unknown_workspace(repo):
+    with pytest.raises(WorkspaceNotFound):
+        repo.get_workspace("inconnu")
+
+
+def test_get_workspace_with_two_main_pages_is_invalid(root, repo):
+    write(root, "double/a.md")
+    write(root, "double/b.md")
+
+    with pytest.raises(InvalidWorkspace):
+        repo.get_workspace("double")
+
+
+def test_get_page_reads_title_and_blocks(repo):
+    page = repo.get_page("exemple1", PageId.parse("accueil"))
+
+    assert page.title == "Accueil"
+    assert page.blocks == (Paragraph((Span("Bienvenue."),)),)
+
+
+def test_title_falls_back_to_file_name(repo):
+    assert repo.get_page("exemple1", PageId.parse("accueil/architecture/api")).title == "api"
+
+
+def test_get_unknown_page(repo):
+    with pytest.raises(PageNotFound):
+        repo.get_page("exemple1", PageId.parse("accueil/inconnue"))
+
+
+def test_page_in_unknown_workspace(repo):
+    with pytest.raises(WorkspaceNotFound):
+        repo.get_page("inconnu", PageId.parse("accueil"))
+
+
+def test_children_are_sorted_by_title(repo):
+    assert repo.list_children("exemple1", PageId.parse("accueil")) == [
+        PageSummary(PageId.parse("accueil/architecture"), "Architecture"),
+        PageSummary(PageId.parse("accueil/glossaire-metier"), "Glossaire métier"),
+    ]
+
+
+def test_page_without_children_folder_has_no_children(repo):
+    assert repo.list_children("exemple1", PageId.parse("accueil/glossaire-metier")) == []
+
+
+def test_non_markdown_and_hidden_files_are_not_children(root, repo):
+    write(root, "exemple1/accueil/image.png")
+    write(root, "exemple1/accueil/.brouillon.md")
+
+    assert len(repo.list_children("exemple1", PageId.parse("accueil"))) == 2
+
+
+def test_children_of_unknown_page(repo):
+    with pytest.raises(PageNotFound):
+        repo.list_children("exemple1", PageId.parse("accueil/inconnue"))
+
+
+def test_file_changes_are_visible_without_restart(root, repo):
+    write(root, "exemple1/accueil.md", "---\ntitle: Nouveau titre\n---\n")
+
+    assert repo.get_page("exemple1", PageId.parse("accueil")).title == "Nouveau titre"
+
+
+def test_page_in_orphan_folder_is_ignored(root, repo):
+    write(root, "exemple1/accueil/sans-parent/orpheline.md")
+
+    with pytest.raises(PageNotFound):
+        repo.get_page("exemple1", PageId.parse("accueil/sans-parent/orpheline"))
+
+
+@pytest.mark.parametrize("name", ["..", ".cache", "a/b", ""])
+def test_workspace_name_cannot_escape_the_root(repo, name):
+    with pytest.raises(WorkspaceNotFound):
+        repo.get_workspace(name)
+
+
+def test_symlink_escaping_the_root_is_not_served(root, repo, tmp_path_factory):
+    outside = tmp_path_factory.mktemp("dehors") / "secret.md"
+    outside.write_text("secret", encoding="utf-8")
+    (root / "exemple1/accueil/fuite.md").symlink_to(outside)
+
+    with pytest.raises(PageNotFound):
+        repo.get_page("exemple1", PageId.parse("accueil/fuite"))

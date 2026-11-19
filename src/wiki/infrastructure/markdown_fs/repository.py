@@ -1,0 +1,97 @@
+"""Workspaces stockés en fichiers Markdown.
+
+    <racine>/<workspace>/<principale>.md        page principale (seul .md à la racine du workspace)
+    <racine>/<workspace>/<principale>/<x>.md    enfants : les enfants de x.md sont dans x/
+
+Aucun cache : chaque appel relit le disque.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from wiki.application.ports import InvalidWorkspace, PageNotFound, WorkspaceNotFound
+from wiki.domain.model import Page, PageId, PageSummary, Workspace
+from wiki.infrastructure.markdown_fs.markdown_parser import parse_blocks, split_front_matter
+
+_EXTENSION = ".md"
+
+
+class FileSystemWorkspaceRepository:
+    def __init__(self, root: Path) -> None:
+        self._root = root.resolve()
+
+    def list_workspaces(self) -> list[Workspace]:
+        workspaces = []
+        for directory in sorted(self._root.iterdir()):
+            if not directory.is_dir() or directory.name.startswith("."):
+                continue
+            try:
+                workspaces.append(self._load_workspace(directory))
+            except InvalidWorkspace:
+                continue
+        return workspaces
+
+    def get_workspace(self, name: str) -> Workspace:
+        return self._load_workspace(self._workspace_dir(name))
+
+    def get_page(self, workspace: str, page_id: PageId) -> Page:
+        path = self._page_file(workspace, page_id)
+        meta, body = split_front_matter(path.read_text(encoding="utf-8"))
+        return Page(page_id, _title(meta, path), parse_blocks(body))
+
+    def list_children(self, workspace: str, page_id: PageId) -> list[PageSummary]:
+        folder = self._page_file(workspace, page_id).with_suffix("")
+        if not folder.is_dir():
+            return []
+        children = [
+            PageSummary(page_id.child(file.stem), _title(_read_meta(file), file))
+            for file in folder.iterdir()
+            if _is_page_file(file) and self._is_inside_root(file)
+        ]
+        return sorted(children, key=lambda child: child.title.casefold())
+
+    def _workspace_dir(self, name: str) -> Path:
+        if not name or name.startswith(".") or "/" in name or "\\" in name:
+            raise WorkspaceNotFound(name)
+        directory = self._root / name
+        if not directory.is_dir():
+            raise WorkspaceNotFound(name)
+        return directory
+
+    def _load_workspace(self, directory: Path) -> Workspace:
+        main_files = [f for f in directory.iterdir() if _is_page_file(f)]
+        if len(main_files) != 1:
+            raise InvalidWorkspace(
+                f"{directory.name} : {len(main_files)} page(s) principale(s) au lieu d'une"
+            )
+        return Workspace(directory.name, PageId((main_files[0].stem,)))
+
+    def _page_file(self, workspace: str, page_id: PageId) -> Path:
+        directory = self._workspace_dir(workspace)
+        workspace_entity = self._load_workspace(directory)
+        if page_id.segments[0] != workspace_entity.main_page.segments[0]:
+            raise PageNotFound(str(page_id))
+        # Chaque ancêtre doit exister : un dossier sans page du même nom est ignoré.
+        for ancestor in page_id.lineage:
+            path = directory.joinpath(*ancestor.segments).with_suffix(_EXTENSION)
+            if not path.is_file() or not self._is_inside_root(path):
+                raise PageNotFound(str(page_id))
+        return path
+
+    def _is_inside_root(self, path: Path) -> bool:
+        return path.resolve().is_relative_to(self._root)
+
+
+def _is_page_file(path: Path) -> bool:
+    return path.is_file() and path.suffix == _EXTENSION and not path.name.startswith(".")
+
+
+def _read_meta(path: Path) -> dict:
+    meta, _ = split_front_matter(path.read_text(encoding="utf-8"))
+    return meta
+
+
+def _title(meta: dict, path: Path) -> str:
+    title = meta.get("title")
+    return str(title) if title else path.stem
