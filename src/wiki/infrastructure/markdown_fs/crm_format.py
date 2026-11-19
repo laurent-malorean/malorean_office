@@ -24,7 +24,7 @@ page (champs, notes) n'est pas touché.
 from __future__ import annotations
 
 from wiki.domain.crm import (
-    CAREER_PROPERTY, COLOR_PROPERTY, COMPANY_PROPERTY, NODATA, PROJECT_PROPERTY, PROJECT_TYPE, Action, Career, Project, action_from,
+    CAREER_PROPERTY, COLOR_PROPERTY, COMPANY_PROPERTY, NODATA, PROJECT_PROPERTY, PROJECT_TYPE, RANK_PROPERTY, Action, Career, Project, action_from,
     action_properties, body_of, palette_color, stint_from, stint_text,
 )
 from wiki.domain.model import TYPE_PROPERTY
@@ -45,6 +45,8 @@ def action_file(file: str, action: Action) -> str:
         header = with_property(header, name, value)
     if not action.project:
         header = without_property(header, PROJECT_PROPERTY)
+    if action.rank is None:
+        header = without_property(header, RANK_PROPERTY)
     body = body_of(action)
     return header + (f"{body}\n" if body else "")
 

@@ -56,10 +56,21 @@ const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 
 export const allOfStatus = (actions, status) => actions.filter((a) => a.status === status).sort((a, b) => byDate(b, a));
 
+// Une colonne en cours : les actions classées à la main d'abord (par rang), puis les autres par date. Une colonne terminée
+// n'a pas d'ordre à la main : la plus récente d'abord.
+const byRankThenDate = (a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || byDate(a, b);
+
+// Les ids d'une colonne après avoir lâché une carte à `place`, parmi les autres cartes (la sienne est retirée, puis remise).
+export function orderedWith(ids, movedId, place) {
+  const others = ids.filter((id) => id !== movedId);
+  others.splice(Math.min(place, others.length), 0, movedId);
+  return others;
+}
+
 export function boardColumns(actions) {
   return STATUSES.map((status) => {
     const total = actions.filter((a) => a.status === status).length;
-    const cards = isOpen(status) ? actions.filter((a) => a.status === status).sort(byDate) : allOfStatus(actions, status).slice(0, CLOSED_SHOWN);
+    const cards = isOpen(status) ? actions.filter((a) => a.status === status).sort(byRankThenDate) : allOfStatus(actions, status).slice(0, CLOSED_SHOWN);
     return { status, cards, total };
   });
 }

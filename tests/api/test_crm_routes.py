@@ -175,7 +175,7 @@ def test_the_crm_lists_its_people_and_the_actions_for_its_board(client):
         "id": "accueil/clients/actions/2026-10-26-demande-de-devis", "version": action_version(client),
         "person": {"id": "accueil/clients/personnes/jean-dupont", "title": "Jean Dupont"},
         "direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "channel": "e-mail",
-        "description": "", "author": "laurent", "company": "NODATA", "project_id": None, "checklists": [], "comments": [],
+        "description": "", "author": "laurent", "company": "NODATA", "project_id": None, "checklists": [], "comments": [], "rank": None,
     }]
     assert crm["statuses"] == ["TODO", "Progress", "WaitingFor", "Done", "Cancel"]
     assert "appel" in crm["channels"]
@@ -429,3 +429,22 @@ def test_a_comment_added_to_an_action_is_signed_and_dated_by_the_wiki(client):
     assert client.put(DEVIS, json={**body, "version": action_version(client)}).status_code == 200
     assert client.get(PERSON).json()["actions"][0]["comments"] == saved  # omis : gardés
 
+
+
+def test_the_actions_of_a_column_are_ordered_by_hand_and_the_rank_is_read_back(client):
+    create_jean(client)
+    ids = [add(client, title=title, direction="OUT", status="TODO").json()["id"] for title in ("Premier", "Deuxième")]
+
+    ordered = client.put("/api/workspaces/doc/crm-order/accueil/clients", json={"ids": [ids[1], ids[0]]})
+
+    assert ordered.status_code == 204
+    ranks = {a["title"]: a["rank"] for a in client.get(PERSON).json()["actions"]}
+    assert ranks == {"Deuxième": 1, "Premier": 2}
+
+
+def test_ordering_something_that_is_not_an_action_of_the_crm_is_refused(client):
+    create_jean(client)
+
+    wrong = client.put("/api/workspaces/doc/crm-order/accueil/clients", json={"ids": ["accueil/clients/personnes/jean-dupont"]})
+
+    assert wrong.status_code == 422

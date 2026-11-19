@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionLine, actionsOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, openCount, countChips,
+  actionLine, actionsOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, openCount, countChips, orderedWith,
   keptProjects, projectForNewAction, splitActions, toggleProject, visibleActions,
 } from "../../web/crm-model.js";
 
@@ -271,4 +271,26 @@ test("la règle du retard donne les mêmes résultats que celle du serveur, sur 
     assert.equal(lateDays(action, c.today), c.late_days, JSON.stringify(c));
     assert.equal(isDueToday(action, c.today), c.due_today, JSON.stringify(c));
   }
+});
+
+test("colonne en cours : les actions classées à la main d'abord (par rang), puis les autres par date", () => {
+  const actions = [
+    { id: "a", status: "TODO", date: "2026-10-01" },
+    { id: "b", status: "TODO", date: "2026-10-03", rank: 2 },
+    { id: "c", status: "TODO", date: "2026-10-05", rank: 1 },
+    { id: "d", status: "TODO", date: "2026-10-02" },
+    { id: "e", status: "Done", date: "2026-10-01", rank: 1 },
+    { id: "f", status: "Done", date: "2026-10-09" },
+  ];
+  const [todo, , , done] = boardColumns(actions);
+  assert.deepEqual(todo.cards.map((a) => a.id), ["c", "b", "a", "d"]);
+  assert.deepEqual(done.cards.map((a) => a.id), ["f", "e"]); // une colonne terminée reste par date : la plus récente d'abord
+});
+
+test("la place d'une carte lâchée compte parmi les autres cartes de la colonne : la sienne est retirée, puis remise à cette place", () => {
+  assert.deepEqual(orderedWith(["a", "b", "c"], "c", 0), ["c", "a", "b"]);
+  assert.deepEqual(orderedWith(["a", "b", "c"], "a", 2), ["b", "c", "a"]); // après les deux autres
+  assert.deepEqual(orderedWith(["a", "b"], "x", 1), ["a", "x", "b"]); // une carte venue d'une autre colonne
+  assert.deepEqual(orderedWith(["a", "b"], "a", 99), ["b", "a"]);
+  assert.deepEqual(orderedWith([], "x", 0), ["x"]);
 });

@@ -71,6 +71,7 @@ Code : `Board`, `Column`, `Card`, `Checklist`, `Comment` ; `sign_action_comments
 | **Parcours** | Les entreprises par lesquelles une personne est passée, avec leurs dates. |
 | **Passage** | Un élément du parcours : une entreprise, du … au … (fin vide : elle y est encore). |
 | **Action** | Un échange entre nous et **une personne précise** : sens, statut, date, titre, canal, description, checklists, commentaires. Auteur et entreprise sont fixés par le wiki. |
+| **Rang** (d'une action) | Sa place choisie à la main dans la colonne de son statut du Kanban. Les actions classées passent avant les autres (rangées par date) ; changer de statut l'efface. | `Action.rank`, `OrderActions` |
 | **Sens** | **IN** : de la personne vers nous. **OUT** : de nous vers la personne. |
 | **Statut** | TODO, Progress, WaitingFor, Done, Cancel. On passe librement de l'un à l'autre. |
 | **Date** (d'une action) | Pour une action en cours, la date où elle est à faire (la date butoir) ; pour une action terminée, le jour où elle a été faite. | `Action.date` |

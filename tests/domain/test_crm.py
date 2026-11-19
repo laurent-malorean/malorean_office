@@ -2,6 +2,7 @@
 son texte. Règles de création, de modification et ordre d'affichage."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -268,3 +269,31 @@ def test_the_comment_of_someone_else_is_neither_edited_nor_deleted():
         sign_action_comments((OTHERS,), (Comment("clé chatgpt", OTHERS.date, "Autre texte"),), "laurent", NOW)
     with pytest.raises(ForeignComment):
         sign_action_comments((OTHERS,), (), "laurent", NOW)
+
+
+# --- Le rang d'une action : sa place choisie à la main dans la colonne de son statut ---
+
+
+def test_an_action_has_no_rank_until_one_is_chosen_and_it_is_kept_in_its_properties():
+    plain = Action("OUT", "TODO", "2026-11-02", "Appeler")
+    ranked = Action("OUT", "TODO", "2026-11-02", "Appeler", rank=3)
+
+    assert plain.rank is None
+    assert "rang" not in action_properties(plain)
+    assert action_properties(ranked)["rang"] == "3"
+
+
+def test_the_rank_is_read_from_the_properties_and_an_unreadable_one_is_ignored():
+    page = lambda rang: Page(PageId.parse("c/actions/a"), "Appeler", (), properties=(
+        Property("type", "crm-action"), Property("sens", "OUT"), Property("statut", "TODO"), Property("date", "2026-11-02"), *rang))
+
+    assert action_of(page((Property("rang", "3"),))).rank == 3
+    assert action_of(page((Property("rang", "premier"),))).rank is None
+    assert action_of(page(())).rank is None
+
+
+def test_changing_the_status_clears_the_rank_but_a_plain_edit_keeps_it():
+    ranked = Action("OUT", "TODO", "2026-11-02", "Appeler", rank=3)
+
+    assert updated(ranked, replace(ranked, title="Rappeler")).rank == 3
+    assert updated(ranked, replace(ranked, status="Progress")).rank is None

@@ -9,6 +9,7 @@ import { allOfStatus, boardColumns, FIRST_OPEN_STATUS, initialStatus, projectFor
 import { today } from "./dates.js";
 import { actionBody, actionItems, openActionDialog, send } from "./crm-parts.js";
 import { el } from "./dom.js";
+import { cardDrops } from "./crm-drops.js";
 import { quickAdd } from "./crm-quick-add.js";
 
 // La page d'un statut terminé : toutes ses actions (celles des filtres), la plus récente d'abord, et « ← Kanban » pour revenir.
@@ -41,25 +42,14 @@ const quickCreate = ({ api, workspace, filters, reload }) => (status, title, per
 export function boardPanel({ workspace, api, reload, openAction, dialog, filters, crm, show }) {
   const board = el("div", { class: "kanban crm-board", role: "region", "aria-label": "Kanban des actions" });
   const statuses = statusPage({ filters, openAction, show });
-  let dragging = null; // l'action glissée
-
-  const card = (a, day = today()) => actionCard(a, day, { projects: crm().projects, open: openAction, onDragStart: (dragged) => (dragging = dragged) });
-  const put = (a, change, message) =>
-    send(() => api(pageUrl(workspace, "crm-action", a.id), { method: "PUT", body: { ...actionBody(a), ...change, version: a.version } }), message, reload);
-
-  // Lâcher la carte glissée : dans une colonne elle prend son statut, sur un jour de « Ma semaine » sa date.
-  function dropWith(field, value, label) {
-    const a = dragging;
-    dragging = null;
-    if (a[field] !== value) put(a, { [field]: value }, `« ${a.title} » : ${label}.`);
-  }
-
+  const drops = cardDrops({ api, workspace, reload, filters, crm });
+  const card = (a, day = today()) => actionCard(a, day, { projects: crm().projects, open: openAction, onDragStart: drops.start });
   const quick = quickAdd({ people: () => crm().people, redraw: () => renderBoard(), create: quickCreate({ api, workspace, filters, reload }),
     details: (status, preset) => newAction(status, today(), preset) });
 
   function column({ status, cards, total }, day) {
-    const accepts = () => dragging !== null;
-    const onDrop = () => dropWith("status", status, status);
+    const accepts = drops.isDragging;
+    const onDrop = (place = Infinity) => drops.drop("status", status, status, place); // hors des cartes : en dernier
     return acceptDropsOnColumn(el("section", { class: "kanban-column" }, [
       el("div", { class: "kanban-column-header" }, [
         el("h2", { class: "kanban-column-title" }, [status]),
@@ -92,8 +82,8 @@ export function boardPanel({ workspace, api, reload, openAction, dialog, filters
     statusPage: statuses.el,
     card,
     render: () => (renderBoard(), statuses.render()),
-    isDragging: () => dragging !== null,
-    dropOnDay: (day) => dropWith("date", day, day),
+    isDragging: drops.isDragging,
+    dropOnDay: (day) => drops.drop("date", day, day),
     addOnDay: (day) => newAction(FIRST_OPEN_STATUS, day),
   };
 }

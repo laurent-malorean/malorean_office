@@ -54,6 +54,8 @@ export function filterBar({ onChange }) {
   return {
     el: host,
     selected: () => selected,
+    // Un filtre cache des cartes : on ne les range pas à la main (la place où lâcher serait fausse).
+    active: () => selected.size > 0 || read().query.trim() !== "" || read().person !== "" || read().company !== "",
     // Depuis l'onglet « Projets » : ce projet seul.
     only: (projectId) => ((selected = new Set([projectId])), draw()),
     // Les actions montrées : celles des projets cochés, puis celles qui répondent à la recherche.

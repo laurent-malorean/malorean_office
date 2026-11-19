@@ -35,6 +35,7 @@ from wiki.application.ports import AlreadyExists, Version, VersionConflict
 from wiki.application.reading import OpenPage
 from wiki.application.trash import DeletePage, RestorePage
 from wiki.application.writing import CreateChildPage
+from wiki.application.crm_order import OrderActions
 from wiki.domain.crm import PROJECT_COLORS, Action, InvalidAction, InvalidProject, NotAProject, InvalidCompanyChange, NotACompany, NotACrm, NotAnAction, NotAPerson
 from wiki.domain.kanban import Checklist, ChecklistItem
 from wiki.domain.model import PageHasNoSubPages, PageId, Property
@@ -853,3 +854,31 @@ def test_a_comment_written_in_the_markdown_of_an_action_is_signed_by_the_wiki(re
     SavePageSource(repo, FixedClock("2026-11-02"))("doc", DEVIS, forged, version(repo, DEVIS), "clé chatgpt")
 
     assert OpenPerson(repo)("doc", JEAN).actions[0].action.comments == (Comment("clé chatgpt", "2026-11-02 09:30", "Écrit par une IA"),)
+
+
+def test_the_actions_of_a_column_are_ranked_in_the_order_given_and_a_status_change_clears_the_rank(repo):
+    jean(repo)
+    ids = [add(repo, title=title, direction="OUT", status="TODO").id for title in ("Premier", "Deuxième", "Troisième")]
+
+    OrderActions(repo)("doc", CRM, [ids[2], ids[0], ids[1]])
+
+    ranks = {a.action.title: a.action.rank for a in OpenPerson(repo)("doc", JEAN).actions}
+    assert ranks == {"Troisième": 1, "Premier": 2, "Deuxième": 3}
+
+    UpdateAction(repo)("doc", ids[0], version(repo, ids[0]), Action("OUT", "Progress", "2026-10-26", "Premier"))
+    assert {a.action.title: a.action.rank for a in OpenPerson(repo)("doc", JEAN).actions}["Premier"] is None
+
+
+def test_ordering_leaves_an_action_alone_when_its_rank_does_not_change_and_refuses_what_is_not_an_action_of_the_crm(repo):
+    jean(repo)
+    first = add(repo, title="Premier").id
+    OrderActions(repo)("doc", CRM, [first])
+    before = version(repo, first)
+
+    OrderActions(repo)("doc", CRM, [first])
+
+    assert version(repo, first) == before  # rien réécrit
+    with pytest.raises(NotAnAction):
+        OrderActions(repo)("doc", CRM, [JEAN])
+    with pytest.raises(NotAnAction):
+        OrderActions(repo)("doc", PageId.parse("accueil/autre"), [first])

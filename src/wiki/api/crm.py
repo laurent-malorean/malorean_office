@@ -32,6 +32,7 @@ from wiki.application.crm import (
     UpdateAction,
 )
 from wiki.application.crm_common import ProjectLine
+from wiki.application.crm_order import OrderActions
 from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
 from wiki.application.ports import WorkspaceRepository
 from wiki.domain.crm import CHANNELS, PROJECT_COLORS, PROJECTS_FOLDER, STATUSES, Action
@@ -103,6 +104,7 @@ class ActionOut(BaseModel):
     project_id: str | None = None  # la page de son projet ; None : sans projet
     checklists: list[ChecklistModel] = []
     comments: list[CommentModel] = []
+    rank: int | None = None  # sa place choisie à la main dans la colonne de son statut ; None : classée par date
 
     @classmethod
     def of(cls, entry: ActionEntry, titles: Mapping[str, str]) -> ActionOut:
@@ -112,7 +114,7 @@ class ActionOut(BaseModel):
                    title=a.title, channel=a.channel, description=a.description, author=a.author,
                    company=titles.get(a.company, a.company), person=PageSummaryOut.of(person) if person else None,
                    project_id=str(entry.id.parent.parent.child(PROJECTS_FOLDER[0]).child(a.project)) if a.project else None,
-                   checklists=[ChecklistModel.of(c) for c in a.checklists], comments=[CommentModel.of(c) for c in a.comments])
+                   checklists=[ChecklistModel.of(c) for c in a.checklists], comments=[CommentModel.of(c) for c in a.comments], rank=a.rank)
 
 
 class ProjectOut(BaseModel):
@@ -265,6 +267,10 @@ class ActionIn(BaseModel):
     comments: list[CommentModel] | None = None  # sans eux, ceux de l'action restent
 
 
+class OrderIn(BaseModel):
+    ids: list[str]  # les actions d'une colonne, dans l'ordre voulu
+
+
 class ProjectIn(BaseModel):
     title: str
     color: str | None = None  # sans couleur : la première libre
@@ -343,6 +349,7 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
     add_action = AddAction(repository)
     update_action = UpdateAction(repository)
     delete_action = DeleteAction(repository)
+    order_actions = OrderActions(repository)
 
     @router.post("/api/workspaces/{workspace}/crm-actions/{page_id:path}", status_code=201)
     def new_action(workspace: str, page_id: str, body: NewActionIn, request: Request) -> PageSummaryOut:
@@ -364,6 +371,12 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
             None if body.comments is None else tuple(Comment(c.author, c.date, c.text) for c in body.comments),
             request.state.login,
         ))
+
+    @router.put("/api/workspaces/{workspace}/crm-order/{page_id:path}", status_code=204)
+    def order(workspace: str, page_id: str, body: OrderIn) -> Response:
+        """Classe à la main les actions d'une colonne du Kanban du CRM : rang 1, 2, 3… dans l'ordre donné."""
+        order_actions(workspace, parse_page_id(page_id), [parse_page_id(i) for i in body.ids])
+        return Response(status_code=204)
 
     @router.delete("/api/workspaces/{workspace}/crm-action/{page_id:path}", status_code=204)
     def remove_action(workspace: str, page_id: str) -> Response:

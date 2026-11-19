@@ -173,3 +173,12 @@ def test_a_comment_with_a_blank_line_round_trips_like_on_a_kanban_card():
 
     action = replace(ACTION, comments=(Comment("laurent", "2026-11-02 10:12", "Premier paragraphe\n\nSecond paragraphe"),))
     assert read_action(action_file("", action)) == action
+
+
+def test_the_rank_of_an_action_is_a_property_written_in_place_and_removed_without_rank():
+    from dataclasses import replace
+
+    ranked = action_file(FILE, replace(ACTION, rank=2))
+    assert "rang: '2'\n" in ranked or "rang: 2\n" in ranked
+    assert read_action(ranked).rank == 2
+    assert "rang" not in action_file(ranked, replace(ACTION, rank=None))

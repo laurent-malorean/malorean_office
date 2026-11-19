@@ -57,6 +57,7 @@ COMPANY_PROPERTY = "entreprise"
 CAREER_PROPERTY = "parcours"
 # La propriété d'une action qui nomme son projet (le nom de sa page, en lien), et celle de la couleur d'un projet.
 PROJECT_PROPERTY = "projet"
+RANK_PROPERTY = "rang"
 COLOR_PROPERTY = "couleur"
 # Les 10 couleurs des projets, par leur nom : les teintes sont dans l'interface. Bien distinctes ; plusieurs projets d'un
 # CRM peuvent avoir la même.
@@ -185,6 +186,7 @@ class Action:
     project: str = ""  # le nom de la page de son projet, dans le dossier des projets ; vide : sans projet
     checklists: tuple[Checklist, ...] = ()  # écrites après la description, comme celles d'une carte de Kanban
     comments: tuple[Comment, ...] = ()  # écrits après les checklists, signés et datés par le wiki
+    rank: int | None = None  # sa place choisie à la main dans la colonne de son statut ; None : classée par date
 
     def __post_init__(self) -> None:
         if self.direction not in DIRECTIONS:
@@ -237,6 +239,8 @@ def action_properties(action: Action) -> dict[str, str]:
         values[PROJECT_PROPERTY] = f"[[{action.project}]]"
     else:
         del values[PROJECT_PROPERTY]
+    if action.rank is not None:  # sans rang, la page n'a pas la propriété
+        values[RANK_PROPERTY] = str(action.rank)
     return {TYPE_PROPERTY: ACTION_TYPE, **values}
 
 
@@ -269,7 +273,9 @@ def action_from(properties: dict[str, str], title: str, description: str) -> Act
     fields["person"] = _unlinked(fields["person"])
     fields["project"] = _unlinked(fields["project"])
     description, checklists, comments = split_body(description)
-    return Action(**fields, title=title, description=description, checklists=checklists, comments=comments)
+    rank = properties.get(RANK_PROPERTY, "")
+    return Action(**fields, title=title, description=description, checklists=checklists, comments=comments,
+                  rank=int(rank) if rank.isdigit() else None)
 
 
 def action_of(page: Page) -> Action:
@@ -339,8 +345,10 @@ def sign_action_comments(before: tuple[Comment, ...], after: tuple[Comment, ...]
 
 
 def updated(before: Action, after: Action) -> Action:
-    """L'action modifiée : son auteur, son entreprise et sa personne restent ceux d'origine."""
-    return replace(after, author=before.author, company=before.company, person=before.person)
+    """L'action modifiée : son auteur, son entreprise et sa personne restent ceux d'origine ; son rang aussi, sauf si son
+    statut change (elle change de colonne : sa place choisie dans l'ancienne ne vaut plus)."""
+    rank = before.rank if after.status == before.status else None
+    return replace(after, author=before.author, company=before.company, person=before.person, rank=rank)
 
 
 # --- L'entreprise d'une personne et son parcours ---
