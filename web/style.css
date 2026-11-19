@@ -284,6 +284,27 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 
 .block-divider { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
 
+/* Callouts (couleurs d'Obsidian) */
+
+.block-callout {
+  --callout: 68, 138, 255;
+  margin: 6px 0 12px;
+  padding: 12px 14px;
+  border-radius: 4px;
+  border-left: 3px solid rgb(var(--callout));
+  background: rgba(var(--callout), 0.1);
+}
+.callout-title { display: flex; align-items: baseline; gap: 8px; font-weight: 600; color: rgb(var(--callout)); overflow-wrap: anywhere; }
+.callout-icon { flex: 0 0 auto; width: 1.1em; text-align: center; }
+.callout-body { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.callout-abstract, .callout-tip { --callout: 0, 191, 188; }
+.callout-info, .callout-todo { --callout: 2, 122, 255; }
+.callout-success { --callout: 8, 185, 78; }
+.callout-question, .callout-warning { --callout: 236, 117, 0; }
+.callout-failure, .callout-danger, .callout-bug { --callout: 233, 49, 71; }
+.callout-example { --callout: 120, 82, 238; }
+.callout-quote { --callout: 158, 158, 158; }
+
 /* Table des matières à droite */
 
 .page-area { display: flex; align-items: flex-start; }
