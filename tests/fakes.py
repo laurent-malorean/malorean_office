@@ -3,7 +3,7 @@
 import hashlib
 from dataclasses import replace
 
-from wiki.application.ports import AlreadyExists, PageNotFound, TrashEntryNotFound, VersionConflict, WorkspaceNotFound
+from wiki.application.ports import AlreadyExists, AttachmentNotFound, AttachmentTooLarge, PageNotFound, TrashEntryNotFound, VersionConflict, WorkspaceNotFound
 from wiki.domain.model import Page, PageId, PageSource, PageSummary, Paragraph, Property, Span, TrashEntry, Workspace
 
 
@@ -12,6 +12,7 @@ class InMemoryWorkspaceRepository:
         self._workspaces: dict[str, Workspace] = {}
         self._pages: dict[tuple[str, PageId], Page] = {}
         self._sources: dict[tuple[str, PageId], str] = {}
+        self._files: dict[tuple[str, str], bytes] = {}
         self._trash: dict[tuple[str, str], tuple[TrashEntry, dict[PageId, Page]]] = {}
 
     def add_page(self, workspace: str, page_id: str, title: str, text: str = "") -> None:
@@ -76,6 +77,29 @@ class InMemoryWorkspaceRepository:
         self._pages[(workspace, page_id)] = Page(page_id, title, page.blocks)
         self._sources[(workspace, page_id)] = self._sources.get((workspace, page_id), "") + " "
         return self.read_source(workspace, page_id)
+
+    def save_attachment(self, workspace, page_id, name, content, max_bytes):
+        self.get_page(workspace, page_id)
+        data = content.read()
+        if len(data) > max_bytes:
+            raise AttachmentTooLarge(name)
+        path = f"{page_id}/{name}"
+        self._files[(workspace, path)] = data
+        return path
+
+    def attachment_markdown(self, source, path, text):
+        return f"[{text}]({path})"
+
+    def attachment_exists(self, workspace, path):
+        return (workspace, path) in self._files
+
+    def attachment_file(self, workspace, path):
+        if (workspace, path) not in self._files:
+            raise AttachmentNotFound(path)
+        return self._files[(workspace, path)]
+
+    def discard_attachment(self, workspace, path):
+        del self._files[(workspace, path)]
 
     def set_properties(self, workspace: str, page_id: str, properties: tuple) -> None:
         pid = PageId.parse(page_id)

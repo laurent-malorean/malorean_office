@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from typing import BinaryIO
 
 from wiki.application.ports import PropertyNotFound, TrashEntryNotFound, VersionConflict, WorkspaceRepository
 from wiki.domain.editing import BlockEdit, InsertBlock, insert_block
@@ -18,7 +19,9 @@ from wiki.domain.model import (
     TrashEntry,
     Workspace,
     clean_property,
+    attachment_name,
     clean_title,
+    file_links,
     order_children,
     page_links,
     page_name,
@@ -32,6 +35,8 @@ class PageView:
     breadcrumb: tuple[PageSummary, ...]
     children: tuple[PageSummary, ...]
     missing_pages: frozenset[PageId] = frozenset()
+    # Liens vers des fichiers joints absents (chemins dans le workspace).
+    missing_files: frozenset[str] = frozenset()
     # Pages enfants sans lien dans le contenu de la page (par exemple, fichiers ajoutés à la main).
     unlinked_children: tuple[PageSummary, ...] = ()
 
@@ -109,6 +114,9 @@ class OpenPage:
             # Un lien vers une page absente ne mène nulle part.
             missing_pages=frozenset(
                 target for target in linked if not self._repository.page_exists(workspace, target)
+            ),
+            missing_files=frozenset(
+                path for path in file_links(page.blocks) if not self._repository.attachment_exists(workspace, path)
             ),
         )
 
@@ -230,6 +238,31 @@ class CreateChildPage:
             self._repository.discard_page(workspace, child_id)
             raise
         return PageSummary(child_id, title)
+
+
+class AttachFile:
+    """Comme une page enfant : le fichier est rangé avec la page, et son bloc (un lien vers lui) apparaît
+    à l'endroit choisi. Si la page a changé entre-temps, rien n'est gardé."""
+
+    def __init__(self, repository: WorkspaceRepository, max_bytes: int) -> None:
+        self._repository = repository
+        self._max_bytes = max_bytes
+
+    def __call__(
+        self, workspace: str, page_id: PageId, filename: str, content: BinaryIO, position: int, version: str
+    ) -> str:
+        name = attachment_name(filename)
+        page = self._repository.get_page(workspace, page_id)
+        if page.version != version:
+            raise VersionConflict(str(page_id))
+        path = self._repository.save_attachment(workspace, page_id, name, content, self._max_bytes)
+        link = self._repository.attachment_markdown(page_id, path, path.rsplit("/", 1)[-1])
+        try:
+            self._repository.write_blocks(workspace, page_id, insert_block(page.block_sources, position, link), version)
+        except Exception:
+            self._repository.discard_attachment(workspace, path)
+            raise
+        return path
 
 
 class SetProperty:

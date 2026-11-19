@@ -14,7 +14,21 @@ const linkRenderers = {
     link.exists
       ? el("a", { class: "link-page", href: pageHref(ctx.workspace, link.page) }, [node])
       : el("span", { class: "link-broken", title: "Cette page n'existe pas ou a été supprimée" }, [node]),
+  // Pièce jointe : s'ouvre dans un nouvel onglet (ou se télécharge, selon son type).
+  file: (link, node, ctx) =>
+    link.exists
+      ? el("a", { class: "link-file", href: fileHref(ctx.workspace, link.path), target: "_blank", rel: "noopener" }, [node])
+      : el("span", { class: "link-broken", title: "Ce fichier n'existe pas ou a été supprimé" }, [node]),
 };
+
+function fileHref(workspace, path) {
+  return `/api/workspaces/${encodeURIComponent(workspace)}/files/${path.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+// Un paragraphe fait d'un seul lien vers un fichier est un bloc « pièce jointe ».
+function isAttachment(block) {
+  return block.spans.length === 1 && block.spans[0].link?.type === "file";
+}
 
 export function renderSpans(spans, ctx = {}) {
   return spans.map((span) => {
@@ -30,7 +44,7 @@ export function renderSpans(spans, ctx = {}) {
 // Blocs : un type de bloc = une fonction.
 // Le titre de la page occupe <h1> : un titre de niveau n dans le contenu devient <h(n+1)>.
 const blockRenderers = {
-  paragraph: (block, ctx) => el("p", { class: "block-paragraph" }, renderSpans(block.spans, ctx)),
+  paragraph: (block, ctx) => el("p", { class: `block-paragraph${isAttachment(block) ? " block-attachment" : ""}` }, renderSpans(block.spans, ctx)),
   heading: (block, ctx) => el(`h${block.level + 1}`, { class: `block-heading level-${block.level}` }, renderSpans(block.spans, ctx)),
   bullet: renderListItem,
   numbered: renderListItem,

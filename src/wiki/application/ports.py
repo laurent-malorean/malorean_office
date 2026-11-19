@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from collections.abc import Mapping
+from typing import Any, BinaryIO
 from typing import Protocol
 
 from wiki.domain.model import Page, PageId, PageSource, PageSummary, TrashEntry, Workspace
@@ -31,6 +32,14 @@ class TrashEntryNotFound(LookupError):
 
 class PropertyNotFound(LookupError):
     pass
+
+
+class AttachmentNotFound(LookupError):
+    pass
+
+
+class AttachmentTooLarge(Exception):
+    """Le fichier joint dépasse la taille permise."""
 
 
 class VersionConflict(Exception):
@@ -101,6 +110,23 @@ class WorkspaceRepository(Protocol):
         """Crée une page sous sa page parente, avec son contenu et ses propriétés, en une fois ;
         AlreadyExists si une page voisine porte ce nom."""
         ...
+
+    def save_attachment(self, workspace: str, page_id: PageId, name: str, content: BinaryIO, max_bytes: int) -> str:
+        """Range un fichier joint avec la page ; un nom déjà pris reçoit un numéro (« rapport 1.pdf »).
+        Rend son chemin depuis la racine du workspace ; AttachmentTooLarge au-delà de max_bytes."""
+        ...
+
+    def attachment_markdown(self, source: PageId, path: str, text: str) -> str:
+        """Le lien Markdown vers un fichier joint, écrit depuis la page source."""
+        ...
+
+    def attachment_exists(self, workspace: str, path: str) -> bool: ...
+
+    def attachment_file(self, workspace: str, path: str) -> Any:
+        """Le fichier joint à envoyer au navigateur ; AttachmentNotFound s'il n'existe pas."""
+        ...
+
+    def discard_attachment(self, workspace: str, path: str) -> None: ...
 
     def write_property(
         self, workspace: str, page_id: PageId, name: str, value: str | None, expected_version: str

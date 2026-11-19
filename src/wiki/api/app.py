@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import tempfile
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from starlette.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
 from wiki.api.gpt import create_gpt_app
@@ -24,6 +26,7 @@ from wiki.api.schemas import (
     PageOut,
     PageSummaryOut,
     PageTreeOut,
+    AttachmentOut,
     PropertiesOut,
     PropertyIn,
     PropertyOut,
@@ -37,9 +40,10 @@ from wiki.api.schemas import (
     WorkspaceIn,
     WorkspaceOut,
 )
-from wiki.application.ports import Accounts, ApiKey, ApiKeys, RevokedSessions, WorkspaceRepository
+from wiki.application.ports import Accounts, ApiKey, ApiKeys, AttachmentTooLarge, RevokedSessions, WorkspaceRepository
 from wiki.application.use_cases import (
     CreateChildPage,
+    AttachFile,
     CreateWorkspace,
     DeletePage,
     GetBacklinks,
@@ -61,6 +65,7 @@ from wiki.application.use_cases import (
 
 
 SESSION_COOKIE = "wiki_session"
+DEFAULT_MAX_ATTACHMENT_BYTES = 200 * 1024 * 1024
 SESSION_DURATION = 12 * 3600
 # Seules routes de l'API accessibles sans être connecté.
 PUBLIC_ROUTES = {"/api/connexion", "/api/deconnexion", "/api/gpt/openapi.json"}
@@ -86,6 +91,7 @@ def create_app(
     public_url: str | None = None,
     secure_cookies: bool = False,
     revoked_sessions: RevokedSessions | None = None,
+    max_attachment_bytes: int = DEFAULT_MAX_ATTACHMENT_BYTES,
     clock: Clock = time.time,
 ) -> FastAPI:
     revoked = revoked_sessions or InMemoryRevokedSessions()
@@ -264,6 +270,39 @@ def create_app(
             source = set_property(workspace, page, body.name, body.value, body.version)
         properties = open_page(workspace, page).page.properties
         return PropertiesOut(properties=[PropertyOut.of(p) for p in properties], version=source.version)
+
+    # --- Pièces jointes ---
+
+    attach_file = AttachFile(repository, max_attachment_bytes)
+
+    @app.post("/api/workspaces/{workspace}/attachments/{page_id:path}", status_code=201)
+    async def attach(workspace: str, page_id: str, name: str, position: int, version: str, request: Request) -> AttachmentOut:
+        """Le fichier est le corps de la requête ; reçu au fil de l'eau dans un fichier temporaire."""
+        page = parse_page_id(page_id)
+        declared = int(request.headers.get("content-length") or 0)
+        if declared > max_attachment_bytes:
+            raise AttachmentTooLarge(name)
+        with tempfile.SpooledTemporaryFile(max_size=1 << 20) as content:
+            size = 0
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > max_attachment_bytes:
+                    raise AttachmentTooLarge(name)
+                content.write(chunk)
+            content.seek(0)
+            path = await run_in_threadpool(attach_file, workspace, page, name, content, position, version)
+        return AttachmentOut(path=path)
+
+    @app.get("/api/workspaces/{workspace}/files/{path:path}")
+    def open_file(workspace: str, path: str) -> FileResponse:
+        file = repository.attachment_file(workspace, path)
+        return FileResponse(
+            file,
+            content_disposition_type="inline",
+            filename=file.name,
+            # Un fichier piégé (page HTML, image SVG…) ne peut rien exécuter dans le wiki.
+            headers={"Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff"},
+        )
 
     @app.put("/api/workspaces/{workspace}/title/{page_id:path}")
     def rename(workspace: str, page_id: str, body: TitleIn) -> TitleOut:

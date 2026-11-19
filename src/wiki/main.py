@@ -8,6 +8,7 @@ Configuration (variables d'environnement, ou fichier .env à la racine du projet
     WIKI_SECRET_KEY      clé de signature des sessions (créée dans .env au premier lancement)
     WIKI_SECURE_COOKIES  1 quand le site est servi en HTTPS
     WIKI_HOST            adresse d'écoute (défaut : 127.0.0.1)
+    WIKI_MAX_ATTACHMENT_MB  taille maximale d'une pièce jointe, en Mo (défaut : 200)
     FORWARDED_ALLOW_IPS  relais dont on croit l'adresse du visiteur (X-Forwarded-For) ; défaut : la machine
                          elle-même (Tailscale Funnel), en IPv4 comme en IPv6
 """
@@ -109,6 +110,7 @@ def build_app(
         secure_cookies=os.environ.get("WIKI_SECURE_COOKIES") == "1",
         # À côté des comptes, dans le dossier des secrets.
         revoked_sessions=FileRevokedSessions(accounts_path.parent / "sessions-revoquees.txt"),
+        max_attachment_bytes=int(os.environ.get("WIKI_MAX_ATTACHMENT_MB", "200")) * 1024 * 1024,
     )
 
 

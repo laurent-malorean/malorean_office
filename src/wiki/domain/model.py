@@ -66,7 +66,14 @@ class PageLink:
     target: PageId
 
 
-Link = ExternalLink | PageLink
+@dataclass(frozen=True)
+class FileLink:
+    """Lien vers un fichier joint du même workspace ; path : chemin depuis la racine du workspace."""
+
+    path: str
+
+
+Link = ExternalLink | PageLink | FileLink
 
 
 @dataclass(frozen=True)
@@ -233,6 +240,28 @@ class InvalidTitle(ValueError):
 
 class InvalidProperty(ValueError):
     pass
+
+
+class InvalidAttachment(ValueError):
+    pass
+
+
+def attachment_name(filename: str) -> str:
+    """Nom sous lequel ranger un fichier joint : le nom seul (sans dossier), sur une ligne, pas caché,
+    et pas « .md », qui en ferait une page."""
+    name = re.split(r"[/\\]", filename)[-1]
+    name = " ".join("".join(c if c.isprintable() else " " for c in name).split())
+    if not name or name.startswith("."):
+        raise InvalidAttachment("nom de fichier invalide")
+    if name.lower().endswith(".md"):
+        raise InvalidAttachment("un fichier .md est une page, pas une pièce jointe")
+    return name
+
+
+def file_links(blocks: Iterable[Block]) -> set[str]:
+    return {
+        span.link.path for block in blocks for span in block_spans(block) if isinstance(span.link, FileLink)
+    }
 
 
 @dataclass(frozen=True)

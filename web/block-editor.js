@@ -17,6 +17,7 @@ const SLASH = /^\/([^\n]*)$/;
 const SLASH_COMMANDS = [
   { icon: "¶", label: "Texte", keys: "paragraphe", template: "" },
   { icon: "📄", label: "Page", keys: "sous-page enfant nouvelle", page: true },
+  { icon: "📎", label: "Pièce jointe", keys: "fichier pdf image document attachment upload", attach: true },
   { icon: "H1", label: "Titre 1", keys: "heading h1", template: "# " },
   { icon: "H2", label: "Titre 2", keys: "heading h2", template: "## " },
   { icon: "H3", label: "Titre 3", keys: "heading h3", template: "### " },
@@ -110,6 +111,48 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, p
       notify(error.message, "error");
       return false;
     }
+  }
+
+  // --- Pièce jointe : le fichier choisi est envoyé, et son bloc apparaît à cet endroit ---
+
+  async function uploadFile(position, file, version = page.version) {
+    const pageId = page.id.split("/").map(encodeURIComponent).join("/");
+    const query = new URLSearchParams({ name: file.name, position, version });
+    notify(`Envoi de « ${file.name} »…`);
+    try {
+      const response = await fetch(`/api/workspaces/${encodeURIComponent(workspace)}/attachments/${pageId}?${query}`, { method: "POST", body: file });
+      if (!response.ok) {
+        const detail = await response.json().catch(() => null);
+        throw new Error(typeof detail?.detail === "string" ? detail.detail : response.statusText);
+      }
+      notify(`« ${file.name} » est joint à la page.`);
+    } catch (error) {
+      notify(error.message, "error");
+    }
+    openEditor = null;
+    onChange(await api(`/workspaces/${encodeURIComponent(workspace)}/pages/${pageId}`));
+  }
+
+  // Ouvre le sélecteur de fichiers (dans le geste de l'utilisateur : sinon le navigateur le bloque).
+  // replacing : le bloc en cours (« /pièce… ») est d'abord retiré.
+  function pickFile(position, { replacing = false } = {}) {
+    const input = el("input", { type: "file", hidden: true });
+    document.body.append(input);
+    const done = () => input.remove();
+    input.addEventListener("cancel", () => (done(), (openEditor = null), onChange(page)));
+    input.addEventListener("change", async () => {
+      const file = input.files[0];
+      done();
+      if (!file) return;
+      let version = page.version;
+      if (replacing) {
+        const updated = await send({ action: "delete", position });
+        if (!updated) return;
+        version = updated.version;
+      }
+      await uploadFile(position, file, version);
+    });
+    input.click();
   }
 
   function askPageTitle(position) {
@@ -229,6 +272,11 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, p
 
     const applyCommand = async (command) => {
       slashMenu.hidden = true;
+      if (command.attach) {
+        finished = true;
+        pickFile(position, { replacing: !insert });
+        return;
+      }
       if (command.page) {
         // La page se crée à l'endroit de ce bloc ; un bloc existant (vide) est retiré.
         finished = true;

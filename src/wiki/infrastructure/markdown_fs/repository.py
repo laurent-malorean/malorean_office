@@ -14,18 +14,21 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import secrets
 import shutil
 import threading
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 
 from wiki.application.ports import (
     AlreadyExists,
     InvalidWorkspace,
+    AttachmentNotFound,
+    AttachmentTooLarge,
     PageNotFound,
     TrashEntryNotFound,
     VersionConflict,
@@ -35,7 +38,7 @@ from wiki.domain.model import Page, PageId, PageSource, PageSummary, TrashEntry,
 from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_property, with_title, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
-from wiki.infrastructure.markdown_fs.page_links import page_href, rebase_links, resolve_page_href
+from wiki.infrastructure.markdown_fs.page_links import file_href, page_href, rebase_links, resolve_href
 from wiki.infrastructure.watched_file import file_stamp
 
 _EXTENSION = ".md"
@@ -114,7 +117,7 @@ class FileSystemWorkspaceRepository:
         if page is None:
             raw = path.read_bytes()
             meta, body = split_front_matter(raw.decode("utf-8"))
-            blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_page_href(page_id, href))
+            blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_href(page_id, href))
             page = Page(page_id, _title(meta, path), blocks, _version(raw), chunks, body, read_properties(meta))
             self._pages.put((path, page_id), stamp, page)
         return page
@@ -196,6 +199,62 @@ class FileSystemWorkspaceRepository:
             folder = path.parent
             if not any(folder.iterdir()):
                 folder.rmdir()
+
+    # --- Pièces jointes : rangées dans le dossier de la page, comme ses pages enfants ---
+
+    def save_attachment(self, workspace: str, page_id: PageId, name: str, content: BinaryIO, max_bytes: int) -> str:
+        directory = self._workspace_dir(workspace)
+        folder = self._page_file(workspace, page_id).with_suffix("")
+        created = not folder.exists()
+        folder.mkdir(exist_ok=True)
+        temporary = folder / f".{secrets.token_hex(8)}.envoi"
+        try:
+            size = 0
+            with temporary.open("wb") as out:
+                while chunk := content.read(1 << 20):  # au fil de l'envoi : un gros fichier ne charge pas la mémoire
+                    size += len(chunk)
+                    if size > max_bytes:
+                        raise AttachmentTooLarge(name)
+                    out.write(chunk)
+            with self._write_lock:
+                final = folder / _free_name(folder, name)
+                os.replace(temporary, final)
+        except BaseException:
+            temporary.unlink(missing_ok=True)
+            if created and not any(folder.iterdir()):
+                folder.rmdir()
+            raise
+        return final.relative_to(directory).as_posix()
+
+    def attachment_file(self, workspace: str, path: str) -> Path:
+        """Le fichier joint désigné par son chemin dans le workspace ; AttachmentNotFound sinon
+        (pages, fichiers cachés et chemins hors du workspace exclus)."""
+        directory = self._workspace_dir(workspace)
+        parts = path.split("/")
+        if not path or any(part in ("", ".", "..") or part.startswith(".") for part in parts):
+            raise AttachmentNotFound(path)
+        file = directory.joinpath(*parts)
+        if file.suffix.lower() == _EXTENSION or not file.is_file() or not file.resolve().is_relative_to(directory.resolve()):
+            raise AttachmentNotFound(path)
+        return file
+
+    def attachment_exists(self, workspace: str, path: str) -> bool:
+        try:
+            self.attachment_file(workspace, path)
+        except (AttachmentNotFound, WorkspaceNotFound, InvalidWorkspace):
+            return False
+        return True
+
+    def discard_attachment(self, workspace: str, path: str) -> None:
+        file = self.attachment_file(workspace, path)
+        with self._write_lock:
+            file.unlink()
+            if not any(file.parent.iterdir()):
+                file.parent.rmdir()
+
+    def attachment_markdown(self, source: PageId, path: str, text: str) -> str:
+        escaped = text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+        return f"[{escaped}]({file_href(source, path)})"
 
     def link_markdown(self, source: PageId, target: PageId, text: str) -> str:
         escaped = text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
@@ -378,6 +437,17 @@ class FileSystemWorkspaceRepository:
 
     def _is_inside_root(self, path: Path) -> bool:
         return path.resolve().is_relative_to(self._root)
+
+
+def _free_name(folder: Path, name: str) -> str:
+    """Le nom, ou, s'il est pris (sans tenir compte des majuscules), « nom 1.ext », « nom 2.ext »… comme Obsidian."""
+    taken = {entry.name.lower() for entry in folder.iterdir()}
+    stem, dot, extension = name.rpartition(".") if "." in name.lstrip(".") else (name, "", "")
+    candidate, n = name, 0
+    while candidate.lower() in taken:
+        n += 1
+        candidate = f"{stem} {n}{dot}{extension}"
+    return candidate
 
 
 def _version(raw: bytes) -> str:

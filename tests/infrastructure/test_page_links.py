@@ -1,7 +1,7 @@
 import pytest
 
-from wiki.domain.model import PageId, PageLink
-from wiki.infrastructure.markdown_fs.page_links import page_href, resolve_page_href
+from wiki.domain.model import FileLink, PageId, PageLink
+from wiki.infrastructure.markdown_fs.page_links import file_href, page_href, rebase_links, resolve_href, resolve_page_href
 
 ARCHI = PageId.parse("accueil/architecture")
 
@@ -114,3 +114,41 @@ def test_rebasing_keeps_the_query_and_the_anchor_of_a_link():
     old, new = PageId.parse("accueil/a/b"), PageId.parse("accueil/b")
 
     assert rebase_links("[x](../a.md?v=2#s)", old, new, (old, new)) == "[x](a.md?v=2#s)"
+
+
+# --- Liens vers des fichiers joints ---
+
+
+@pytest.mark.parametrize(
+    ("href", "path"),
+    [
+        ("architecture/rapport%201.pdf", "accueil/architecture/rapport 1.pdf"),
+        ("../logo.png", "logo.png"),
+        ("/accueil/photo.JPG", "accueil/photo.JPG"),
+        ("architecture/photo.png?v=2#x", "accueil/architecture/photo.png"),
+    ],
+)
+def test_relative_paths_that_are_not_pages_resolve_to_files(href, path):
+    assert resolve_href(PageId.parse("accueil/glossaire"), href) == FileLink(path)
+
+
+@pytest.mark.parametrize("href", ["", "#titre", "../../trop-haut.pdf", "dossier/", ".cache/x.pdf"])
+def test_paths_that_cannot_designate_a_file_are_not_links(href):
+    assert resolve_href(PageId.parse("accueil/glossaire"), href) is None
+
+
+def test_pages_still_resolve_to_pages():
+    assert resolve_href(PageId.parse("accueil"), "accueil/glossaire.md") == PageLink(PageId.parse("accueil/glossaire"))
+
+
+def test_file_href_is_relative_to_the_linking_page_and_encoded():
+    assert file_href(PageId.parse("accueil/glossaire"), "accueil/glossaire/rapport 1.pdf") == "glossaire/rapport%201.pdf"
+    assert file_href(PageId.parse("accueil"), "accueil/a.pdf") == "accueil/a.pdf"
+
+
+def test_rebasing_follows_files_moved_with_the_page():
+    old, new = PageId.parse("accueil/a/b"), PageId.parse("accueil/b")
+    markdown = "[r.pdf](b/r.pdf) et [logo](../logo.png)"
+
+    # Le fichier rangé avec la page la suit (même écriture) ; l'autre reste où il est (écriture recalculée).
+    assert rebase_links(markdown, old, new, (old, new)) == "[r.pdf](b/r.pdf) et [logo](logo.png)"

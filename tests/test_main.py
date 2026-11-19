@@ -152,3 +152,18 @@ def test_the_usual_proxy_setting_wins_over_the_default(monkeypatch):
     monkeypatch.setenv("FORWARDED_ALLOW_IPS", "10.0.0.1")
 
     assert server_config(lambda *_: None, "::").forwarded_allow_ips == "10.0.0.1"
+
+
+def test_the_attachment_size_limit_comes_from_the_settings(setup, monkeypatch):
+    monkeypatch.setenv("WIKI_MAX_ATTACHMENT_MB", "1")
+    client = app_for(setup)
+    client.post("/api/connexion", json={"login": "laurent", "password": "s3cret"})
+    page = client.get("/api/workspaces/doc/pages/accueil").json()
+
+    response = client.post(
+        "/api/workspaces/doc/attachments/accueil",
+        params={"name": "gros.bin", "position": 0, "version": page["version"]},
+        content=b"x" * (1024 * 1024 + 1),
+    )
+
+    assert response.status_code == 413

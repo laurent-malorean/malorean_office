@@ -10,12 +10,14 @@ from wiki.application.ports import (
     InvalidWorkspace,
     PageNotFound,
     PropertyNotFound,
+    AttachmentNotFound,
+    AttachmentTooLarge,
     TrashEntryNotFound,
     VersionConflict,
     WorkspaceNotFound,
 )
 from wiki.domain.editing import InvalidBlockPosition
-from wiki.domain.model import CannotDeleteMainPage, InvalidPageId, InvalidProperty, InvalidTitle, PageId
+from wiki.domain.model import CannotDeleteMainPage, InvalidAttachment, InvalidPageId, InvalidProperty, InvalidTitle, PageId
 
 # (erreur, code HTTP, message) ; {error} est remplacé par le détail de l'erreur.
 _ERRORS: list[tuple[type[Exception], int, str]] = [
@@ -23,6 +25,9 @@ _ERRORS: list[tuple[type[Exception], int, str]] = [
     (PageNotFound, 404, "introuvable : {error}"),
     (TrashEntryNotFound, 404, "introuvable dans la corbeille : {error}"),
     (PropertyNotFound, 404, "propriété introuvable : {error}"),
+    (AttachmentNotFound, 404, "fichier introuvable : {error}"),
+    (AttachmentTooLarge, 413, "« {error} » est trop gros pour être joint."),
+    (InvalidAttachment, 422, "pièce jointe refusée : {error}"),
     (VersionConflict, 409, "La page a été modifiée entre-temps : rechargez-la avant d'enregistrer."),
     (AlreadyExists, 409, "« {error} » existe déjà à cet endroit."),
     (InvalidTitle, 422, "titre invalide : {error}"),

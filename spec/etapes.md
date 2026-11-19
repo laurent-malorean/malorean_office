@@ -226,3 +226,10 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Bloc « Propriétés » repliable sous le titre ; une adresse internet est un lien.
     - ChatGPT et MCP lisent et écrivent les propriétés ; ils indiquent la source d'un contenu venu d'internet.
     - Documentation MCP à part (`docs/mcp.md`), à tenir à jour à chaque évolution (`directive.md`).
+
+32. **Pièces jointes** — *terminée*
+    - « Pièce jointe » dans le menu « / » et le « + » : le fichier choisi est rangé avec la page, et un bloc apparaît à cet endroit ; un clic ouvre le fichier. Pas d'aperçu pour l'instant.
+    - Lien Markdown ordinaire : s'ouvre aussi dans Obsidian. Nom déjà pris → « rapport 1.pdf ».
+    - 200 Mo par fichier (réglable : `WIKI_MAX_ATTACHMENT_MB`), reçus au fil de l'eau.
+    - Fichiers réservés aux connectés et ouverts sans rien pouvoir exécuter. Supprimer le bloc garde le fichier.
+    - Pas d'accès des IA aux pièces jointes dans cette version.

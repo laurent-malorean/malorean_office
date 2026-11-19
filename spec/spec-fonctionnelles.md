@@ -107,6 +107,19 @@ Pas de soulignement.
 
 - Un lien vers une page est un **lien ordinaire placé dans le texte** (paragraphe, puce…), pas un type de bloc à part.
 
+### 2.6 Pièce jointe
+
+- On joint **un fichier de tout type** (PDF, image, tableur…) à une page, depuis le menu « / » ou le « + » : choix « Pièce jointe », puis le fichier.
+- Un **bloc** apparaît à cet endroit, avec le nom du fichier. **Cliquer dessus ouvre le fichier** (ou le télécharge, selon son type). Pas d'aperçu dans la page pour l'instant.
+- Le bloc est un **lien ordinaire vers le fichier** : dans Obsidian, il s'ouvre de la même façon.
+- Le fichier est rangé **avec la page** : il la suit dans la corbeille et à la restauration.
+- Un fichier du même nom existe déjà dans la page : le nouveau prend un numéro (« rapport 1.pdf »), comme dans Obsidian.
+- **200 Mo** par fichier au plus (réglable).
+- Supprimer le bloc **ne supprime pas** le fichier, comme dans Obsidian.
+- Les fichiers ne sont accessibles qu'**une fois connecté**, et ils sont ouverts de façon à ne rien pouvoir exécuter dans le wiki.
+- Un lien vers un fichier qui n'existe plus **ne mène nulle part**, comme un lien vers une page absente.
+- Les IA (ChatGPT, MCP) n'ont pas accès aux pièces jointes dans cette version.
+
 ---
 
 ## 3. Suppression et corbeille

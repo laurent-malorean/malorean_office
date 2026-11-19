@@ -41,6 +41,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 27. Serveur MCP pour un plugin ChatGPT (les GPT disparaissent le 11 décembre 2026)
 - [x] 28-30. Avant la mise en ligne : sessions révocables, création de page en une étape, clé MCP masquée
 - [x] 31. Propriétés des pages, comme dans Obsidian (texte ; la source d'une page)
+- [x] 32. Pièces jointes (bloc qui ouvre le fichier, sans aperçu)
 
 ## Finitions
 

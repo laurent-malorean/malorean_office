@@ -12,17 +12,37 @@ from urllib.parse import quote, unquote
 
 from markdown_it import MarkdownIt
 
-from wiki.domain.model import InvalidPageId, PageId, PageLink
+from wiki.domain.model import FileLink, InvalidPageId, PageId, PageLink
 
 _EXTENSION = ".md"
 
 
 def resolve_page_href(source: PageId, href: str) -> PageLink | None:
+    link = resolve_href(source, href)
+    return link if isinstance(link, PageLink) else None
+
+
+def resolve_href(source: PageId, href: str) -> PageLink | FileLink | None:
+    """Une page (chemin en « .md ») ou un fichier joint (tout autre chemin vers un fichier) ; None sinon."""
     path = unquote(href.split("#", 1)[0].split("?", 1)[0])
-    if not path.endswith(_EXTENSION):
+    is_page = path.endswith(_EXTENSION)
+    if not path or path.endswith("/"):
         return None
+    segments = _walk(source, path.removesuffix(_EXTENSION) if is_page else path)
+    if not segments:
+        return None
+    if not is_page:
+        return None if any(part.startswith(".") for part in segments) else FileLink("/".join(segments))
+    try:
+        return PageLink(PageId(tuple(segments)))
+    except InvalidPageId:
+        return None
+
+
+def _walk(source: PageId, path: str) -> list[str] | None:
+    """Les dossiers et le nom désignés par un chemin relatif au dossier de source (ou absolu dans le workspace)."""
     segments = [] if path.startswith("/") else list(source.segments[:-1])
-    for part in path.removesuffix(_EXTENSION).split("/"):
+    for part in path.split("/"):
         if part in ("", "."):
             continue
         if part == "..":
@@ -31,10 +51,7 @@ def resolve_page_href(source: PageId, href: str) -> PageLink | None:
             segments.pop()
         else:
             segments.append(part)
-    try:
-        return PageLink(PageId(tuple(segments)))
-    except InvalidPageId:
-        return None
+    return segments
 
 
 def page_href(source: PageId, target: PageId) -> str:
@@ -43,6 +60,15 @@ def page_href(source: PageId, target: PageId) -> str:
     while common < min(len(base), len(target_dir)) and base[common] == target_dir[common]:
         common += 1
     return _href([".."] * (len(base) - common) + list(target_dir[common:]) + [target.segments[-1]])
+
+
+def file_href(source: PageId, path: str) -> str:
+    """Chemin de lien vers un fichier joint (chemin depuis la racine du workspace), relatif à la page source."""
+    base, target = list(source.segments[:-1]), path.split("/")
+    common = 0
+    while common < min(len(base), len(target) - 1) and base[common] == target[common]:
+        common += 1
+    return quote("/".join([".."] * (len(base) - common) + target[common:]), safe="/")
 
 
 def _href(parts: list[str]) -> str:
@@ -71,10 +97,26 @@ def rebase_links(markdown: str, old: PageId, new: PageId, moved: tuple[PageId, P
             return PageId(new_root.segments + page.segments[len(old_root.segments) :])
         return page
 
+    def target_file(path: str) -> str:
+        """Un fichier rangé dans le dossier d'une page déplacée la suit."""
+        old_root, new_root = moved
+        parts = tuple(path.split("/"))
+        if parts[: len(old_root.segments)] == old_root.segments and len(parts) > len(old_root.segments):
+            return "/".join(new_root.segments + parts[len(old_root.segments) :])
+        return path
+
     def rebase(href: str) -> str:
         if href.startswith("<"):  # entre chevrons : ils restent
             return f"<{rebase(href[1:-1])}>"
-        link = None if _SCHEME.match(href) else resolve_page_href(old, href)
+        link = None if _SCHEME.match(href) else resolve_href(old, href)
+        if isinstance(link, FileLink):
+            wanted_file = target_file(link.path)
+            if resolve_href(new, href) == FileLink(wanted_file):
+                return href
+            fragment = href[len(re.split(r"[?#]", href, maxsplit=1)[0]) :]
+            if href.startswith("/"):
+                return quote("/" + wanted_file, safe="/") + fragment
+            return file_href(new, wanted_file) + fragment
         if link is None:
             return href
         wanted = target(link.target)

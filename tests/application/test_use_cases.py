@@ -1,3 +1,5 @@
+import io
+
 import pytest
 
 from tests.fakes import InMemoryWorkspaceRepository
@@ -25,9 +27,10 @@ from wiki.application.use_cases import (
     SearchPages,
     SetProperty,
     RemoveProperty,
+    AttachFile,
 )
 from wiki.domain.editing import DeleteBlock, InsertBlock
-from wiki.domain.model import CannotDeleteMainPage, InvalidProperty, InvalidTitle, Property, PageId, PageLink, PageSummary, Paragraph, Span
+from wiki.domain.model import CannotDeleteMainPage, FileLink, InvalidAttachment, InvalidProperty, InvalidTitle, Property, PageId, PageLink, PageSummary, Paragraph, Span
 
 
 @pytest.fixture
@@ -475,3 +478,48 @@ def test_create_child_page_with_properties(repo):
     )
 
     assert OpenPage(repo)("doc", child.id).page.properties == (Property("source", "https://a.b"),)
+
+
+# --- Pièces jointes ---
+
+
+def test_attach_a_file_inserts_its_block_where_asked(repo):
+    repo.set_chunks("doc", "accueil", ("a", "b"))
+
+    path = AttachFile(repo, max_bytes=100)("doc", PageId.parse("accueil"), "C:\\docs\\rapport.pdf", io.BytesIO(b"%PDF"), 1, page_version(repo))
+
+    assert path == "accueil/rapport.pdf"
+    assert OpenPage(repo)("doc", PageId.parse("accueil")).page.block_sources == ("a", "[rapport.pdf](accueil/rapport.pdf)", "b")
+
+
+def test_attach_on_an_outdated_version_keeps_nothing(repo):
+    repo.set_chunks("doc", "accueil", ("a",))
+
+    with pytest.raises(VersionConflict):
+        AttachFile(repo, max_bytes=100)("doc", PageId.parse("accueil"), "a.pdf", io.BytesIO(b"x"), 0, "perimee")
+    assert not repo.attachment_exists("doc", "accueil/a.pdf")
+
+
+def test_attach_rolls_back_the_file_if_the_page_changed_meanwhile(repo, monkeypatch):
+    repo.set_chunks("doc", "accueil", ("a",))
+    version = page_version(repo)
+
+    def conflict(*args):
+        raise VersionConflict("accueil")
+
+    monkeypatch.setattr(repo, "write_blocks", conflict)
+
+    with pytest.raises(VersionConflict):
+        AttachFile(repo, max_bytes=100)("doc", PageId.parse("accueil"), "a.pdf", io.BytesIO(b"x"), 0, version)
+    assert not repo.attachment_exists("doc", "accueil/a.pdf")
+
+
+def test_a_markdown_file_is_not_an_attachment(repo):
+    with pytest.raises(InvalidAttachment):
+        AttachFile(repo, max_bytes=100)("doc", PageId.parse("accueil"), "page.md", io.BytesIO(b"x"), 0, page_version(repo))
+
+
+def test_open_page_marks_links_to_missing_files(repo):
+    repo.set_blocks("doc", "accueil", (Paragraph((Span("x", link=FileLink("accueil/absent.pdf")),)),))
+
+    assert OpenPage(repo)("doc", PageId.parse("accueil")).missing_files == frozenset({"accueil/absent.pdf"})

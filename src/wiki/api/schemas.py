@@ -17,6 +17,7 @@ from wiki.domain.model import (
     Divider,
     LinkDefinitions,
     ExternalLink,
+    FileLink,
     Heading,
     Link,
     NumberedItem,
@@ -86,11 +87,19 @@ class PageLinkOut(BaseModel):
     exists: bool
 
 
-LinkOut = ExternalLinkOut | PageLinkOut
+class FileLinkOut(BaseModel):
+    type: Literal["file"] = "file"
+    path: str
+    exists: bool
 
 
-def link_out(link: Link, missing: frozenset[PageId]) -> LinkOut:
+LinkOut = ExternalLinkOut | PageLinkOut | FileLinkOut
+
+
+def link_out(link: Link, missing: frozenset[PageId | str]) -> LinkOut:
     match link:
+        case FileLink(path=path):
+            return FileLinkOut(path=path, exists=path not in missing)
         case ExternalLink(url=url):
             return ExternalLinkOut(url=url)
         case PageLink(target=target):
@@ -114,7 +123,7 @@ class SpanOut(BaseModel):
     link: LinkOut | None = None
 
     @classmethod
-    def of(cls, span: Span, missing: frozenset[PageId] = frozenset()) -> SpanOut:
+    def of(cls, span: Span, missing: frozenset[PageId | str] = frozenset()) -> SpanOut:
         link = link_out(span.link, missing) if span.link else None
         return cls(text=span.text, marks=sorted(span.marks), link=link)
 
@@ -197,7 +206,7 @@ BlockOut = (
 CalloutOut.model_rebuild()  # un callout contient des blocs, dont d'autres callouts
 
 
-def block_out(block: Block, missing: frozenset[PageId] = frozenset()) -> BlockOut:
+def block_out(block: Block, missing: frozenset[PageId | str] = frozenset()) -> BlockOut:
     def spans_out(spans: tuple[Span, ...]) -> list[SpanOut]:
         return [SpanOut.of(s, missing) for s in spans]
 
@@ -260,6 +269,10 @@ class PropertyOut(BaseModel):
     @classmethod
     def of(cls, prop: Property) -> PropertyOut:
         return cls(name=prop.name, value=prop.value, editable=prop.editable)
+
+
+class AttachmentOut(BaseModel):
+    path: str
 
 
 class PropertyIn(BaseModel):
@@ -337,7 +350,7 @@ class PageOut(BaseModel):
             id=str(view.page.id),
             title=view.page.title,
             version=view.page.version,
-            blocks=[block_out(b, view.missing_pages) for b in view.page.blocks],
+            blocks=[block_out(b, view.missing_pages | view.missing_files) for b in view.page.blocks],
             sources=list(view.page.block_sources),
             breadcrumb=[PageSummaryOut.of(s) for s in view.breadcrumb],
             children=[PageSummaryOut.of(s) for s in view.children],

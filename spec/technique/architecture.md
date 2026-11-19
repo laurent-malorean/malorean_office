@@ -107,6 +107,15 @@ workspaces/
 - `/api/gpt/openapi.json` est public (ChatGPT l'importe par son adresse) et annonce `WIKI_PUBLIC_URL` comme serveur. Les écritures portent `x-openai-isConsequential: false` (« Toujours autoriser » possible).
 - Exposition : Tailscale Funnel (HTTPS public vers `127.0.0.1:8090`), `WIKI_SECURE_COOKIES=1`.
 
+## Pièces jointes
+
+- Rangées dans le dossier de la page (`x/`, comme ses pages enfants) : elles suivent la page dans la corbeille et à la restauration ; un lien vers un fichier rangé avec une page restaurée ailleurs est récrit (`rebase_links`).
+- Le bloc est un lien Markdown ordinaire (`[rapport.pdf](x/rapport%20annuel.pdf)`) ; le lecteur en fait un `FileLink(path)` (chemin depuis la racine du workspace, tout lien relatif qui n'est pas en `.md`). Un paragraphe fait de ce seul lien s'affiche comme bloc « pièce jointe ».
+- Nom : `attachment_name` (nom seul, une ligne, pas caché, pas `.md`) ; déjà pris (sans tenir compte des majuscules) → « nom 1.ext », comme Obsidian.
+- Envoi : `POST /api/workspaces/{ws}/attachments/{page}?name=&position=&version=`, le fichier en corps brut ; reçu au fil de l'eau (fichier temporaire), taille maximale `WIKI_MAX_ATTACHMENT_MB` (200 par défaut, 413 au-delà). `AttachFile` range le fichier puis insère le bloc ; si la page a changé entre-temps, le fichier est retiré.
+- Lecture : `GET /api/workspaces/{ws}/files/{chemin}`, réservée aux connectés ; `Content-Security-Policy: sandbox` et `X-Content-Type-Options: nosniff` : un fichier piégé (HTML, SVG) ne peut rien exécuter dans le wiki.
+- Front : choix « Pièce jointe » du menu « / » et du « + » (sélecteur de fichiers).
+
 ## Propriétés (en-tête YAML, comme Obsidian)
 
 - `Page.properties` : propriétés de l'en-tête dans leur ordre, sans `title` (`Property(name, value, editable)`). Texte ou vide : modifiable ; liste, date, nombre, booléen… : affiché (`a, b`, `2026-10-14`, `true`), non modifiable, conservé.
@@ -131,6 +140,8 @@ workspaces/
 | GET / PUT | `/api/workspaces/{ws}/source/{page}` | lire / enregistrer tout le Markdown `{markdown, version}` |
 | POST | `/api/workspaces/{ws}/blocks/{page}` | éditer un bloc `{action: insert/replace/delete/move, position, markdown, offset, version}` |
 | PUT | `/api/workspaces/{ws}/title/{page}` | renommer `{title, version}` |
+| POST | `/api/workspaces/{ws}/attachments/{page}?name=&position=&version=` | joindre un fichier (corps brut) → `{path}` |
+| GET | `/api/workspaces/{ws}/files/{chemin}` | ouvrir un fichier joint |
 | PUT | `/api/workspaces/{ws}/properties/{page}` | ajouter / changer une propriété texte `{name, value, version}`, `value: null` la retire → `{properties, version}` |
 | POST | `/api/workspaces/{ws}/children/{page}` | créer une page enfant `{title, position, version}` |
 | GET | `/api/workspaces/{ws}/trash` | corbeille |
