@@ -46,15 +46,18 @@ from wiki.infrastructure.watched_file import file_stamp
 _EXTENSION = ".md"
 _TRASH = ".corbeille"
 _TRASH_META = "entry.json"
-# Au-delà, les pages lues le moins récemment sont oubliées.
+# Au-delà, les résumés (titres, liens, texte brut) lus le moins récemment sont oubliés.
 _MAX_CACHED_PAGES = 5000
+# Une page analysée pèse bien plus que son fichier : seules les dernières ouvertes sont gardées.
+_MAX_OPEN_PAGES = 100
 
 
 class _FileMemory:
     """Ce qu'on a tiré d'un fichier (page, titre), gardé tant que le fichier ne change pas ;
-    au-delà de _MAX_CACHED_PAGES, le moins récemment utilisé est oublié."""
+    au-delà de limit, le moins récemment utilisé est oublié."""
 
-    def __init__(self) -> None:
+    def __init__(self, limit: int = _MAX_CACHED_PAGES) -> None:
+        self._limit = limit
         self._items: OrderedDict[tuple[Path, PageId], tuple[tuple[int, int, int], Any]] = OrderedDict()
         self._lock = threading.Lock()  # les lectures, hors verrou d'écriture, se font en parallèle
 
@@ -77,7 +80,7 @@ class _FileMemory:
                 return
             self._items[key] = (stamp, value)
             self._items.move_to_end(key)
-            while len(self._items) > _MAX_CACHED_PAGES:
+            while len(self._items) > self._limit:
                 self._items.popitem(last=False)
 
     def forget(self, path: Path) -> None:
@@ -93,7 +96,7 @@ class FileSystemWorkspaceRepository:
         self._root = root.resolve()
         # Vérifier la version puis écrire doit être indivisible entre deux requêtes simultanées.
         self._write_lock = threading.Lock()
-        self._pages = _FileMemory()  # pages lues
+        self._pages = _FileMemory(_MAX_OPEN_PAGES)  # pages lues
         self._titles = _FileMemory()  # titres seuls, pour les pages enfants
         self._outlines = _FileMemory()  # titres et liens seuls, pour l'arborescence
 

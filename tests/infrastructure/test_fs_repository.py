@@ -212,6 +212,25 @@ def test_listing_children_reads_only_their_titles(root, repo, monkeypatch):
     assert parsed == []
 
 
+def test_only_the_pages_opened_most_recently_stay_in_memory(root, monkeypatch):
+    """Une page analysée pèse bien plus que son fichier : seules les dernières ouvertes sont gardées."""
+    from wiki.infrastructure.markdown_fs import repository
+
+    monkeypatch.setattr(repository, "_MAX_OPEN_PAGES", 2)
+    repo = FileSystemWorkspaceRepository(root)
+    old = time.time() - 60
+    for page in root.rglob("*.md"):
+        os.utime(page, (old, old))
+    reads = []
+    read_bytes = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes", lambda self: reads.append(self.name) or read_bytes(self))
+
+    for page_id in ("accueil", "accueil/architecture", "accueil/glossaire-metier", "accueil/glossaire-metier", "accueil"):
+        repo.get_page("exemple1", PageId.parse(page_id))
+
+    assert reads == ["accueil.md", "architecture.md", "glossaire-metier.md", "accueil.md"]
+
+
 def test_outline_lists_every_page_with_its_title_and_links(root, repo, tmp_path_factory):
     write(root, "exemple1/accueil.md", "---\ntitle: Accueil\n---\n[G](accueil/glossaire-metier.md) puis [A](accueil/architecture.md)")
     write(root, "exemple1/accueil/sans-parent/orpheline.md")

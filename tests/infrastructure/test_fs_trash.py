@@ -236,20 +236,6 @@ def test_pages_sent_to_the_trash_are_forgotten_from_memory(root, repo):
     assert [page_id for _, page_id in repo._pages] == [PageId.parse("accueil")]
 
 
-def test_memory_of_pages_is_bounded_and_keeps_the_most_recently_read(root, repo, monkeypatch):
-    from wiki.infrastructure.markdown_fs import repository
-
-    monkeypatch.setattr(repository, "_MAX_CACHED_PAGES", 2)
-    old = time.time() - 60
-    for page in root.rglob("*.md"):
-        os.utime(page, (old, old))
-
-    for page_id in ("accueil", "accueil/architecture", "accueil", "accueil/architecture/api"):
-        repo.get_page("doc", PageId.parse(page_id))
-
-    assert [page_id for _, page_id in repo._pages] == [PageId.parse("accueil"), API]
-
-
 def test_restoring_under_a_parent_trashed_meanwhile_is_refused_and_the_entry_stays(root, repo):
     entry = repo.trash_page("doc", API)
     other = FileSystemWorkspaceRepository(repo._root)
