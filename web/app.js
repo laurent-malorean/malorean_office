@@ -198,7 +198,7 @@ function renderMindMapPage(workspace, page) {
   attachMindMap({ container: surface, workspace, pageId: page.id, api })
     .then((mindmap) => {
       // Changée ailleurs (une IA, un autre onglet, Obsidian) : la carte se met à jour.
-      tree.watch(workspace, (changed) => changed === page.id && mindmap.refresh(), () => mindmap.refresh());
+      tree.watch(workspace, (changed) => changed === page.id && relire(mindmap.refresh), () => relire(mindmap.refresh));
     })
     .catch((error) => renderError(error.message));
 }
@@ -212,10 +212,14 @@ function renderKanbanPage(workspace, page) {
   attachKanban({ container: surface, workspace, pageId: page.id, api, login: $("session-login").textContent })
     .then((board) => {
       // Changé ailleurs (une IA, un autre onglet, Obsidian) : le tableau se met à jour.
-      tree.watch(workspace, (changed) => changed === page.id && board.refresh(), () => board.refresh());
+      tree.watch(workspace, (changed) => changed === page.id && relire(board.refresh), () => relire(board.refresh));
     })
     .catch((error) => renderError(error.message));
 }
+
+// Relire un écran changé ailleurs (une IA, un autre onglet, Obsidian). Si sa page vient d'être supprimée (404), la navigation
+// prend le relais et ce n'est pas une erreur ; toute autre erreur est dite.
+const relire = (refresh) => Promise.resolve(refresh()).catch((error) => error.status === 404 || notify(error.message, "error"));
 
 // Un CRM (ses personnes) ou la fiche d'une personne : son titre, puis l'écran du CRM (crm.js) à la place des blocs.
 // concerns(page changée) : ce changement la concerne-t-elle ? (un CRM suit aussi ses personnes).
@@ -227,7 +231,7 @@ function renderCrmPage(workspace, page, attach, concerns) {
   attach({ container: surface, workspace, pageId: page.id, api })
     .then((screen) => {
       // Changé ailleurs (une IA, un autre onglet, Obsidian) : l'écran se met à jour.
-      tree.watch(workspace, (changed) => concerns(changed) && screen.refresh(), () => screen.refresh());
+      tree.watch(workspace, (changed) => concerns(changed) && relire(screen.refresh), () => relire(screen.refresh));
     })
     .catch((error) => renderError(error.message));
 }

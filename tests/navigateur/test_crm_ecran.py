@@ -704,3 +704,17 @@ def test_the_action_window_says_when_its_history_cannot_be_read(wiki):
 
     expect(page.locator(".crm-history-error")).to_have_text("Historique indisponible.")
     expect(page.get_by_label("Titre de l'action")).to_have_value("Demande de devis")  # la fenêtre reste utilisable
+
+
+def test_a_company_sheet_deleted_elsewhere_does_not_raise_a_javascript_error(wiki):
+    """Supprimée ailleurs (une IA, Obsidian) : la fiche ouverte se relit, trouve la page absente, et n'en fait pas une erreur."""
+    open_jean(wiki)
+    with_acme(wiki)
+    page = wiki.ouvrir("accueil/glossaire-metier/clients/entreprises/acme", "Acme")
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+
+    (wiki.racine / "exemple1/wiki" / ACME).unlink()
+    page.wait_for_timeout(2500)  # le temps que le changement arrive à la page, qui relit la fiche
+
+    assert errors == []
