@@ -64,9 +64,9 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 
 9. **Modifier tout le Markdown d'une page** dans une zone de texte ; enregistrement refusé si le fichier a changé entre-temps.
 10. **Modifier le titre d'une page** (le nom du fichier ne change pas).
-11. **Créer une page enfant** : nom de fichier dérivé du titre, refus si le nom existe déjà sous la même page, lien ajouté automatiquement dans la page d'origine.
-12. **Créer un workspace** avec sa page principale.
-13. **Édition par blocs**, comme dans Notion : modifier un bloc, insérer un bloc entre deux blocs, supprimer, monter, descendre. Coexiste avec la modification du Markdown entier. Le choix d'un front sans build y sera réexaminé.
+11. **Créer un workspace** avec sa page principale.
+12. **Édition par blocs**, comme dans Notion : modifier un bloc, insérer un bloc entre deux blocs, supprimer, monter, descendre. Coexiste avec la modification du Markdown entier. Le choix d'un front sans build y sera réexaminé.
+13. **Créer une page enfant depuis un endroit de la page** : le lien vers la nouvelle page apparaît à cet endroit ; nom de fichier dérivé du titre ; refus si le nom existe déjà sous la même page.
 
 ### Suppression
 

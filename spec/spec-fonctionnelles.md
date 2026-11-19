@@ -32,7 +32,7 @@ Projet
 - Une page contient une **suite ordonnée de blocs** (voir section 2).
 - Une page **ne contient pas d'autres pages**. Elle y renvoie par des **liens**.
 - Une page créée depuis une autre page est **rangée sous celle-ci** : elle en devient l'enfant. Ce rangement est fixé à la création.
-- Créer une page enfant **ajoute automatiquement un lien** vers elle dans la page d'origine.
+- Comme dans Notion, une page enfant se crée **depuis un endroit précis de la page d'origine** : le lien vers la nouvelle page apparaît **à cet endroit**. Création et lien sont un seul geste.
 - Deux pages rangées sous la même page ne peuvent pas porter **le même nom** : la création est **refusée**. Des titres qui ne diffèrent que par les majuscules, les accents ou la ponctuation comptent comme le même nom.
 - Si on supprime le lien qui mène à une page enfant, la page enfant **reste rangée** sous sa page d'origine.
 - Une page **ne se déplace pas** dans cette version.
