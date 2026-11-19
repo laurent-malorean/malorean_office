@@ -103,6 +103,7 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 | **Application** | Les cas d'usage : une intention par classe. |
 | **Port** | Ce dont un cas d'usage a besoin du dehors (stockage, historique, accès réseau), décrit sans dire comment. |
 | **Adaptateur** | Ce qui parle au dehors : l'API, le MCP (vers les clients) ; le stockage Markdown, git, le réseau (vers les ports). |
+| **Horloge** | Le jour et l'heure du wiki, reçus par un cas d'usage (port `Clock`) ; jamais lus ailleurs. Un test la fixe. |
 | **Dépôt** (repository) | Le stockage d'un workspace, vu par les cas d'usage par ses ports. |
 
 ---

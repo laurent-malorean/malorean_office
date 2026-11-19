@@ -2,12 +2,12 @@
 
 import pytest
 
-from tests.fakes import InMemoryWorkspaceRepository
+from tests.fakes import FixedClock, InMemoryWorkspaceRepository
 from wiki.application.kanbans import CreateBoard, OpenBoard, SaveBoard
 from wiki.application.ports import VersionConflict
 from wiki.application.reading import OpenPage
 from wiki.application.writing import CreateChildPage
-from wiki.domain.kanban import Board, Card, Column, NotABoard, new_board
+from wiki.domain.kanban import Board, Card, Column, Comment, NotABoard, new_board
 from wiki.domain.model import PageHasNoSubPages, PageId, Property
 
 ACCUEIL = PageId.parse("accueil")
@@ -79,3 +79,14 @@ def test_a_board_has_no_sub_pages(repo):
 
     with pytest.raises(PageHasNoSubPages):
         CreateChildPage(repo)("doc", TABLEAU, "Sous-page", 0, version(repo, TABLEAU))
+
+
+def test_a_new_comment_is_signed_by_the_author_and_dated_by_the_clock(repo):
+    create(repo)
+    board = Board((Column("À faire", (Card("Démo", comments=(Comment("marie", "2020-01-01 00:00", "Penser au micro"),)),)),))
+
+    SaveBoard(repo, FixedClock("2026-10-27", "09:30"))("doc", TABLEAU, board, version(repo, TABLEAU), author="laurent")
+
+    assert OpenBoard(repo)("doc", TABLEAU).board.columns[0].cards[0].comments == (
+        Comment("laurent", "2026-10-27 09:30", "Penser au micro"),
+    )

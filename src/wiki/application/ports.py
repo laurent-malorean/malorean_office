@@ -125,6 +125,18 @@ class Transcriber(Protocol):
         ...
 
 
+class Clock(Protocol):
+    """La date et l'heure du wiki : les cas d'usage ne les lisent jamais ailleurs, pour qu'un test puisse les fixer."""
+
+    def today(self) -> str:
+        """Le jour, « AAAA-MM-JJ »."""
+        ...
+
+    def now(self) -> str:
+        """Le jour et l'heure, « AAAA-MM-JJ HH:MM »."""
+        ...
+
+
 class Background(Protocol):
     """Lance une tâche longue sans faire attendre la personne (ou l'IA) qui l'a demandée."""
 

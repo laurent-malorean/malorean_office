@@ -13,9 +13,9 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import date as calendar
 
-from wiki.application.ports import AlreadyExists, TrashEntry, WorkspaceRepository
+from wiki.application.clock import SYSTEM_CLOCK
+from wiki.application.ports import AlreadyExists, Clock, TrashEntry, WorkspaceRepository
 from wiki.application.writing import CreateChildPage
 from wiki.domain.crm import (
     ACTION_TYPE,
@@ -229,14 +229,14 @@ class OpenCompany:
 
 class CreatePerson:
     """Crée une personne dans le CRM, avec ses champs non vides, dans une entreprise (company ; None : NODATA) depuis
-    today. Deux personnes d'un CRM ne portent pas le même nom (majuscules, accents et ponctuation ne comptent pas)."""
+    le jour de l'horloge. Deux personnes d'un CRM ne portent pas le même nom (majuscules, accents et ponctuation ne comptent pas)."""
 
-    def __init__(self, repository: WorkspaceRepository) -> None:
+    def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
         self._repository = repository
+        self._clock = clock
 
     def __call__(
         self, workspace: str, crm_id: PageId, title: str, fields: Mapping[str, str], company: PageId | None = None,
-        today: str | None = None,
     ) -> PageSummary:
         title = clean_title(title)
         _crm_page(self._repository, workspace, crm_id)
@@ -244,7 +244,7 @@ class CreatePerson:
         career = None
         if company is not None:
             _company_in(self._repository, workspace, crm_id, company)
-            career = change_company(Career(), company.segments[-1], today or calendar.today().isoformat())
+            career = change_company(Career(), company.segments[-1], self._clock.today())
         person_id = _folder(self._repository, workspace, crm_id, PEOPLE_FOLDER).child(page_name(title))
         self._repository.create_page(workspace, person_id, title, "", properties)
         if career is not None:
@@ -256,8 +256,9 @@ class ChangeCompany:
     """La personne rejoint une entreprise du CRM (None : NODATA) le jour day ; son parcours le garde. Ses actions
     passées gardent l'entreprise où elle était."""
 
-    def __init__(self, repository: WorkspaceRepository) -> None:
+    def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
         self._repository = repository
+        self._clock = clock
 
     def __call__(
         self, workspace: str, person_id: PageId, company: PageId | None, day: str | None = None, version: str | None = None
@@ -267,7 +268,7 @@ class ChangeCompany:
         if company is not None:
             _company_in(self._repository, workspace, _crm_of(person_id), company)
         career, _ = self._repository.read_typed(workspace, person_id, PERSON_TYPE)
-        changed = change_company(career, company.segments[-1] if company else "", day or calendar.today().isoformat())
+        changed = change_company(career, company.segments[-1] if company else "", day or self._clock.today())
         return self._repository.write_typed(workspace, person_id, PERSON_TYPE, changed, version or page.version)
 
 
@@ -301,8 +302,9 @@ class AddAction:
     au statut choisi (Done par défaut). Elle est signée author et porte l'entreprise de la personne à ce moment, fixées
     par le wiki. Sa page est nommée d'après sa date et son titre (suivis d'un numéro si le nom est pris)."""
 
-    def __init__(self, repository: WorkspaceRepository) -> None:
+    def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
         self._repository = repository
+        self._clock = clock
 
     def __call__(
         self, workspace: str, person_id: PageId, *, direction: str, title: str, date: str | None = None,
@@ -310,7 +312,7 @@ class AddAction:
     ) -> PageSummary:
         """date : aujourd'hui par défaut."""
         page = _person_page(self._repository, workspace, person_id)
-        action = Action(direction, initial_status(direction, status), date or calendar.today().isoformat(), title, channel, description, author,
+        action = Action(direction, initial_status(direction, status), date or self._clock.today(), title, channel, description, author,
                         company_of(page), person_id.segments[-1])
         folder = _folder(self._repository, workspace, _crm_of(person_id), ACTIONS_FOLDER)
         name = page_name(f"{action.date} {action.title}")
@@ -378,12 +380,13 @@ class DeleteCompany:
     """Envoie une entreprise à la corbeille ; ses personnes passent à NODATA (leur parcours la garde, fermé ce jour-là ;
     leurs actions gardent l'entreprise du moment). La restaurer ne les y rattache pas."""
 
-    def __init__(self, repository: WorkspaceRepository) -> None:
+    def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
         self._repository = repository
+        self._clock = clock
 
-    def __call__(self, workspace: str, company_id: PageId, today: str | None = None) -> TrashEntry:
+    def __call__(self, workspace: str, company_id: PageId) -> TrashEntry:
         _company_page(self._repository, workspace, company_id)
-        intent = {"geste": DELETE_COMPANY, "entreprise": str(company_id), "jour": today or calendar.today().isoformat()}
+        intent = {"geste": DELETE_COMPANY, "entreprise": str(company_id), "jour": self._clock.today()}
         intent_id = self._repository.note_intent(workspace, intent)
         entry = _delete_company(self._repository, workspace, intent)
         self._repository.clear_intent(workspace, intent_id)

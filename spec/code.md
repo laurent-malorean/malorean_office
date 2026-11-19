@@ -54,7 +54,7 @@ Une donnée gardée (mémoire, index, fichier) sert un besoin et ne contient que
 
 ## 6. Temps, aléa, environnement
 
-- **L'horloge est injectée** (un port), jamais appelée en dur (`today()`, `now()`) dans l'application, le domaine ou l'API : un test doit pouvoir fixer la date. Même règle pour l'aléa et les identifiants.
+- **L'horloge est injectée** : un cas d'usage la reçoit (port `Clock`, `application/clock.py` pour celle de la machine, qui est son défaut) et ne lit jamais l'heure ailleurs (`today()`, `now()`) ; ni le domaine ni l'API non plus. Un test passe une horloge arrêtée (`FixedClock`). Même règle pour l'aléa et les identifiants.
 - **Configuration** : lue une fois, dans `main.py`, puis passée aux objets.
 
 ## 7. Tests

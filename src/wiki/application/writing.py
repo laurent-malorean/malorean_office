@@ -6,8 +6,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import BinaryIO
 
+from wiki.application.clock import SYSTEM_CLOCK
 from wiki.application.kanban_comments import signed_board
 from wiki.application.ports import (
+    Clock,
     PropertyNotFound,
     VersionConflict,
     WorkspaceRepository,
@@ -36,12 +38,13 @@ from wiki.domain.page_types import check_can_have_sub_pages, check_editable_prop
 class SavePageSource:
     """Remplace tout le Markdown d'une page, à condition qu'elle n'ait pas changé entre-temps."""
 
-    def __init__(self, repository: WorkspaceRepository) -> None:
+    def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
         self._repository = repository
+        self._clock = clock
 
     def __call__(self, workspace: str, page_id: PageId, markdown: str, version: str, author: str = "") -> PageSource:
         page = self._repository.get_page(workspace, page_id)
-        if (board := signed_board(self._repository, workspace, page, markdown, author)) is not None:
+        if (board := signed_board(self._repository, workspace, page, markdown, author, self._clock)) is not None:
             self._repository.write_typed(workspace, page_id, KANBAN_TYPE, board, version)
             return self._repository.read_source(workspace, page_id)
         return self._repository.write_source(workspace, page_id, markdown, version)

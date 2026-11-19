@@ -9,7 +9,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from wiki.application.kanban_comments import signed_board
+from wiki.application.clock import SYSTEM_CLOCK
 from wiki.application.ports import (
+    Clock,
     LinkFix,
     WorkspaceRepository,
 )
@@ -109,9 +111,10 @@ class Created:
 class AppendToPage:
     """Ajoute du Markdown à la fin d'une page, sur sa version du moment (pour une IA qui ne suit pas les versions)."""
 
-    def __init__(self, repository: WorkspaceRepository) -> None:
+    def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
         self._edit = EditBlocks(repository)
         self._repository = repository
+        self._clock = clock
 
     def __call__(
         self, workspace: str, page_id: PageId, markdown: str, section: str | None = None, author: str = ""
@@ -122,7 +125,7 @@ class AppendToPage:
         position = section_end(page.block_sources, section) if section else len(page.block_sources)
         links = self._repository.fix_links(workspace, page_id, markdown)
         chunks = InsertBlock(position, links.markdown).apply(page.block_sources)
-        if (board := signed_board(self._repository, workspace, page, "\n\n".join(chunks), author)) is not None:
+        if (board := signed_board(self._repository, workspace, page, "\n\n".join(chunks), author, self._clock)) is not None:
             return Written(self._repository.write_typed(workspace, page_id, KANBAN_TYPE, board, page.version), links)
         view = self._edit(workspace, page_id, page.version, InsertBlock(position, links.markdown))
         return Written(view.page.version, links)
@@ -131,15 +134,16 @@ class AppendToPage:
 class ReplacePage:
     """Remplace tout le Markdown d'une page, à condition qu'elle n'ait pas changé entre-temps (pour une IA)."""
 
-    def __init__(self, repository: WorkspaceRepository) -> None:
+    def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
         self._repository = repository
         self._open = OpenPage(repository)
+        self._clock = clock
 
     def __call__(self, workspace: str, page_id: PageId, markdown: str, version: str, author: str = "") -> Written:
         """author : qui écrit, pour signer les commentaires ajoutés à un Kanban."""
         before = self._open(workspace, page_id)
         links = self._repository.fix_links(workspace, page_id, markdown)
-        if (board := signed_board(self._repository, workspace, before.page, links.markdown, author)) is not None:
+        if (board := signed_board(self._repository, workspace, before.page, links.markdown, author, self._clock)) is not None:
             self._repository.write_typed(workspace, page_id, KANBAN_TYPE, board, version)
         else:
             self._repository.write_source(workspace, page_id, links.markdown, version)
@@ -149,16 +153,17 @@ class ReplacePage:
 class ReplaceSection:
     """Remplace le contenu d'une section (sous un titre) sur la version du moment, sans toucher au reste de la page."""
 
-    def __init__(self, repository: WorkspaceRepository) -> None:
+    def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
         self._repository = repository
         self._open = OpenPage(repository)
+        self._clock = clock
 
     def __call__(self, workspace: str, page_id: PageId, section: str, markdown: str, author: str = "") -> Written:
         """author : qui écrit, pour signer les commentaires ajoutés à un Kanban."""
         before = self._open(workspace, page_id)
         links = self._repository.fix_links(workspace, page_id, markdown)
         chunks = replace_section(before.page.block_sources, section, links.markdown)
-        if (board := signed_board(self._repository, workspace, before.page, "\n\n".join(chunks), author)) is not None:
+        if (board := signed_board(self._repository, workspace, before.page, "\n\n".join(chunks), author, self._clock)) is not None:
             self._repository.write_typed(workspace, page_id, KANBAN_TYPE, board, before.page.version)
         else:
             self._repository.write_blocks(workspace, page_id, chunks, before.page.version)

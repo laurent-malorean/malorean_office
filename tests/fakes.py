@@ -364,3 +364,16 @@ class InMemoryAccounts:
     def session_stamp(self, login: str) -> str | None:
         password = self._passwords.get(login)
         return None if password is None else hashlib.sha256(password.encode()).hexdigest()[:16]
+
+
+class FixedClock:
+    """Une horloge arrêtée : le jour, et l'heure du jour (« AAAA-MM-JJ HH:MM »)."""
+
+    def __init__(self, today: str = "2026-10-27", at: str = "09:30") -> None:
+        self._today, self._at = today, at
+
+    def today(self) -> str:
+        return self._today
+
+    def now(self) -> str:
+        return f"{self._today} {self._at}"

@@ -5,9 +5,9 @@ texte de sa page."""
 
 from pathlib import Path
 
-from datetime import date
-
 import pytest
+
+from tests.fakes import FixedClock
 
 from wiki.application.crm import (
     AddAction,
@@ -276,7 +276,7 @@ def test_a_person_created_in_a_company_starts_its_career_there(repo, root):
     crm(repo)
     companies(repo)
 
-    CreatePerson(repo)("doc", CRM, "Jean Dupont", {}, company=ACME, today="2026-10-26")
+    CreatePerson(repo, FixedClock("2026-10-26"))("doc", CRM, "Jean Dupont", {}, company=ACME)
 
     assert (root / "doc/wiki/accueil/clients/personnes/jean-dupont.md").read_text(encoding="utf-8") == (
         "---\ntitle: Jean Dupont\ntype: crm-personne\nentreprise: '[[acme]]'\nparcours: ['[[acme]] · 2026-10-26 →']\n---\n"
@@ -321,10 +321,10 @@ def test_a_person_leaves_for_nodata_and_an_unknown_company_is_refused(repo):
 def test_the_company_sheet_shows_its_people_with_their_10_latest_actions_and_its_former_contacts(repo):
     crm(repo)
     companies(repo)
-    CreatePerson(repo)("doc", CRM, "Jean Dupont", {"fonction": "Acheteur"}, company=ACME, today="2024-01-10")
+    CreatePerson(repo, FixedClock("2024-01-10"))("doc", CRM, "Jean Dupont", {"fonction": "Acheteur"}, company=ACME)
     for day in range(1, 13):
         add(repo, direction="OUT", date=f"2026-09-{day:02d}", title=f"Appel {day}")
-    CreatePerson(repo)("doc", CRM, "Marie Martin", {}, company=ACME, today="2024-01-10")
+    CreatePerson(repo, FixedClock("2024-01-10"))("doc", CRM, "Marie Martin", {}, company=ACME)
     marie = PageId.parse("accueil/clients/personnes/marie-martin")
     add(repo, person=marie, date="2025-05-05", title="Chez Acme")
     ChangeCompany(repo)("doc", marie, GLOBEX, "2026-01-01", version(repo, marie))
@@ -342,7 +342,7 @@ def test_the_company_sheet_shows_its_people_with_their_10_latest_actions_and_its
 def test_the_crm_lists_its_companies_and_the_company_of_each_person(repo):
     crm(repo)
     companies(repo)
-    CreatePerson(repo)("doc", CRM, "Jean Dupont", {}, company=GLOBEX, today="2026-10-26")
+    CreatePerson(repo, FixedClock("2026-10-26"))("doc", CRM, "Jean Dupont", {}, company=GLOBEX)
     CreatePerson(repo)("doc", CRM, "Marie Martin", {})
 
     view = OpenCrm(repo)("doc", CRM)
@@ -376,9 +376,9 @@ def test_company_notes_are_the_text_of_its_page(repo):
 def jean_at_acme(repo):
     crm(repo)
     companies(repo)
-    CreatePerson(repo)("doc", CRM, "Jean Dupont", {}, company=ACME, today="2024-01-10")
-    CreatePerson(repo)("doc", CRM, "Marie Martin", {}, company=ACME, today="2024-01-10")
-    CreatePerson(repo)("doc", CRM, "Paul Globex", {}, company=GLOBEX, today="2024-01-10")
+    CreatePerson(repo, FixedClock("2024-01-10"))("doc", CRM, "Jean Dupont", {}, company=ACME)
+    CreatePerson(repo, FixedClock("2024-01-10"))("doc", CRM, "Marie Martin", {}, company=ACME)
+    CreatePerson(repo, FixedClock("2024-01-10"))("doc", CRM, "Paul Globex", {}, company=GLOBEX)
     add(repo, title="Devis chez Acme")
 
 
@@ -389,7 +389,7 @@ def companies_of(repo):
 def test_a_deleted_company_goes_to_the_trash_and_its_people_to_nodata(repo):
     jean_at_acme(repo)
 
-    DeleteCompany(repo)("doc", ACME, today="2026-10-26")
+    DeleteCompany(repo, FixedClock("2026-10-26"))("doc", ACME)
 
     assert companies_of(repo) == {"Jean Dupont": "NODATA", "Marie Martin": "NODATA", "Paul Globex": "Globex"}
     assert [(s.company, s.start, s.end) for s in OpenPerson(repo)("doc", JEAN).career] == [("acme", "2024-01-10", "2026-10-26")]
@@ -420,7 +420,7 @@ def test_an_interrupted_company_deletion_is_finished_at_the_next_launch(repo, ro
 
     stopping = StopsAfterOnePerson(root)
     with pytest.raises(SystemExit):
-        DeleteCompany(stopping)("doc", ACME, today="2026-10-26")
+        DeleteCompany(stopping, FixedClock("2026-10-26"))("doc", ACME)
     restarted = FileSystemWorkspaceRepository(root)
     assert len(restarted.pending_intents("doc")) == 1
 
@@ -433,7 +433,7 @@ def test_an_interrupted_company_deletion_is_finished_at_the_next_launch(repo, ro
 
 def test_a_restored_company_does_not_take_back_its_people(repo):
     jean_at_acme(repo)
-    entry = DeleteCompany(repo)("doc", ACME, today="2026-10-26")
+    entry = DeleteCompany(repo, FixedClock("2026-10-26"))("doc", ACME)
 
     RestorePage(repo)("doc", entry.id)
 
@@ -482,20 +482,39 @@ def test_only_an_action_can_be_changed_as_an_action(repo):
         ChangeAction(repo)("doc", JEAN, status="Done")
 
 
-def test_an_action_added_without_a_date_is_dated_today(repo):
+def test_an_action_added_without_a_date_is_dated_by_the_clock(repo):
     jean(repo)
 
-    added = AddAction(repo)("doc", JEAN, author="laurent", direction="OUT", title="Appel")
+    added = AddAction(repo, FixedClock("2026-10-27"))("doc", JEAN, author="laurent", direction="OUT", title="Appel")
 
-    assert OpenPerson(repo)("doc", JEAN).actions[0].action.date == date.today().isoformat()
-    assert added.id.segments[-1].startswith(date.today().isoformat())
+    assert OpenPerson(repo)("doc", JEAN).actions[0].action.date == "2026-10-27"
+    assert added.id.segments[-1] == "2026-10-27-appel"
 
 
-def test_a_person_changes_company_today_on_the_version_of_the_moment_by_default(repo):
+def test_a_person_changes_company_by_default_the_day_of_the_clock_on_the_version_of_the_moment(repo):
     jean(repo)
     companies(repo)
 
-    ChangeCompany(repo)("doc", JEAN, ACME)
+    ChangeCompany(repo, FixedClock("2026-10-27"))("doc", JEAN, ACME)
 
     view = OpenPerson(repo)("doc", JEAN)
-    assert (view.company, [(s.company, s.start) for s in view.career]) == ("Acme", [("Acme", date.today().isoformat())])
+    assert (view.company, [(s.company, s.start) for s in view.career]) == ("Acme", [("Acme", "2026-10-27")])
+
+
+def test_a_person_created_in_a_company_without_a_day_joins_it_the_day_of_the_clock(repo):
+    crm(repo)
+    companies(repo)
+
+    CreatePerson(repo, FixedClock("2026-10-27"))("doc", CRM, "Jean Dupont", {}, company=ACME)
+
+    assert [(s.company, s.start) for s in OpenPerson(repo)("doc", JEAN).career] == [("Acme", "2026-10-27")]
+
+
+def test_a_deleted_company_closes_the_career_of_its_people_the_day_of_the_clock(repo):
+    crm(repo)
+    companies(repo)
+    CreatePerson(repo, FixedClock("2024-01-10"))("doc", CRM, "Jean Dupont", {}, company=ACME)
+
+    DeleteCompany(repo, FixedClock("2026-10-27"))("doc", ACME)
+
+    assert [(s.company, s.start, s.end) for s in OpenPerson(repo)("doc", JEAN).career] == [("acme", "2024-01-10", "2026-10-27")]

@@ -6,8 +6,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from wiki.application.ports import WorkspaceRepository
-from wiki.application.kanban_comments import comment_time
+from wiki.application.ports import Clock, WorkspaceRepository
+from wiki.application.clock import SYSTEM_CLOCK
 from wiki.application.writing import CreateChildPage
 from wiki.domain.kanban import KANBAN_TYPE, Board, NotABoard, is_kanban, new_board, sign_comments
 from wiki.domain.model import TYPE_PROPERTY, Block, Page, PageId, PageSummary, page_links
@@ -59,13 +59,14 @@ class SaveBoard:
     """Enregistre le tableau entier, à condition que la page n'ait pas changé entre-temps ; rend la nouvelle version.
     Les nouveaux commentaires sont signés author et datés par le wiki ; ceux des autres ne changent pas."""
 
-    def __init__(self, repository: WorkspaceRepository) -> None:
+    def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
         self._repository = repository
+        self._clock = clock
 
     def __call__(self, workspace: str, page_id: PageId, board: Board, version: str, author: str = "") -> str:
         _board_page(self._repository, workspace, page_id)
         before, _ = self._repository.read_typed(workspace, page_id, KANBAN_TYPE)
-        signed = sign_comments(before, board, author, comment_time())
+        signed = sign_comments(before, board, author, self._clock.now())
         return self._repository.write_typed(workspace, page_id, KANBAN_TYPE, signed, version)
 
 
