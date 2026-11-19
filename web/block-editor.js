@@ -16,7 +16,8 @@ const SLASH = /^\/([^\n]*)$/;
 // template : Markdown mis dans le bloc ; caret : position du curseur (fin par défaut).
 const SLASH_COMMANDS = [
   { icon: "¶", label: "Texte", keys: "paragraphe", template: "" },
-  { icon: "📄", label: "Page", keys: "sous-page enfant nouvelle", page: true },
+  { icon: "📄", label: "Page", keys: "sous-page enfant nouvelle", page: "page" },
+  { icon: "🧠", label: "MindMapping", keys: "carte mentale mind map mindmap", page: "mindmap" },
   { icon: "📎", label: "Pièce jointe", keys: "fichier image document attachment upload", attach: true },
   { icon: "📑", label: "PDF depuis une adresse", keys: "pdf import adresse url source lien", importPdf: true },
   { icon: "H1", label: "Titre 1", keys: "heading h1", template: "# " },
@@ -96,16 +97,21 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
     }
   }
 
-  // --- Nouvelle page enfant : son lien apparaît à l'endroit où on la crée, puis on l'ouvre ---
+  // --- Nouvelle page enfant (page, ou carte mentale) : son lien apparaît à l'endroit où on la crée, puis on l'ouvre ---
 
-  async function createPage(position, title) {
+  const NEW_PAGE = {
+    page: { route: "children", icon: "📄", label: "Titre de la nouvelle page", created: "Page" },
+    mindmap: { route: "mindmaps", icon: "🧠", label: "Nom de la carte mentale", created: "Carte mentale" },
+  };
+
+  async function createPage(position, title, kind = "page") {
     try {
-      const child = await api(`/workspaces/${encodeURIComponent(workspace)}/children/${page.id.split("/").map(encodeURIComponent).join("/")}`, {
+      const child = await api(`/workspaces/${encodeURIComponent(workspace)}/${NEW_PAGE[kind].route}/${page.id.split("/").map(encodeURIComponent).join("/")}`, {
         method: "POST",
         body: { title, position, version: page.version },
       });
       openEditor = null;
-      notify(`Page « ${child.title} » créée.`);
+      notify(`${NEW_PAGE[kind].created} « ${child.title} » créée.`);
       location.hash = pageHref(workspace, child.id);
       return true;
     } catch (error) {
@@ -200,9 +206,10 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
     url.focus();
   }
 
-  function askPageTitle(position) {
-    const input = el("input", { class: "page-create-input", type: "text", placeholder: "Titre de la nouvelle page", "aria-label": "Titre de la nouvelle page" });
-    const row = el("div", { class: "block-editing page-create" }, [el("span", { "aria-hidden": "true" }, ["📄"]), input]);
+  function askPageTitle(position, kind = "page") {
+    const { icon, label } = NEW_PAGE[kind];
+    const input = el("input", { class: "page-create-input", type: "text", placeholder: label, "aria-label": label });
+    const row = el("div", { class: "block-editing page-create" }, [el("span", { "aria-hidden": "true" }, [icon]), input]);
     insertEditorAt(position, row);
     let done = false;
     openEditor = { dirty: () => !done && input.value.trim() !== "" };
@@ -216,7 +223,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
       if (event.key === "Enter" && input.value.trim()) {
         event.preventDefault();
         done = true;
-        if (!(await createPage(position, input.value))) close();
+        if (!(await createPage(position, input.value, kind))) close();
       }
     });
     input.addEventListener("blur", () => setTimeout(() => !done && close(), 0));
@@ -339,9 +346,9 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
         openEditor = null;
         if (insert) {
           wrapper.remove();
-          askPageTitle(position);
+          askPageTitle(position, command.page);
         } else if (await send({ action: "delete", position })) {
-          reattach().askPageTitle(position);
+          reattach().askPageTitle(position, command.page);
         }
         return;
       }
@@ -731,7 +738,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
   function reattach() {
     return {
       edit: (position, options) => window.requestAnimationFrame(() => currentInstance?.edit(position, options)),
-      askPageTitle: (position) => window.requestAnimationFrame(() => currentInstance?.askPageTitle(position)),
+      askPageTitle: (position, kind) => window.requestAnimationFrame(() => currentInstance?.askPageTitle(position, kind)),
       askPdfImport: (position) => window.requestAnimationFrame(() => currentInstance?.askPdfImport(position)),
     };
   }

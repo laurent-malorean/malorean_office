@@ -7,6 +7,7 @@ import { clearSearch, initSearch, setSearchWorkspace } from "./search.js";
 import { attachBlockEditor, hasUnsavedBlock } from "./block-editor.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
+import { attachMindMap } from "./mindmap.js";
 import { renderProperties } from "./properties.js";
 import { watchWorkspace } from "./live.js";
 import { closeSourceEditor, hasUnsavedChanges, isSourceEditorOpen, openSourceEditor } from "./source-editor.js";
@@ -364,6 +365,7 @@ function renderPage(workspace, page, root) {
       })
       .catch((error) => renderError(error.message));
   renderBreadcrumb(workspace, page.breadcrumb);
+  if (page.mindmap) return renderMindMapPage(workspace, page);
   const blocks = el("div", { class: "blocks" }, renderBlocks(page.blocks, { workspace, page }));
   // Une page enfant est un bloc comme un autre, à l'endroit de son lien. Celles qui n'ont pas de lien
   // (fichiers ajoutés à la main) s'affichent de la même façon, à la fin de la page.
@@ -388,6 +390,16 @@ function renderPage(workspace, page, root) {
   // Changée ailleurs (API, IA, Obsidian…) : la page se met à jour, ou un bandeau le signale pendant une saisie.
   const check = () => checkForNewVersion(workspace, page);
   watchWorkspace(workspace, (changed) => changed === page.id && check(), check);
+}
+
+// Une carte mentale : son titre, puis l'éditeur de carte (module à part) à la place des blocs.
+function renderMindMapPage(workspace, page) {
+  editButton.hidden = true; // son Markdown se modifie dans l'éditeur de carte
+  outline.hidden = true;
+  outlineButton.hidden = true;
+  const surface = el("div", { class: "mindmap-page" });
+  content.replaceChildren(editableTitle(workspace, page), surface);
+  attachMindMap({ container: surface, workspace, pageId: page.id, api }).catch((error) => renderError(error.message));
 }
 
 async function checkForNewVersion(workspace, page) {

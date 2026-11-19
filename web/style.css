@@ -713,3 +713,42 @@ dialog.confirm p { margin: 0 0 20px; color: var(--muted); }
 .move-option { display: flex; flex-direction: column; width: 100%; padding: 6px 8px; border: 0; border-radius: 4px; background: none; color: var(--fg); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .move-option:hover { background: var(--hover); }
 .move-path { color: var(--muted); font-size: 12px; }
+
+/* Carte mentale */
+
+.mindmap {
+  position: relative;
+  height: max(480px, calc(100dvh - 220px));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  touch-action: none;
+  outline: none;
+  cursor: grab;
+}
+.mindmap:focus-visible { box-shadow: 0 0 0 2px var(--border); }
+.mindmap-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.mindmap-links { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.mindmap-links path { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.mindmap-node {
+  position: absolute;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--sidebar-bg);
+  color: var(--fg);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.mindmap-node.root { font-weight: 600; border-width: 2px; }
+.mindmap-node.selected { border-color: var(--fg); box-shadow: 0 0 0 2px var(--hover); }
+.mindmap-node.dragging { opacity: 0.6; pointer-events: none; z-index: 2; }
+.mindmap-node.drop-target { border-color: var(--fg); background: var(--hover); }
+.mindmap-input { font: inherit; border: 0; outline: none; background: transparent; color: inherit; padding: 0; min-width: 6em; }
+.mindmap-empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; color: var(--muted); pointer-events: none; }
+.mindmap-empty[hidden] { display: none; }
+.mindmap-toolbar { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; }
+.mindmap-toolbar .button { min-width: 32px; }
+

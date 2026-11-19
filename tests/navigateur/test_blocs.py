@@ -130,7 +130,7 @@ def test_plus_button_opens_the_slash_menu(wiki):
     wiki.bloc(0).hover()
     page.click(".block-handle .handle-button >> nth=0")
 
-    expect(page.locator(".slash-menu .slash-item")).to_have_count(26)
+    expect(page.locator(".slash-menu .slash-item")).to_have_count(27)
     page.keyboard.type("callout note")
     expect(page.locator(".slash-menu .slash-item")).to_have_text(["✎Callout Note"])
     page.keyboard.press("Enter")

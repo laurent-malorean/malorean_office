@@ -1,0 +1,407 @@
+// Éditeur de carte mentale : des racines placées librement, chacune portant un arbre de nœuds rangés d'eux-mêmes
+// à droite de leur parent. La carte entière est enregistrée après chaque changement (version vérifiée).
+//
+// Souris et clavier :
+//   double-clic sur le vide : nouvelle racine ; double-clic sur un nœud (ou F2) : modifier son texte
+//   nœud choisi : Tab = un enfant, Entrée = un frère, Suppr = le supprimer avec sa branche
+//   glisser un nœud sur un autre : il en devient l'enfant ; sur le vide : il devient une racine
+//   glisser le fond : déplacer la vue ; Ctrl + molette (ou pincer) : zoomer ; molette : déplacer la vue
+
+import { el } from "./dom.js";
+import { notify } from "./notify.js";
+import { confirmDialog } from "./confirm.js";
+
+const H_GAP = 48; // entre un parent et ses enfants
+const V_GAP = 12; // entre deux frères
+const ROOT_GAP = 40; // sous une racine, pour la racine suivante créée avec Entrée
+const ZOOM_STEP = 1.2;
+const ZOOM_MIN = 0.2;
+const ZOOM_MAX = 3;
+const DRAG_THRESHOLD = 4;
+
+export async function attachMindMap({ container, workspace, pageId, api }) {
+  const url = `/workspaces/${encodeURIComponent(workspace)}/mindmap/${pageId.split("/").map(encodeURIComponent).join("/")}`;
+  const loaded = await api(url);
+  let roots = loaded.roots;
+  let version = loaded.version;
+  let selected = null; // chemin du nœud choisi : [racine, enfant, petit-enfant…]
+  let editing = null; // { path, isNew }
+  const view = { x: 0, y: 0, scale: 1 };
+
+  const links = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  links.classList.add("mindmap-links");
+  const nodes = el("div", { class: "mindmap-nodes" });
+  const world = el("div", { class: "mindmap-world" }, [links, nodes]);
+  const empty = el("p", { class: "mindmap-empty" }, ["Double-cliquez pour ajouter une idée."]);
+  const toolbar = el("div", { class: "mindmap-toolbar" }, [
+    el("button", { type: "button", class: "button", "aria-label": "Zoom arrière", title: "Zoom arrière", onclick: () => zoomBy(1 / ZOOM_STEP) }, ["−"]),
+    el("button", { type: "button", class: "button", "aria-label": "Zoom avant", title: "Zoom avant", onclick: () => zoomBy(ZOOM_STEP) }, ["+"]),
+    el("button", { type: "button", class: "button", "aria-label": "Tout afficher", title: "Tout afficher", onclick: () => fitAll() }, ["⤢"]),
+  ]);
+  const surface = el("div", { class: "mindmap", role: "application", "aria-label": "Carte mentale", tabindex: "0" }, [world, empty, toolbar]);
+  container.replaceChildren(surface);
+
+  // --- Arbre : accès par chemin ---
+
+  const nodeAt = (path) => path.slice(1).reduce((node, i) => node.children[i], roots[path[0]]);
+  const siblingsOf = (path) => (path.length === 1 ? roots : nodeAt(path.slice(0, -1)).children);
+  const isInside = (path, ancestor) => ancestor.length <= path.length && ancestor.every((v, i) => path[i] === v);
+  const samePath = (a, b) => a && b && a.length === b.length && a.every((v, i) => v === b[i]);
+
+  // --- Enregistrement : un à la fois, dans l'ordre ---
+
+  let saving = Promise.resolve();
+  function save() {
+    const snapshot = JSON.parse(JSON.stringify(roots));
+    saving = saving.then(async () => {
+      try {
+        version = (await api(url, { method: "PUT", body: { version, roots: snapshot } })).version;
+      } catch (error) {
+        notify(`${error.message} La carte est rechargée.`, "error");
+        const fresh = await api(url);
+        roots = fresh.roots;
+        version = fresh.version;
+        selected = editing = null;
+        render();
+      }
+    });
+  }
+
+  // --- Dessin : les nœuds sont posés, mesurés, puis rangés à droite de leur parent ---
+
+  const boxes = new Map(); // "0.1.2" → { x, y, w, h, path }
+
+  function render() {
+    nodes.replaceChildren();
+    boxes.clear();
+    const elements = new Map();
+    const draw = (node, path) => {
+      const key = path.join(".");
+      const classes = ["mindmap-node", path.length === 1 ? "root" : "", samePath(path, selected) ? "selected" : ""];
+      const element = el("div", { class: classes.filter(Boolean).join(" "), "data-path": key });
+      if (editing && samePath(path, editing.path)) element.append(textInput(node));
+      else element.textContent = node.text;
+      nodes.append(element);
+      elements.set(key, element);
+      node.children.forEach((child, i) => draw(child, [...path, i]));
+    };
+    roots.forEach((root, i) => draw(root, [i]));
+
+    const size = (key) => ({ w: elements.get(key).offsetWidth, h: elements.get(key).offsetHeight });
+    const height = (node, path) => {
+      const own = size(path.join(".")).h;
+      const children = node.children.map((child, i) => height(child, [...path, i]));
+      const stacked = children.reduce((a, b) => a + b, 0) + V_GAP * Math.max(0, children.length - 1);
+      return Math.max(own, stacked);
+    };
+    const place = (node, path, x, centerY) => {
+      const key = path.join(".");
+      const { w, h } = size(key);
+      boxes.set(key, { x, y: centerY - h / 2, w, h, path });
+      const heights = node.children.map((child, i) => height(child, [...path, i]));
+      let top = centerY - (heights.reduce((a, b) => a + b, 0) + V_GAP * Math.max(0, heights.length - 1)) / 2;
+      node.children.forEach((child, i) => {
+        place(child, [...path, i], x + w + H_GAP, top + heights[i] / 2);
+        top += heights[i] + V_GAP;
+      });
+    };
+    roots.forEach((root, i) => place(root, [i], root.x, root.y + size(String(i)).h / 2));
+
+    for (const [key, box] of boxes) {
+      Object.assign(elements.get(key).style, { left: `${box.x}px`, top: `${box.y}px` });
+    }
+    links.replaceChildren(
+      ...[...boxes.values()]
+        .filter((box) => box.path.length > 1)
+        .map((box) => {
+          const parent = boxes.get(box.path.slice(0, -1).join("."));
+          const [x1, y1] = [parent.x + parent.w, parent.y + parent.h / 2];
+          const [x2, y2] = [box.x, box.y + box.h / 2];
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", `M ${x1} ${y1} C ${x1 + H_GAP / 2} ${y1}, ${x2 - H_GAP / 2} ${y2}, ${x2} ${y2}`);
+          return path;
+        }),
+    );
+    empty.hidden = roots.length > 0;
+    surface.querySelector(".mindmap-input")?.focus();
+  }
+
+  // Choisir un nœud ne redessine pas la carte : un double-clic doit retrouver le même élément.
+  function select(path) {
+    selected = path;
+    for (const element of nodes.querySelectorAll(".mindmap-node")) {
+      element.classList.toggle("selected", samePath(element.dataset.path.split(".").map(Number), path));
+    }
+  }
+
+  function applyView() {
+    world.style.transform = `translate(${round(view.x)}px, ${round(view.y)}px) scale(${round(view.scale, 3)})`;
+  }
+
+  // --- Saisie du texte d'un nœud ---
+
+  function textInput(node) {
+    const input = el("input", { class: "mindmap-input", value: node.text, "aria-label": "Texte du nœud", size: Math.max(12, node.text.length + 2) });
+    let done = false;
+    const finish = (keep, then) => {
+      if (done) return;
+      done = true;
+      const { path, isNew } = editing;
+      editing = null;
+      const text = input.value.trim();
+      if (!keep || !text) {
+        if (isNew || (keep && !text)) {
+          siblingsOf(path).splice(path.at(-1), 1);
+          selected = path.length > 1 ? path.slice(0, -1) : null;
+          if (!isNew) save();
+        }
+        render();
+        surface.focus();
+        return;
+      }
+      const changed = node.text !== text;
+      node.text = text;
+      selected = path;
+      if (changed || isNew) save();
+      render();
+      surface.focus();
+      then?.();
+    };
+    input.addEventListener("keydown", (event) => {
+      event.stopPropagation();
+      if (event.key === "Enter") (event.preventDefault(), finish(true));
+      else if (event.key === "Escape") finish(false);
+      else if (event.key === "Tab") (event.preventDefault(), finish(true, () => addChild(selected)));
+    });
+    input.addEventListener("input", () => (input.size = Math.max(12, input.value.length + 2)));
+    input.addEventListener("blur", () => finish(true));
+    input.addEventListener("pointerdown", (event) => event.stopPropagation());
+    input.addEventListener("dblclick", (event) => event.stopPropagation());
+    return input;
+  }
+
+  function startEditing(path, isNew = false) {
+    selected = path;
+    editing = { path, isNew };
+    render();
+  }
+
+  // --- Ajouter, supprimer ---
+
+  function addRoot(x, y) {
+    roots.push({ x: round(x), y: round(y), text: "", children: [] });
+    startEditing([roots.length - 1], true);
+  }
+
+  function addChild(path) {
+    if (!path) return;
+    const node = nodeAt(path);
+    node.children.push({ text: "", children: [] });
+    startEditing([...path, node.children.length - 1], true);
+  }
+
+  function addSibling(path) {
+    if (!path) return;
+    if (path.length === 1) {
+      // Une racine : la suivante se place sous elle et sa branche.
+      const below = Math.max(...[...boxes.values()].filter((b) => b.path[0] === path[0]).map((b) => b.y + b.h));
+      roots.splice(path[0] + 1, 0, { x: roots[path[0]].x, y: round(below + ROOT_GAP), text: "", children: [] });
+      startEditing([path[0] + 1], true);
+      return;
+    }
+    siblingsOf(path).splice(path.at(-1) + 1, 0, { text: "", children: [] });
+    startEditing([...path.slice(0, -1), path.at(-1) + 1], true);
+  }
+
+  async function remove(path) {
+    const node = nodeAt(path);
+    const count = countNodes(node) - 1;
+    if (count > 0) {
+      const ok = await confirmDialog({
+        title: "Supprimer ce nœud ?",
+        message: `« ${node.text} » sera supprimé, avec ${count} nœud${count > 1 ? "s" : ""} en dessous.`,
+        confirm: "Supprimer",
+      });
+      if (!ok) return surface.focus();
+    }
+    siblingsOf(path).splice(path.at(-1), 1);
+    selected = null;
+    save();
+    render();
+    surface.focus();
+  }
+
+  // --- Déplacer un nœud (glisser-déposer) ou la vue ---
+
+  const toWorld = (clientX, clientY) => {
+    const rect = surface.getBoundingClientRect();
+    return [(clientX - rect.left - view.x) / view.scale, (clientY - rect.top - view.y) / view.scale];
+  };
+
+  function moveNode(path, target, dropX, dropY) {
+    const node = nodeAt(path);
+    if (target) {
+      if (isInside(target, path) || samePath(target, path.slice(0, -1))) return false; // sa propre branche, ou rien ne change
+      const parent = nodeAt(target);
+      siblingsOf(path).splice(path.at(-1), 1);
+      parent.children.push(node);
+    } else if (path.length === 1) {
+      Object.assign(roots[path[0]], { x: round(dropX), y: round(dropY) });
+    } else {
+      siblingsOf(path).splice(path.at(-1), 1);
+      roots.push({ x: round(dropX), y: round(dropY), text: node.text, children: node.children });
+    }
+    selected = null;
+    save();
+    render();
+    return true;
+  }
+
+  let gesture = null;
+  const pointers = new Map(); // pour le pincement (deux doigts)
+
+  surface.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || event.target.closest(".mindmap-toolbar, .mindmap-input")) return;
+    surface.focus();
+    pointers.set(event.pointerId, [event.clientX, event.clientY]);
+    const element = event.target.closest(".mindmap-node");
+    if (pointers.size === 2) {
+      gesture = { pinch: distance(), scale: view.scale };
+      return;
+    }
+    gesture = element
+      ? { node: element, path: element.dataset.path.split(".").map(Number), startX: event.clientX, startY: event.clientY, moved: false }
+      : { pan: true, startX: event.clientX, startY: event.clientY, viewX: view.x, viewY: view.y };
+    surface.setPointerCapture(event.pointerId);
+  });
+
+  surface.addEventListener("pointermove", (event) => {
+    if (!gesture) return;
+    pointers.set(event.pointerId, [event.clientX, event.clientY]);
+    if (gesture.pinch) {
+      const rect = surface.getBoundingClientRect();
+      zoomTo(gesture.scale * (distance() / gesture.pinch), rect.width / 2, rect.height / 2);
+      return;
+    }
+    const dx = event.clientX - gesture.startX;
+    const dy = event.clientY - gesture.startY;
+    if (gesture.pan) {
+      view.x = gesture.viewX + dx;
+      view.y = gesture.viewY + dy;
+      applyView();
+      return;
+    }
+    if (!gesture.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
+    gesture.moved = true;
+    gesture.node.classList.add("dragging");
+    gesture.node.style.transform = `translate(${dx / view.scale}px, ${dy / view.scale}px)`;
+    gesture.target = dropTarget(event.clientX, event.clientY, gesture.path);
+  });
+
+  const finishGesture = (event) => {
+    pointers.delete(event.pointerId);
+    const done = gesture;
+    gesture = null;
+    if (!done || done.pan || done.pinch) return;
+    if (!done.moved) return select(done.path);
+    const box = boxes.get(done.path.join("."));
+    const dx = (event.clientX - done.startX) / view.scale;
+    const dy = (event.clientY - done.startY) / view.scale;
+    if (!moveNode(done.path, done.target, box.x + dx, box.y + dy)) render();
+  };
+  surface.addEventListener("pointerup", finishGesture);
+  surface.addEventListener("pointercancel", finishGesture);
+
+  function dropTarget(clientX, clientY, dragged) {
+    for (const element of nodes.querySelectorAll(".drop-target")) element.classList.remove("drop-target");
+    const under = document.elementsFromPoint(clientX, clientY).find((e) => e.classList?.contains("mindmap-node") && !e.classList.contains("dragging"));
+    if (!under) return null;
+    const path = under.dataset.path.split(".").map(Number);
+    if (isInside(path, dragged)) return null; // sa propre branche
+    under.classList.add("drop-target");
+    return path;
+  }
+
+  const distance = () => {
+    const [[x1, y1], [x2, y2]] = [...pointers.values()];
+    return Math.hypot(x2 - x1, y2 - y1) || 1;
+  };
+
+  surface.addEventListener("dblclick", (event) => {
+    // Le pointeur est capturé par la surface pendant un clic : le nœud est celui qui est sous le pointeur.
+    const element = document.elementFromPoint(event.clientX, event.clientY)?.closest(".mindmap-node");
+    if (element) return startEditing(element.dataset.path.split(".").map(Number));
+    if (event.target.closest(".mindmap-toolbar")) return;
+    const [x, y] = toWorld(event.clientX, event.clientY);
+    addRoot(x - 12, y - 16); // le champ de saisie apparaît sous le pointeur
+  });
+
+  surface.addEventListener(
+    "wheel",
+    (event) => {
+      event.preventDefault();
+      if (event.ctrlKey || event.metaKey) {
+        const rect = surface.getBoundingClientRect();
+        zoomTo(view.scale * Math.exp(-event.deltaY / 200), event.clientX - rect.left, event.clientY - rect.top);
+      } else {
+        view.x -= event.deltaX;
+        view.y -= event.deltaY;
+        applyView();
+      }
+    },
+    { passive: false },
+  );
+
+  // --- Clavier ---
+
+  surface.addEventListener("keydown", (event) => {
+    if (editing || !selected) return;
+    if (event.key === "Tab") (event.preventDefault(), addChild(selected));
+    else if (event.key === "Enter") (event.preventDefault(), addSibling(selected));
+    else if (event.key === "Delete" || event.key === "Backspace") (event.preventDefault(), remove(selected));
+    else if (event.key === "F2") (event.preventDefault(), startEditing(selected));
+    else if (event.key === "Escape") select(null);
+  });
+
+  // --- Zoom ---
+
+  function zoomTo(scale, centerX, centerY) {
+    const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, scale));
+    view.x = centerX - ((centerX - view.x) * next) / view.scale;
+    view.y = centerY - ((centerY - view.y) * next) / view.scale;
+    view.scale = next;
+    applyView();
+  }
+
+  function zoomBy(factor) {
+    const rect = surface.getBoundingClientRect();
+    zoomTo(view.scale * factor, rect.width / 2, rect.height / 2);
+  }
+
+  function fitAll() {
+    const all = [...boxes.values()];
+    if (!all.length) return;
+    const left = Math.min(...all.map((b) => b.x));
+    const top = Math.min(...all.map((b) => b.y));
+    const right = Math.max(...all.map((b) => b.x + b.w));
+    const bottom = Math.max(...all.map((b) => b.y + b.h));
+    const rect = surface.getBoundingClientRect();
+    const padding = 40;
+    view.scale = Math.min(1.5, Math.max(ZOOM_MIN, Math.min((rect.width - 2 * padding) / (right - left), (rect.height - 2 * padding) / (bottom - top))));
+    view.x = (rect.width - (right - left) * view.scale) / 2 - left * view.scale;
+    view.y = (rect.height - (bottom - top) * view.scale) / 2 - top * view.scale;
+    applyView();
+  }
+
+  render();
+  applyView();
+  if (roots.length) fitAll();
+}
+
+function countNodes(node) {
+  return 1 + node.children.reduce((sum, child) => sum + countNodes(child), 0);
+}
+
+function round(value, digits = 1) {
+  return Number(value.toFixed(digits));
+}

@@ -1,0 +1,152 @@
+"""Cartes mentales : créer une carte avec « /mindmapping », puis la construire sur sa surface (racines, enfants,
+frères, modification, suppression, déplacement d'un nœud, déplacement de la vue, zoom)."""
+
+import re
+
+from playwright.sync_api import expect
+
+FILE = "accueil/glossaire-metier/lancement.md"
+
+
+def new_mindmap(wiki):
+    page = wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
+    page.click(".blocks-end")
+    page.keyboard.type("/mindmapping")
+    page.keyboard.press("Enter")
+    page.get_by_label("Nom de la carte mentale").fill("Lancement")
+    page.keyboard.press("Enter")
+    expect(page.locator("h1")).to_have_text("Lancement")
+    return page
+
+
+def add_root(page, x, y, text):
+    page.locator(".mindmap").dblclick(position={"x": x, "y": y})
+    page.locator(".mindmap-input").fill(text)
+    page.keyboard.press("Enter")
+    expect(page.locator(".mindmap-node", has_text=text)).to_be_visible()
+
+
+def saved(wiki, expected):
+    """Attend que le fichier de la carte contienne ce Markdown (l'enregistrement suit chaque changement)."""
+    for _ in range(50):
+        body = wiki.fichier(FILE).split("---\n", 2)[2]
+        if body == expected:
+            return
+        wiki.page.wait_for_timeout(100)
+    assert wiki.fichier(FILE).split("---\n", 2)[2] == expected
+
+
+def test_mindmapping_creates_a_mindmap_under_the_page_with_its_link(wiki):
+    page = new_mindmap(wiki)
+
+    assert "type: mindmapping" in wiki.fichier(FILE)
+    expect(page.locator(".mindmap")).to_be_visible()
+    expect(page.locator(".mindmap-empty")).to_contain_text("Double-cliquez")
+    assert "[Lancement](glossaire-metier/lancement.md)" in wiki.fichier("accueil/glossaire-metier.md")
+
+
+def test_roots_children_and_siblings_are_added_with_the_keyboard(wiki):
+    page = new_mindmap(wiki)
+
+    add_root(page, 150, 120, "Objectifs")
+    page.keyboard.press("Tab")
+    page.locator(".mindmap-input").fill("Clients")
+    page.keyboard.press("Enter")
+    page.keyboard.press("Enter")  # un frère de « Clients »
+    page.locator(".mindmap-input").fill("Partenaires")
+    page.keyboard.press("Enter")
+    add_root(page, 150, 420, "Risques")
+
+    saved(wiki, "- Objectifs\n  - Clients\n  - Partenaires\n- Risques\n")
+    expect(page.locator(".mindmap-empty")).to_be_hidden()
+    assert re.search(r"racines: \[\{x: -?\d+(\.\d)?, y: -?\d+(\.\d)?\}, \{x: -?\d+(\.\d)?, y: -?\d+(\.\d)?\}\]", wiki.fichier(FILE))
+    expect(page.locator(".mindmap-links path")).to_have_count(2)
+
+
+def test_a_node_is_renamed_and_deleted_with_its_branch(wiki):
+    page = new_mindmap(wiki)
+    add_root(page, 150, 120, "Objectifs")
+    page.keyboard.press("Tab")
+    page.locator(".mindmap-input").fill("Clients")
+    page.keyboard.press("Enter")
+
+    page.locator(".mindmap-node", has_text="Clients").dblclick()
+    page.locator(".mindmap-input").fill("Clients pro")
+    page.keyboard.press("Enter")
+    saved(wiki, "- Objectifs\n  - Clients pro\n")
+
+    page.locator(".mindmap-node", has_text="Objectifs").click()
+    page.keyboard.press("Delete")
+    page.locator("dialog.confirm[open]").get_by_role("button", name="Supprimer").click()
+    saved(wiki, "")
+    expect(page.locator(".mindmap-node")).to_have_count(0)
+
+
+def test_escape_cancels_a_new_node(wiki):
+    page = new_mindmap(wiki)
+
+    page.locator(".mindmap").dblclick(position={"x": 200, "y": 200})
+    page.keyboard.press("Escape")
+
+    expect(page.locator(".mindmap-node")).to_have_count(0)
+
+
+def drag(page, source, target_box_center=None, to=None):
+    box = page.locator(".mindmap-node", has_text=source).bounding_box()
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    page.mouse.down()
+    if target_box_center:
+        target = page.locator(".mindmap-node", has_text=target_box_center).bounding_box()
+        x, y = target["x"] + target["width"] / 2, target["y"] + target["height"] / 2
+    else:
+        x, y = to
+    page.mouse.move(x, y, steps=8)
+    page.mouse.up()
+
+
+def test_a_node_is_dragged_under_another_parent_or_out_as_a_root(wiki):
+    page = new_mindmap(wiki)
+    add_root(page, 150, 120, "Objectifs")
+    add_root(page, 150, 420, "Risques")
+
+    drag(page, "Risques", target_box_center="Objectifs")
+    saved(wiki, "- Objectifs\n  - Risques\n")
+
+    drag(page, "Risques", to=(500, 450))
+    saved(wiki, "- Objectifs\n- Risques\n")
+
+
+def test_a_node_cannot_be_dragged_into_its_own_branch(wiki):
+    page = new_mindmap(wiki)
+    add_root(page, 150, 120, "Objectifs")
+    page.keyboard.press("Tab")
+    page.locator(".mindmap-input").fill("Clients")
+    page.keyboard.press("Enter")
+
+    drag(page, "Objectifs", target_box_center="Clients")
+
+    saved(wiki, "- Objectifs\n  - Clients\n")
+
+
+def transform(page):
+    return page.locator(".mindmap-world").evaluate("world => world.style.transform")
+
+
+def test_zoom_and_move_the_view(wiki):
+    page = new_mindmap(wiki)
+    add_root(page, 150, 120, "Objectifs")
+    start = transform(page)
+
+    page.get_by_role("button", name="Zoom avant").click()
+    zoomed = transform(page)
+    page.get_by_role("button", name="Zoom arrière").click()
+    page.get_by_role("button", name="Zoom arrière").click()
+    page.get_by_role("button", name="Tout afficher").click()
+    page.mouse.move(600, 500)
+    page.mouse.down()
+    page.mouse.move(700, 560, steps=5)
+    page.mouse.up()
+
+    assert "scale(1.2)" in zoomed and zoomed != start
+    assert transform(page) not in (start, zoomed)
+    saved(wiki, "- Objectifs\n")  # déplacer la vue ne change pas la carte
