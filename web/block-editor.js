@@ -8,6 +8,7 @@
 
 import { el } from "./dom.js";
 import { notify } from "./notify.js";
+import { confirmDialog } from "./confirm.js";
 import { currentLine, indent, makeLink, outdent, toggleWrap } from "./text-editing.js";
 import * as rules from "./block-model.js";
 import { blockEdits } from "./block-edits.js";
@@ -30,7 +31,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
   const end = el("div", { class: "blocks-end", title: "Ajouter un bloc" }, [page.sources.length ? "" : "Cliquez ici pour écrire, ou tapez « / » pour insérer un bloc ou une page…"]);
 
   const show = (shown) => ((openEditor = null), onChange(shown));
-  const edits = blockEdits({ api, workspace, pageId: page.id, notify, onChange: show });
+  const edits = blockEdits({ api, workspace, pageId: page.id, notify, onChange: show, confirm: confirmDialog });
   const send = (action) => edits.send(action, page);
   const create = blockCreation({
     api, workspace,

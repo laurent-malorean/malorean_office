@@ -85,3 +85,45 @@ def test_a_title_typed_while_the_page_changed_elsewhere_is_saved(wiki):
             break
         page.wait_for_timeout(100)
     assert "title: Lexique" in wiki.fichier(PAGE) and "Ajouté par une IA." in wiki.fichier(PAGE)
+
+
+TROIS = "Premier bloc.\n\nDeuxième bloc.\n\nTroisième bloc.\n"
+MODIFIE = "Premier bloc.\n\nDeuxième bloc, modifié ailleurs.\n\nTroisième bloc.\n"
+
+
+def ouvrir_sans_direct(wiki):
+    """La page affichée n'est pas mise à jour en direct : elle ignore le changement fait ailleurs (conflit garanti)."""
+    wiki.ecrire(PAGE, ENTETE + TROIS)
+    wiki.page.route("**/events", lambda route: route.abort())
+    return wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
+
+
+def menu_du_bloc(page, wiki, position, action):
+    wiki.bloc(position).hover()
+    page.click(".block-handle .drag")
+    page.click(f".block-menu-item:has-text('{action}')")
+
+
+def test_a_block_moved_while_it_changed_elsewhere_is_moved_with_its_change(wiki):
+    page = ouvrir_sans_direct(wiki)
+    wiki.ecrire(PAGE, ENTETE + MODIFIE)
+
+    menu_du_bloc(page, wiki, 1, "Descendre")
+
+    corps = corps_attendu(wiki, "Troisième bloc.\n\nDeuxième bloc, modifié ailleurs.")
+    assert corps == "Premier bloc.\n\nTroisième bloc.\n\nDeuxième bloc, modifié ailleurs.\n"
+
+
+def test_deleting_a_block_changed_elsewhere_is_asked_first(wiki):
+    page = ouvrir_sans_direct(wiki)
+    wiki.ecrire(PAGE, ENTETE + MODIFIE)
+
+    menu_du_bloc(page, wiki, 1, "Supprimer")
+    dialog = page.locator("dialog.confirm[open]")
+    expect(dialog).to_contain_text("modifié ailleurs")
+    dialog.get_by_role("button", name="Annuler").click()
+    expect(page.locator(".blocks")).to_contain_text("Deuxième bloc, modifié ailleurs.")  # gardé, page à jour
+
+    menu_du_bloc(page, wiki, 1, "Supprimer")
+    expect(page.locator(".blocks")).not_to_contain_text("Deuxième bloc")  # page à jour : plus de conflit, supprimé
+    assert corps_attendu(wiki, "Troisième") == "Premier bloc.\n\nTroisième bloc.\n"

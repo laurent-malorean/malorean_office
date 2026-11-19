@@ -1,7 +1,8 @@
 // Une opération sur les blocs (insert, replace, delete, move), faite sur une version de la page qui a changé ailleurs
 // entre-temps : refaite sur la nouvelle version. Les blocs visés sont retrouvés par leur Markdown, au plus près de
 // leur ancienne place. Un bloc remplacé qui a changé ailleurs n'est pas écrasé : le texte saisi est inséré juste avant
-// lui (kept). Rend null quand il n'y a plus rien à faire (bloc à supprimer ou à déplacer qui a changé ou disparu).
+// lui (kept). Un bloc à supprimer ou à déplacer qui a changé ailleurs est retrouvé entre ses voisins, s'ils n'ont pas
+// changé (changed : à confirmer avant de le supprimer). Rend null quand le bloc n'est plus retrouvé.
 
 export function rebaseEdit(edit, before, after) {
   const { action, position } = edit;
@@ -17,7 +18,17 @@ export function rebaseEdit(edit, before, after) {
     const at = Math.min(position, after.length);
     return { edit: { action: "insert", position: at, markdown: edit.markdown }, kept: true };
   }
-  return null;
+  const between = action === "delete" || action === "move" ? betweenNeighbours(position, before, after) : -1;
+  return between === -1 ? null : { edit: { ...edit, position: between }, kept: false, changed: true };
+}
+
+// La place du bloc qui était à position, retrouvé entre ses voisins inchangés (le seul bloc entre eux) ; -1 sinon.
+function betweenNeighbours(position, before, after) {
+  const previous = position > 0 ? find(after, [before[position - 1]], position - 1) : -1;
+  const next = position + 1 < before.length ? find(after, [before[position + 1]], position) : after.length;
+  if (position > 0 && previous === -1) return -1;
+  if (position + 1 < before.length && next === -1) return -1;
+  return next - previous === 2 ? previous + 1 : -1;
 }
 
 // La place, dans blocks, de la suite de blocs wanted la plus proche de near ; -1 si elle n'y est pas.

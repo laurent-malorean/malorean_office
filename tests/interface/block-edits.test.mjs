@@ -14,6 +14,7 @@ function server(sources) {
     if (body.action === "replace") sources.splice(body.position, 1, body.markdown);
     if (body.action === "insert") sources.splice(body.position, 0, body.markdown);
     if (body.action === "delete") sources.splice(body.position, 1);
+    if (body.action === "move") sources.splice(body.position + body.offset, 0, ...sources.splice(body.position, 1));
     s.page = { ...s.page, sources, version: `v${Number(s.page.version.slice(1)) + 1}` };
     return structuredClone(s.page);
   };
@@ -48,12 +49,38 @@ test("la page a changé ailleurs : l'opération est refaite là où le bloc se t
   assert.match(seen.messages[0][0], /nouvelle version/);
 });
 
-test("un bloc supprimé qui a changé ailleurs : rien n'est fait, la page est rechargée et on le dit", async () => {
-  const s = server(["a"]);
+test("un bloc à supprimer qui n'est plus retrouvé (ses voisins ont changé aussi) : rien n'est fait, on le dit", async () => {
+  const s = server(["a", "b", "c"]);
   const { edits, seen } = client(s);
   const shown = structuredClone(s.page);
   s.page = { ...s.page, version: "v2", sources: ["autre"] };
   assert.equal(await edits.send({ action: "delete", position: 0 }, shown), null);
   assert.deepEqual(seen.pages.map((p) => p.sources), [["autre"]]);
   assert.equal(seen.messages[0][1], "error");
+});
+
+test("supprimer un bloc modifié ailleurs : demandé d'abord ; supprimé seulement si on le confirme", async () => {
+  for (const answer of [true, false]) {
+    const s = server(["a", "b", "c"]);
+    const asked = [];
+    const edits = blockEdits({
+      api: s.api, workspace: "doc", pageId: "p", notify: () => {}, onChange: () => {},
+      confirm: async (question) => (asked.push(question), answer),
+    });
+    const shown = structuredClone(s.page);
+    s.page = { ...s.page, version: "v2", sources: ["a", "b modifié", "c"] };
+    await edits.send({ action: "delete", position: 1 }, shown);
+    assert.equal(asked.length, 1);
+    assert.deepEqual(s.page.sources, answer ? ["a", "c"] : ["a", "b modifié", "c"]);
+  }
+});
+
+test("déplacer un bloc modifié ailleurs : il est déplacé avec ses changements", async () => {
+  const s = server(["a", "b", "c"]);
+  const { edits } = client(s);
+  const shown = structuredClone(s.page);
+  s.page = { ...s.page, version: "v2", sources: ["a", "b modifié", "c"] };
+  s.move = true;
+  await edits.send({ action: "move", position: 1, offset: 1 }, shown);
+  assert.deepEqual(s.page.sources, ["a", "c", "b modifié"]);
 });

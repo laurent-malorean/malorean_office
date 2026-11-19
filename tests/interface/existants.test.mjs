@@ -17,7 +17,7 @@ test("une modification de bloc est refaite à la place où le bloc se trouve mai
 test("un bloc remplacé qui a changé ailleurs n'est pas écrasé : le texte saisi est gardé à côté", () => {
   const rebased = rebaseEdit({ action: "replace", position: 0, markdown: "le mien" }, ["a"], ["le leur"]);
   assert.deepEqual(rebased, { edit: { action: "insert", position: 0, markdown: "le mien" }, kept: true });
-  assert.equal(rebaseEdit({ action: "delete", position: 0 }, ["a"], ["le leur"]), null);
+  assert.equal(rebaseEdit({ action: "delete", position: 1 }, ["a", "b", "c"], ["x", "le leur", "y"]), null); // voisins changés
 });
 
 test("deux tableaux changés chacun de leur côté sont fusionnés ; la même carte changée des deux côtés, non", () => {
@@ -45,4 +45,18 @@ test("Tab décale une puce sous la précédente, Maj+Tab la remonte ; ⌘B met e
   assert.equal(indented.value, "- a\n  - b");
   assert.equal(outdent(indented, 1).value, "- a\n- b");
   assert.equal(toggleWrap({ value: "un mot", start: 3, end: 6 }, "**").value, "un **mot**");
+});
+
+test("un bloc à supprimer ou à déplacer qui a changé ailleurs est retrouvé entre ses voisins", () => {
+  const before = ["a", "b", "c"];
+  const after = ["ajouté", "a", "b modifié", "c"];
+  assert.deepEqual(rebaseEdit({ action: "delete", position: 1 }, before, after), { edit: { action: "delete", position: 2 }, kept: false, changed: true });
+  assert.deepEqual(rebaseEdit({ action: "move", position: 1, offset: 1 }, before, after).edit, { action: "move", position: 2, offset: 1 });
+  assert.equal(rebaseEdit({ action: "delete", position: 0 }, ["a", "b"], ["a modifié", "b"]).edit.position, 0); // premier bloc
+  assert.equal(rebaseEdit({ action: "delete", position: 1 }, ["a", "b"], ["a", "b modifié"]).edit.position, 1); // dernier bloc
+});
+
+test("un bloc dont les voisins ont changé aussi n'est pas retrouvé : rien n'est fait", () => {
+  assert.equal(rebaseEdit({ action: "delete", position: 1 }, ["a", "b", "c"], ["a", "x", "y", "c"]), null);
+  assert.equal(rebaseEdit({ action: "delete", position: 1 }, ["a", "b", "c"], ["z", "b2", "c2"]), null);
 });
