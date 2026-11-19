@@ -362,6 +362,21 @@ class ListTrash:
         return self._repository.list_trash(workspace)
 
 
+class PurgeTrash:
+    """Supprime pour de bon des entrées de la corbeille : toutes, ou aucune si l'une n'y est pas."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, entry_ids: list[str]) -> None:
+        present = {e.id for e in self._repository.list_trash(workspace)}
+        for entry_id in entry_ids:
+            if entry_id not in present:
+                raise TrashEntryNotFound(entry_id)
+        for entry_id in dict.fromkeys(entry_ids):
+            self._repository.purge_trash(workspace, entry_id)
+
+
 class RestorePage:
     """Restaure une page avec ses enfants : à sa place si sa page parente existe, sinon sous la page principale
     (ses liens, et ceux de ses enfants, sont alors récrits pour mener aux mêmes pages)."""

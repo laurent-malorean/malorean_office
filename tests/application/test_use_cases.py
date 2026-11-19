@@ -3,7 +3,7 @@ import io
 import pytest
 
 from tests.fakes import InMemoryWorkspaceRepository
-from wiki.application.ports import AlreadyExists, PageNotFound, PropertyNotFound, VersionConflict, WorkspaceNotFound
+from wiki.application.ports import AlreadyExists, PageNotFound, PropertyNotFound, TrashEntryNotFound, VersionConflict, WorkspaceNotFound
 from wiki.application.use_cases import (
     CreateChildPage,
     CreatePageAtEnd,
@@ -15,6 +15,7 @@ from wiki.application.use_cases import (
     LinkToPage,
     DeletePage,
     ListTrash,
+    PurgeTrash,
     RestorePage,
     EditBlocks,
     GetPageSource,
@@ -523,3 +524,23 @@ def test_open_page_marks_links_to_missing_files(repo):
     repo.set_blocks("doc", "accueil", (Paragraph((Span("x", link=FileLink("accueil/absent.pdf")),)),))
 
     assert OpenPage(repo)("doc", PageId.parse("accueil")).missing_files == frozenset({"accueil/absent.pdf"})
+
+
+# --- Supprimer pour de bon depuis la corbeille, une ou plusieurs pages ---
+
+
+def test_several_pages_are_deleted_for_good_from_the_trash(repo):
+    archi = DeletePage(repo)("doc", PageId.parse("accueil/architecture"))
+    glossaire = DeletePage(repo)("doc", PageId.parse("accueil/glossaire"))
+
+    PurgeTrash(repo)("doc", [archi.id, glossaire.id])
+
+    assert ListTrash(repo)("doc") == []
+
+
+def test_nothing_is_deleted_when_one_entry_is_unknown(repo):
+    archi = DeletePage(repo)("doc", PageId.parse("accueil/architecture"))
+
+    with pytest.raises(TrashEntryNotFound):
+        PurgeTrash(repo)("doc", [archi.id, "inconnue"])
+    assert [e.id for e in ListTrash(repo)("doc")] == [archi.id]
