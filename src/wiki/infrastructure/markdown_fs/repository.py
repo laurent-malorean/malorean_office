@@ -14,6 +14,7 @@ import hashlib
 import json
 import re
 import os
+import shutil
 import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -138,14 +139,22 @@ class FileSystemWorkspaceRepository:
             entry_id = f"{deleted_at:%Y%m%dT%H%M%S%f}-{page_id.segments[-1]}"
             entry_dir = self._workspace_dir(workspace) / _TRASH / entry_id
             entry_dir.mkdir(parents=True)
-            os.replace(path, entry_dir / path.name)
-            if folder.is_dir():
-                os.replace(folder, entry_dir / folder.name)
-            # En dernier : une entrée n'existe dans la corbeille qu'avec sa fiche.
-            (entry_dir / _TRASH_META).write_text(
-                json.dumps({"original": str(page_id), "title": title, "deleted_at": deleted_at.isoformat()}),
-                encoding="utf-8",
-            )
+            try:
+                os.replace(path, entry_dir / path.name)
+                if folder.is_dir():
+                    os.replace(folder, entry_dir / folder.name)
+                # En dernier : une entrée n'existe dans la corbeille qu'avec sa fiche.
+                (entry_dir / _TRASH_META).write_text(
+                    json.dumps({"original": str(page_id), "title": title, "deleted_at": deleted_at.isoformat()}),
+                    encoding="utf-8",
+                )
+            except BaseException:
+                # Échec en cours de route : tout revient à sa place, rien ne reste dans la corbeille.
+                for moved, origin in ((entry_dir / path.name, path), (entry_dir / folder.name, folder)):
+                    if moved.exists():
+                        os.replace(moved, origin)
+                shutil.rmtree(entry_dir, ignore_errors=True)
+                raise
             if not any(path.parent.iterdir()):  # dossier des enfants devenu vide
                 path.parent.rmdir()
         return self._trash_entry(entry_dir)

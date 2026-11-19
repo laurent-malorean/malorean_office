@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -150,3 +151,24 @@ def test_page_restored_elsewhere_keeps_its_links_and_those_of_its_children_worki
         PageId.parse("accueil/glossaire"),
         PageId.parse("accueil/api/v1"),
     }
+
+
+def test_a_trashing_that_fails_halfway_puts_everything_back(root, repo, monkeypatch):
+    from wiki.infrastructure.markdown_fs import repository
+
+    replace = os.replace
+
+    def children_cannot_move(source, destination):
+        if Path(source).is_dir():
+            raise PermissionError(source)
+        replace(source, destination)
+
+    monkeypatch.setattr(repository.os, "replace", children_cannot_move)
+
+    with pytest.raises(PermissionError):
+        repo.trash_page("doc", ARCHI)
+
+    monkeypatch.setattr(repository.os, "replace", replace)
+    assert repo.page_exists("doc", ARCHI) and repo.page_exists("doc", API)
+    assert repo.list_trash("doc") == []
+    assert not any((root / "doc/.corbeille").iterdir())
