@@ -22,6 +22,7 @@ const SHELL = [
   "crm-parts.js",
   "crm-sheets.js",
   "crm.js",
+  "dictation-model.js",
   "dom.js",
   "index.html",
   "kanban-board.js",

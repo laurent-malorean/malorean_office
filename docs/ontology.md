@@ -85,7 +85,16 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 | **Intention** (geste) | Une action de la personne ou de l'IA qui peut toucher plusieurs fichiers. **Une intention = une version** : tout est enregistré ensemble, ou terminé au lancement suivant. | `Intents` |
 | **Cas d'usage** | Le code d'une intention : une classe, un verbe. | `application/` |
 
-## 5. Qui agit
+## 5. Saisie à la voix
+
+| Concept | Définition | Dans le code |
+|---|---|---|
+| **Dictée** | Saisir un texte à la voix dans un champ de texte : le texte s'insère à la position du curseur, comme une frappe. Une seule à la fois. | `attachDictation` (interface) |
+| **Moteur de dictée** | Ce qui transforme la voix en texte. Interchangeable : la reconnaissance du navigateur aujourd'hui ; plus tard, peut-être, Whisper sur le serveur. | `dictation-engines.js` (interface) |
+| **Texte provisoire** | Le texte que le moteur propose pendant qu'on parle ; il est remplacé par le texte définitif et n'est jamais enregistré. | — |
+| **Texte définitif** | Ce que le moteur a fini de reconnaître : c'est lui qui s'insère dans le champ. | — |
+
+## 6. Qui agit
 
 | Concept | Définition | Dans le code |
 |---|---|---|
@@ -95,7 +104,7 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 | **Auteur** | Le compte ou la clé qui a fait un enregistrement. | — |
 | **Serveur MCP** | La porte des IA : les mêmes intentions que l'interface, par la clé d'API. Pas une deuxième application. | `api/mcp.py` |
 
-## 6. Vocabulaire du code
+## 7. Vocabulaire du code
 
 | Mot | Sens |
 |---|---|
@@ -108,7 +117,7 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 
 ---
 
-## 7. Mots à ne pas confondre
+## 8. Mots à ne pas confondre
 
 - **Version** : l'empreinte d'une page (conflits) **≠** un enregistrement de l'historique. Dans le texte, dire « version de la page » pour l'une, « version enregistrée » pour l'autre.
 - **Branche** : un niveau de l'arborescence **≠** une branche git. Le wiki n'utilise pas les branches git.
@@ -116,11 +125,12 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 - **Carte** : une carte de Kanban **≠** une carte mentale. Dire « carte mentale » en entier ; « carte » seule = Kanban.
 - **Fiche** : une page d'un CRM **≠** une page ordinaire.
 - **Entreprise / NODATA** : NODATA n'est pas une entreprise, c'est l'absence d'entreprise.
+- **Dictée** : saisie à la voix dans un champ **≠** transcription (le texte d'un PDF ou d'une page web importés). Dire « dictée » pour la voix, « transcription » pour un import.
 - **Clé** : la clé d'API d'une IA **≠** la clé secrète de signature des sessions.
 
-## 8. Tenir ce document à jour
+## 9. Tenir ce document à jour
 
 1. Avant de coder un concept nouveau : l'ajouter ici (définition, nom dans le code).
 2. Avant de renommer : changer ici d'abord, puis le code, les specs, l'interface et `docs/mcp.md` ensemble.
-3. Deux mots pour la même chose, ou un mot pour deux choses : le noter en section 7 et le résoudre.
+3. Deux mots pour la même chose, ou un mot pour deux choses : le noter en section 8 et le résoudre.
 4. Les définitions disent **ce que c'est**, pas comment c'est enregistré (cela va dans `spec/technique/`).
