@@ -215,10 +215,7 @@ def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> F
         workspace = target(request, body.workspace)
         parent_id = parse_page_id(body.parent)
         parent = open_page(workspace, parent_id).page
-        child = create_child(workspace, parent_id, body.title, len(parent.block_sources), parent.version)
-        if body.markdown.strip():
-            version = get_source(workspace, child.id).version
-            save_source(workspace, child.id, body.markdown, version)
+        child = create_child(workspace, parent_id, body.title, len(parent.block_sources), parent.version, body.markdown)
         return PageRef(workspace=workspace, page=str(child.id), title=child.title)
 
     @app.post(

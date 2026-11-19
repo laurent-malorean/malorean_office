@@ -211,3 +211,7 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Se déconnecter ferme la session côté serveur : une copie du cookie ne marche plus.
     - Supprimer un compte ou changer son mot de passe ferme toutes ses sessions aussitôt.
     - Les sessions ouvertes avant cette version sont refusées : il faut se reconnecter une fois.
+
+29. **Avant la mise en ligne : création de page en une étape** — *terminée*
+    - Une page créée par ChatGPT ou par MCP avec son contenu est écrite en une seule fois : plus de page vide si la deuxième étape échouait.
+    - Si la page parente a changé entre-temps, rien n'est créé.

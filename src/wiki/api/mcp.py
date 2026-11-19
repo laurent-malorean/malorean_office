@@ -120,9 +120,7 @@ def create_mcp(repository: WorkspaceRepository) -> tuple[list[BaseRoute], Stream
         def create() -> PageRef:
             parent_id = parse(parent)
             parent_page = open_page(name, parent_id).page
-            child = create_child(name, parent_id, title, len(parent_page.block_sources), parent_page.version)
-            if markdown.strip():
-                save_source(name, child.id, markdown, get_source(name, child.id).version)
+            child = create_child(name, parent_id, title, len(parent_page.block_sources), parent_page.version, markdown)
             return PageRef(workspace=name, page=str(child.id), title=child.title)
 
         return run(create)

@@ -227,6 +227,29 @@ def test_create_child_page_inserts_a_link_where_it_is_created(repo):
     assert OpenPage(repo)("doc", child.id).page.title == "Nouvelle Page"
 
 
+def test_create_child_page_with_its_content(repo):
+    repo.set_chunks("doc", "accueil", ("a",))
+    version = OpenPage(repo)("doc", PageId.parse("accueil")).page.version
+
+    child = CreateChildPage(repo)("doc", PageId.parse("accueil"), "Nouvelle", 1, version, "Le contenu.")
+
+    assert GetPageSource(repo)("doc", child.id).markdown == "Le contenu."
+
+
+def test_create_child_page_with_content_rolls_back_entirely_if_the_page_changed(repo, monkeypatch):
+    repo.set_chunks("doc", "accueil", ("a",))
+    version = OpenPage(repo)("doc", PageId.parse("accueil")).page.version
+
+    def conflict(*args):
+        raise VersionConflict("accueil")
+
+    monkeypatch.setattr(repo, "write_blocks", conflict)
+
+    with pytest.raises(VersionConflict):
+        CreateChildPage(repo)("doc", PageId.parse("accueil"), "Nouvelle", 0, version, "Le contenu.")
+    assert not repo.page_exists("doc", PageId.parse("accueil/nouvelle"))
+
+
 def test_create_child_page_with_a_taken_name_is_refused_and_changes_nothing(repo):
     repo.set_chunks("doc", "accueil", ("a",))
     version = OpenPage(repo)("doc", PageId.parse("accueil")).page.version

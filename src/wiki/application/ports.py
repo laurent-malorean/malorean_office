@@ -90,7 +90,7 @@ class WorkspaceRepository(Protocol):
         """Remplace le contenu par ces blocs (Markdown de chacun) ; VersionConflict comme write_source."""
         ...
 
-    def create_page(self, workspace: str, page_id: PageId, title: str) -> None:
+    def create_page(self, workspace: str, page_id: PageId, title: str, markdown: str = "") -> None:
         """Crée une page vide sous sa page parente ; AlreadyExists si une page voisine porte ce nom."""
         ...
 

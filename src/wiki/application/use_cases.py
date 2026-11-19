@@ -191,7 +191,10 @@ class CreateChildPage:
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
 
-    def __call__(self, workspace: str, parent_id: PageId, title: str, position: int, version: str) -> PageSummary:
+    def __call__(
+        self, workspace: str, parent_id: PageId, title: str, position: int, version: str, markdown: str = ""
+    ) -> PageSummary:
+        """markdown : contenu de la nouvelle page, écrit en même temps qu'elle (jamais de page vide à moitié créée)."""
         title = clean_title(title)
         child_id = parent_id.child(page_name(title))
         parent = self._repository.get_page(workspace, parent_id)
@@ -199,7 +202,7 @@ class CreateChildPage:
             raise VersionConflict(str(parent_id))
         link = self._repository.link_markdown(parent_id, child_id, title)
         chunks = insert_block(parent.block_sources, position, link)
-        self._repository.create_page(workspace, child_id, title)
+        self._repository.create_page(workspace, child_id, title, markdown)
         try:
             self._repository.write_blocks(workspace, parent_id, chunks, version)
         except Exception:

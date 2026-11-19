@@ -156,6 +156,14 @@ def test_create_page_creates_the_file_under_its_parent(root, repo):
     assert repo.list_children("doc", ACCUEIL)[0].title == "Nouvelle page"
 
 
+def test_create_page_with_its_content_in_one_write(root, repo):
+    repo.create_page("doc", PageId.parse("accueil/nouvelle"), "Nouvelle page", "\n## Section\n\nTexte.\n\n")
+
+    assert (root / "doc/accueil/nouvelle.md").read_text(encoding="utf-8") == (
+        "---\ntitle: Nouvelle page\n---\n## Section\n\nTexte.\n"
+    )
+
+
 def test_create_page_whose_name_is_taken_is_refused_whatever_the_case(root, repo):
     (root / "doc/accueil").mkdir()
     (root / "doc/accueil/Glossaire.md").write_text("x", encoding="utf-8")

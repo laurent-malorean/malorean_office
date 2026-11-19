@@ -90,7 +90,8 @@ class FileSystemWorkspaceRepository:
 
         return self._rewrite(workspace, page_id, expected_version, replace_title)
 
-    def create_page(self, workspace: str, page_id: PageId, title: str) -> None:
+    def create_page(self, workspace: str, page_id: PageId, title: str, markdown: str = "") -> None:
+        """Crée le fichier de la page, avec son titre et son contenu, en une seule écriture."""
         if page_id.parent is None:
             raise InvalidWorkspace("un workspace n'a qu'une page principale")
         parent_file = self._page_file(workspace, page_id.parent)
@@ -100,7 +101,8 @@ class FileSystemWorkspaceRepository:
             if folder.is_dir() and any(entry.stem.lower() == name.lower() for entry in folder.iterdir()):
                 raise AlreadyExists(name)
             folder.mkdir(exist_ok=True)
-            _write_atomically(folder / f"{name}{_EXTENSION}", with_title("", title))
+            body = markdown.strip("\n")
+            _write_atomically(folder / f"{name}{_EXTENSION}", with_title("", title) + (body + "\n" if body else ""))
 
     def discard_page(self, workspace: str, page_id: PageId) -> None:
         path = self._page_file(workspace, page_id)
