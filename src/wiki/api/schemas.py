@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from wiki.application.use_cases import PageTree, PageView
 from wiki.domain.editing import BlockEdit, DeleteBlock, InsertBlock, MoveBlock, ReplaceBlock
@@ -57,8 +57,8 @@ class PageSummaryOut(BaseModel):
 
 
 class LoginIn(BaseModel):
-    login: str
-    password: str
+    login: str = Field(max_length=64)
+    password: str = Field(max_length=1024)
 
 
 class SessionOut(BaseModel):

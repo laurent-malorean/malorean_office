@@ -23,6 +23,7 @@ Sans clé valable : refus (« Connexion requise »).
 
 - **Les workspaces de la clé** : une clé donne accès à un ou plusieurs workspaces ; les autres sont « introuvables ». Les workspaces sont **indépendants** : chaque outil (sauf `list_workspaces`, qui les liste) exige le paramètre `workspace`, et rien ne les traverse, pas même la recherche.
 - Les **consignes d'utilisation** sont envoyées par le serveur à la connexion : chercher puis lire avant de répondre, citer les pages, modifier une section plutôt que la page entière, ne remplacer une page que sur demande, ne mettre une page à la corbeille que sur demande explicite, indiquer la **source** d'un contenu venu d'internet, et pour une adresse (page web ou PDF), toujours `import_page` (jamais `create_page` avec un lien), puis `set_transcript` si le wiki n'a pas pu récupérer le contenu.
+- Une requête de plus de **10 Mo** est refusée (« Requête trop volumineuse », code 413) avant d'être lue.
 - Une erreur métier (page introuvable, titre déjà pris, page modifiée entre-temps…) revient à l'IA sous forme de message lisible.
 - **Liens entre pages** : le chemin d'une page dans les outils (`accueil/livre/texte`) n'est pas son lien Markdown. Un lien s'écrit relativement au dossier de la page qui le contient : depuis `accueil/livre`, la sous-page `accueil/livre/texte` s'écrit `[Texte](livre/texte.md)`. `create_page`, `append_to_page` et `replace_page` corrigent un lien écrit avec le chemin complet, et signalent les liens vers des pages absentes (voir « Liens vérifiés » ci-dessous).
 

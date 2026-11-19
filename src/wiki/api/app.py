@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import tempfile
 import threading
 import time
@@ -22,6 +23,7 @@ from wiki.api.mcp import MCP_PATH, create_mcp
 from wiki.api.errors import install_error_handlers, parse_page_id
 from wiki.api.events import ChangeHub, page_events
 from wiki.api.kanbans import kanban_routes
+from wiki.api.limits import BodySizeLimit
 from wiki.api.mindmaps import mindmap_routes
 from wiki.api.scope import key_workspace, key_workspaces, workspace_in_path_allowed
 from wiki.api.security import Clock, InMemoryRevokedSessions, LoginThrottle, SessionSigner
@@ -90,6 +92,10 @@ from wiki.application.use_cases import (
 
 SESSION_COOKIE = "wiki_session"
 DEFAULT_MAX_ATTACHMENT_BYTES = 200 * 1024 * 1024
+# Taille maximale d'une requête : la connexion, ouverte à tous, n'a besoin que d'un login et d'un mot de passe.
+MAX_LOGIN_BYTES = 16 * 1024
+MAX_REQUEST_BYTES = 10 * 1024 * 1024
+ATTACHMENT_ROUTE = re.compile(r"^/api/workspaces/[^/]+/attachments/")
 WRITING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 SESSION_DURATION = 12 * 3600
 # Seules routes de l'API accessibles sans être connecté.
@@ -172,6 +178,15 @@ def create_app(
     app = FastAPI(title="Wiki", dependencies=[Depends(workspace_in_path_allowed), Depends(note_author)], lifespan=lifespan)
     sessions = SessionSigner(secret_key, SESSION_DURATION, clock)
     throttle = LoginThrottle(clock)
+
+    def body_limit(path: str) -> int | None:
+        if path in PUBLIC_ROUTES:
+            return MAX_LOGIN_BYTES
+        if ATTACHMENT_ROUTE.match(path):
+            return None  # limite propre aux pièces jointes, vérifiée par la route
+        return MAX_REQUEST_BYTES
+
+    app.add_middleware(BodySizeLimit, limit_for=body_limit)
 
     # --- Connexion : toute l'API est réservée aux comptes connectés et aux clés d'API ---
 
