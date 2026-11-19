@@ -495,6 +495,28 @@ def test_the_action_window_is_a_side_panel_on_the_right_with_a_tall_description(
 
 
 
+def _column_widths(page):
+    expect(page.locator(".crm-board .kanban-column")).to_have_count(5)
+    return [round(box["width"]) for box in (c.bounding_box() for c in page.locator(".crm-board .kanban-column").all())]
+
+
+def test_kanban_columns_keep_their_laptop_width_when_the_screen_is_small(wiki):
+    page = open_board(wiki)
+    page.set_viewport_size({"width": 1000, "height": 700})
+    assert set(_column_widths(page)) == {272}
+
+
+def test_kanban_columns_grow_up_to_twice_their_width_on_a_wide_screen_without_overflowing(wiki):
+    page = open_board(wiki)
+    page.set_viewport_size({"width": 2100, "height": 700})  # de la place, sans aller jusqu'au double
+    widths = _column_widths(page)
+    assert all(272 < w < 544 for w in widths)
+    assert page.evaluate("document.documentElement.scrollWidth") <= 2100
+
+    page.set_viewport_size({"width": 3000, "height": 700})
+    assert all(500 <= w <= 544 for w in _column_widths(page))  # jamais plus du double
+
+
 def test_the_companies_tab_is_a_tree_company_then_people_then_open_actions(wiki):
     yesterday = (DAY - timedelta(days=1)).isoformat()
     open_jean(wiki, ("a-vieille", "Relance", "IN", "TODO", "2020-01-01"), ("b-hier", "Rappel", "OUT", "Progress", yesterday),

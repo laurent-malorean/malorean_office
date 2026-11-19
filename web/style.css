@@ -986,6 +986,7 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 /* Kanban des actions du CRM : les colonnes et cartes du Kanban (board-view.js), une carte par action. */
 .crm-board { min-height: 160px; }
+.crm-board .kanban-column { flex: 1 0 272px; max-width: 544px; } /* de la place : jusqu'au double, sans dépasser l'écran */
 .crm-card.in { border-left: 4px solid rgb(var(--color-blue-rgb)); }
 .crm-card.out { border-left: 4px solid rgb(var(--color-green-rgb)); }
 .crm-card-date { color: var(--muted); font-size: 12px; }
