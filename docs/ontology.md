@@ -71,6 +71,7 @@ Code : `Board`, `Column`, `Card`, `Checklist`, `Comment` ; `sign_action_comments
 | **Parcours** | Les entreprises par lesquelles une personne est passée, avec leurs dates. |
 | **Passage** | Un élément du parcours : une entreprise, du … au … (fin vide : elle y est encore). |
 | **Action** | Un échange entre nous et **une personne précise**, facultative (une action peut n'avoir personne, et la recevoir ou la perdre après coup, `AssignPerson`) : sens, statut, date, titre, canal, description, checklists, commentaires. Auteur et entreprise sont fixés par le wiki. |
+| **Étape** (d'un CRM) | Une colonne du Kanban du CRM entre TODO et Done ; chaque CRM a les siennes (Progress et WaitingFor tant qu'il n'a pas choisi). TODO, Done et Cancel sont fixes ; seules Done et Cancel terminent une action. Une étape renommée garde ses actions ; une étape retirée renvoie les siennes en TODO. | `check_steps`, `statuses_of`, `Step`, `ChangeSteps`, `InvalidSteps` |
 | **Rang** (d'une action) | Sa place choisie à la main dans la colonne de son statut du Kanban. Les actions classées passent avant les autres (rangées par date) ; changer de statut l'efface. | `Action.rank`, `OrderActions` |
 | **Sens** | **IN** : de la personne vers nous. **OUT** : de nous vers la personne. |
 | **Statut** | TODO, Progress, WaitingFor, Done, Cancel. On passe librement de l'un à l'autre. |
@@ -141,6 +142,7 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 - **Action** : une action du CRM (IN / OUT) **≠** un geste de la personne ou de l'IA, qui s'appelle **intention**.
 - **Projet** : un projet **du CRM** (regroupe des actions, a une couleur) **≠** le « Projet » de la section 1 (réunit des workspaces, presque inutilisé). Dire « projet du CRM » quand le doute est possible.
 - **Tag ≠ projet** : un tag est un mot sur une carte de Kanban (plusieurs par carte) ; un projet est une étiquette d'une action du CRM (un seul par action, créé dans l'onglet Projets). Même idée, deux écrans.
+- **Étape ≠ passage** : une **étape** est une colonne du Kanban d'un CRM ; un **passage** est un séjour d'une personne dans une entreprise (son parcours).
 - **Carte** : une carte de Kanban **≠** une carte mentale. Dire « carte mentale » en entier ; « carte » seule = Kanban.
 - **Séparateur** : le trait horizontal d'un bloc `---` **≠** un repère de colonne (`:::`). Dire « séparateur » pour le trait, « repère de colonne » pour les colonnes.
 - **Fiche** : une page d'un CRM **≠** une page ordinaire.

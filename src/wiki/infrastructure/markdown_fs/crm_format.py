@@ -24,7 +24,7 @@ page (champs, notes) n'est pas touché.
 from __future__ import annotations
 
 from wiki.domain.crm import (
-    CAREER_PROPERTY, COLOR_PROPERTY, COMPANY_PROPERTY, NODATA, PROJECT_PROPERTY, PROJECT_TYPE, RANK_PROPERTY, Action, Career, Project, action_from,
+    CAREER_PROPERTY, COLOR_PROPERTY, DEFAULT_STEPS, STEPS_PROPERTY, COMPANY_PROPERTY, NODATA, PROJECT_PROPERTY, PROJECT_TYPE, RANK_PROPERTY, Action, Career, Project, action_from,
     action_properties, body_of, palette_color, stint_from, stint_text,
 )
 from wiki.domain.model import TYPE_PROPERTY
@@ -61,6 +61,22 @@ def project_file(file: str, project: Project) -> str:
     header, body = split_header(file)
     header = with_property(with_title(header, project.title), TYPE_PROPERTY, PROJECT_TYPE)
     return with_property(header, COLOR_PROPERTY, project.color) + body
+
+
+def read_steps(file: str) -> tuple[str, ...]:
+    """Les étapes d'un CRM (la propriété « etapes » de sa page, dans l'ordre de ses colonnes) ; celles par défaut tant qu'il
+    n'a pas choisi les siennes."""
+    meta, _ = split_front_matter(file)
+    if STEPS_PROPERTY not in meta:
+        return DEFAULT_STEPS
+    steps = meta[STEPS_PROPERTY] or []
+    return tuple(str(s) for s in (steps if isinstance(steps, list) else [steps]))
+
+
+def steps_file(file: str, steps: tuple[str, ...]) -> str:
+    """La page du CRM avec ses étapes dans l'en-tête ; le reste de la page est gardé."""
+    header, body = split_header(file)
+    return with_yaml_property(header, STEPS_PROPERTY, list(steps)) + body
 
 
 def read_career(file: str) -> Career:

@@ -21,6 +21,7 @@ from wiki.application.ports import (
 from wiki.application.imports import NotAPdf, NotAWebPage
 from wiki.domain.crm import (
     InvalidAction,
+    InvalidSteps,
     InvalidCompanyChange,
     InvalidProject,
     NotACompany,
@@ -64,6 +65,7 @@ _ERRORS: list[tuple[type[Exception], int, str]] = [
     (InvalidBoard, 422, "tableau refusé : {error}"),
     (NotABoard, 422, "{error}"),
     (InvalidAction, 422, "action refusée : {error}"),
+    (InvalidSteps, 422, "étapes refusées : {error}"),
     (NotACrm, 422, "{error}"),
     (NotAPerson, 422, "{error}"),
     (NotAnAction, 422, "{error}"),

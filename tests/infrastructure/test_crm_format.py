@@ -196,3 +196,29 @@ def test_a_checklist_written_after_the_comments_is_still_a_checklist_like_on_a_k
     assert [c.name for c in action.checklists] == ["Après"]
     assert [c.text for c in action.comments] == ["Relancé"]
     assert read_action(action_file("", action)) == action  # écrite puis relue : rien ne se perd
+
+
+CRM_FILE = "---\ntitle: Clients\ntype: crm\n---\nIntro.\n"
+
+
+def test_the_steps_of_a_crm_default_to_progress_and_waiting_for_until_it_chooses_its_own():
+    from wiki.domain.crm import DEFAULT_STEPS
+    from wiki.infrastructure.markdown_fs.crm_format import read_steps
+
+    assert read_steps(CRM_FILE) == DEFAULT_STEPS
+
+
+def test_the_steps_are_written_in_the_header_in_order_and_the_rest_of_the_page_is_kept():
+    from wiki.infrastructure.markdown_fs.crm_format import read_steps, steps_file
+
+    file = steps_file(CRM_FILE, ("À chiffrer", "Devis envoyé"))
+
+    assert "etapes: [À chiffrer, Devis envoyé]\n" in file
+    assert file.endswith("---\nIntro.\n") and "type: crm" in file
+    assert read_steps(file) == ("À chiffrer", "Devis envoyé")
+
+
+def test_a_crm_can_choose_to_have_no_step_at_all():
+    from wiki.infrastructure.markdown_fs.crm_format import read_steps, steps_file
+
+    assert read_steps(steps_file(CRM_FILE, ())) == ()

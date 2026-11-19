@@ -9,6 +9,7 @@ from wiki.application.ports import AlreadyExists, TrashEntry, WorkspaceRepositor
 from wiki.domain.crm import (
     ACTIONS_FOLDER,
     COMPANIES_FOLDER,
+    CRM_TYPE,
     FOLDER_TYPE,
     NODATA,
     PROJECTS_FOLDER,
@@ -26,6 +27,7 @@ from wiki.domain.crm import (
     is_person,
     is_project,
     project_color_of,
+    statuses_of,
 )
 from wiki.domain.model import (
     TYPE_PROPERTY,
@@ -173,6 +175,23 @@ def run_intent(repository: WorkspaceRepository, workspace: str, intent: Mapping[
     result = steps(repository, workspace, intent)
     repository.clear_intent(workspace, intent_id)
     return result
+
+
+def crm_steps(repository: WorkspaceRepository, workspace: str, crm_id: PageId) -> tuple[str, ...]:
+    """Les étapes du CRM (ses colonnes entre TODO et Done)."""
+    steps, _ = repository.read_typed(workspace, crm_id, CRM_TYPE)
+    return steps
+
+
+def crm_statuses(repository: WorkspaceRepository, workspace: str, crm_id: PageId) -> tuple[str, ...]:
+    return statuses_of(crm_steps(repository, workspace, crm_id))
+
+
+def check_status(repository: WorkspaceRepository, workspace: str, crm_id: PageId, status: str) -> None:
+    """InvalidAction si ce statut n'est pas une colonne de ce CRM."""
+    statuses = crm_statuses(repository, workspace, crm_id)
+    if status not in statuses:
+        raise InvalidAction(f"statut inconnu : {status} (au choix : {', '.join(statuses)})")
 
 
 def project_id_of(action_id: PageId, project: str) -> PageId:

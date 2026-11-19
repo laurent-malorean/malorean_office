@@ -34,9 +34,10 @@ from wiki.application.crm import (
 from wiki.application.crm_common import ProjectLine, project_id_of
 from wiki.application.crm_order import OrderActions
 from wiki.application.crm_person import AssignPerson
+from wiki.application.crm_steps import ChangeSteps, Step
 from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
 from wiki.application.ports import WorkspaceRepository
-from wiki.domain.crm import CHANNELS, NODATA, PROJECT_COLORS, STATUSES, Action
+from wiki.domain.crm import CHANNELS, NODATA, PROJECT_COLORS, Action
 from wiki.domain.kanban import Checklist
 
 
@@ -104,7 +105,7 @@ class CrmOut(BaseModel):
     people: list[PersonLineOut]
     actions: list[ActionOut]
     projects: list[ProjectOut]
-    statuses: list[str] = list(STATUSES)
+    statuses: list[str]  # les colonnes du Kanban du CRM, dans l'ordre
     channels: list[str] = list(CHANNELS)
     colors: list[str] = list(PROJECT_COLORS)  # la palette des projets, par leur nom
 
@@ -115,7 +116,7 @@ class CrmOut(BaseModel):
             people=[PersonLineOut(id=str(p.page.id), title=p.page.title, company=p.company, company_id=_id(p.company_id),
                                   function=p.function) for p in view.people],
             actions=[ActionOut.of(a, view.company_titles) for a in view.actions],
-            projects=[ProjectOut.of(p) for p in view.projects],
+            projects=[ProjectOut.of(p) for p in view.projects], statuses=list(view.statuses),
         )
 
 
@@ -141,7 +142,7 @@ class PersonOut(BaseModel):
     companies: list[PageSummaryOut]
     same_email: list[PageSummaryOut]
     projects: list[ProjectOut]
-    statuses: list[str] = list(STATUSES)
+    statuses: list[str]  # les colonnes du Kanban du CRM, dans l'ordre
     channels: list[str] = list(CHANNELS)
 
     @classmethod
@@ -154,6 +155,7 @@ class PersonOut(BaseModel):
             career=[CareerStepOut(company=s.company, company_id=_id(s.company_id), start=s.start, end=s.end) for s in view.career],
             companies=[PageSummaryOut.of(c) for c in view.companies],
             same_email=[PageSummaryOut.of(p) for p in view.same_email], projects=[ProjectOut.of(p) for p in view.projects],
+            statuses=list(view.statuses),
         )
 
 
@@ -176,7 +178,7 @@ class CompanyOut(BaseModel):
     people: list[CompanyPersonOut]
     former: list[CompanyPersonOut]
     projects: list[ProjectOut]
-    statuses: list[str] = list(STATUSES)
+    statuses: list[str]  # les colonnes du Kanban du CRM, dans l'ordre
     channels: list[str] = list(CHANNELS)
 
     @classmethod
@@ -191,7 +193,7 @@ class CompanyOut(BaseModel):
             id=str(view.page.id), title=view.page.title, version=view.version, crm=PageSummaryOut.of(view.crm),
             fields=dict(view.fields), notes=view.notes, notes_blocks=[block_out(b) for b in view.notes_blocks],
             people=[person(p) for p in view.people], former=[person(p) for p in view.former],
-            projects=[ProjectOut.of(p) for p in view.projects],
+            projects=[ProjectOut.of(p) for p in view.projects], statuses=list(view.statuses),
         )
 
 
@@ -235,6 +237,15 @@ class ActionIn(BaseModel):
     checklists: list[ChecklistIO] | None = None  # sans elles, celles de l'action restent
     comments: list[CommentIO] | None = None  # sans eux, ceux de l'action restent
     person: str | None = None  # la page de sa personne ; « » : sans personne ; sans elle (None), la personne ne change pas
+
+
+class StepIn(BaseModel):
+    name: str
+    was: str | None = None  # le nom que portait l'étape (renommée) ; sans lui, une étape neuve
+
+
+class StepsIn(BaseModel):
+    steps: list[StepIn]  # les étapes voulues, dans l'ordre : entre TODO et Done
 
 
 class OrderIn(BaseModel):
@@ -317,6 +328,7 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
     delete_action = DeleteAction(repository)
     order_actions = OrderActions(repository)
     assign_person = AssignPerson(repository)
+    change_steps = ChangeSteps(repository)
 
     @router.post("/api/workspaces/{workspace}/crm-actions/{page_id:path}", status_code=201)
     def new_action(workspace: str, page_id: str, body: NewActionIn, request: Request) -> PageSummaryOut:
@@ -342,6 +354,13 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
         if body.person is not None:  # « » : plus de personne ; sans « person » : la personne ne change pas
             version = assign_person(workspace, action_id, parse_page_id(body.person) if body.person else None, version)
         return SavedOut(version=version)
+
+    @router.put("/api/workspaces/{workspace}/crm-steps/{page_id:path}", status_code=204)
+    def put_steps(workspace: str, page_id: str, body: StepsIn) -> Response:
+        """Les étapes du CRM (ses colonnes entre TODO et Done), dans l'ordre voulu : une étape renommée garde ses actions, une
+        étape retirée renvoie les siennes en TODO."""
+        change_steps(workspace, parse_page_id(page_id), [Step(s.name, s.was) for s in body.steps])
+        return Response(status_code=204)
 
     @router.put("/api/workspaces/{workspace}/crm-order/{page_id:path}", status_code=204)
     def order(workspace: str, page_id: str, body: OrderIn) -> Response:

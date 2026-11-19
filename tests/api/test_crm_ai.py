@@ -134,3 +134,11 @@ def test_an_ai_adds_an_action_without_a_person_by_giving_the_crm_page(client):
     assert action["page"] == "accueil/clients/actions/2026-10-26-preparer-la-demo"
     crm = content(client, "read_crm", crm="accueil/clients")
     assert [(a["title"], a["person"], a["person_page"], a["company"]) for a in crm["actions"]] == [("Préparer la démo", None, None, "NODATA")]
+
+
+def test_an_ai_reads_the_statuses_of_the_crm(client):
+    build(client)
+
+    crm = content(client, "read_crm", crm="accueil/clients")
+
+    assert crm["statuses"] == ["TODO", "Progress", "WaitingFor", "Done", "Cancel"]

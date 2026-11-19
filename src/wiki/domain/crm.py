@@ -56,6 +56,7 @@ CAREER_PROPERTY = "parcours"
 # La propriété d'une action qui nomme son projet (le nom de sa page, en lien), et celle de la couleur d'un projet.
 PROJECT_PROPERTY = "projet"
 RANK_PROPERTY = "rang"
+STEPS_PROPERTY = "etapes"  # sur la page du CRM : ses étapes, dans l'ordre de ses colonnes
 COLOR_PROPERTY = "couleur"
 # Les 10 couleurs des projets, par leur nom : les teintes sont dans l'interface. Bien distinctes ; plusieurs projets d'un
 # CRM peuvent avoir la même.
@@ -71,14 +72,44 @@ PERSON_FIELDS = ("fonction", "email", "telephone", "linkedin")
 COMPANY_FIELDS = ("site", "secteur", "adresse", "telephone")
 
 DIRECTIONS = ("IN", "OUT")
-STATUSES = ("TODO", "Progress", "WaitingFor", "Done", "Cancel")
-OPEN_STATUSES = ("TODO", "Progress", "WaitingFor")
+FIRST_STATUS = "TODO"  # la première colonne : toujours là
+CLOSED_STATUSES = ("Done", "Cancel")  # les dernières : toujours là, et les seules qui terminent une action
+DEFAULT_STEPS = ("Progress", "WaitingFor")  # les étapes d'un CRM qui n'a pas choisi les siennes
+MAX_STEP_LENGTH = 40
 CHANNELS = ("appel", "e-mail", "rendez-vous", "courrier", "salon", "réseau social", "autre")
 
 
 
 class InvalidAction(ValueError):
     pass
+
+
+class InvalidSteps(ValueError):
+    pass
+
+
+def statuses_of(steps: tuple[str, ...]) -> tuple[str, ...]:
+    """Les statuts d'un CRM, dans l'ordre de ses colonnes : TODO, ses étapes (entre TODO et Done), Done, Cancel."""
+    return (FIRST_STATUS, *steps, *CLOSED_STATUSES)
+
+
+def check_steps(names: list[str] | tuple[str, ...]) -> tuple[str, ...]:
+    """Les étapes d'un CRM, nettoyées (espaces en trop retirés) ; InvalidSteps si l'une est vide, sur plusieurs lignes, trop
+    longue, en double (la casse ne compte pas) ou porte le nom d'une colonne fixe (TODO, Done, Cancel)."""
+    fixed = {name.casefold() for name in (FIRST_STATUS, *CLOSED_STATUSES)}
+    steps: list[str] = []
+    for raw in names:
+        step = " ".join(raw.split())
+        if not step or "\n" in raw or "\r" in raw:
+            raise InvalidSteps("une étape tient sur une ligne et n'est pas vide")
+        if len(step) > MAX_STEP_LENGTH:
+            raise InvalidSteps(f"« {step[:20]}… » est trop longue (au plus {MAX_STEP_LENGTH} caractères)")
+        if step.casefold() in fixed:
+            raise InvalidSteps(f"« {step} » est une colonne fixe ({FIRST_STATUS}, {', '.join(CLOSED_STATUSES)})")
+        if any(step.casefold() == other.casefold() for other in steps):
+            raise InvalidSteps(f"« {step} » est en double")
+        steps.append(step)
+    return tuple(steps)
 
 
 class NotACrm(ValueError):
@@ -155,8 +186,8 @@ def company_of(page: Page) -> str:
 
 
 def is_open(status: str) -> bool:
-    """TODO, Progress et WaitingFor sont en cours ; Done et Cancel, terminées."""
-    return status in OPEN_STATUSES
+    """Tout est en cours (TODO et les étapes du CRM) sauf Done et Cancel, qui terminent l'action."""
+    return status not in CLOSED_STATUSES
 
 
 def initial_status(direction: str, chosen: str | None = None) -> str:
@@ -189,8 +220,10 @@ class Action:
     def __post_init__(self) -> None:
         if self.direction not in DIRECTIONS:
             raise InvalidAction(f"sens inconnu : {self.direction} (IN ou OUT)")
-        if self.status not in STATUSES:
-            raise InvalidAction(f"statut inconnu : {self.status} (au choix : {', '.join(STATUSES)})")
+        status = " ".join(self.status.split())
+        if not status or "\n" in self.status:
+            raise InvalidAction("une action doit avoir un statut, sur une ligne")
+        object.__setattr__(self, "status", status)  # que ce statut soit une étape du CRM, c'est le cas d'usage qui le vérifie
         if not is_day(self.date):
             raise InvalidAction(f"date invalide : {self.date} (au format 2026-10-26)")
         title = " ".join(self.title.split())

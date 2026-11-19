@@ -26,7 +26,8 @@ from wiki.application.ports import Clock, WorkspaceRepository
 from wiki.domain.crm import CRM_TYPE, NODATA
 from wiki.domain.model import TYPE_PROPERTY, PageId, PageSummary
 
-STATUS_FIELD = "TODO, Progress, WaitingFor (en cours) ; Done, Cancel (terminées)."
+STATUS_FIELD = ("Un statut du CRM : TODO, ses étapes (Progress et WaitingFor tant qu'il n'a pas choisi les siennes ; read_crm les donne dans "
+                "« statuses »), puis Done et Cancel. Seuls Done et Cancel terminent une action.")
 
 
 class AiFiche(BaseModel):
@@ -66,6 +67,7 @@ class AiCrm(BaseModel):
     people: list[AiPersonLine]
     actions: list[AiAction] = Field(description="Toutes les actions, en cours d'abord, chacune de la plus récente à la plus ancienne.")
     open_actions: int
+    statuses: list[str] = Field(description="Les statuts du CRM, dans l'ordre de ses colonnes : TODO, ses étapes, Done, Cancel.")
     today: str = Field(description="AAAA-MM-JJ : le jour d'aujourd'hui, d'après lequel les retards sont comptés.")
     late_actions: int = Field(description="Combien d'actions sont en retard.")
     due_today_actions: int = Field(description="Combien d'actions sont à faire aujourd'hui.")
@@ -143,7 +145,7 @@ class AiCrmTools:
             companies=[AiFiche(page=str(c.id), title=c.title) for c in view.companies],
             people=[AiPersonLine(page=str(p.page.id), title=p.page.title, company=p.company, function=p.function,
                                  open_actions=p.open_actions) for p in view.people],
-            actions=actions, open_actions=view.open_actions, today=self._urgency.today,
+            actions=actions, open_actions=view.open_actions, statuses=list(view.statuses), today=self._urgency.today,
             late_actions=late, due_today_actions=due_today,
         )
 

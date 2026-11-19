@@ -49,7 +49,7 @@ def test_an_action_has_a_direction_a_status_a_date_and_a_title():
 
 @pytest.mark.parametrize("fields", [
     {"direction": "SIDE"},
-    {"status": "Fini"},
+    {"status": "  "},
     {"date": "2026-10-32"},
     {"date": "26/10/2026"},
     {"title": "  "},
@@ -70,8 +70,8 @@ def test_an_in_action_is_born_todo_an_out_action_done_unless_chosen():
     assert initial_status("OUT", "WaitingFor") == "WaitingFor"
 
 
-def test_todo_progress_and_waiting_for_are_open():
-    assert [is_open(s) for s in ("TODO", "Progress", "WaitingFor", "Done", "Cancel")] == [True, True, True, False, False]
+def test_everything_but_done_and_cancel_is_open():
+    assert [is_open(s) for s in ("TODO", "Progress", "WaitingFor", "Devis envoyé", "Done", "Cancel")] == [True, True, True, True, False, False]
 
 
 def test_actions_are_shown_open_first_then_closed_each_from_the_most_recent():
@@ -297,3 +297,28 @@ def test_changing_the_status_clears_the_rank_but_a_plain_edit_keeps_it():
 
     assert updated(ranked, replace(ranked, title="Rappeler")).rank == 3
     assert updated(ranked, replace(ranked, status="Progress")).rank is None
+
+
+# --- Les étapes d'un CRM : entre TODO et Done, des colonnes à lui ---
+
+from wiki.domain.crm import DEFAULT_STEPS, InvalidSteps, check_steps, statuses_of  # noqa: E402
+
+
+def test_the_statuses_of_a_crm_are_todo_its_steps_then_done_and_cancel():
+    assert DEFAULT_STEPS == ("Progress", "WaitingFor")
+    assert statuses_of(DEFAULT_STEPS) == ("TODO", "Progress", "WaitingFor", "Done", "Cancel")
+    assert statuses_of(("À chiffrer", "Devis envoyé")) == ("TODO", "À chiffrer", "Devis envoyé", "Done", "Cancel")
+    assert statuses_of(()) == ("TODO", "Done", "Cancel")
+
+
+def test_an_action_takes_any_one_line_status_the_crm_validates_which_ones_exist():
+    assert action(status="Devis envoyé").status == "Devis envoyé"
+    assert action(status="  À chiffrer ").status == "À chiffrer"
+
+
+def test_steps_are_cleaned_and_refused_when_they_clash_with_the_fixed_columns_or_each_other():
+    assert check_steps([" À chiffrer ", "Devis   envoyé"]) == ("À chiffrer", "Devis envoyé")
+    assert check_steps([]) == ()
+    for bad in (["TODO"], ["done"], ["Cancel"], ["À chiffrer", "à CHIFFRER"], [" "], ["x" * 41], ["a\nb"]):
+        with pytest.raises(InvalidSteps):
+            check_steps(bad)

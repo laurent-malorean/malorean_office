@@ -67,23 +67,20 @@ CRM (un ou plusieurs par workspace)
 
 ### 1.5 Statut d'une action
 
+Le statut d'une action est la **colonne** où elle est dans le Kanban de son CRM. Trois sont **fixes**, les autres sont les **étapes** du CRM, qu'il choisit :
+
 | Statut | Sens |
 |---|---|
-| **TODO** | à faire |
-| **Progress** | en cours |
-| **WaitingFor** | on attend la personne |
-| **Done** | fait |
-| **Cancel** | annulée |
+| **TODO** | à faire (fixe, toujours la première) |
+| **ses étapes** | entre TODO et Done : **Progress** et **WaitingFor** (on attend la personne) tant que le CRM n'a pas choisi les siennes |
+| **Done** | fait (fixe) |
+| **Cancel** | annulée (fixe) |
 
-- Statut à la création : une action **IN** naît en **TODO** ; pour une action **OUT**, on le choisit, **Done** par défaut (un appel déjà passé).
-- On passe librement d'un statut à **n'importe quel autre**.
-- **WaitingFor** : on attend, c'est tout ; quand la personne revient, on change le statut de l'action.
+- Statut à la création : une action **IN** naît en **TODO** ; pour une action **OUT**, on le choisit parmi ceux du CRM, **Done** par défaut (un appel déjà passé).
+- On passe librement d'un statut à **n'importe quel autre** ; un statut qui n'est pas une colonne du CRM est refusé.
 - **Cancel** : sans motif obligatoire (la description sert si besoin).
-- TODO, Progress et WaitingFor sont les **actions en cours** ; Done et Cancel sont **terminées**.
-
----
-
-## 2. Les fiches
+- TODO et les étapes sont les **actions en cours** ; **seules Done et Cancel** sont **terminées**.
+- **Étapes d'un CRM** : chaque CRM a sa liste d'étapes, entre TODO et Done (propriété `etapes` de sa page ; elle se change dans le CRM, pas à la main). On peut les **ajouter**, les **renommer**, les **retirer** et les **réordonner**. Une étape **renommée** garde ses actions (et la place qu'elles y avaient) ; une étape **retirée** renvoie ses actions en **TODO** (leur place à la main s'efface). Une étape ne porte ni le nom d'une colonne fixe (TODO, Done, Cancel), ni celui d'une autre étape (la casse ne compte pas), tient sur une ligne et fait 40 caractères au plus. Un nom déjà pris par une autre étape se change en deux fois. Le changement touche plusieurs pages : il est noté, puis terminé au lancement suivant s'il est interrompu. Une action dont le statut a disparu du CRM (page écrite à la main) reste listée, rangée dans la première colonne.
 
 ### 2.00 Ma journée
 

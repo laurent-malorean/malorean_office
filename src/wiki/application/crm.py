@@ -24,6 +24,7 @@ from wiki.domain.crm import (
     COMPANY_FIELDS,
     COMPANY_TYPE,
     CRM_TYPE,
+    DEFAULT_STEPS,
     PEOPLE_FOLDER,
     PERSON_FIELDS,
     PERSON_TYPE,
@@ -38,6 +39,7 @@ from wiki.domain.crm import (
     initial_status,
     is_company,
     is_open,
+    statuses_of,
     is_person,
     ordered,
     sign_action_comments,
@@ -55,9 +57,10 @@ from wiki.domain.model import (
 
 from wiki.application.crm_common import (
     ActionEntry, ProjectLine, action_page, actions_of, clean_fields, company_in, company_page, company_ref, crm_of, crm_page, folder_of, pages_of,
-    owner_of, person_page, project_id_of, project_in, project_lines, property_of, run_intent, titles_of,
+    check_status, crm_statuses, owner_of, person_page, project_id_of, project_in, project_lines, property_of, run_intent, titles_of,
 )
 from wiki.application.crm_projects import DELETE_PROJECT, delete_project
+from wiki.application.crm_steps import CHANGE_STEPS, apply_steps
 
 # Sur la fiche d'une entreprise : les dernières actions de chacune de ses personnes.
 LATEST_ACTIONS = 10
@@ -87,6 +90,7 @@ class CrmView:
     actions: tuple[CrmAction, ...]  # celles de toutes ses personnes, en cours d'abord
     company_titles: Mapping[str, str]  # le nom de la page d'une entreprise → son titre
     projects: tuple[ProjectLine, ...] = ()
+    statuses: tuple[str, ...] = statuses_of(DEFAULT_STEPS)  # les colonnes de son Kanban, dans l'ordre
 
     @property
     def open_actions(self) -> int:
@@ -120,6 +124,7 @@ class PersonView:
     company_titles: Mapping[str, str] = field(default_factory=dict)
     same_email: tuple[PageSummary, ...] = ()  # les autres personnes du CRM qui ont son e-mail (doublon possible)
     projects: tuple[ProjectLine, ...] = ()  # ceux du CRM, pour le projet d'une action
+    statuses: tuple[str, ...] = statuses_of(DEFAULT_STEPS)  # ceux du CRM, pour le statut d'une action
 
 
 @dataclass(frozen=True)
@@ -143,6 +148,7 @@ class CompanyView:
     people: tuple[CompanyPerson, ...]  # ses personnes, par ordre alphabétique
     former: tuple[CompanyPerson, ...]  # les personnes passées par elle
     projects: tuple[ProjectLine, ...] = ()  # ceux du CRM, pour le projet d'une action
+    statuses: tuple[str, ...] = statuses_of(DEFAULT_STEPS)  # ceux du CRM, pour le statut d'une action
 
 
 class CreateCrm:
@@ -173,7 +179,8 @@ class OpenCrm:
             PersonLine(p.summary, *company_ref(crm_id, company_of(p), titles), property_of(p, "fonction"), open_by_person[name])
             for name, p in people.items()
         )
-        return CrmView(page.summary, tuple(c.summary for c in companies), lines, actions, titles, project_lines(self._repository, workspace, crm_id))
+        return CrmView(page.summary, tuple(c.summary for c in companies), lines, actions, titles, project_lines(self._repository, workspace, crm_id),
+                       crm_statuses(self._repository, workspace, crm_id))
 
 
 class CreateCompany:
@@ -217,6 +224,7 @@ class OpenCompany:
         return CompanyView(
             page.summary, page.version, crm.summary, {n: property_of(page, n) for n in COMPANY_FIELDS},
             page.markdown.strip("\n"), page.blocks, tuple(people), tuple(former), project_lines(self._repository, workspace, crm_id),
+            crm_statuses(self._repository, workspace, crm_id),
         )
 
 
@@ -287,7 +295,7 @@ class OpenPerson:
             page.summary, page.version, crm.summary, *company_ref(crm_id, company_of(page), titles),
             {name: property_of(page, name) for name in PERSON_FIELDS}, page.markdown.strip("\n"), page.blocks,
             ordered(mine), steps, tuple(c.summary for c in companies), titles, same,
-            project_lines(self._repository, workspace, crm_id),
+            project_lines(self._repository, workspace, crm_id), crm_statuses(self._repository, workspace, crm_id),
         )
 
 
@@ -317,6 +325,8 @@ class AddAction:
 
     def __call__(self, workspace: str, person_id: PageId, given: NewAction, author: str = "") -> PageSummary:
         crm_id, page = owner_of(self._repository, workspace, person_id)
+        if given.status is not None:
+            check_status(self._repository, workspace, crm_id, given.status)
         if given.project is not None:
             project_in(self._repository, workspace, crm_id, given.project)
         action = Action(given.direction, initial_status(given.direction, given.status), given.date or self._clock.today(),
@@ -348,6 +358,7 @@ class UpdateAction:
         l'action. checklists, comments : les nouveaux ; sans eux (None), ceux de l'action restent. Les commentaires
         sont signés author et datés par le wiki (sign_action_comments)."""
         page = action_page(self._repository, workspace, action_id)
+        check_status(self._repository, workspace, crm_of(action_id), fields.status)
         if fields.project:
             project_in(self._repository, workspace, crm_of(action_id), project_id_of(action_id, fields.project))
         current = action_of(page)
@@ -431,7 +442,7 @@ def _delete_company(repository: WorkspaceRepository, workspace: str, intent: Map
 
 
 # Chaque geste interrompu se termine par ses étapes : le nom du geste → ses étapes.
-_INTENT_STEPS = {DELETE_COMPANY: _delete_company, DELETE_PROJECT: delete_project}
+_INTENT_STEPS = {DELETE_COMPANY: _delete_company, DELETE_PROJECT: delete_project, CHANGE_STEPS: apply_steps}
 
 
 class SaveNotes:

@@ -488,3 +488,35 @@ def test_an_action_is_created_for_the_crm_without_a_person_then_gets_one_or_lose
     version = client.get(PERSON).json()["actions"][0]["version"]
     assert client.put(url, json={**body, "version": version, "person": ""}).status_code == 200  # « » : plus de personne
     assert client.get(PERSON).json()["actions"] == []
+
+
+STEPS = "/api/workspaces/doc/crm-steps/accueil/clients"
+CRM_URL = "/api/workspaces/doc/crm/accueil/clients"
+
+
+def test_the_crm_lists_its_statuses_and_its_steps_are_changed_from_the_screen(client):
+    create_jean(client)
+    add(client, direction="OUT", status="Progress")
+    assert client.get(CRM_URL).json()["statuses"] == ["TODO", "Progress", "WaitingFor", "Done", "Cancel"]
+
+    changed = client.put(STEPS, json={"steps": [{"name": "À chiffrer"}, {"name": "En cours", "was": "Progress"}]})
+
+    assert changed.status_code == 204
+    crm = client.get(CRM_URL).json()
+    assert crm["statuses"] == ["TODO", "À chiffrer", "En cours", "Done", "Cancel"]
+    assert [a["status"] for a in crm["actions"]] == ["En cours"]  # l'action a suivi son étape renommée
+    assert client.get(PERSON).json()["statuses"] == crm["statuses"]
+
+
+def test_bad_steps_and_unknown_statuses_are_refused(client):
+    create_jean(client)
+    add(client)
+
+    wrong = client.put(STEPS, json={"steps": [{"name": "Done"}]})
+    assert wrong.status_code == 422
+    assert "étapes refusées" in wrong.json()["detail"]
+
+    body = {"direction": "IN", "status": "Inventé", "date": "2026-10-26", "title": "Demande de devis"}
+    refused = client.put(DEVIS, json={**body, "version": action_version(client)})
+    assert refused.status_code == 422
+    assert "statut inconnu" in refused.json()["detail"]

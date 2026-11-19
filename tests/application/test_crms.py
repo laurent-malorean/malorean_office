@@ -241,7 +241,7 @@ def test_an_action_made_unreadable_by_hand_is_left_out_not_breaking_the_crm(repo
     jean(repo)
     add(repo)
     path = root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md"
-    path.write_text(path.read_text(encoding="utf-8").replace("statut: TODO", "statut: Fini"), encoding="utf-8")
+    path.write_text(path.read_text(encoding="utf-8").replace("sens: IN", "sens: PAR LA FENÊTRE"), encoding="utf-8")
 
     assert OpenPerson(repo)("doc", JEAN).actions == ()
     assert OpenCrm(repo)("doc", CRM).actions == ()
@@ -927,3 +927,112 @@ def test_an_action_gets_a_person_later_or_loses_it_and_takes_that_persons_compan
     assert OpenPerson(repo)("doc", JEAN).actions == ()
     with pytest.raises(NotAPerson):
         AssignPerson(repo)("doc", action, CRM, version(repo, action))  # une page qui n'est pas une personne
+
+
+# --- Les étapes d'un CRM : ses colonnes entre TODO et Done ---
+
+
+def statuses(repo):
+    return OpenCrm(repo)("doc", CRM).statuses
+
+
+def status_of(repo, action_id):
+    return next(e.action.status for e in OpenCrm(repo)("doc", CRM).actions if e.id == action_id)
+
+
+def test_a_crm_starts_with_progress_and_waiting_for_as_its_steps(repo):
+    crm(repo)
+
+    assert statuses(repo) == ("TODO", "Progress", "WaitingFor", "Done", "Cancel")
+
+
+def test_steps_are_added_and_reordered_and_the_statuses_follow(repo):
+    from wiki.application.crm_steps import ChangeSteps, Step
+
+    crm(repo)
+
+    ChangeSteps(repo)("doc", CRM, [Step("À chiffrer"), Step("WaitingFor", "WaitingFor"), Step("Progress", "Progress")])
+
+    assert statuses(repo) == ("TODO", "À chiffrer", "WaitingFor", "Progress", "Done", "Cancel")
+
+
+def test_a_renamed_step_takes_its_actions_with_it(repo):
+    from wiki.application.crm_steps import ChangeSteps, Step
+
+    jean(repo)
+    action = add(repo, direction="OUT", status="Progress").id
+
+    ChangeSteps(repo)("doc", CRM, [Step("En cours", "Progress"), Step("WaitingFor", "WaitingFor")])
+
+    assert status_of(repo, action) == "En cours"
+    assert statuses(repo) == ("TODO", "En cours", "WaitingFor", "Done", "Cancel")
+
+
+def test_a_removed_step_sends_its_actions_back_to_todo_and_forgets_their_hand_made_place(repo):
+    from wiki.application.crm_order import OrderActions
+    from wiki.application.crm_steps import ChangeSteps, Step
+
+    jean(repo)
+    action = add(repo, direction="OUT", status="WaitingFor").id
+    OrderActions(repo)("doc", CRM, [action])
+
+    ChangeSteps(repo)("doc", CRM, [Step("Progress", "Progress")])
+
+    assert status_of(repo, action) == "TODO"
+    assert next(e.action.rank for e in OpenCrm(repo)("doc", CRM).actions) is None
+
+
+def test_bad_steps_are_refused_and_nothing_changes(repo):
+    from wiki.application.crm_steps import ChangeSteps, Step
+    from wiki.domain.crm import InvalidSteps
+
+    jean(repo)
+    action = add(repo, direction="OUT", status="Progress").id
+
+    with pytest.raises(InvalidSteps):
+        ChangeSteps(repo)("doc", CRM, [Step("Done"), Step("Autre", "Progress")])
+
+    assert statuses(repo) == ("TODO", "Progress", "WaitingFor", "Done", "Cancel")
+    assert status_of(repo, action) == "Progress"
+
+
+def test_an_action_takes_a_step_of_its_crm_and_no_other_status(repo):
+    from wiki.application.crm_steps import ChangeSteps, Step
+
+    jean(repo)
+    ChangeSteps(repo)("doc", CRM, [Step("Devis envoyé")])
+
+    action = add(repo, direction="OUT", status="Devis envoyé").id
+    assert status_of(repo, action) == "Devis envoyé"
+    with pytest.raises(InvalidAction, match="statut inconnu"):
+        add(repo, direction="OUT", status="Progress", title="Autre")  # Progress n'est plus une étape de ce CRM
+    with pytest.raises(InvalidAction, match="statut inconnu"):
+        UpdateAction(repo)("doc", action, version(repo, action), Action("OUT", "Inventé", "2026-10-26", "Demande de devis"))
+
+
+def test_an_interrupted_change_of_steps_is_finished_at_the_next_start(repo, root):
+    import json
+
+    from wiki.application.crm_steps import CHANGE_STEPS
+
+    jean(repo)
+    action = add(repo, direction="OUT", status="Progress").id
+    intent = {"geste": CHANGE_STEPS, "crm": str(CRM), "retirees": json.dumps(["WaitingFor"]),
+              "etapes": json.dumps([{"name": "En cours", "was": "Progress"}])}
+    repo.note_intent("doc", intent)  # noté, puis le wiki s'arrête avant d'avoir rien fait
+
+    restarted = FileSystemWorkspaceRepository(root)
+    FinishIntents(restarted)("doc")
+
+    assert OpenCrm(restarted)("doc", CRM).statuses == ("TODO", "En cours", "Done", "Cancel")
+    assert next(e.action.status for e in OpenCrm(restarted)("doc", CRM).actions if e.id == action) == "En cours"
+
+
+def test_an_action_whose_status_is_no_longer_a_step_of_its_crm_is_still_listed(repo, root):
+    jean(repo)
+    add(repo, direction="OUT", status="Progress")
+    path = root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("statut: Progress", "statut: Étape disparue"), encoding="utf-8")
+
+    (entry,) = OpenCrm(repo)("doc", CRM).actions
+    assert entry.action.status == "Étape disparue"  # l'écran la range dans la première colonne : elle ne disparaît pas
