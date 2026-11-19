@@ -150,3 +150,16 @@ def test_zoom_and_move_the_view(wiki):
     assert "scale(1.2)" in zoomed and zoomed != start
     assert transform(page) not in (start, zoomed)
     saved(wiki, "- Objectifs\n")  # déplacer la vue ne change pas la carte
+
+
+def test_a_mindmap_takes_the_whole_width_of_the_screen(wiki):
+    page = wiki.page
+    page.set_viewport_size({"width": 1600, "height": 800})
+    new_mindmap(wiki)
+
+    main = page.locator(".main").bounding_box()
+    surface = page.locator(".mindmap").bounding_box()
+    assert surface["width"] > main["width"] - 100
+
+    wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
+    assert page.locator("#content").bounding_box()["width"] <= 760  # une page ordinaire garde sa largeur de lecture

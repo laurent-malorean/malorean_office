@@ -263,6 +263,7 @@ a.crumb:hover { background: var(--hover); color: var(--fg); }
 .breadcrumb .sep { padding: 0 2px; }
 
 .content { max-width: 760px; margin: 0 auto; padding: 48px 16px 96px; }
+.content.wide { max-width: none; padding-left: 24px; padding-right: 24px; }
 
 h1 { font-size: 40px; line-height: 1.2; margin: 0 0 24px; overflow-wrap: anywhere; }
 

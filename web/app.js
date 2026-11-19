@@ -340,6 +340,7 @@ function renderBacklinks(workspace, page, after) {
 
 function renderPage(workspace, page, root) {
   shownVersion = page.version;
+  content.classList.toggle("wide", Boolean(page.mindmap)); // une carte prend toute la largeur
   document.title = page.title;
   trashLink.classList.remove("current");
   editButton.hidden = false;
@@ -831,6 +832,7 @@ window.addEventListener("beforeunload", (event) => {
 
 async function route() {
   currentHash = location.hash;
+  content.classList.remove("wide");
   document.querySelector(".page-changed")?.remove(); // la page affichée sera la dernière version
   closeMenus();
   setSidebarOpen(false);
