@@ -135,6 +135,12 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Choisir un type de bloc met en place sa syntaxe Markdown dans le bloc ; le séparateur est inséré aussitôt ; « Page » demande un titre et crée la page enfant à cet endroit.
     - Le « + » de la poignée ouvre ce même menu : on y ajoute un bloc ou une page.
     - Un menu ouvert puis abandonné n'ajoute rien.
+    - « /page Titre » puis Entrée crée directement la page.
+
+16. **Glisser-déposer un bloc** avec la poignée ⋮⋮. — *terminée*
+    - On glisse la poignée ⋮⋮ ; une ligne bleue montre où le bloc va atterrir. Un simple clic sur ⋮⋮ ouvre toujours le menu.
+    - Un bloc peut maintenant se déplacer de plusieurs crans d'un coup ; un déplacement qui dépasse le bord s'arrête au bord.
+    - Un élément de liste se déplace avec ses sous-éléments.
 
 ### À part
 
