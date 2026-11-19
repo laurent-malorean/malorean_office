@@ -58,18 +58,14 @@ class TrashFiles(LinkFiles):
 
     def purge_trash(self, workspace: str, entry_id: str) -> None:
         """Supprime pour de bon une entrée de la corbeille : la page, ses enfants et leurs pièces jointes."""
-        entry_dir = self._workspace_dir(workspace) / _TRASH / entry_id
-        if not entry_id or entry_id.startswith(".") or "/" in entry_id:
-            raise TrashEntryNotFound(entry_id)
+        entry_dir = self._entry_dir(workspace, entry_id)
         with self._write_lock:
             if not (entry_dir / _TRASH_META).is_file():
                 raise TrashEntryNotFound(entry_id)
             shutil.rmtree(entry_dir)
 
     def restore_page(self, workspace: str, entry_id: str, parent_id: PageId) -> PageId:
-        entry_dir = self._workspace_dir(workspace) / _TRASH / entry_id
-        if not entry_id or entry_id.startswith(".") or "/" in entry_id:
-            raise TrashEntryNotFound(entry_id)
+        entry_dir = self._entry_dir(workspace, entry_id)
         with self._write_lock:
             try:
                 original = self._trash_entry(entry_dir).original
@@ -78,26 +74,9 @@ class TrashFiles(LinkFiles):
             # Sous le verrou : la page parente peut avoir été supprimée entre-temps.
             folder = self._page_file(workspace, parent_id).with_suffix("")
             name = original.segments[-1]
-            if folder.is_dir() and any(
-                entry.name.lower() in (name.lower(), f"{name}{_EXTENSION}".lower()) for entry in folder.iterdir()
-            ):
-                raise AlreadyExists(name)
+            _check_name_is_free(folder, name)
             folder.mkdir(exist_ok=True)
-            page_file = f"{name}{_EXTENSION}"
-            moves = [(entry_dir / page_file, folder / page_file), (entry_dir / name, folder / name)]
-            try:
-                for source, destination in moves:
-                    if source.exists():
-                        os.replace(source, destination)
-                (entry_dir / _TRASH_META).unlink()
-            except BaseException:
-                # Échec en cours de route : l'entrée reste entière dans la corbeille, restaurable plus tard.
-                for source, destination in moves:
-                    if destination.exists() and not source.exists():
-                        os.replace(destination, source)
-                if not any(folder.iterdir()):
-                    folder.rmdir()
-                raise
+            _move_back(entry_dir, folder, name)
             # Ce qui reste (fichiers ajoutés par le système, comme .DS_Store) n'empêche pas la restauration.
             shutil.rmtree(entry_dir, ignore_errors=True)
             restored = parent_id.child(name)
@@ -105,7 +84,39 @@ class TrashFiles(LinkFiles):
                 self._rebase_links(folder / f"{name}{_EXTENSION}", original, restored)
         return restored
 
+    def _entry_dir(self, workspace: str, entry_id: str) -> Path:
+        if not entry_id or entry_id.startswith(".") or "/" in entry_id:
+            raise TrashEntryNotFound(entry_id)
+        return self._workspace_dir(workspace) / _TRASH / entry_id
+
     def _trash_entry(self, entry_dir: Path) -> TrashEntry:
         meta = json.loads((entry_dir / _TRASH_META).read_text(encoding="utf-8"))
         pages = sum(1 for f in entry_dir.rglob(f"*{_EXTENSION}") if not f.name.startswith("."))
         return TrashEntry(entry_dir.name, PageId.parse(meta["original"]), meta["title"], meta["deleted_at"], pages)
+
+
+def _check_name_is_free(folder: Path, name: str) -> None:
+    """AlreadyExists si une page ou un dossier de ce nom (sans tenir compte de la casse) est déjà dans folder."""
+    if folder.is_dir() and any(
+        entry.name.lower() in (name.lower(), f"{name}{_EXTENSION}".lower()) for entry in folder.iterdir()
+    ):
+        raise AlreadyExists(name)
+
+
+def _move_back(entry_dir: Path, folder: Path, name: str) -> None:
+    """Remet la page et son dossier d'enfants dans folder, puis retire la marque de la corbeille."""
+    page_file = f"{name}{_EXTENSION}"
+    moves = [(entry_dir / page_file, folder / page_file), (entry_dir / name, folder / name)]
+    try:
+        for source, destination in moves:
+            if source.exists():
+                os.replace(source, destination)
+        (entry_dir / _TRASH_META).unlink()
+    except BaseException:
+        # Échec en cours de route : l'entrée reste entière dans la corbeille, restaurable plus tard.
+        for source, destination in moves:
+            if destination.exists() and not source.exists():
+                os.replace(destination, source)
+        if not any(folder.iterdir()):
+            folder.rmdir()
+        raise

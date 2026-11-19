@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from datetime import datetime
 from typing import Literal
 
@@ -259,26 +261,35 @@ CalloutOut.model_rebuild()  # un callout contient des blocs, dont d'autres callo
 
 
 def block_out(block: Block, missing: frozenset[PageId | str] = frozenset()) -> BlockOut:
-    def spans_out(spans: tuple[Span, ...]) -> list[SpanOut]:
-        return [SpanOut.of(s, missing) for s in spans]
+    """Un bloc pour l'écran ; un bloc qui en contient d'autres (puce, callout) les met en forme aussi."""
+    spans_out = _spans_out(missing)
+    match block:
+        case BulletItem(spans=spans, children=children):
+            return BulletOut(spans=spans_out(spans), children=[block_out(c, missing) for c in children])
+        case NumberedItem(spans=spans, children=children):
+            return NumberedOut(spans=spans_out(spans), children=[block_out(c, missing) for c in children])
+        case Callout(kind=kind, title=title, blocks=blocks, folded=folded):
+            return CalloutOut(
+                kind=kind, title=spans_out(title), folded=folded, blocks=[block_out(b, missing) for b in blocks]
+            )
+    return _leaf_out(block, spans_out)
 
+
+def _spans_out(missing: frozenset[PageId | str]) -> Callable[[tuple[Span, ...]], list[SpanOut]]:
+    return lambda spans: [SpanOut.of(s, missing) for s in spans]
+
+
+def _leaf_out(block: Block, spans_out: Callable[[tuple[Span, ...]], list[SpanOut]]) -> BlockOut:
+    """Un bloc qui n'en contient pas d'autres."""
     match block:
         case Paragraph(spans=spans):
             return ParagraphOut(spans=spans_out(spans))
         case Heading(level=level, spans=spans):
             return HeadingOut(level=level, spans=spans_out(spans))
-        case BulletItem(spans=spans, children=children):
-            return BulletOut(spans=spans_out(spans), children=[block_out(c, missing) for c in children])
-        case NumberedItem(spans=spans, children=children):
-            return NumberedOut(spans=spans_out(spans), children=[block_out(c, missing) for c in children])
         case Todo(checked=checked, spans=spans):
             return TodoOut(checked=checked, spans=spans_out(spans))
         case Quote(spans=spans):
             return QuoteOut(spans=spans_out(spans))
-        case Callout(kind=kind, title=title, blocks=blocks, folded=folded):
-            return CalloutOut(
-                kind=kind, title=spans_out(title), folded=folded, blocks=[block_out(b, missing) for b in blocks]
-            )
         case CodeBlock(text=text):
             return CodeOut(text=text)
         case Divider():

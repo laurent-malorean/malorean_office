@@ -41,3 +41,12 @@ markers = [
     "navigateur: test dans un vrai navigateur (Playwright) ; exclure avec -m 'not navigateur'",
     "charge: test de charge (10 000 pages générées), lancé seulement avec -m charge (ignoré sinon)",
 ]
+
+# Les limites de spec/code.md § 4, vérifiées avant chaque commit (.githooks/pre-commit) : complexité 10, 6 paramètres
+# (sans self), 12 branches par fonction.
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 7
+max-branches = 12

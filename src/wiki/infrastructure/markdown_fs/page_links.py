@@ -92,45 +92,54 @@ def rebase_links(markdown: str, old: PageId, new: PageId, moved: tuple[PageId, P
     """Récrit les liens d'une page déplacée de old à new pour qu'ils désignent toujours les mêmes pages.
     moved : (ancienne, nouvelle) racine des pages déplacées avec elle, dont les liens suivent le déplacement.
     Le code (blocs et `…` dans la ligne) n'est pas touché ; un lien encore juste depuis new garde son écriture."""
+    return _map_hrefs(markdown, lambda href: _rebased_href(href, old, new, moved))
 
-    def target(page: PageId) -> PageId:
-        old_root, new_root = moved
-        if page.segments[: len(old_root.segments)] == old_root.segments:
-            return PageId(new_root.segments + page.segments[len(old_root.segments) :])
-        return page
 
-    def target_file(path: str) -> str:
-        """Un fichier rangé dans le dossier d'une page déplacée la suit."""
-        old_root, new_root = moved
-        parts = tuple(path.split("/"))
-        if parts[: len(old_root.segments)] == old_root.segments and len(parts) > len(old_root.segments):
-            return "/".join(new_root.segments + parts[len(old_root.segments) :])
-        return path
+def _moved_page(page: PageId, moved: tuple[PageId, PageId]) -> PageId:
+    old_root, new_root = moved
+    if page.segments[: len(old_root.segments)] == old_root.segments:
+        return PageId(new_root.segments + page.segments[len(old_root.segments) :])
+    return page
 
-    def rebase(href: str) -> str:
-        if href.startswith("<"):  # entre chevrons : ils restent
-            return f"<{rebase(href[1:-1])}>"
-        link = None if _SCHEME.match(href) else resolve_href(old, href)
-        if isinstance(link, FileLink):
-            wanted_file = target_file(link.path)
-            if resolve_href(new, href) == FileLink(wanted_file):
-                return href
-            fragment = href[len(re.split(r"[?#]", href, maxsplit=1)[0]) :]
-            if href.startswith("/"):
-                return quote("/" + wanted_file, safe="/") + fragment
-            return file_href(new, wanted_file) + fragment
-        if link is None:
-            return href
-        wanted = target(link.target)
-        current = resolve_page_href(new, href)
-        if current is not None and current.target == wanted:
-            return href
-        fragment = href[len(re.split(r"[?#]", href, maxsplit=1)[0]) :]  # « ?… » et « #… » restent
-        if href.startswith("/"):  # lien depuis la racine du workspace : il le reste
-            return _href(["", *wanted.segments]) + fragment
-        return page_href(new, wanted) + fragment
 
-    return _map_hrefs(markdown, rebase)
+def _moved_file(path: str, moved: tuple[PageId, PageId]) -> str:
+    """Un fichier rangé dans le dossier d'une page déplacée la suit."""
+    old_root, new_root = moved
+    parts = tuple(path.split("/"))
+    if parts[: len(old_root.segments)] == old_root.segments and len(parts) > len(old_root.segments):
+        return "/".join(new_root.segments + parts[len(old_root.segments) :])
+    return path
+
+
+def _fragment(href: str) -> str:
+    """Le « ?… » et le « #… » d'un lien : ils restent."""
+    return href[len(re.split(r"[?#]", href, maxsplit=1)[0]) :]
+
+
+def _rebased_href(href: str, old: PageId, new: PageId, moved: tuple[PageId, PageId]) -> str:
+    if href.startswith("<"):  # entre chevrons : ils restent
+        return f"<{_rebased_href(href[1:-1], old, new, moved)}>"
+    link = None if _SCHEME.match(href) else resolve_href(old, href)
+    if isinstance(link, FileLink):
+        return _rebased_file(href, link, new, moved)
+    if link is None:
+        return href
+    wanted = _moved_page(link.target, moved)
+    current = resolve_page_href(new, href)
+    if current is not None and current.target == wanted:
+        return href
+    if href.startswith("/"):  # lien depuis la racine du workspace : il le reste
+        return _href(["", *wanted.segments]) + _fragment(href)
+    return page_href(new, wanted) + _fragment(href)
+
+
+def _rebased_file(href: str, link: FileLink, new: PageId, moved: tuple[PageId, PageId]) -> str:
+    wanted_file = _moved_file(link.path, moved)
+    if resolve_href(new, href) == FileLink(wanted_file):
+        return href
+    if href.startswith("/"):
+        return quote("/" + wanted_file, safe="/") + _fragment(href)
+    return file_href(new, wanted_file) + _fragment(href)
 
 
 def fix_links(markdown: str, source: PageId, exists: Callable[[PageId], bool]) -> LinkFix:

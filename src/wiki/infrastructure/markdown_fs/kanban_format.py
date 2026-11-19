@@ -31,49 +31,71 @@ _INDENT = "  "
 
 def read_board(file: str) -> Board:
     _, body = split_header(file)
-    columns: list[dict] = []
-    card: dict | None = None
-    section = None  # « description », une checklist (dict), ou « comments »
+    reader = _BoardReader()
     for line in body.split("\n"):
+        reader.read(line)
+    return reader.board()
+
+
+class _BoardReader:
+    """Lit le corps d'un Kanban ligne par ligne : une colonne, une carte, puis ce qui est sous la carte."""
+
+    def __init__(self) -> None:
+        self._columns: list[dict] = []
+        self._card: dict | None = None
+        self._section = None  # « description », une checklist (dict), ou « comments »
+
+    def read(self, line: str) -> None:
         if match := _COLUMN.match(line):
-            columns.append({"title": match[1], "cards": []})
-            card, section = None, None
-        elif (match := _CARD.match(line)) and columns:
-            color = _COLOR.search(match[1])
-            title = match[1][: color.start()] if color else match[1]
-            card = {"title": title, "color": color[1] if color and color[1] in CANVAS_COLORS else "",
-                    "description": [], "checklists": [], "comments": []}
-            columns[-1]["cards"].append(card)
-            section = "description"
-        elif card is None:
-            continue
-        elif match := _CHECKLIST.match(line):
-            section = {"name": match[1], "items": []}
-            card["checklists"].append(section)
+            self._columns.append({"title": match[1], "cards": []})
+            self._card, self._section = None, None
+        elif (match := _CARD.match(line)) and self._columns:
+            self._new_card(match[1])
+        elif self._card is not None:
+            self._read_in_card(self._card, line)
+
+    def _new_card(self, heading: str) -> None:
+        color = _COLOR.search(heading)
+        title = heading[: color.start()] if color else heading
+        self._card = {"title": title, "color": color[1] if color and color[1] in CANVAS_COLORS else "",
+                      "description": [], "checklists": [], "comments": []}
+        self._columns[-1]["cards"].append(self._card)
+        self._section = "description"
+
+    def _read_in_card(self, card: dict, line: str) -> None:
+        if match := _CHECKLIST.match(line):
+            self._section = {"name": match[1], "items": []}
+            card["checklists"].append(self._section)
         elif _COMMENTS.match(line):
-            section = "comments"
-        elif section == "description":
+            self._section = "comments"
+        elif self._section == "description":
             card["description"].append(line)
-        elif isinstance(section, dict) and (match := _ITEM.match(line)):
-            section["items"].append(ChecklistItem(match[2], match[1] != " "))
-        elif section == "comments":
-            if match := _COMMENT.match(line):
-                card["comments"].append([match[1], match[2], [match[3]]])
-            elif line.startswith(_INDENT) and card["comments"]:
-                card["comments"][-1][2].append(line[len(_INDENT):])
-    return Board(tuple(
-        Column(column["title"], tuple(
-            Card(
-                c["title"],
-                "\n".join(c["description"]),
-                tuple(Checklist(k["name"], tuple(k["items"])) for k in c["checklists"]),
-                tuple(Comment(author, date, "\n".join(text)) for author, date, text in c["comments"]),
-                c["color"],
-            )
-            for c in column["cards"]
+        elif isinstance(self._section, dict) and (match := _ITEM.match(line)):
+            self._section["items"].append(ChecklistItem(match[2], match[1] != " "))
+        elif self._section == "comments":
+            self._read_comment(card, line)
+
+    @staticmethod
+    def _read_comment(card: dict, line: str) -> None:
+        if match := _COMMENT.match(line):
+            card["comments"].append([match[1], match[2], [match[3]]])
+        elif line.startswith(_INDENT) and card["comments"]:
+            card["comments"][-1][2].append(line[len(_INDENT):])
+
+    def board(self) -> Board:
+        return Board(tuple(
+            Column(column["title"], tuple(
+                Card(
+                    c["title"],
+                    "\n".join(c["description"]),
+                    tuple(Checklist(k["name"], tuple(k["items"])) for k in c["checklists"]),
+                    tuple(Comment(author, date, "\n".join(text)) for author, date, text in c["comments"]),
+                    c["color"],
+                )
+                for c in column["cards"]
+            ))
+            for column in self._columns
         ))
-        for column in columns
-    ))
 
 
 def board_file(file: str, board: Board) -> str:

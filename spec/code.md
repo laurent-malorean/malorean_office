@@ -35,7 +35,7 @@ Une donnée gardée (mémoire, index, fichier) sert un besoin et ne contient que
 ## 4. Code propre
 
 - **Nommer avec l'ontologie** : les mots de `docs/ontology.md`, partout. Pas de synonyme, pas de mot pour deux choses.
-- **Fonctions courtes** : 60 lignes au plus ; complexité (branches) 10 au plus ; 6 paramètres au plus (sans `self`). Au-delà : regrouper les paramètres dans un objet (`NewAction`, `Action`), ou découper. Seule exception : l'outil MCP ou la route dont les paramètres sont le contrat lu par l'IA ou le client, marqué `noqa` avec sa raison. *Vérifié par : `ruff` (C901, PLR0912, PLR0913).*
+- **Fonctions courtes** : 60 lignes au plus ; complexité (branches) 10 au plus ; 6 paramètres au plus (sans `self`). Au-delà : regrouper les paramètres dans un objet (`NewAction`, `Action`), ou découper. Seule exception : l'outil MCP ou la route dont les paramètres sont le contrat lu par l'IA ou le client, marqué `noqa` avec sa raison. *Vérifié avant chaque commit par `ruff` (C901, PLR0912, PLR0913 ; limites dans `pyproject.toml`) et par le test d'architecture (60 lignes).*
 - **Fichiers** : 400 lignes au plus ; au-delà, découper par sujet.
 - **Assemblages** (routes, outils MCP) : une fonction par sujet (`kanban_routes`, `crm_routes`), pas une fonction géante qui déclare tout.
 - **Immutabilité** : les objets du domaine ne se modifient pas ; on en fabrique un nouveau.
@@ -96,8 +96,7 @@ Une donnée gardée (mémoire, index, fichier) sert un besoin et ne contient que
 
 | Quand | Quoi |
 |---|---|
-| Avant chaque commit | `ruff --select F`, tests rapides (`.githooks/pre-commit`), dont le test d'architecture : sens des dépendances, erreurs avalées en silence |
-| À ajouter | `ruff` C901 / PLR0912 / PLR0913 sans nouvelle alerte |
+| Avant chaque commit | `ruff` (noms inutilisés ; complexité, branches, paramètres), tests rapides (`.githooks/pre-commit`), dont le test d'architecture : sens des dépendances, erreurs avalées en silence, 60 lignes par fonction |
 | Avant de livrer | tests navigateur (`-m navigateur`), tests de charge si la lecture a changé |
 
 Un nouveau dépassement qui passerait les contrôles est un défaut des contrôles : on les complète.

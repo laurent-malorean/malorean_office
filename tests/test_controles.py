@@ -49,3 +49,13 @@ def test_the_browser_tests_run_only_when_asked(tmp_path):
     assert any("-m navigateur" in call for call in run_hook(tmp_path / "ce-commit", env={"WIKI_NAVIGATEUR": "1"}, git_config=""))
     assert not any("-m navigateur" in call for call in run_hook(tmp_path / "pas-ce-commit", env={"WIKI_NAVIGATEUR": "0"}, git_config="true"))
     assert any("-m navigateur" in call for call in run_hook(tmp_path / "machine", env={"WIKI_NAVIGATEUR": ""}, git_config="true"))
+
+
+def test_the_complexity_limits_are_checked_before_each_commit():
+    script = HOOK.read_text(encoding="utf-8")
+    assert "C901" in script and "PLR0912" in script and "PLR0913" in script
+
+
+def test_the_complexity_limits_are_the_ones_of_the_quality_guide():
+    config = (Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    assert "max-complexity = 10" in config and "max-args = 7" in config and "max-branches = 12" in config
