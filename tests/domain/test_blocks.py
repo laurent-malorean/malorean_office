@@ -47,14 +47,18 @@ def test_callout_aliases_resolve_to_a_kind():
 
 
 def test_page_links_are_collected_from_all_blocks():
-    a, b, c = (PageId.parse(x) for x in ("accueil/a", "accueil/b", "accueil/c"))
+    a, b, c, d = (PageId.parse(x) for x in ("accueil/a", "accueil/b", "accueil/c", "accueil/d"))
     blocks = (
         Paragraph((Span("x", link=PageLink(a)), Span("y", link=ExternalLink("https://z")))),
         BulletItem((Span("p"),), (NumberedItem((Span("n", link=PageLink(b)),)),)),
-        Callout("note", (Span("t", link=PageLink(c)),), ()),
+        Callout(
+            "note",
+            (Span("t", link=PageLink(c)),),
+            (Callout("tip", (Span("Tip"),), (Paragraph((Span("u", link=PageLink(d)),)),)),),
+        ),
     )
 
-    assert page_links(blocks) == {a, b, c}
+    assert page_links(blocks) == {a, b, c, d}
 
 
 def test_title_is_trimmed_and_single_line():

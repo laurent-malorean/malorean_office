@@ -1,5 +1,6 @@
 // Rendu du contenu d'une page : blocs et texte mis en forme.
 
+import { calloutIcons } from "./callout-icons.js";
 import { el, pageHref } from "./dom.js";
 
 // Mises en forme en ligne : une marque = une balise.
@@ -44,32 +45,32 @@ const blockRenderers = {
   divider: () => el("hr", { class: "block-divider" }),
 };
 
-// Callouts : un type = une icône et un titre par défaut ; la couleur est dans la feuille de style.
-const callouts = {
-  note: ["✎", "Note"],
-  abstract: ["☰", "Résumé"],
-  info: ["ℹ", "Info"],
-  todo: ["☑", "À faire"],
-  tip: ["✦", "Astuce"],
-  success: ["✓", "Succès"],
-  question: ["?", "Question"],
-  warning: ["⚠", "Avertissement"],
-  failure: ["✕", "Échec"],
-  danger: ["⚡", "Danger"],
-  bug: ["🐞", "Bug"],
-  example: ["☷", "Exemple"],
-  quote: ["❝", "Citation"],
-};
+// Callouts : même structure, mêmes icônes et mêmes couleurs que dans Obsidian (couleurs dans la feuille de style).
+function svgIcon(markup) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (const [name, value] of Object.entries({ viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": "2", "stroke-linecap": "round", "stroke-linejoin": "round", class: "svg-icon", "aria-hidden": "true" })) {
+    svg.setAttribute(name, value);
+  }
+  svg.innerHTML = markup; // contenu fixe, livré avec le wiki
+  return svg;
+}
 
 function renderCallout(block, ctx) {
-  const [icon, label] = callouts[block.kind] ?? callouts.note;
-  return el("div", { class: `block-callout callout-${block.kind}` }, [
-    el("div", { class: "callout-title" }, [
-      el("span", { class: "callout-icon", "aria-hidden": "true" }, [icon]),
-      el("span", {}, block.title.length ? renderSpans(block.title, ctx) : [label]),
-    ]),
-    ...(block.spans.length ? [el("div", { class: "callout-body" }, renderSpans(block.spans, ctx))] : []),
+  const foldable = block.folded !== null && block.folded !== undefined;
+  const title = el("div", { class: "callout-title" }, [
+    el("div", { class: "callout-icon" }, [svgIcon(calloutIcons[block.kind] ?? calloutIcons.note)]),
+    el("div", { class: "callout-title-inner" }, renderSpans(block.title, ctx)),
+    ...(foldable ? [el("div", { class: "callout-fold" }, [svgIcon(calloutIcons.fold)])] : []),
   ]);
+  const callout = el("div", { class: `block-callout callout${block.folded ? " is-collapsed" : ""}`, "data-callout": block.kind }, [
+    title,
+    el("div", { class: "callout-content" }, renderBlocks(block.blocks, ctx, { nested: true })),
+  ]);
+  if (foldable) {
+    callout.dataset.calloutFold = block.folded ? "-" : "+";
+    title.addEventListener("click", () => callout.classList.toggle("is-collapsed"));
+  }
+  return callout;
 }
 
 // Les éléments de liste consécutifs de même type sont regroupés dans une même liste.

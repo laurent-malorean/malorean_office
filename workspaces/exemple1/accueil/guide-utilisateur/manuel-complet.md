@@ -135,7 +135,7 @@ Le crayon en haut à droite ouvre le Markdown de toute la page, pour les modific
 
 ## Les types de blocs
 
-Paragraphe, titre (niveaux 1 à 5), puce, liste numérotée, case à cocher, citation, callout, bloc de code et séparateur. Seules les puces et les listes numérotées peuvent contenir d'autres éléments.
+Paragraphe, titre (niveaux 1 à 5), puce, liste numérotée, case à cocher, citation, callout, bloc de code et séparateur. Les puces et les listes numérotées peuvent contenir d'autres éléments ; un callout peut contenir tous les blocs, y compris d'autres callouts.
 
 Dans le texte : **gras**, *italique*, ~~barré~~, `code`, liens vers une adresse externe et liens vers une autre page.
 

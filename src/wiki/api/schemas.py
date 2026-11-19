@@ -158,7 +158,9 @@ class CalloutOut(BaseModel):
     type: Literal["callout"] = "callout"
     kind: str
     title: list[SpanOut]
-    spans: list[SpanOut]
+    # None : non repliable ; sinon, replié ou non au départ.
+    folded: bool | None
+    blocks: list[BlockOut]
 
 
 class CodeOut(BaseModel):
@@ -174,6 +176,7 @@ class DividerOut(BaseModel):
 BlockOut = (
     ParagraphOut | HeadingOut | BulletOut | NumberedOut | TodoOut | QuoteOut | CalloutOut | CodeOut | DividerOut
 )
+CalloutOut.model_rebuild()  # un callout contient des blocs, dont d'autres callouts
 
 
 def block_out(block: Block, missing: frozenset[PageId] = frozenset()) -> BlockOut:
@@ -193,8 +196,10 @@ def block_out(block: Block, missing: frozenset[PageId] = frozenset()) -> BlockOu
             return TodoOut(checked=checked, spans=spans_out(spans))
         case Quote(spans=spans):
             return QuoteOut(spans=spans_out(spans))
-        case Callout(kind=kind, title=title, spans=spans):
-            return CalloutOut(kind=kind, title=spans_out(title), spans=spans_out(spans))
+        case Callout(kind=kind, title=title, blocks=blocks, folded=folded):
+            return CalloutOut(
+                kind=kind, title=spans_out(title), folded=folded, blocks=[block_out(b, missing) for b in blocks]
+            )
         case CodeBlock(text=text):
             return CodeOut(text=text)
         case Divider():

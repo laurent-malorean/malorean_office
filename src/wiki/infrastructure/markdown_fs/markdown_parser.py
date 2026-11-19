@@ -29,6 +29,7 @@ from wiki.domain.model import (
     Span,
     Todo,
     callout_kind,
+    callout_title,
 )
 
 # Traduit un lien relatif (sans schéma) ; None : le lien n'est pas pris en charge.
@@ -56,7 +57,7 @@ _TEXT_TOKENS: dict[str, str | None] = {
 _LIST_ITEM_TYPES = {"bullet_list_open": BulletItem, "ordered_list_open": NumberedItem}
 
 _CHECKBOX = re.compile(r"^\[([ xX])\](?: |$)")
-_CALLOUT_HEADER = re.compile(r"^\[!([^\]\s]+)\][+-]?[ \t]*(.*)$")
+_CALLOUT_HEADER = re.compile(r"^\[!([^\]\s]+)\]([+-]?)[ \t]*(.*)$")
 _SCHEME = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*):")
 _EXTERNAL_SCHEMES = {"http", "https", "mailto"}
 
@@ -175,7 +176,7 @@ class _Parser:
         return items
 
     def _callout_or_quote(self, tokens: list[Token]) -> Callout | Quote:
-        """Une citation dont la première ligne est « [!type] titre » est un callout."""
+        """Une citation dont la première ligne est « [!type] titre » est un callout (règles d'Obsidian)."""
         first_line = rest = ""
         if tokens and tokens[0].type == "paragraph_open":
             first_line, _, rest = tokens[1].content.partition("\n")
@@ -183,12 +184,29 @@ class _Parser:
         if not header:
             spans, _ = self._container(tokens, allow_lists=False)
             return Quote(spans)
+        name, fold, title = header.groups()
         # Dans un callout, chaque ligne écrite reste une ligne, comme dans Obsidian.
-        body, _ = self._container(tokens[3:], allow_lists=False, line_breaks=True)
-        texts = [self._inline_text(rest, line_breaks=True)] if rest.strip() else []
-        if body:
-            texts.append(body)
-        return Callout(callout_kind(header.group(1)), self._inline_text(header.group(2)), _join_lines(texts))
+        first = [Paragraph(self._inline_text(rest, line_breaks=True))] if rest.strip() else []
+        return Callout(
+            callout_kind(name),
+            self._inline_text(title) or (Span(callout_title(name)),),
+            (*first, *self._nested_blocks(tokens[3:])),
+            {"": None, "+": False, "-": True}[fold],
+        )
+
+    def _nested_blocks(self, tokens: list[Token]) -> list[Block]:
+        """Blocs contenus dans un callout : tous les types, y compris d'autres callouts."""
+        blocks: list[Block] = []
+        i = 0
+        while i < len(tokens):
+            end = _skip_block(tokens, i)
+            part = tokens[i:end]
+            if part[0].type == "paragraph_open":
+                blocks.append(Paragraph(self._inline(part[1], line_breaks=True)))
+            else:
+                blocks.extend(block for block, _ in self._block(part))
+            i = end
+        return blocks
 
     def _container(
         self, tokens: list[Token], *, allow_lists: bool, line_breaks: bool = False

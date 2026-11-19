@@ -1,3 +1,6 @@
+import pytest
+
+
 from wiki.domain.model import BulletItem, Callout, ExternalLink, CodeBlock, Divider, Heading, Mark, NumberedItem, Paragraph, Quote, Span, Todo
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_blocks, split_front_matter
 
@@ -186,12 +189,24 @@ def test_indented_code_block():
 
 def test_callout_with_type_title_and_body():
     assert parse_blocks("> [!warning] Attention **ici**\n> Le corps du *callout*.") == (
-        Callout("warning", (Span("Attention "), Span("ici", B)), (Span("Le corps du "), Span("callout", I), Span("."))),
+        Callout(
+            "warning",
+            (Span("Attention "), Span("ici", B)),
+            (Paragraph((Span("Le corps du "), Span("callout", I), Span("."))),),
+        ),
     )
 
 
-def test_callout_without_title():
-    assert parse_blocks("> [!tip]\n> Corps.") == (Callout("tip", (), (Span("Corps."),)),)
+def test_callout_without_title_is_titled_with_its_type_like_obsidian():
+    assert parse_blocks("> [!tip]\n> Corps.") == (Callout("tip", (Span("Tip"),), (Paragraph((Span("Corps."),)),)),)
+
+
+@pytest.mark.parametrize(
+    ("written", "kind", "title"),
+    [("error", "danger", "Error"), ("FAQ", "question", "Faq"), ("NOTE", "note", "Note"), ("inconnu", "note", "Inconnu")],
+)
+def test_default_title_is_the_type_as_written_capitalized(written, kind, title):
+    assert parse_blocks(f"> [!{written}]") == (Callout(kind, (Span(title),), ()),)
 
 
 def test_callout_without_body():
@@ -208,22 +223,56 @@ def test_unknown_callout_type_falls_back_to_note():
     assert parse_blocks("> [!inconnu] T")[0].kind == "note"
 
 
-def test_foldable_marker_is_ignored():
-    assert parse_blocks("> [!info]- Replié\n> Corps.") == (Callout("info", (Span("Replié"),), (Span("Corps."),)),)
-
-
-def test_callout_with_several_paragraphs():
-    assert parse_blocks("> [!note]\n> un\n>\n> deux") == (Callout("note", (), (Span("un\ndeux"),)),)
+@pytest.mark.parametrize(("marker", "folded"), [("", None), ("+", False), ("-", True)])
+def test_foldable_callouts(marker, folded):
+    assert parse_blocks(f"> [!info]{marker} Titre\n> Corps.")[0].folded is folded
 
 
 def test_callout_keeps_line_breaks():
-    assert parse_blocks("> [!note] Titre\n> un\n> **deux**\n> trois") == (
-        Callout("note", (Span("Titre"),), (Span("un\n"), Span("deux", B), Span("\ntrois"))),
+    assert parse_blocks("> [!note] Titre\n> un\n> **deux**\n> trois")[0].blocks == (
+        Paragraph((Span("un\n"), Span("deux", B), Span("\ntrois"))),
     )
 
 
-def test_callout_keeps_line_breaks_after_a_blank_line():
-    assert parse_blocks("> [!note]\n> un\n>\n> deux\n> trois") == (Callout("note", (), (Span("un\ndeux\ntrois"),)),)
+def test_callout_with_several_paragraphs():
+    assert parse_blocks("> [!note]\n> un\n>\n> deux\n> trois")[0].blocks == (
+        Paragraph((Span("un"),)),
+        Paragraph((Span("deux\ntrois"),)),
+    )
+
+
+def test_callout_body_holds_any_block_like_obsidian():
+    source = (
+        "> [!example] Tout\n"
+        "> Texte.\n"
+        ">\n"
+        "> - puce\n"
+        ">   - sous-puce\n"
+        "> 1. un\n"
+        ">\n"
+        "> - [x] fait\n"
+        ">\n"
+        "> ## Titre\n"
+        ">\n"
+        "> ```\n"
+        "> code\n"
+        "> ```\n"
+        ">\n"
+        "> > [!danger]\n"
+        "> > Imbriqué.\n"
+        ">\n"
+        "> ---"
+    )
+    assert parse_blocks(source)[0].blocks == (
+        Paragraph((Span("Texte."),)),
+        BulletItem((Span("puce"),), (BulletItem((Span("sous-puce"),)),)),
+        NumberedItem((Span("un"),)),
+        Todo(True, (Span("fait"),)),
+        Heading(2, (Span("Titre"),)),
+        CodeBlock("code"),
+        Callout("danger", (Span("Danger"),), (Paragraph((Span("Imbriqué."),)),)),
+        Divider(),
+    )
 
 
 S = frozenset({Mark.STRIKE})

@@ -153,13 +153,20 @@ def callout_kind(name: str) -> str:
     return name if name in CALLOUT_KINDS else "note"
 
 
+def callout_title(name: str) -> str:
+    """Titre par défaut, comme dans Obsidian : le type tel qu'écrit, avec une majuscule (« error » → « Error »)."""
+    return name.strip().capitalize()
+
+
 @dataclass(frozen=True)
 class Callout:
-    """Callout non repliable : un type, un titre facultatif (vide si absent) et un corps."""
+    """Callout d'Obsidian : un type (couleur et icône), un titre, un contenu fait de blocs (y compris
+    d'autres callouts) ; folded vaut None s'il n'est pas repliable, sinon s'il est replié au départ."""
 
     kind: str
     title: tuple[Span, ...]
-    spans: tuple[Span, ...]
+    blocks: tuple[Block, ...] = ()
+    folded: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -181,9 +188,10 @@ Block = Paragraph | Heading | BulletItem | NumberedItem | Todo | Quote | Callout
 def block_spans(block: Block) -> Iterator[Span]:
     """Tout le texte d'un bloc, y compris celui des blocs qu'il contient."""
     match block:
-        case Callout(title=title, spans=spans):
+        case Callout(title=title, blocks=blocks):
             yield from title
-            yield from spans
+            for child in blocks:
+                yield from block_spans(child)
         case BulletItem(spans=spans, children=children) | NumberedItem(spans=spans, children=children):
             yield from spans
             for child in children:

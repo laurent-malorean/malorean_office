@@ -193,6 +193,13 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Les pages d'exemple reçoivent les liens qui leur manquaient.
     - Plus de bouton « + Nouvelle page » en bas : une page se crée comme un bloc (« + », « / », menu du bloc).
 
+26. **Callouts identiques à Obsidian** — *terminée*
+    - Une page ouverte dans Obsidian doit avoir le même rendu : les 13 types et leurs synonymes sont ceux d'Obsidian.
+    - Titre par défaut : le type tel qu'écrit, avec une majuscule (« error » → « Error »), comme Obsidian.
+    - Icônes d'Obsidian (bibliothèque Lucide), couleurs du thème par défaut d'Obsidian en clair et en sombre (valeurs de sa documentation), mêmes dimensions (pas de bordure, coins arrondis, marge intérieure).
+    - Repliable : `+` (déplié) ou `-` (replié) après le type ; cliquer sur le titre replie ou déplie.
+    - Contenu riche : un callout contient tous les types de blocs, y compris d'autres callouts.
+
 ### À part
 
 - **MCP** : plus tard, si besoin (par exemple pour Claude, ou si ChatGPT ouvre l'écriture aux connecteurs).

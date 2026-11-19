@@ -369,26 +369,57 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 
 .block-divider { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
 
-/* Callouts (couleurs d'Obsidian) */
+/* Callouts : mêmes couleurs (thème par défaut, clair et sombre), mêmes dimensions qu'Obsidian */
 
-.block-callout {
-  --callout: 68, 138, 255;
-  margin: 6px 0 12px;
-  padding: 12px 14px;
-  border-radius: 4px;
-  border-left: 3px solid rgb(var(--callout));
-  background: rgba(var(--callout), 0.1);
+:root {
+  --color-red-rgb: 233, 49, 71;
+  --color-orange-rgb: 236, 117, 0;
+  --color-green-rgb: 8, 185, 78;
+  --color-cyan-rgb: 0, 191, 188;
+  --color-blue-rgb: 8, 109, 221;
+  --color-purple-rgb: 120, 82, 238;
 }
-.callout-title { display: flex; align-items: baseline; gap: 8px; font-weight: 600; color: rgb(var(--callout)); overflow-wrap: anywhere; }
-.callout-icon { flex: 0 0 auto; width: 1.1em; text-align: center; }
-.callout-body { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.callout-abstract, .callout-tip { --callout: 0, 191, 188; }
-.callout-info, .callout-todo { --callout: 2, 122, 255; }
-.callout-success { --callout: 8, 185, 78; }
-.callout-question, .callout-warning { --callout: 236, 117, 0; }
-.callout-failure, .callout-danger, .callout-bug { --callout: 233, 49, 71; }
-.callout-example { --callout: 120, 82, 238; }
-.callout-quote { --callout: 158, 158, 158; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-red-rgb: 251, 70, 76;
+    --color-orange-rgb: 233, 151, 63;
+    --color-green-rgb: 68, 207, 110;
+    --color-cyan-rgb: 83, 223, 221;
+    --color-blue-rgb: 2, 122, 255;
+    --color-purple-rgb: 168, 130, 255;
+  }
+}
+
+.callout {
+  --callout-color: var(--color-blue-rgb);
+  overflow: hidden;
+  margin: 1em 0;
+  padding: 12px 12px 12px 24px;
+  border-radius: 4px;
+  background-color: rgba(var(--callout-color), 0.1);
+}
+.callout-title { display: flex; gap: 4px; align-items: flex-start; line-height: 1.3; color: rgb(var(--callout-color)); overflow-wrap: anywhere; }
+.callout-title-inner { font-weight: 600; }
+.callout-icon, .callout-fold { flex: 0 0 auto; display: flex; align-items: center; }
+.callout-icon::after, .callout-fold::after { content: "\200B"; }
+.callout .svg-icon { width: 18px; height: 18px; stroke-width: 1.75; }
+.callout-fold { padding-inline-end: 8px; }
+.callout-fold .svg-icon { transition: transform 100ms ease-in-out; }
+[data-callout-fold] > .callout-title { cursor: pointer; }
+.callout.is-collapsed > .callout-title .callout-fold .svg-icon { transform: rotate(-90deg); }
+.callout.is-collapsed > .callout-content { display: none; }
+.callout-content { overflow-x: auto; }
+.callout-content > :first-child { margin-top: 0.5em; }
+.callout-content > :last-child { margin-bottom: 0; }
+.callout-content .block-paragraph { white-space: pre-wrap; }
+.callout .callout { margin: 1em 0; }
+[data-callout="abstract"], [data-callout="tip"] { --callout-color: var(--color-cyan-rgb); }
+[data-callout="info"], [data-callout="todo"] { --callout-color: var(--color-blue-rgb); }
+[data-callout="success"] { --callout-color: var(--color-green-rgb); }
+[data-callout="question"], [data-callout="warning"] { --callout-color: var(--color-orange-rgb); }
+[data-callout="failure"], [data-callout="danger"], [data-callout="bug"] { --callout-color: var(--color-red-rgb); }
+[data-callout="example"] { --callout-color: var(--color-purple-rgb); }
+[data-callout="quote"] { --callout-color: 158, 158, 158; }
 
 /* Table des matières à droite */
 

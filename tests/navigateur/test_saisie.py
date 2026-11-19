@@ -141,7 +141,9 @@ def test_slash_menu_offers_every_callout_type(wiki):
     page.keyboard.type("Attention.")
     page.keyboard.press("ControlOrMeta+Enter")
 
-    expect(page.locator(".block-callout.callout-warning")).to_contain_text("Avertissement")
+    # Titre par défaut : le type, comme dans Obsidian.
+    expect(page.locator('.callout[data-callout="warning"] .callout-title')).to_have_text("Warning")
+    expect(page.locator('.callout[data-callout="warning"] .callout-content')).to_have_text("Attention.")
 
 
 # --- Pages qui pointent ici ---

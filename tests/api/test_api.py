@@ -164,7 +164,16 @@ def test_flat_blocks_serialization(repo, client):
 
 def test_callout_serialization(repo, client):
     repo._pages[("doc", PageId.parse("accueil"))] = Page(
-        PageId.parse("accueil"), "Accueil", (Callout("tip", (Span("Astuce"),), (Span("corps"),)),)
+        PageId.parse("accueil"),
+        "Accueil",
+        (
+            Callout(
+                "tip",
+                (Span("Astuce"),),
+                (Paragraph((Span("corps"),)), Callout("danger", (Span("Danger"),), (), folded=True)),
+                folded=False,
+            ),
+        ),
     )
 
     blocks = client.get("/api/workspaces/doc/pages/accueil").json()["blocks"]
@@ -174,7 +183,11 @@ def test_callout_serialization(repo, client):
             "type": "callout",
             "kind": "tip",
             "title": [{"text": "Astuce", "marks": []}],
-            "spans": [{"text": "corps", "marks": []}],
+            "folded": False,
+            "blocks": [
+                {"type": "paragraph", "spans": [{"text": "corps", "marks": []}]},
+                {"type": "callout", "kind": "danger", "title": [{"text": "Danger", "marks": []}], "folded": True, "blocks": []},
+            ],
         }
     ]
 

@@ -37,6 +37,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 23. Une clé d'API = un workspace
 - [x] 24. Ordre des pages enfants = ordre des liens dans la page parente
 - [x] 25. Pages et blocs mêlés, sans liste « Pages » séparée
+- [x] 26. Callouts identiques à Obsidian (titres, icônes, couleurs, repli, contenu riche)
 
 ## Finitions
 

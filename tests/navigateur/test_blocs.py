@@ -154,7 +154,7 @@ def test_callout_on_several_lines(wiki):
     page.keyboard.type("Deuxième ligne")
     page.keyboard.press("Control+Enter")
 
-    expect(page.locator(".callout-body")).to_have_text("Première ligne\nDeuxième ligne")
+    expect(page.locator(".callout-content")).to_have_text("Première ligne\nDeuxième ligne")
     assert "> [!note]\n> Première ligne\n> Deuxième ligne" in wiki.fichier("accueil/glossaire-metier.md")
 
 
@@ -264,3 +264,39 @@ def test_leaving_an_empty_line_unchanged_keeps_it(wiki):
 
     expect(page.locator(".blocks [data-block]")).to_have_count(3)
     assert wiki.corps("accueil/glossaire-metier.md") == "Avant.\n\n&nbsp;\n\nAprès.\n"
+
+
+def test_callouts_look_like_obsidian(wiki):
+    wiki.ecrire(
+        "accueil/glossaire-metier.md",
+        "---\ntitle: Glossaire métier\n---\n> [!error]\n> Rouge.\n\n> [!tip]- Replié\n> Caché.\n\n"
+        "> [!example] Riche\n> - une puce\n>\n> > [!danger] Imbriqué\n> > Dedans.\n",
+    )
+    page = wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
+    page.emulate_media(color_scheme="light")
+
+    erreur = page.locator('.blocks > [data-callout="danger"]')
+    expect(erreur.locator(".callout-title")).to_have_text("Error")
+    expect(erreur.locator(".callout-icon svg path")).to_have_count(1)  # éclair (lucide-zap)
+    assert erreur.evaluate("e => getComputedStyle(e).backgroundColor") == "rgba(233, 49, 71, 0.1)"
+    assert erreur.locator(".callout-title").evaluate("e => getComputedStyle(e).color") == "rgb(233, 49, 71)"
+
+    replie = page.locator('[data-callout="tip"]')
+    expect(replie.locator(".callout-content")).to_be_hidden()
+    replie.locator(".callout-title").click()
+    expect(replie.locator(".callout-content")).to_have_text("Caché.")
+    expect(page.locator(".block-textarea")).to_have_count(0)  # replier n'ouvre pas la modification
+
+    riche = page.locator('[data-callout="example"]')
+    expect(riche.locator(".callout-content li")).to_have_text(["une puce"])
+    expect(riche.locator('.callout-content [data-callout="danger"] .callout-content')).to_have_text("Dedans.")
+
+
+def test_callout_colors_follow_obsidian_dark_theme(wiki):
+    wiki.ecrire("accueil/glossaire-metier.md", "---\ntitle: Glossaire métier\n---\n> [!danger]\n> Rouge.\n")
+    page = wiki.page
+    page.emulate_media(color_scheme="dark")
+    wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
+
+    callout = page.locator('[data-callout="danger"]')
+    assert callout.evaluate("e => getComputedStyle(e).backgroundColor") == "rgba(251, 70, 76, 0.1)"

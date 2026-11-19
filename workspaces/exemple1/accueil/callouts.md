@@ -43,3 +43,20 @@ Les callouts suivent le modèle d'**Obsidian** : un type, qui donne la couleur e
 
 > [!inconnu] Type inconnu
 > Un type inconnu s'affiche comme une note.
+
+> [!faq]- Repliable, replié au départ
+> Cliquer sur le titre pour déplier. Avec `+` au lieu de `-`, il est déplié au départ.
+
+> [!example] Contenu riche
+> Un callout peut contenir tous les blocs :
+>
+> - une puce
+>   - une sous-puce
+> 1. une étape
+>
+> ```
+> du code
+> ```
+>
+> > [!danger] Un callout imbriqué
+> > Dans le callout parent.

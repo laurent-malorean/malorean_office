@@ -586,7 +586,8 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, p
   // --- Clic sur un bloc : on le modifie ---
 
   container.addEventListener("click", (event) => {
-    if (openEditor || event.target.closest("a, button, input, .block-handle, .block-menu, .block-editing")) return;
+    // Le titre d'un callout repliable sert à le replier, comme dans Obsidian.
+    if (openEditor || event.target.closest("a, button, input, .block-handle, .block-menu, .block-editing, [data-callout-fold] > .callout-title")) return;
     if (window.getSelection()?.toString()) return; // une sélection de texte n'ouvre pas l'éditeur
     const block = event.target.closest("[data-block]");
     if (block && container.contains(block)) edit(Number(block.dataset.block));
@@ -594,7 +595,8 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, p
 
   // --- Cases à cocher : un clic coche ou décoche ---
 
-  container.querySelectorAll(":scope > [data-block] input[type=checkbox], :scope > .block-list > [data-block] input[type=checkbox]").forEach((box) => {
+  // (Celles d'un callout se cochent en modifiant le callout.)
+  [...container.querySelectorAll(":scope > [data-block] input[type=checkbox], :scope > .block-list > [data-block] input[type=checkbox]")].filter((box) => !box.closest(".callout")).forEach((box) => {
     box.disabled = false;
     box.addEventListener("change", () => {
       const position = Number(box.closest("[data-block]").dataset.block);
