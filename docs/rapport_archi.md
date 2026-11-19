@@ -23,17 +23,17 @@ Ce rapport est daté : le code a changé depuis le 23 octobre (voir « Constats 
 
 | Mesure | Valeur |
 |---|---|
-| Code serveur | 10 252 lignes Python, 83 fichiers (domaine 1 261, application 2 380, API 3 195, infrastructure 3 073) |
-| Interface | 5 531 lignes JS (46 modules) + 1 009 lignes CSS (un seul fichier) |
-| Tests hors navigateur | 1 054 réussis, 7 ignorés, 47 s avec la couverture (Mac) |
-| Tests navigateur (Playwright) | 192 réussis, 104 s |
-| Tests JavaScript sans navigateur (`node --test`) | 84 réussis, 12 fichiers |
+| Code serveur | 10 916 lignes Python, 90 fichiers (domaine 1 349, application 2 719, API 3 376, infrastructure 3 120) |
+| Interface | 6 383 lignes JS (57 modules) + 1 069 lignes CSS (un seul fichier) |
+| Tests hors navigateur | 1 114 réussis, 43 s (Mac) |
+| Tests navigateur (Playwright) | 240 réussis, 130 s ; le jour est figé (serveur de test et navigateur) |
+| Tests JavaScript sans navigateur (`node --test`) | 139 réussis, 15 fichiers |
 | Couverture du serveur (tests hors navigateur) | 97 % des instructions (5 961, dont 161 non couvertes) ; point faible : `web_browser.py` à 25 % |
 | Sens des dépendances | respecté, **vérifié à chaque commit** : le domaine n'importe que le domaine ; l'application que l'application et le domaine ; l'API jamais l'infrastructure |
 | Domaine et application | n'importent que la bibliothèque standard (vérifié à chaque commit) |
-| Ports | 24 `Protocol` ; `WorkspaceRepository` n'est que la composition de 12 rôles ; le plus gros, `PageStore`, a 16 méthodes |
-| Fonctions | 831 ; la plus longue fait 56 lignes ; 11 dépassent 40 lignes ; aucune au-dessus de 60, de 10 en complexité, ni de 6 paramètres (hors 3 exceptions écrites, voir M1) |
-| Fichiers source | aucun au-dessus de 600 lignes ; 6 entre 400 et 600 (voir Mo1) |
+| Ports | 25 `Protocol` ; `WorkspaceRepository` n'est que la composition de 13 rôles (dont `PageFolders`, qui retrouve les CRM sans lire toutes les pages) ; le plus gros, `PageStore`, a 16 méthodes |
+| Fonctions | 878 en Python ; la plus longue fait 56 lignes ; 11 dépassent 40 lignes ; aucune au-dessus de 60, de 10 en complexité, ni de 6 paramètres (hors 3 exceptions écrites, voir M1). En JavaScript, le même plafond de 60 lignes est contrôlé à chaque commit : 18 fonctions plus anciennes sont figées à leur longueur (`JS_TOLERATED`, `TODO.md` tâche 11 de « Qualité du code ») |
+| Fichiers source | aucun au-dessus de 600 lignes ; 7 entre 400 et 600 (voir Mo1) |
 | Erreurs avalées en silence | 0 : les 10 `except` larges relèvent l'erreur, la journalisent ou portent leur raison |
 | Pré-commit sur cette machine | analyse du code + tests rapides + tests navigateur : environ 2 minutes |
 
@@ -51,6 +51,16 @@ Ce rapport est daté : le code a changé depuis le 23 octobre (voir « Constats 
 | Mémoire maximale du processus | 202 Mo | 582 Mo | — |
 
 Le 23 octobre, à 100 000 pages, recherche, choix de page et rétroliens prenaient chacun environ 30 s.
+
+**CRM** (`tests/charge/test_charge_crm.py`, un CRM de 20 personnes et 500 actions dans le workspace de charge, mesuré le 28 octobre au soir) :
+
+| Opération | 10 000 pages | 100 000 pages | Maximum visé |
+|---|---|---|---|
+| « Ma journée » (tous les CRM du workspace) | 0,40 s | 0,46 s | 2,0 s |
+| Lire un CRM de 500 actions | 0,37 s | 0,35 s | 2,0 s |
+| Historique d'une action de 20 versions | 0,96 s | 0,86 s | 2,0 s |
+
+Une première version de « Ma journée » parcourait tous les titres pour trouver les CRM : 1,90 s à 100 000 pages, trop près de la limite pour un Raspberry Pi. Elle cherche maintenant les dossiers `actions` (un parcours des dossiers, aucun fichier lu) : 0,46 s.
 
 ---
 
@@ -105,8 +115,8 @@ Le 23 octobre, à 100 000 pages, recherche, choix de page et rétroliens prenaie
 
 ### Modéré
 
-#### Mo1. Six fichiers entre 400 et 600 lignes
-- Constat : `application/crm.py` (531), `api/schemas.py` (484), `application/ports.py` (441), `domain/model.py` (438), `web/block-editor.js` (435), `web/mindmap.js` (423). La cible est de 400, la limite contrôlée de 600.
+#### Mo1. Sept fichiers entre 400 et 600 lignes
+- Constat (mesuré le 28 octobre, soir) : `api/schemas.py` (484), `application/crm.py` (450, découpé depuis : `crm_common.py`, `crm_projects.py`…), `application/ports.py` (449), `domain/model.py` (438), `web/block-editor.js` (436), `web/mindmap.js` (423), `web/app.js` (413). La cible est de 400, la limite contrôlée de 600.
 - Piste : les découper quand on y touche (`crm.py` : fiches / actions ; `schemas.py` : un module par sujet comme les routes).
 - Effort : **S** chacun.
 

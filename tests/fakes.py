@@ -82,6 +82,11 @@ class InMemoryWorkspaceRepository:
     def page_titles(self, workspace: str) -> list[PageSummary]:
         return [p.summary for p in self._all(workspace)]
 
+    def pages_with_folder(self, workspace: str, folder: str) -> list[PageId]:
+        pages = self._all(workspace)
+        parents = {p.id.parent for p in pages}
+        return [p.id.parent for p in pages if p.id.segments[-1] == folder and p.id in parents]
+
     def links_of(self, workspace: str):
         return {p.id: tuple(linked_pages(p.blocks)) for p in self._all(workspace)}
 

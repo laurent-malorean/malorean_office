@@ -1,6 +1,9 @@
 """CRM : une action (IN, OUT) avec un statut, une page à elle ; ses champs sont les propriétés de sa page, sa description
 son texte. Règles de création, de modification et ordre d'affichage."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 from wiki.domain.crm import (
@@ -214,3 +217,15 @@ def test_action_changes_names_only_a_changed_status_or_date():
     assert action_changes(action("TODO", "2026-10-20"), action("Done", "2026-10-27")) == [
         ("status", "TODO", "Done"), ("date", "2026-10-20", "2026-10-27")]
     assert action_changes(action("TODO", "2026-10-20"), action("TODO", "2026-10-20", "autre")) == []
+
+
+LATE_CASES = json.loads((Path(__file__).parents[1] / "interface" / "late-cases.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("case", LATE_CASES, ids=lambda c: f"{c['status']} {c['date']} le {c['today']}")
+def test_the_lateness_rule_gives_the_same_results_as_the_interface_on_the_same_cases(case):
+    """La règle du retard est écrite deux fois (ici, et dans web/crm-model.js) : les deux lisent les mêmes cas."""
+    action = Action(title="t", direction="IN", status=case["status"], date=case["date"])
+
+    assert late_days(action, case["today"]) == case["late_days"]
+    assert is_due_today(action, case["today"]) == case["due_today"]

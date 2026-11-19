@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 // CRM : les règles de l'écran, sans navigateur (date du jour, statut de départ, actions en cours et terminées, retard,
 // recherche d'une personne, colonnes du Kanban des actions).
 import { test } from "node:test";
@@ -257,4 +258,15 @@ test("ma semaine : En retard, puis lundi → dimanche, les actions en cours seul
   assert.deepEqual(columns[1].cards.map((a) => a.title), ["lundi", "lundi 2"]);
   assert.deepEqual(columns[2].cards, []);
   assert.deepEqual(columns[7].cards.map((a) => a.title), ["dimanche"]);
+});
+
+// Les mêmes cas que le domaine Python (tests/domain/test_crm.py) : la règle du retard est écrite deux fois, ici et là.
+const lateCases = JSON.parse(readFileSync(new URL("./late-cases.json", import.meta.url), "utf8"));
+
+test("la règle du retard donne les mêmes résultats que celle du serveur, sur les mêmes cas", () => {
+  for (const c of lateCases) {
+    const action = { status: c.status, date: c.date };
+    assert.equal(lateDays(action, c.today), c.late_days, JSON.stringify(c));
+    assert.equal(isDueToday(action, c.today), c.due_today, JSON.stringify(c));
+  }
 });

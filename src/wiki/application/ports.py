@@ -295,6 +295,14 @@ class PageTitles(Protocol):
         ...
 
 
+class PageFolders(Protocol):
+    """Retrouver des pages par la forme de l'arborescence, sans lire ni compter toutes les pages."""
+
+    def pages_with_folder(self, workspace: str, folder: str) -> list[PageId]:
+        """Les pages qui ont une sous-page de ce nom, elle-même dotée de sous-pages (un dossier de ce nom)."""
+        ...
+
+
 class PageLinks(Protocol):
     """Les pages qui pointent ici, l'ordre des sous-pages : l'index des liens du workspace."""
 
@@ -425,7 +433,7 @@ class TypedPages(Protocol):
         ...
 
 
-class WorkspaceRepository(Workspaces, PageStore, PageTitles, PageLinks, PageTexts, Indexes, Attachments, Links, Moves, Trash, TypedPages, Intents, Protocol):
+class WorkspaceRepository(Workspaces, PageStore, PageTitles, PageFolders, PageLinks, PageTexts, Indexes, Attachments, Links, Moves, Trash, TypedPages, Intents, Protocol):
     """Le stockage complet, fait de ses rôles ; un cas d'usage n'en appelle que quelques-uns."""
 
 

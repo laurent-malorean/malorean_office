@@ -167,6 +167,27 @@ class IndexFiles(WikiFiles):
             memory.page_titles = TitleIndex(self._index_file(workspace, "titres"))
         return memory.page_titles
 
+    # --- Les dossiers ---
+
+    def pages_with_folder(self, workspace: str, folder: str) -> list[PageId]:
+        """Un seul parcours des dossiers (ni fichier lu, ni fichier compté : environ 2 000 dossiers pour 100 000 pages)."""
+        directory = self._workspace_dir(workspace)
+        main_page = self._load_workspace(directory).main_page
+        found: list[PageId] = []
+
+        def walk(path: Path, page_id: PageId) -> None:
+            try:
+                names = sorted(e.name for e in os.scandir(path) if e.is_dir(follow_symlinks=False) and not e.name.startswith("."))
+            except (FileNotFoundError, NotADirectoryError):
+                return
+            for name in names:
+                if name == folder:
+                    found.append(page_id)
+                walk(path / name, page_id.child(name))
+
+        walk(directory / main_page.segments[0], main_page)
+        return found
+
     # --- Les liens ---
 
     def links_of(self, workspace: str) -> Mapping[PageId, tuple[PageId, ...]]:

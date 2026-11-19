@@ -285,3 +285,9 @@ def test_a_too_large_attachment_is_refused_and_not_kept(repo):
         repo.save_attachment("doc", NOTES, "gros.pdf", io.BytesIO(b"x" * 101), max_bytes=100)
     with pytest.raises(AttachmentNotFound):
         repo.attachment_file("doc", "doc/notes/gros.pdf")
+
+
+def test_the_pages_that_have_a_sub_page_of_a_given_name_with_sub_pages_of_its_own(repo):
+    assert repo.pages_with_folder("doc", "architecture") == [DOC]  # « architecture » a une sous-page : c'est un dossier
+    assert repo.pages_with_folder("doc", "api") == []  # « api » n'a pas de sous-page
+    assert repo.pages_with_folder("doc", "absent") == []

@@ -43,9 +43,9 @@ class OpenDay:
         return DayView(self._urgency.today, tuple(c for c in crms if c.actions))
 
     def _crm_ids(self, workspace: str) -> list[PageId]:
-        """Les CRM : le parent d'un dossier des actions qui est bien un CRM (aucune page lue pour les autres)."""
-        parents = (p.id.parent for p in self._repository.page_titles(workspace) if p.id.segments[-1] == ACTIONS_FOLDER[0])
-        return [parent for parent in parents if parent.segments and is_crm(self._repository.get_page(workspace, parent))]
+        """Les CRM : les pages qui ont un dossier des actions et sont bien un CRM (aucune page lue pour les autres)."""
+        parents = self._repository.pages_with_folder(workspace, ACTIONS_FOLDER[0])
+        return [parent for parent in parents if is_crm(self._repository.get_page(workspace, parent))]
 
     def _of(self, workspace: str, crm_id: PageId) -> DayCrm:
         view = self._open_crm(workspace, crm_id)
