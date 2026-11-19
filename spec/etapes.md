@@ -145,6 +145,14 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 17. **Titres sur fond bleu**, sur toute la largeur de la page. — *terminée*
     - Le fond est plus soutenu pour les titres de niveau 1 et s'éclaircit jusqu'au niveau 5, pour lire la hiérarchie d'un coup d'œil ; il est adapté au mode sombre.
 
+18. **Saisie confortable**, comme dans Notion. — *terminée*
+    - Tab fait entrer un élément de liste d'un niveau, sous l'élément du dessus ; Maj+Tab le fait sortir d'un niveau. Ses sous-éléments le suivent. Sur la première ligne d'un bloc, Tab range l'élément sous l'élément de liste du bloc précédent.
+    - Dans un bloc de code, Tab insère deux espaces.
+    - ⌘B / Ctrl B met en gras, ⌘I / Ctrl I en italique (un second appui retire la mise en forme) ; ⌘K / Ctrl K fait de la sélection un lien, l'adresse étant prête à être tapée. Hors saisie d'un bloc, ⌘K reste la recherche.
+    - « [[ » ou « @ » (en début de mot) suivis du début d'un titre proposent les pages du workspace, avec leur chemin ; le choix insère un lien vers la page, écrit correctement quel que soit l'endroit des deux pages. Une adresse mail ne déclenche pas la liste.
+    - Le menu « / » propose chaque type de callout (Note, Astuce, Info, Succès, Question, Avertissement, Danger, Échec, Bug, Exemple, Citation, Résumé, À faire).
+    - En bas de chaque page, « Pages qui pointent ici » liste les pages qui contiennent un lien vers elle (absente s'il n'y en a pas).
+
 ### À part
 
 - **Connexion et sécurité de l'API** : obligatoires avant toute mise en ligne sur un serveur accessible, au plus tard avant d'y ouvrir l'écriture.

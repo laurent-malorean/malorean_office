@@ -29,6 +29,8 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 16. Glisser-déposer un bloc
 - [x] Tests du navigateur en Python (Playwright), dans le projet
 - [x] 17. Titres sur fond bleu, toute la largeur
+- [x] 18. Tab / Maj+Tab, raccourcis ⌘B ⌘I ⌘K, lien « [[ » ou « @ », types de callout, pages qui pointent ici
+- [ ] 19. Lignes vides
 
 ## Finitions
 
