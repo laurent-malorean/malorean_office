@@ -249,6 +249,7 @@ def test_an_action_is_created_from_a_column_of_the_kanban_with_its_status(wiki):
     page = open_board(wiki)
 
     board_column(page, "WaitingFor").get_by_role("button", name="Ajouter une action").click()
+    page.get_by_role("button", name="Plus de détails").click()
     expect(page.get_by_label("Statut")).to_have_value("WaitingFor")
     page.get_by_label("Personne", exact=True).select_option(label="Jean Dupont")
     page.get_by_label("Titre de l'action").fill("Relance par e-mail")
@@ -262,6 +263,7 @@ def test_an_in_action_created_from_a_column_is_born_todo(wiki):
     page = open_board(wiki)
 
     board_column(page, "Progress").get_by_role("button", name="Ajouter une action").click()
+    page.get_by_role("button", name="Plus de détails").click()
     page.get_by_role("button", name="← IN").click()
     expect(page.get_by_label("Statut")).to_have_value("TODO")
     page.get_by_label("Personne", exact=True).select_option(label="Jean Dupont")
@@ -275,6 +277,8 @@ def test_without_a_person_chosen_nothing_is_created(wiki):
     page = open_board(wiki)
 
     board_column(page, "TODO").get_by_role("button", name="Ajouter une action").click()
+    page.get_by_role("button", name="Plus de détails").click()
+    page.get_by_label("Personne", exact=True).select_option(label="— Choisir —")  # la fenêtre propose celle de la ligne rapide
     page.get_by_label("Titre de l'action").fill("Sans personne")
     page.get_by_role("button", name="Enregistrer l'action").click()
 

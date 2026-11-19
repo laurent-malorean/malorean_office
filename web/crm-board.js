@@ -9,6 +9,7 @@ import { allOfStatus, boardColumns, FIRST_OPEN_STATUS, initialStatus, projectFor
 import { today } from "./dates.js";
 import { actionBody, actionItems, openActionDialog, send } from "./crm-parts.js";
 import { el } from "./dom.js";
+import { quickAdd } from "./crm-quick-add.js";
 
 // La page d'un statut terminé : toutes ses actions (celles des filtres), la plus récente d'abord, et « ← Kanban » pour revenir.
 function statusPage({ filters, openAction, show }) {
@@ -30,6 +31,12 @@ function statusPage({ filters, openAction, show }) {
   return { el: page, render, open: (status) => ((shown = status), render(), show("status")) };
 }
 
+// Crée l'action d'une ligne d'ajout rapide : sens OUT, date du jour, statut de la colonne, projet filtré s'il n'y en a qu'un.
+const quickCreate = ({ api, workspace, filters, reload }) => (status, title, personId) =>
+  send(() => api(pageUrl(workspace, "crm-actions", personId), { method: "POST", body: actionBody({
+    direction: "OUT", status: initialStatus("OUT", status), date: today(), title, channel: "", description: "", project_id: projectForNewAction(filters.selected()),
+  }) }), null, reload);
+
 // crm() : le CRM lu ; filters : les filtres ; show(onglet) : change d'onglet ; reload() : relit l'écran.
 export function boardPanel({ workspace, api, reload, openAction, dialog, filters, crm, show }) {
   const board = el("div", { class: "kanban crm-board", role: "region", "aria-label": "Kanban des actions" });
@@ -47,6 +54,9 @@ export function boardPanel({ workspace, api, reload, openAction, dialog, filters
     if (a[field] !== value) put(a, { [field]: value }, `« ${a.title} » : ${label}.`);
   }
 
+  const quick = quickAdd({ people: () => crm().people, redraw: () => renderBoard(), create: quickCreate({ api, workspace, filters, reload }),
+    details: (status, preset) => newAction(status, today(), preset) });
+
   function column({ status, cards, total }, day) {
     const accepts = () => dragging !== null;
     const onDrop = () => dropWith("status", status, status);
@@ -58,7 +68,7 @@ export function boardPanel({ workspace, api, reload, openAction, dialog, filters
       ]),
       cardList(cards.map((a) => card(a, day)), { accepts, onDrop }),
       ...(total > cards.length ? [el("button", { type: "button", class: "kanban-more", onclick: () => statuses.open(status) }, [`Voir tout (${total})`])] : []),
-      el("button", { type: "button", class: "kanban-add-card", "aria-label": "Ajouter une action", onclick: () => newAction(status) }, ["+ Ajouter une action"]),
+      quick.footer(status),
     ]), { accepts, onDrop });
   }
 
@@ -69,8 +79,8 @@ export function boardPanel({ workspace, api, reload, openAction, dialog, filters
 
   // Une nouvelle action, depuis une colonne (à son statut, sauf une action IN qui naît en TODO) ou un jour (date donnée,
   // TODO), pour une personne choisie dans la fenêtre.
-  function newAction(status, date = today()) {
-    const a = { id: null, person: null, direction: "OUT", status: initialStatus("OUT", status), date, title: "", channel: "", description: "", project_id: projectForNewAction(filters.selected()) };
+  function newAction(status, date = today(), preset = {}) {
+    const a = { id: null, person: null, personId: preset.personId, direction: "OUT", status: initialStatus("OUT", status), date, title: preset.title ?? "", channel: "", description: "", project_id: projectForNewAction(filters.selected()) };
     openActionDialog(dialog, a, {
       statuses: crm().statuses, channels: crm().channels, workspace, people: crm().people, projects: crm().projects, columnStatus: status,
       save: (body) => send(() => api(pageUrl(workspace, "crm-actions", a.personId), { method: "POST", body }), "Action ajoutée.", reload),

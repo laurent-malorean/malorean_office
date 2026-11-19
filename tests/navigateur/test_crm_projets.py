@@ -195,6 +195,7 @@ def test_a_new_action_from_the_kanban_can_be_given_a_project(wiki):
     page = open_crm(wiki, [SITE], [("a", "Relancer Acme", "TODO", TODAY, "")], tab="Kanban")
 
     page.locator(".crm-board .kanban-column").first.get_by_role("button", name="Ajouter une action").click()
+    page.get_by_role("button", name="Plus de détails").click()
     page.get_by_label("Personne", exact=True).select_option(label="Jean Dupont")
     page.get_by_label("Titre de l'action").fill("Préparer la démo")
     page.get_by_label("Projet", exact=True).select_option(label="Refonte du site")
@@ -299,11 +300,13 @@ def test_a_new_action_takes_the_filtered_project_only_when_there_is_exactly_one(
 
     row.get_by_role("button", name="Site mobile").click()
     todo.get_by_role("button", name="Ajouter une action").click()
+    page.get_by_role("button", name="Plus de détails").click()
     expect(page.get_by_label("Projet", exact=True)).to_have_value("accueil/glossaire-metier/clients/projets/site-mobile")
     page.get_by_role("button", name="Fermer").click()
 
     row.get_by_role("button", name="Refonte du site").click()  # deux projets : aucun n'est repris
     todo.get_by_role("button", name="Ajouter une action").click()
+    page.get_by_role("button", name="Plus de détails").click()
     expect(page.get_by_label("Projet", exact=True)).to_have_value("")
 
 

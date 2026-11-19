@@ -1096,3 +1096,6 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .kanban-tag-button[aria-pressed="true"] { background: rgb(var(--node-rgb)); color: #ffffff; font-weight: 600; }
 .kanban-tag-remove { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 2px; font: inherit; line-height: 1; }
 .kanban-tag-input { padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-size: 14px; margin-top: 6px; }
+.crm-quick-add { display: flex; flex-direction: column; gap: 6px; }
+.crm-quick-add-line { display: flex; align-items: center; gap: 8px; }
+.crm-quick-add-line select { flex: 1; min-width: 0; }
