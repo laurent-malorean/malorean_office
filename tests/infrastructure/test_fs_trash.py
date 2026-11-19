@@ -127,3 +127,26 @@ def test_restoring_an_entry_already_restored_by_a_concurrent_request_is_not_foun
         repo.restore_page("doc", entry.id, ARCHI)
 
     assert repo.page_exists("doc", API)
+
+
+def test_page_restored_elsewhere_keeps_its_links_and_those_of_its_children_working(root, repo):
+    write(root, "doc/accueil/glossaire.md", "Glossaire.")
+    write(root, "doc/accueil/architecture/api.md", "[G](../glossaire.md) [V](api/v1.md) [E](https://x.org/a.md)\n")
+    write(root, "doc/accueil/architecture/api/v1.md", "[G](../../glossaire.md) [A](../api.md)\n\n```\n[G](../glossaire.md)\n```\n")
+    api_entry = repo.trash_page("doc", API)
+    repo.trash_page("doc", ARCHI)
+
+    restored = repo.restore_page("doc", api_entry.id, PageId.parse("accueil"))
+
+    assert restored == PageId.parse("accueil/api")
+    assert (root / "doc/accueil/api.md").read_text(encoding="utf-8") == (
+        "[G](glossaire.md) [V](api/v1.md) [E](https://x.org/a.md)\n"
+    )
+    assert (root / "doc/accueil/api/v1.md").read_text(encoding="utf-8") == (
+        "[G](../glossaire.md) [A](../api.md)\n\n```\n[G](../glossaire.md)\n```\n"
+    )
+    page = repo.get_page("doc", restored)
+    assert {span.link.target for span in page.blocks[0].spans if hasattr(span.link, "target")} == {
+        PageId.parse("accueil/glossaire"),
+        PageId.parse("accueil/api/v1"),
+    }

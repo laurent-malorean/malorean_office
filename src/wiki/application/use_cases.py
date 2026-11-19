@@ -233,7 +233,8 @@ class ListTrash:
 
 
 class RestorePage:
-    """Restaure une page avec ses enfants : à sa place si sa page parente existe, sinon sous la page principale."""
+    """Restaure une page avec ses enfants : à sa place si sa page parente existe, sinon sous la page principale
+    (ses liens, et ceux de ses enfants, sont alors récrits pour mener aux mêmes pages)."""
 
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository

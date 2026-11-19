@@ -31,7 +31,7 @@ from wiki.application.ports import (
 from wiki.domain.model import Page, PageId, PageSource, PageSummary, TrashEntry, Workspace
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
-from wiki.infrastructure.markdown_fs.page_links import page_href, resolve_page_href
+from wiki.infrastructure.markdown_fs.page_links import page_href, rebase_links, resolve_page_href
 
 _EXTENSION = ".md"
 _TRASH = ".corbeille"
@@ -150,7 +150,8 @@ class FileSystemWorkspaceRepository:
         entry_dir = self._workspace_dir(workspace) / _TRASH / entry_id
         if not entry_id or entry_id.startswith(".") or "/" in entry_id or not (entry_dir / _TRASH_META).is_file():
             raise TrashEntryNotFound(entry_id)
-        name = self._trash_entry(entry_dir).original.segments[-1]
+        original = self._trash_entry(entry_dir).original
+        name = original.segments[-1]
         folder = self._page_file(workspace, parent_id).with_suffix("")
         with self._write_lock:
             if not (entry_dir / _TRASH_META).is_file():  # déjà restaurée par une requête simultanée
@@ -165,7 +166,25 @@ class FileSystemWorkspaceRepository:
                 os.replace(entry_dir / name, folder / name)
             (entry_dir / _TRASH_META).unlink()
             entry_dir.rmdir()
-        return parent_id.child(name)
+            restored = parent_id.child(name)
+            if restored != original:
+                self._rebase_links(folder / f"{name}{_EXTENSION}", original, restored)
+        return restored
+
+    def _rebase_links(self, path: Path, original: PageId, restored: PageId) -> None:
+        """Une page restaurée ailleurs : ses liens, et ceux de ses enfants, sont récrits depuis leur nouvelle place."""
+        pages = [(path, restored)] + [
+            (child, PageId(restored.segments + child.relative_to(path.with_suffix("")).with_suffix("").parts))
+            for child in sorted(path.with_suffix("").rglob(f"*{_EXTENSION}"))
+            if not child.name.startswith(".")
+        ]
+        for file, page_id in pages:
+            old_id = PageId(original.segments + page_id.segments[len(restored.segments) :])
+            raw = file.read_text(encoding="utf-8")
+            header, body = split_header(raw)
+            rebased = rebase_links(body, old_id, page_id, (original, restored))
+            if rebased != body:
+                _write_atomically(file, header + rebased)
 
     def _trash_entry(self, entry_dir: Path) -> TrashEntry:
         meta = json.loads((entry_dir / _TRASH_META).read_text(encoding="utf-8"))
