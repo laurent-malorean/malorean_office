@@ -4,3 +4,4 @@ Si le SSH coupe, le wiki continue de tourner. Pour retrouver ta session après t
 
 
 tmux attach -t wiki
+
