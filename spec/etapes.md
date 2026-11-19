@@ -255,7 +255,7 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 36. **Historique des pages (git)** — *terminée*
     - Un dépôt git par workspace ; une version après chaque modification (après 3 s de calme), signée : personne, clé d'API, ou « hors du wiki ».
     - Bouton « Historique » : liste des versions, lecture d'une ancienne version, restauration (une nouvelle version : rien n'est perdu).
-    - Pas d'historique pour un workspace déjà dans un autre dépôt git (workspaces d'exemple du dépôt du code).
+    - Pas d'historique pour un workspace suivi par un autre dépôt git ; un workspace ignoré par lui a le sien.
     - En attendant, sur malorean : sauvegarde par cron toutes les 5 minutes (même dépôt, repris par le wiki).
 
 37. **Déplacer une page** — *terminée*

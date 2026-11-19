@@ -62,7 +62,7 @@ Projet
 - Le bouton **« Historique »** d'une page liste ses versions, la plus récente d'abord ; on en **ouvre** une pour la lire, sans la modifier.
 - On peut **restaurer** une version : titre, propriétés et contenu reviennent tels qu'ils étaient. C'est une nouvelle version : on ne perd jamais rien.
 - L'historique suit une page passée par la corbeille.
-- Un workspace qui se trouve déjà dans un autre dépôt git (les workspaces d'exemple du code) n'a pas d'historique propre.
+- Un workspace suivi par un autre dépôt git n'a pas d'historique propre ; un workspace ignoré par cet autre dépôt (le dépôt du code ignore tous les siens) a le sien.
 
 ### 1.7 Fil d'Ariane
 

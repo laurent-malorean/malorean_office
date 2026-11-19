@@ -95,6 +95,21 @@ def test_a_workspace_inside_another_git_repository_gets_no_history_of_its_own(tm
     assert history.versions("doc", ACCUEIL) == []
 
 
+def test_a_workspace_ignored_by_the_code_repository_gets_its_own_history(tmp_path):
+    # Les workspaces du dépôt du code sont ignorés par lui : chacun versionne ses pages dans son propre dépôt.
+    import subprocess
+
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / ".gitignore").write_text("ws/*\n", encoding="utf-8")
+    (tmp_path / "ws/doc/wiki").mkdir(parents=True)
+    (tmp_path / "ws/doc/wiki/accueil.md").write_text("x", encoding="utf-8")
+
+    history = GitHistory(tmp_path / "ws")
+
+    assert history.record("doc", "laurent", "a") is not None
+    assert (tmp_path / "ws/doc/wiki/.git").is_dir()
+
+
 def test_an_existing_repository_of_the_workspace_is_used(root):
     # Cas du dépôt créé par la sauvegarde automatique (cron).
     import subprocess

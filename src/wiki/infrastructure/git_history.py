@@ -115,15 +115,17 @@ class GitHistory:
         return sorted(self._git(workspace, "ls-files").splitlines())
 
     def _ensure_repository(self, workspace: str) -> bool:
-        """Crée le dépôt du workspace s'il manque ; False si le workspace est déjà dans un autre dépôt git
-        (le dépôt du code, avec ses workspaces d'exemple) : pas de dépôt imbriqué, pas d'historique."""
+        """Crée le dépôt du workspace s'il manque ; False si le workspace est suivi par un autre dépôt git :
+        pas de dépôt imbriqué, pas d'historique. Un workspace ignoré par l'autre dépôt (le dépôt du code
+        ignore les siens) a le sien."""
         directory = self._dir(workspace)
         if (directory / ".git").is_dir():
             return True
         inside = subprocess.run(
             ["git", "-C", str(directory), "rev-parse", "--is-inside-work-tree"], capture_output=True, text=True
         )
-        if inside.returncode == 0:
+        ignored = subprocess.run(["git", "-C", str(directory), "check-ignore", "-q", "."], capture_output=True)
+        if inside.returncode == 0 and ignored.returncode != 0:
             return False
         self._git(workspace, "init", "-q")
         (directory / ".git/info").mkdir(parents=True, exist_ok=True)
