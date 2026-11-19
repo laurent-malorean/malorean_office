@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -173,6 +174,29 @@ class Divider:
 
 # Union des types de blocs ; s'étend à chaque nouveau type.
 Block = Paragraph | Heading | BulletItem | NumberedItem | Todo | Quote | Callout | CodeBlock | Divider
+
+
+def block_spans(block: Block) -> Iterator[Span]:
+    """Tout le texte d'un bloc, y compris celui des blocs qu'il contient."""
+    match block:
+        case Callout(title=title, spans=spans):
+            yield from title
+            yield from spans
+        case BulletItem(spans=spans, children=children) | NumberedItem(spans=spans, children=children):
+            yield from spans
+            for child in children:
+                yield from block_spans(child)
+        case Paragraph(spans=spans) | Heading(spans=spans) | Todo(spans=spans) | Quote(spans=spans):
+            yield from spans
+
+
+def page_links(blocks: Iterable[Block]) -> set[PageId]:
+    return {
+        span.link.target
+        for block in blocks
+        for span in block_spans(block)
+        if isinstance(span.link, PageLink)
+    }
 
 
 @dataclass(frozen=True)

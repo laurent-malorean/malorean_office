@@ -16,6 +16,14 @@ class InMemoryWorkspaceRepository:
         blocks = (Paragraph((Span(text),)),) if text else ()
         self._pages[(workspace, pid)] = Page(pid, title, blocks)
 
+    def set_blocks(self, workspace: str, page_id: str, blocks: tuple) -> None:
+        pid = PageId.parse(page_id)
+        page = self._pages[(workspace, pid)]
+        self._pages[(workspace, pid)] = Page(pid, page.title, blocks)
+
+    def page_exists(self, workspace: str, page_id: PageId) -> bool:
+        return (workspace, page_id) in self._pages
+
     def list_workspaces(self) -> list[Workspace]:
         return sorted(self._workspaces.values(), key=lambda w: w.name)
 

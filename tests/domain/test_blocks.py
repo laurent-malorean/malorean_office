@@ -1,6 +1,19 @@
 import pytest
 
-from wiki.domain.model import CALLOUT_KINDS, Heading, Span, callout_kind
+from wiki.domain.model import (
+    CALLOUT_KINDS,
+    BulletItem,
+    Callout,
+    ExternalLink,
+    Heading,
+    NumberedItem,
+    PageId,
+    PageLink,
+    Paragraph,
+    Span,
+    callout_kind,
+    page_links,
+)
 
 
 @pytest.mark.parametrize("level", [1, 5])
@@ -26,3 +39,14 @@ def test_callout_aliases_resolve_to_a_kind():
     assert callout_kind("caution") == "warning"
     assert callout_kind("cite") == "quote"
     assert callout_kind("nimporte") == "note"
+
+
+def test_page_links_are_collected_from_all_blocks():
+    a, b, c = (PageId.parse(x) for x in ("accueil/a", "accueil/b", "accueil/c"))
+    blocks = (
+        Paragraph((Span("x", link=PageLink(a)), Span("y", link=ExternalLink("https://z")))),
+        BulletItem((Span("p"),), (NumberedItem((Span("n", link=PageLink(b)),)),)),
+        Callout("note", (Span("t", link=PageLink(c)),), ()),
+    )
+
+    assert page_links(blocks) == {a, b, c}

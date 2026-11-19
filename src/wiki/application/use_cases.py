@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from wiki.application.ports import WorkspaceRepository
-from wiki.domain.model import Page, PageId, PageSummary, Workspace
+from wiki.domain.model import Page, PageId, PageSummary, Workspace, page_links
 
 
 @dataclass(frozen=True)
@@ -13,6 +13,7 @@ class PageView:
     page: Page
     breadcrumb: tuple[PageSummary, ...]
     children: tuple[PageSummary, ...]
+    missing_pages: frozenset[PageId] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -66,4 +67,8 @@ class OpenPage:
             page=page,
             breadcrumb=(*ancestors, page.summary),
             children=tuple(self._repository.list_children(workspace, page_id)),
+            # Un lien vers une page absente ne mène nulle part.
+            missing_pages=frozenset(
+                target for target in page_links(page.blocks) if not self._repository.page_exists(workspace, target)
+            ),
         )

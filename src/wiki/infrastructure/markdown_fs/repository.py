@@ -13,6 +13,7 @@ from pathlib import Path
 from wiki.application.ports import InvalidWorkspace, PageNotFound, WorkspaceNotFound
 from wiki.domain.model import Page, PageId, PageSummary, Workspace
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_blocks, split_front_matter
+from wiki.infrastructure.markdown_fs.page_links import resolve_page_href
 
 _EXTENSION = ".md"
 
@@ -38,7 +39,15 @@ class FileSystemWorkspaceRepository:
     def get_page(self, workspace: str, page_id: PageId) -> Page:
         path = self._page_file(workspace, page_id)
         meta, body = split_front_matter(path.read_text(encoding="utf-8"))
-        return Page(page_id, _title(meta, path), parse_blocks(body))
+        blocks = parse_blocks(body, resolve_link=lambda href: resolve_page_href(page_id, href))
+        return Page(page_id, _title(meta, path), blocks)
+
+    def page_exists(self, workspace: str, page_id: PageId) -> bool:
+        try:
+            self._page_file(workspace, page_id)
+        except (WorkspaceNotFound, PageNotFound, InvalidWorkspace):
+            return False
+        return True
 
     def list_children(self, workspace: str, page_id: PageId) -> list[PageSummary]:
         folder = self._page_file(workspace, page_id).with_suffix("")

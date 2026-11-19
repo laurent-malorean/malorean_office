@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from wiki.application.ports import InvalidWorkspace, PageNotFound, WorkspaceNotFound
-from wiki.domain.model import Paragraph, PageId, PageSummary, Span, Workspace
+from wiki.domain.model import PageId, PageLink, PageSummary, Paragraph, Span, Workspace
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
 
@@ -131,3 +131,20 @@ def test_symlink_escaping_the_root_is_not_served(root, repo, tmp_path_factory):
 
     with pytest.raises(PageNotFound):
         repo.get_page("exemple1", PageId.parse("accueil/fuite"))
+
+
+def test_links_to_pages_are_resolved_from_the_page_location(root, repo):
+    write(root, "exemple1/accueil/architecture.md", "Voir [API](architecture/api.md) et [glossaire](glossaire-metier.md).")
+
+    (paragraph,) = repo.get_page("exemple1", PageId.parse("accueil/architecture")).blocks
+
+    assert [s.link for s in paragraph.spans if s.link] == [
+        PageLink(PageId.parse("accueil/architecture/api")),
+        PageLink(PageId.parse("accueil/glossaire-metier")),
+    ]
+
+
+def test_page_exists(repo):
+    assert repo.page_exists("exemple1", PageId.parse("accueil/architecture/api"))
+    assert not repo.page_exists("exemple1", PageId.parse("accueil/absente"))
+    assert not repo.page_exists("inconnu", PageId.parse("accueil"))

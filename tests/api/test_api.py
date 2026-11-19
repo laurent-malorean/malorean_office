@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.api.app import create_app
 from wiki.application.ports import InvalidWorkspace
-from wiki.domain.model import BulletItem, Callout, CodeBlock, ExternalLink, Divider, Heading, Mark, NumberedItem, Page, PageId, Paragraph, Quote, Span, Todo
+from wiki.domain.model import BulletItem, Callout, CodeBlock, ExternalLink, PageLink, Divider, Heading, Mark, NumberedItem, Page, PageId, Paragraph, Quote, Span, Todo
 
 
 @pytest.fixture
@@ -185,4 +185,26 @@ def test_external_link_serialization_and_absent_link_is_omitted(repo, client):
     assert spans == [
         {"text": "voir ", "marks": []},
         {"text": "doc", "marks": ["code"], "link": {"type": "external", "url": "https://x.y"}},
+    ]
+
+
+def test_page_link_serialization_tells_whether_the_page_exists(repo, client):
+    repo.set_blocks(
+        "doc",
+        "accueil",
+        (
+            Paragraph(
+                (
+                    Span("ok", link=PageLink(PageId.parse("accueil/architecture"))),
+                    Span("ko", link=PageLink(PageId.parse("accueil/absente"))),
+                )
+            ),
+        ),
+    )
+
+    spans = client.get("/api/workspaces/doc/pages/accueil").json()["blocks"][0]["spans"]
+
+    assert [s["link"] for s in spans] == [
+        {"type": "page", "page": "accueil/architecture", "exists": True},
+        {"type": "page", "page": "accueil/absente", "exists": False},
     ]

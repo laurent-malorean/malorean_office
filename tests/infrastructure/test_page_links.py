@@ -1,0 +1,39 @@
+import pytest
+
+from wiki.domain.model import PageId, PageLink
+from wiki.infrastructure.markdown_fs.page_links import page_href, resolve_page_href
+
+ARCHI = PageId.parse("accueil/architecture")
+
+
+@pytest.mark.parametrize(
+    ("href", "target"),
+    [
+        ("architecture/api.md", "accueil/architecture/api"),  # enfant
+        ("glossaire.md", "accueil/glossaire"),  # sœur
+        ("./glossaire.md", "accueil/glossaire"),
+        ("../accueil.md", "accueil"),  # parent
+        ("architecture/api.md#routes", "accueil/architecture/api"),  # ancre ignorée
+        ("glossaire-m%C3%A9tier.md", "accueil/glossaire-métier"),  # encodage
+        ("/accueil/glossaire.md", "accueil/glossaire"),  # depuis la racine du workspace
+    ],
+)
+def test_relative_markdown_paths_resolve_to_pages(href, target):
+    assert resolve_page_href(ARCHI, href) == PageLink(PageId.parse(target))
+
+
+@pytest.mark.parametrize("href", ["../../hors.md", "image.png", "dossier/", "", "#ancre", "architecture/.cache.md"])
+def test_paths_that_cannot_designate_a_page_are_not_links(href):
+    assert resolve_page_href(ARCHI, href) is None
+
+
+def test_page_href_is_relative_to_the_linking_page():
+    assert page_href(ARCHI, PageId.parse("accueil/architecture/api")) == "architecture/api.md"
+    assert page_href(ARCHI, PageId.parse("accueil/glossaire")) == "glossaire.md"
+    assert page_href(ARCHI, PageId.parse("accueil")) == "../accueil.md"
+
+
+def test_page_href_roundtrip():
+    for target in ["accueil", "accueil/glossaire", "accueil/architecture/api/routes"]:
+        target_id = PageId.parse(target)
+        assert resolve_page_href(ARCHI, page_href(ARCHI, target_id)) == PageLink(target_id)

@@ -3,7 +3,7 @@ import pytest
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.ports import PageNotFound, WorkspaceNotFound
 from wiki.application.use_cases import GetPageTree, ListWorkspaces, OpenPage, PageTree
-from wiki.domain.model import PageId, PageSummary
+from wiki.domain.model import PageId, PageLink, PageSummary, Paragraph, Span
 
 
 @pytest.fixture
@@ -74,3 +74,12 @@ def test_page_tree_of_unknown_workspace(repo):
 def test_open_unknown_page(repo):
     with pytest.raises(PageNotFound):
         OpenPage(repo)("doc", PageId.parse("accueil/inconnue"))
+
+
+def test_open_page_reports_links_to_missing_pages(repo):
+    links = (Span("ok", link=PageLink(PageId.parse("accueil/glossaire"))), Span("ko", link=PageLink(PageId.parse("accueil/absente"))))
+    repo.set_blocks("doc", "accueil", (Paragraph(links),))
+
+    view = OpenPage(repo)("doc", PageId.parse("accueil"))
+
+    assert view.missing_pages == frozenset({PageId.parse("accueil/absente")})

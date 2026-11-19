@@ -17,6 +17,8 @@ from wiki.domain.model import (
     Heading,
     Link,
     NumberedItem,
+    PageId,
+    PageLink,
     PageSummary,
     Paragraph,
     Quote,
@@ -59,13 +61,21 @@ class ExternalLinkOut(BaseModel):
     url: str
 
 
-LinkOut = ExternalLinkOut
+class PageLinkOut(BaseModel):
+    type: Literal["page"] = "page"
+    page: str
+    exists: bool
 
 
-def link_out(link: Link) -> LinkOut:
+LinkOut = ExternalLinkOut | PageLinkOut
+
+
+def link_out(link: Link, missing: frozenset[PageId]) -> LinkOut:
     match link:
         case ExternalLink(url=url):
             return ExternalLinkOut(url=url)
+        case PageLink(target=target):
+            return PageLinkOut(page=str(target), exists=target not in missing)
     raise TypeError(f"lien non exposé : {type(link).__name__}")
 
 
@@ -75,8 +85,9 @@ class SpanOut(BaseModel):
     link: LinkOut | None = None
 
     @classmethod
-    def of(cls, span: Span) -> SpanOut:
-        return cls(text=span.text, marks=sorted(span.marks), link=link_out(span.link) if span.link else None)
+    def of(cls, span: Span, missing: frozenset[PageId] = frozenset()) -> SpanOut:
+        link = link_out(span.link, missing) if span.link else None
+        return cls(text=span.text, marks=sorted(span.marks), link=link)
 
 
 class ParagraphOut(BaseModel):
@@ -138,22 +149,25 @@ BlockOut = (
 )
 
 
-def block_out(block: Block) -> BlockOut:
+def block_out(block: Block, missing: frozenset[PageId] = frozenset()) -> BlockOut:
+    def spans_out(spans: tuple[Span, ...]) -> list[SpanOut]:
+        return [SpanOut.of(s, missing) for s in spans]
+
     match block:
         case Paragraph(spans=spans):
-            return ParagraphOut(spans=[SpanOut.of(s) for s in spans])
+            return ParagraphOut(spans=spans_out(spans))
         case Heading(level=level, spans=spans):
-            return HeadingOut(level=level, spans=[SpanOut.of(s) for s in spans])
+            return HeadingOut(level=level, spans=spans_out(spans))
         case BulletItem(spans=spans, children=children):
-            return BulletOut(spans=[SpanOut.of(s) for s in spans], children=[block_out(c) for c in children])
+            return BulletOut(spans=spans_out(spans), children=[block_out(c, missing) for c in children])
         case NumberedItem(spans=spans, children=children):
-            return NumberedOut(spans=[SpanOut.of(s) for s in spans], children=[block_out(c) for c in children])
+            return NumberedOut(spans=spans_out(spans), children=[block_out(c, missing) for c in children])
         case Todo(checked=checked, spans=spans):
-            return TodoOut(checked=checked, spans=[SpanOut.of(s) for s in spans])
+            return TodoOut(checked=checked, spans=spans_out(spans))
         case Quote(spans=spans):
-            return QuoteOut(spans=[SpanOut.of(s) for s in spans])
+            return QuoteOut(spans=spans_out(spans))
         case Callout(kind=kind, title=title, spans=spans):
-            return CalloutOut(kind=kind, title=[SpanOut.of(s) for s in title], spans=[SpanOut.of(s) for s in spans])
+            return CalloutOut(kind=kind, title=spans_out(title), spans=spans_out(spans))
         case CodeBlock(text=text):
             return CodeOut(text=text)
         case Divider():
@@ -173,7 +187,7 @@ class PageOut(BaseModel):
         return cls(
             id=str(view.page.id),
             title=view.page.title,
-            blocks=[block_out(b) for b in view.page.blocks],
+            blocks=[block_out(b, view.missing_pages) for b in view.page.blocks],
             breadcrumb=[PageSummaryOut.of(s) for s in view.breadcrumb],
             children=[PageSummaryOut.of(s) for s in view.children],
         )
