@@ -245,7 +245,8 @@ def create_gpt_app(
         status_code=201,
         operation_id="createPage",
         description="Crée une page sous une page existante (un lien vers elle est ajouté à la fin de la page "
-        "parente), avec éventuellement son contenu Markdown et ses propriétés (dont « source »). Refusé si une page voisine porte déjà ce titre.",
+        "parente), avec éventuellement son contenu Markdown et ses propriétés (dont « source »). Refusé si une page voisine porte déjà ce titre. "
+        "Pour une page faite d'un PDF dont on a l'adresse, utiliser importPdf à la place.",
         openapi_extra=WRITE,
     )
     def create_page(request: Request, body: NewPage) -> PageRef:

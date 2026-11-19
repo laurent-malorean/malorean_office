@@ -57,7 +57,11 @@ Avant de répondre sur le contenu du wiki : chercher (search_pages) puis lire le
 et citer les pages utilisées. Pour écrire : créer une page (create_page) sous la page la plus pertinente,
 ou compléter une page (append_to_page) ; ne remplacer une page entière (replace_page) que sur demande,
 après l'avoir relue. Quand le contenu vient d'internet, indiquer son adresse dans la propriété « source »
-(paramètre properties de create_page, ou set_page_property)."""
+(paramètre properties de create_page, ou set_page_property).
+
+Ajouter un PDF à partir de son adresse (« ajoute une page avec ce PDF », lien finissant par .pdf…) : toujours
+import_pdf, jamais create_page avec un lien. import_pdf joint le PDF et écrit sa transcription complète dans la
+page ; elle arrive en arrière-plan quelques instants après (relire la page pour la voir)."""
 )
 
 def create_mcp(
@@ -96,7 +100,8 @@ def create_mcp(
 
     @server.tool(description="Crée une page sous une page existante (un lien vers elle est ajouté à la fin de la "
                  "page parente), avec éventuellement son contenu Markdown et ses propriétés (dont « source »). Refusé si une page voisine porte déjà "
-                 "ce titre.", annotations=WRITE)
+                 "ce titre. Pour une page faite d'un PDF dont on a l'adresse, utiliser import_pdf à la place.",
+                 annotations=WRITE)
     def create_page(
         parent: str,
         title: str,

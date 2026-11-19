@@ -22,7 +22,7 @@ Sans clé valable : refus (« Connexion requise »).
 ## Règles
 
 - **Un workspace par clé** : la clé ne voit que son workspace ; les autres sont « introuvables ». Le paramètre `workspace` des outils est donc facultatif : par défaut, celui de la clé.
-- Les **consignes d'utilisation** sont envoyées par le serveur à la connexion : chercher puis lire avant de répondre, citer les pages, ne remplacer une page que sur demande, indiquer la **source** d'un contenu venu d'internet.
+- Les **consignes d'utilisation** sont envoyées par le serveur à la connexion : chercher puis lire avant de répondre, citer les pages, ne remplacer une page que sur demande, indiquer la **source** d'un contenu venu d'internet, et pour un PDF dont on a l'adresse, toujours `import_pdf` (jamais `create_page` avec un lien).
 - Une erreur métier (page introuvable, titre déjà pris, page modifiée entre-temps…) revient à l'IA sous forme de message lisible.
 
 ## Outils
