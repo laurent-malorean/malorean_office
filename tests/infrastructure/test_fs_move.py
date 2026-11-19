@@ -11,7 +11,7 @@ from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceReposi
 
 
 def page(root: Path, path: str, body: str = "") -> None:
-    file = root / "doc" / f"{path}.md"
+    file = root / "doc" / "wiki" / f"{path}.md"
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(f"---\ntitle: {path.rsplit('/', 1)[-1]}\n---\n{body}", encoding="utf-8")
 
@@ -22,7 +22,7 @@ def root(tmp_path: Path) -> Path:
     page(tmp_path, "accueil/a", "Voir [b](b.md).\n")
     page(tmp_path, "accueil/b", "Voir [a](a.md), [ma sous-page](b/sous-b.md) et [mon pdf](b/doc.pdf).\n")
     page(tmp_path, "accueil/b/sous-b", "Retour à [b](../b.md).\n")
-    (tmp_path / "doc/accueil/b/doc.pdf").write_bytes(b"%PDF")
+    (tmp_path / "doc/wiki/accueil/b/doc.pdf").write_bytes(b"%PDF")
     return tmp_path
 
 
@@ -46,10 +46,10 @@ def test_the_page_moves_with_its_subpages_and_attachments(root, repo):
     moved = repo.move_page("doc", PageId.parse("accueil/b"), PageId.parse("accueil/a"))
 
     assert moved == PageId.parse("accueil/a/b")
-    assert (root / "doc/accueil/a/b.md").is_file()
-    assert (root / "doc/accueil/a/b/sous-b.md").is_file()
-    assert (root / "doc/accueil/a/b/doc.pdf").read_bytes() == b"%PDF"
-    assert not (root / "doc/accueil/b.md").exists() and not (root / "doc/accueil/b").exists()
+    assert (root / "doc/wiki/accueil/a/b.md").is_file()
+    assert (root / "doc/wiki/accueil/a/b/sous-b.md").is_file()
+    assert (root / "doc/wiki/accueil/a/b/doc.pdf").read_bytes() == b"%PDF"
+    assert not (root / "doc/wiki/accueil/b.md").exists() and not (root / "doc/wiki/accueil/b").exists()
 
 
 def test_every_link_of_the_workspace_still_leads_to_the_same_places(repo):
@@ -85,7 +85,7 @@ def test_a_taken_name_at_the_destination_is_refused(root, repo):
 
     with pytest.raises(AlreadyExists):
         repo.move_page("doc", PageId.parse("accueil/b"), PageId.parse("accueil/a"))
-    assert (root / "doc/accueil/b.md").is_file()
+    assert (root / "doc/wiki/accueil/b.md").is_file()
 
 
 def test_only_the_pages_that_cite_the_moved_page_are_read_again(root, monkeypatch):

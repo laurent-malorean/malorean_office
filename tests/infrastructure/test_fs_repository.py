@@ -17,11 +17,11 @@ def write(root: Path, relative: str, content: str = "") -> None:
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
-    write(tmp_path, "exemple1/accueil.md", "---\ntitle: Accueil\n---\nBienvenue.")
-    write(tmp_path, "exemple1/accueil/architecture.md", "---\ntitle: Architecture\n---\n")
-    write(tmp_path, "exemple1/accueil/architecture/api.md", "Sans titre.")
-    write(tmp_path, "exemple1/accueil/glossaire-metier.md", "---\ntitle: Glossaire métier\n---\n")
-    write(tmp_path, "exemple2/index.md")
+    write(tmp_path, "exemple1/wiki/accueil.md", "---\ntitle: Accueil\n---\nBienvenue.")
+    write(tmp_path, "exemple1/wiki/accueil/architecture.md", "---\ntitle: Architecture\n---\n")
+    write(tmp_path, "exemple1/wiki/accueil/architecture/api.md", "Sans titre.")
+    write(tmp_path, "exemple1/wiki/accueil/glossaire-metier.md", "---\ntitle: Glossaire métier\n---\n")
+    write(tmp_path, "exemple2/wiki/index.md")
     return tmp_path
 
 
@@ -39,8 +39,8 @@ def test_each_subdirectory_is_a_workspace_whose_main_page_is_its_only_root_file(
 
 def test_invalid_and_hidden_directories_are_not_listed(root, repo):
     write(root, "vide/notes.txt")
-    write(root, "double/a.md")
-    write(root, "double/b.md")
+    write(root, "double/wiki/a.md")
+    write(root, "double/wiki/b.md")
     write(root, ".cache/x.md")
 
     assert [w.name for w in repo.list_workspaces()] == ["exemple1", "exemple2"]
@@ -56,8 +56,8 @@ def test_get_unknown_workspace(repo):
 
 
 def test_get_workspace_with_two_main_pages_is_invalid(root, repo):
-    write(root, "double/a.md")
-    write(root, "double/b.md")
+    write(root, "double/wiki/a.md")
+    write(root, "double/wiki/b.md")
 
     with pytest.raises(InvalidWorkspace):
         repo.get_workspace("double")
@@ -103,8 +103,8 @@ def test_page_without_children_folder_has_no_children(repo):
 
 
 def test_non_markdown_and_hidden_files_are_not_children(root, repo):
-    write(root, "exemple1/accueil/image.png")
-    write(root, "exemple1/accueil/.brouillon.md")
+    write(root, "exemple1/wiki/accueil/image.png")
+    write(root, "exemple1/wiki/accueil/.brouillon.md")
 
     assert len(repo.list_children("exemple1", PageId.parse("accueil"))) == 2
 
@@ -115,13 +115,13 @@ def test_children_of_unknown_page(repo):
 
 
 def test_file_changes_are_visible_without_restart(root, repo):
-    write(root, "exemple1/accueil.md", "---\ntitle: Nouveau titre\n---\n")
+    write(root, "exemple1/wiki/accueil.md", "---\ntitle: Nouveau titre\n---\n")
 
     assert repo.get_page("exemple1", PageId.parse("accueil")).title == "Nouveau titre"
 
 
 def test_page_in_orphan_folder_is_ignored(root, repo):
-    write(root, "exemple1/accueil/sans-parent/orpheline.md")
+    write(root, "exemple1/wiki/accueil/sans-parent/orpheline.md")
 
     with pytest.raises(PageNotFound):
         repo.get_page("exemple1", PageId.parse("accueil/sans-parent/orpheline"))
@@ -136,14 +136,14 @@ def test_workspace_name_cannot_escape_the_root(repo, name):
 def test_symlink_escaping_the_root_is_not_served(root, repo, tmp_path_factory):
     outside = tmp_path_factory.mktemp("dehors") / "secret.md"
     outside.write_text("secret", encoding="utf-8")
-    (root / "exemple1/accueil/fuite.md").symlink_to(outside)
+    (root / "exemple1/wiki/accueil/fuite.md").symlink_to(outside)
 
     with pytest.raises(PageNotFound):
         repo.get_page("exemple1", PageId.parse("accueil/fuite"))
 
 
 def test_links_to_pages_are_resolved_from_the_page_location(root, repo):
-    write(root, "exemple1/accueil/architecture.md", "Voir [API](architecture/api.md) et [glossaire](glossaire-metier.md).")
+    write(root, "exemple1/wiki/accueil/architecture.md", "Voir [API](architecture/api.md) et [glossaire](glossaire-metier.md).")
 
     (paragraph,) = repo.get_page("exemple1", PageId.parse("accueil/architecture")).blocks
 
@@ -174,7 +174,7 @@ def test_a_page_is_read_again_only_once_its_file_has_changed(root, repo, monkeyp
         repo.list_children("exemple1", accueil)
     assert sorted(reads) == ["accueil.md", "architecture.md", "glossaire-metier.md"]
 
-    write(root, "exemple1/accueil.md", "---\ntitle: Accueil\n---\nModifiée.")
+    write(root, "exemple1/wiki/accueil.md", "---\ntitle: Accueil\n---\nModifiée.")
     assert repo.get_page("exemple1", accueil).blocks == (Paragraph((Span("Modifiée."),)),)
 
 
@@ -239,12 +239,12 @@ def test_only_the_pages_opened_most_recently_stay_in_memory(root, monkeypatch):
 
 
 def test_outline_lists_every_page_with_its_title_and_links(root, repo, tmp_path_factory):
-    write(root, "exemple1/accueil.md", "---\ntitle: Accueil\n---\n[G](accueil/glossaire-metier.md) puis [A](accueil/architecture.md)")
-    write(root, "exemple1/accueil/sans-parent/orpheline.md")
-    write(root, "exemple1/accueil/.cachee.md")
+    write(root, "exemple1/wiki/accueil.md", "---\ntitle: Accueil\n---\n[G](accueil/glossaire-metier.md) puis [A](accueil/architecture.md)")
+    write(root, "exemple1/wiki/accueil/sans-parent/orpheline.md")
+    write(root, "exemple1/wiki/accueil/.cachee.md")
     outside = tmp_path_factory.mktemp("dehors") / "secret.md"
     outside.write_text("secret", encoding="utf-8")
-    (root / "exemple1/accueil/fuite.md").symlink_to(outside)
+    (root / "exemple1/wiki/accueil/fuite.md").symlink_to(outside)
 
     outline = repo.outline("exemple1")
 
@@ -275,8 +275,8 @@ def test_outlines_are_kept_across_a_restart_and_only_changed_pages_are_read_agai
     before = FileSystemWorkspaceRepository(root, outlines_file=memory)
     expected = before.outline("exemple1")
     before.save_outlines()
-    write(root, "exemple1/accueil/architecture.md", "---\ntitle: Archi\n---\n")
-    os.utime(root / "exemple1/accueil/architecture.md", (old + 1, old + 1))
+    write(root, "exemple1/wiki/accueil/architecture.md", "---\ntitle: Archi\n---\n")
+    os.utime(root / "exemple1/wiki/accueil/architecture.md", (old + 1, old + 1))
     parsed = count_parsing(monkeypatch)
 
     after = FileSystemWorkspaceRepository(root, outlines_file=memory).outline("exemple1")
@@ -298,8 +298,8 @@ def test_a_missing_or_unreadable_outlines_file_only_means_reading_the_pages(root
 
 
 def test_has_children_without_reading_them(root, repo, monkeypatch):
-    write(root, "exemple1/accueil/glossaire-metier/.cachee.md")
-    write(root, "exemple1/accueil/glossaire-metier/notes.txt")
+    write(root, "exemple1/wiki/accueil/glossaire-metier/.cachee.md")
+    write(root, "exemple1/wiki/accueil/glossaire-metier/notes.txt")
     parsed = count_parsing(monkeypatch)
 
     assert repo.has_children("exemple1", PageId.parse("accueil"))
@@ -326,7 +326,7 @@ def test_outline_reads_again_only_the_pages_that_changed(root, repo, monkeypatch
     monkeypatch.setattr(repository, "parse_document", lambda *a, **k: parsed.append(1) or parse(*a, **k))
 
     repo.outline("exemple1")
-    write(root, "exemple1/accueil/architecture.md", "---\ntitle: Archi\n---\n")
+    write(root, "exemple1/wiki/accueil/architecture.md", "---\ntitle: Archi\n---\n")
     titles = [p.summary.title for p in repo.outline("exemple1")]
 
     assert parsed == [1]
@@ -341,3 +341,38 @@ def test_links_written_with_the_page_path_are_fixed_against_the_pages_of_the_wor
 
     assert result.markdown == "[API](architecture/api.md), [Glossaire](glossaire-metier.md), [X](architecture/x.md)"
     assert result.broken == ("architecture/x.md",)
+
+
+# --- Rangement : le wiki d'un workspace est dans son dossier wiki/ (le workspace accueillera d'autres outils) ---
+
+
+def test_the_pages_of_a_workspace_are_in_its_wiki_folder(tmp_path):
+    (tmp_path / "doc/wiki/accueil").mkdir(parents=True)
+    (tmp_path / "doc/wiki/accueil.md").write_text("---\ntitle: Accueil\n---\n", encoding="utf-8")
+    (tmp_path / "doc/wiki/accueil/notes.md").write_text("---\ntitle: Notes\n---\n", encoding="utf-8")
+    (tmp_path / "doc/autre-outil").mkdir()
+    (tmp_path / "doc/autre-outil/x.md").write_text("pas une page", encoding="utf-8")
+    (tmp_path / "doc/lisez-moi.md").write_text("pas une page", encoding="utf-8")
+    repo = FileSystemWorkspaceRepository(tmp_path)
+
+    assert repo.list_workspaces() == [Workspace("doc", PageId.parse("accueil"))]
+    assert [c.title for c in repo.list_children("doc", PageId.parse("accueil"))] == ["Notes"]
+
+
+def test_a_folder_without_wiki_folder_is_not_a_workspace(tmp_path):
+    (tmp_path / "ancien").mkdir()
+    (tmp_path / "ancien/accueil.md").write_text("---\ntitle: Accueil\n---\n", encoding="utf-8")
+    repo = FileSystemWorkspaceRepository(tmp_path)
+
+    assert repo.list_workspaces() == []
+    with pytest.raises(WorkspaceNotFound):
+        repo.get_workspace("ancien")
+
+
+def test_a_new_workspace_gets_its_wiki_folder(tmp_path):
+    repo = FileSystemWorkspaceRepository(tmp_path)
+
+    repo.create_workspace("projet", "Projet")
+
+    assert (tmp_path / "projet/wiki/projet.md").is_file()
+    assert repo.get_workspace("projet") == Workspace("projet", PageId.parse("projet"))

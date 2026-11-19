@@ -42,6 +42,7 @@ from wiki.infrastructure.revoked_sessions import FileRevokedSessions
 from wiki.infrastructure.web_browser import BrowserRenderer
 from wiki.infrastructure.web_extract import WebExtractor
 from wiki.infrastructure.web_fetch import HttpFetcher
+from wiki.infrastructure.markdown_fs.layout import move_old_workspaces_into_wiki
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
@@ -114,6 +115,8 @@ def build_app(
     key = secret_key(env_file)
     logging.getLogger("uvicorn.access").addFilter(HideApiKeys())
     root = workspaces_root or workspaces_dir()
+    for name in move_old_workspaces_into_wiki(root):
+        print(f"Workspace « {name} » rangé dans son dossier wiki/.")
     accounts_path = accounts_path or accounts_file()
     accounts = FileAccounts(accounts_path)
     if not accounts.logins():

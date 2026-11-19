@@ -157,4 +157,4 @@ def test_a_page_whose_parent_is_in_the_trash_is_restored_under_the_main_page(wik
 
     expect(page.locator("h1")).to_have_text("API")
     expect(page.locator(".toast").last).to_contain_text("sous la page principale")
-    assert (wiki.racine / "exemple1/accueil/api.md").exists()
+    assert (wiki.racine / "exemple1/wiki/accueil/api.md").exists()

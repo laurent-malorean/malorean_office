@@ -30,7 +30,7 @@ def test_a_page_is_deleted_for_good_after_confirmation(wiki):
     page.locator("dialog.confirm[open]").get_by_role("button", name="Supprimer définitivement").click()
 
     expect(page.locator(".empty")).to_have_text("La corbeille est vide.")
-    assert not any((wiki.racine / "exemple1" / ".corbeille").iterdir())
+    assert not any((wiki.racine / "exemple1" / "wiki" / ".corbeille").iterdir())
 
 
 def test_several_pages_are_selected_and_deleted_at_once(wiki):

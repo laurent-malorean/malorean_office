@@ -1,6 +1,6 @@
 """Changements de pages sur le disque, signalés par le système (inotify sous Linux) : rien n'est relu
-en boucle. Seuls les fichiers de pages (.md) visibles comptent ; la corbeille, les fichiers cachés ou
-temporaires et les pièces jointes sont ignorés."""
+en boucle. Seuls les fichiers de pages (.md) visibles du dossier wiki/ d'un workspace comptent ; la corbeille,
+les fichiers cachés ou temporaires, les pièces jointes et les autres outils du workspace sont ignorés."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from wiki.application.ports import PageChange
 from wiki.domain.model import InvalidPageId, PageId
 
 _EXTENSION = ".md"
+_WIKI = "wiki"
 
 
 class FilePageChanges:
@@ -34,9 +35,10 @@ class FilePageChanges:
             parts = path.resolve().relative_to(self._root).parts
         except ValueError:
             return None
-        if len(parts) < 2 or not parts[-1].endswith(_EXTENSION) or any(p.startswith(".") for p in parts):
+        # <workspace>/wiki/<page>.md, ou plus profond
+        if len(parts) < 3 or parts[1] != _WIKI or not parts[-1].endswith(_EXTENSION) or any(p.startswith(".") for p in parts):
             return None
         try:
-            return PageChange(parts[0], PageId(tuple([*parts[1:-1], parts[-1].removesuffix(_EXTENSION)])))
+            return PageChange(parts[0], PageId(tuple([*parts[2:-1], parts[-1].removesuffix(_EXTENSION)])))
         except InvalidPageId:
             return None

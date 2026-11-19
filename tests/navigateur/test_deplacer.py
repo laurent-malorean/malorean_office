@@ -12,7 +12,7 @@ def test_move_a_page_under_another_one(wiki):
 
     expect(page.locator("h1")).to_have_text("Listes")
     expect(page).to_have_url(f"{wiki.base}/#/exemple1/accueil/glossaire-metier/listes")
-    assert (wiki.racine / "exemple1/accueil/glossaire-metier/listes.md").is_file()
+    assert (wiki.racine / "exemple1/wiki/accueil/glossaire-metier/listes.md").is_file()
     assert wiki.corps("accueil/glossaire-metier.md").rstrip().endswith("[Listes](glossaire-metier/listes.md)")
     expect(page.locator(".tree-link", has_text="Listes")).to_have_count(1)
 

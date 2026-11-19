@@ -10,8 +10,12 @@
    rsync -a src web pyproject.toml uv.lock lde@malorean.local:~/wiki/
    ```
 4. Sur le Pi : `cd ~/wiki && uv sync --no-dev`
-5. Lancer la migration des données, si la version en demande une.
-6. Redémarrer : `uv run --no-dev wiki`
+5. Redémarrer : `uv run --no-dev wiki`. Le wiki migre lui-même ses données au démarrage, si la version le demande.
+6. Vérifier que les pages s'affichent.
 7. Si les outils ont changé : actualiser le plugin ChatGPT.
+
+## Migrations faites au démarrage
+
+- **Un dossier par outil dans chaque workspace** : les pages d'un workspace passent de `workspaces/<ws>/` à `workspaces/<ws>/wiki/`, avec leurs pièces jointes, la corbeille et l'historique. Le journal du wiki affiche « Workspace « <ws> » rangé dans son dossier wiki/. » pour chacun.
 
 En cas de problème : remettre la sauvegarde (`tar xzf ~/wiki-sauvegarde-….tgz -C ~/wiki`) et l'ancien code.

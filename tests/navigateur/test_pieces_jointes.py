@@ -24,7 +24,7 @@ def test_attach_a_file_at_the_end_and_open_it(wiki):
     lien = page.locator(".block-attachment a.link-file")
     expect(lien).to_have_text("rapport annuel.pdf")
     assert wiki.corps(PAGE).rstrip().endswith("[rapport annuel.pdf](glossaire-metier/rapport%20annuel.pdf)")
-    assert (wiki.racine / "exemple1/accueil/glossaire-metier/rapport annuel.pdf").read_bytes() == b"%PDF-1.7 contenu"
+    assert (wiki.racine / "exemple1/wiki/accueil/glossaire-metier/rapport annuel.pdf").read_bytes() == b"%PDF-1.7 contenu"
 
     # Le lien ouvre le fichier dans un nouvel onglet, avec la session de la personne connectée.
     expect(lien).to_have_attribute("target", "_blank")

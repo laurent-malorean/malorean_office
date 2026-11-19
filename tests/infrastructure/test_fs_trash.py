@@ -20,9 +20,9 @@ def write(root: Path, relative: str, content: str = "") -> None:
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
-    write(tmp_path, "doc/accueil.md", "---\ntitle: Accueil\n---\n")
-    write(tmp_path, "doc/accueil/architecture.md", "---\ntitle: Architecture\n---\n")
-    write(tmp_path, "doc/accueil/architecture/api.md", "---\ntitle: API\n---\n")
+    write(tmp_path, "doc/wiki/accueil.md", "---\ntitle: Accueil\n---\n")
+    write(tmp_path, "doc/wiki/accueil/architecture.md", "---\ntitle: Architecture\n---\n")
+    write(tmp_path, "doc/wiki/accueil/architecture/api.md", "---\ntitle: API\n---\n")
     return tmp_path
 
 
@@ -38,7 +38,7 @@ def test_trashed_page_and_children_leave_the_workspace(root, repo):
     assert not repo.page_exists("doc", ARCHI)
     assert not repo.page_exists("doc", API)
     assert repo.list_children("doc", PageId.parse("accueil")) == []
-    assert not (root / "doc/accueil").exists()  # dossier devenu vide
+    assert not (root / "doc/wiki/accueil").exists()  # dossier devenu vide
 
 
 def test_trash_is_listed_most_recent_first(repo):
@@ -49,7 +49,7 @@ def test_trash_is_listed_most_recent_first(repo):
 
 
 def test_trash_is_specific_to_each_workspace(root, repo):
-    write(root, "autre/index.md")
+    write(root, "autre/wiki/index.md")
     repo.trash_page("doc", ARCHI)
 
     assert repo.list_trash("autre") == []
@@ -78,7 +78,7 @@ def test_restore_under_another_page(repo):
 
 def test_restore_where_the_name_is_taken_is_refused_and_keeps_the_entry(root, repo):
     entry = repo.trash_page("doc", ARCHI)
-    write(root, "doc/accueil/Architecture.md", "autre")
+    write(root, "doc/wiki/accueil/Architecture.md", "autre")
 
     with pytest.raises(AlreadyExists):
         repo.restore_page("doc", entry.id, PageId.parse("accueil"))
@@ -132,19 +132,19 @@ def test_restoring_an_entry_already_restored_by_a_concurrent_request_is_not_foun
 
 
 def test_page_restored_elsewhere_keeps_its_links_and_those_of_its_children_working(root, repo):
-    write(root, "doc/accueil/glossaire.md", "Glossaire.")
-    write(root, "doc/accueil/architecture/api.md", "[G](../glossaire.md) [V](api/v1.md) [E](https://x.org/a.md)\n")
-    write(root, "doc/accueil/architecture/api/v1.md", "[G](../../glossaire.md) [A](../api.md)\n\n```\n[G](../glossaire.md)\n```\n")
+    write(root, "doc/wiki/accueil/glossaire.md", "Glossaire.")
+    write(root, "doc/wiki/accueil/architecture/api.md", "[G](../glossaire.md) [V](api/v1.md) [E](https://x.org/a.md)\n")
+    write(root, "doc/wiki/accueil/architecture/api/v1.md", "[G](../../glossaire.md) [A](../api.md)\n\n```\n[G](../glossaire.md)\n```\n")
     api_entry = repo.trash_page("doc", API)
     repo.trash_page("doc", ARCHI)
 
     restored = repo.restore_page("doc", api_entry.id, PageId.parse("accueil"))
 
     assert restored == PageId.parse("accueil/api")
-    assert (root / "doc/accueil/api.md").read_text(encoding="utf-8") == (
+    assert (root / "doc/wiki/accueil/api.md").read_text(encoding="utf-8") == (
         "[G](glossaire.md) [V](api/v1.md) [E](https://x.org/a.md)\n"
     )
-    assert (root / "doc/accueil/api/v1.md").read_text(encoding="utf-8") == (
+    assert (root / "doc/wiki/accueil/api/v1.md").read_text(encoding="utf-8") == (
         "[G](../glossaire.md) [A](../api.md)\n\n```\n[G](../glossaire.md)\n```\n"
     )
     page = repo.get_page("doc", restored)
@@ -172,7 +172,7 @@ def test_a_trashing_that_fails_halfway_puts_everything_back(root, repo, monkeypa
     monkeypatch.setattr(repository.os, "replace", replace)
     assert repo.page_exists("doc", ARCHI) and repo.page_exists("doc", API)
     assert repo.list_trash("doc") == []
-    assert not any((root / "doc/.corbeille").iterdir())
+    assert not any((root / "doc/wiki/.corbeille").iterdir())
 
 
 def test_restoring_while_a_concurrent_request_just_restored_the_entry_is_not_found(repo, monkeypatch):
@@ -209,18 +209,18 @@ def test_trashing_while_a_concurrent_request_just_trashed_the_page_is_not_found(
 
 
 def test_restoring_elsewhere_skips_hidden_and_unreadable_files(root, repo):
-    write(root, "doc/accueil/glossaire.md", "Glossaire.")
-    write(root, "doc/accueil/architecture/api/.assets/notes.md", "[G](../../../glossaire.md)")
-    (root / "doc/accueil/architecture/api/latin1.md").write_bytes("[G](../../glossaire.md) é".encode("latin-1"))
-    write(root, "doc/accueil/architecture/api/v1.md", "[G](../../glossaire.md)")
+    write(root, "doc/wiki/accueil/glossaire.md", "Glossaire.")
+    write(root, "doc/wiki/accueil/architecture/api/.assets/notes.md", "[G](../../../glossaire.md)")
+    (root / "doc/wiki/accueil/architecture/api/latin1.md").write_bytes("[G](../../glossaire.md) é".encode("latin-1"))
+    write(root, "doc/wiki/accueil/architecture/api/v1.md", "[G](../../glossaire.md)")
     api_entry = repo.trash_page("doc", API)
     repo.trash_page("doc", ARCHI)
 
     repo.restore_page("doc", api_entry.id, PageId.parse("accueil"))
 
-    assert (root / "doc/accueil/api/v1.md").read_text(encoding="utf-8") == "[G](../glossaire.md)"
-    assert (root / "doc/accueil/api/.assets/notes.md").read_text(encoding="utf-8") == "[G](../../../glossaire.md)"
-    assert (root / "doc/accueil/api/latin1.md").read_bytes() == "[G](../../glossaire.md) é".encode("latin-1")
+    assert (root / "doc/wiki/accueil/api/v1.md").read_text(encoding="utf-8") == "[G](../glossaire.md)"
+    assert (root / "doc/wiki/accueil/api/.assets/notes.md").read_text(encoding="utf-8") == "[G](../../../glossaire.md)"
+    assert (root / "doc/wiki/accueil/api/latin1.md").read_bytes() == "[G](../../glossaire.md) é".encode("latin-1")
 
 
 def test_pages_sent_to_the_trash_are_forgotten_from_memory(root, repo):
@@ -245,11 +245,11 @@ def test_restoring_under_a_parent_trashed_meanwhile_is_refused_and_the_entry_sta
         repo.restore_page("doc", entry.id, ARCHI)
 
     assert entry.id in [e.id for e in repo.list_trash("doc")]
-    assert not (root / "doc/accueil/architecture").exists()
+    assert not (root / "doc/wiki/accueil/architecture").exists()
 
 
 def test_a_bin_entry_id_that_is_a_plain_file_is_not_found(root, repo):
-    write(root, "doc/.corbeille/parasite", "x")
+    write(root, "doc/wiki/.corbeille/parasite", "x")
 
     with pytest.raises(TrashEntryNotFound):
         repo.restore_page("doc", "parasite", ARCHI)
@@ -280,36 +280,36 @@ def test_a_restore_that_fails_halfway_leaves_the_entry_whole_in_the_bin(root, re
 def test_restoring_elsewhere_never_reads_nor_replaces_a_symlink_to_a_file_outside_the_wiki(root, repo, tmp_path_factory):
     outside = tmp_path_factory.mktemp("dehors") / "secret.md"
     outside.write_text("[G](../../glossaire.md) secret", encoding="utf-8")
-    (root / "doc/accueil/architecture/api").mkdir()
-    (root / "doc/accueil/architecture/api/lien.md").symlink_to(outside)
+    (root / "doc/wiki/accueil/architecture/api").mkdir()
+    (root / "doc/wiki/accueil/architecture/api/lien.md").symlink_to(outside)
     api_entry = repo.trash_page("doc", API)
     repo.trash_page("doc", ARCHI)
 
     repo.restore_page("doc", api_entry.id, PageId.parse("accueil"))
 
-    restored_link = root / "doc/accueil/api/lien.md"
+    restored_link = root / "doc/wiki/accueil/api/lien.md"
     assert restored_link.is_symlink()
     assert outside.read_text(encoding="utf-8") == "[G](../../glossaire.md) secret"
 
 
 def test_a_stray_file_in_a_bin_entry_does_not_break_its_restoration(root, repo):
-    write(root, "doc/accueil/glossaire.md", "Glossaire.")
-    write(root, "doc/accueil/architecture/api.md", "[G](../glossaire.md)")
+    write(root, "doc/wiki/accueil/glossaire.md", "Glossaire.")
+    write(root, "doc/wiki/accueil/architecture/api.md", "[G](../glossaire.md)")
     api_entry = repo.trash_page("doc", API)
     repo.trash_page("doc", ARCHI)
-    write(root, f"doc/.corbeille/{api_entry.id}/.DS_Store", "finder")
+    write(root, f"doc/wiki/.corbeille/{api_entry.id}/.DS_Store", "finder")
 
     repo.restore_page("doc", api_entry.id, PageId.parse("accueil"))
 
-    assert (root / "doc/accueil/api.md").read_text(encoding="utf-8") == "[G](glossaire.md)"
-    assert not (root / f"doc/.corbeille/{api_entry.id}").exists()
+    assert (root / "doc/wiki/accueil/api.md").read_text(encoding="utf-8") == "[G](glossaire.md)"
+    assert not (root / f"doc/wiki/.corbeille/{api_entry.id}").exists()
 
 
 # --- Suppression définitive ---
 
 
 def test_a_trash_entry_is_deleted_for_good_with_its_children_and_attachments(root, repo):
-    write(root, "doc/accueil/architecture/schema.png", "image")
+    write(root, "doc/wiki/accueil/architecture/schema.png", "image")
     entry = repo.trash_page("doc", ARCHI)
 
     repo.purge_trash("doc", entry.id)
@@ -321,7 +321,7 @@ def test_a_trash_entry_is_deleted_for_good_with_its_children_and_attachments(roo
 
 
 def test_deleting_one_entry_keeps_the_others(root, repo):
-    write(root, "doc/accueil/glossaire.md", "---\ntitle: Glossaire\n---\n")
+    write(root, "doc/wiki/accueil/glossaire.md", "---\ntitle: Glossaire\n---\n")
     first = repo.trash_page("doc", ARCHI)
     second = repo.trash_page("doc", PageId.parse("accueil/glossaire"))
 
@@ -337,4 +337,4 @@ def test_deleting_an_unknown_or_invalid_entry_is_refused(root, repo, entry_id):
     with pytest.raises(TrashEntryNotFound):
         repo.purge_trash("doc", entry_id)
     assert len(repo.list_trash("doc")) == 1
-    assert (root / "doc" / "accueil.md").exists()
+    assert (root / "doc" / "wiki" / "accueil.md").exists()

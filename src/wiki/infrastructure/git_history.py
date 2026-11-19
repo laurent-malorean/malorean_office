@@ -1,4 +1,5 @@
-"""Historique des pages d'un workspace, dans un dépôt git qui lui est propre (son dossier .git, caché).
+"""Historique du wiki d'un workspace, dans un dépôt git qui lui est propre : son dossier .git, caché, dans le dossier
+wiki/ du workspace (chaque outil d'un workspace a son propre historique).
 
 Les pages restent des fichiers ordinaires : git n'ajoute que ce dossier. Une version par enregistrement,
 avec son auteur (« laurent », « clé chatgpt », « hors du wiki ») ; les fichiers temporaires du wiki et
@@ -20,6 +21,7 @@ from wiki.application.ports import Version, VersionNotFound
 from wiki.domain.model import PageId
 
 _EXTENSION = ".md"
+_WIKI = "wiki"
 _TRASH = ".corbeille"
 _EXCLUDED = ".*.tmp\n.*.envoi\n.obsidian/\n"
 _SEPARATOR = "\x1f"
@@ -129,7 +131,7 @@ class GitHistory:
         return True
 
     def _dir(self, workspace: str) -> Path:
-        return self._root / workspace
+        return self._root / workspace / _WIKI
 
     def _git(self, workspace: str, *args: str) -> str:
         return self._run(workspace, args, check=True).stdout

@@ -22,7 +22,7 @@ class Keys:
 @pytest.fixture
 def client(tmp_path: Path):
     for path, body in [("accueil", "[A](accueil/a.md)\n\n[B](accueil/b.md)\n"), ("accueil/a", ""), ("accueil/b", "B.\n")]:
-        file = tmp_path / "doc" / f"{path}.md"
+        file = tmp_path / "doc" / "wiki" / f"{path}.md"
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(f"---\ntitle: {path[-1].upper()}\n---\n{body}", encoding="utf-8")
     app = create_app(FileSystemWorkspaceRepository(tmp_path), accounts=InMemoryAccounts({"laurent": "x"}), api_keys=Keys(), secret_key="k")

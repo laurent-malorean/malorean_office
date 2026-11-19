@@ -68,10 +68,10 @@ class Wiki:
         return self.page
 
     def fichier(self, chemin: str, workspace: str = "exemple1") -> str:
-        return (self.racine / workspace / chemin).read_text(encoding="utf-8")
+        return (self.racine / workspace / "wiki" / chemin).read_text(encoding="utf-8")
 
     def ecrire(self, chemin: str, contenu: str, workspace: str = "exemple1") -> None:
-        path = self.racine / workspace / chemin
+        path = self.racine / workspace / "wiki" / chemin
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(contenu, encoding="utf-8")
 

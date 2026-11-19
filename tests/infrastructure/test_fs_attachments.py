@@ -12,9 +12,9 @@ GLOSSAIRE = PageId.parse("accueil/glossaire")
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
-    (tmp_path / "doc/accueil").mkdir(parents=True)
-    (tmp_path / "doc/accueil.md").write_text("---\ntitle: Accueil\n---\n", encoding="utf-8")
-    (tmp_path / "doc/accueil/glossaire.md").write_text("---\ntitle: Glossaire\n---\n", encoding="utf-8")
+    (tmp_path / "doc/wiki/accueil").mkdir(parents=True)
+    (tmp_path / "doc/wiki/accueil.md").write_text("---\ntitle: Accueil\n---\n", encoding="utf-8")
+    (tmp_path / "doc/wiki/accueil/glossaire.md").write_text("---\ntitle: Glossaire\n---\n", encoding="utf-8")
     return tmp_path
 
 
@@ -27,7 +27,7 @@ def test_a_file_is_stored_in_the_page_folder(root, repo):
     path = repo.save_attachment("doc", GLOSSAIRE, "rapport.pdf", io.BytesIO(b"%PDF"), max_bytes=100)
 
     assert path == "accueil/glossaire/rapport.pdf"
-    assert (root / "doc/accueil/glossaire/rapport.pdf").read_bytes() == b"%PDF"
+    assert (root / "doc/wiki/accueil/glossaire/rapport.pdf").read_bytes() == b"%PDF"
     assert repo.list_children("doc", GLOSSAIRE) == []  # ce n'est pas une page
 
 
@@ -43,7 +43,7 @@ def test_a_file_too_large_is_refused_and_leaves_nothing(root, repo):
     with pytest.raises(AttachmentTooLarge):
         repo.save_attachment("doc", GLOSSAIRE, "gros.bin", io.BytesIO(b"x" * 101), max_bytes=100)
 
-    assert not (root / "doc/accueil/glossaire").exists() or not any((root / "doc/accueil/glossaire").iterdir())
+    assert not (root / "doc/wiki/accueil/glossaire").exists() or not any((root / "doc/wiki/accueil/glossaire").iterdir())
 
 
 def test_a_file_for_a_missing_page_is_refused(repo):
@@ -74,7 +74,7 @@ def test_discarding_a_file(repo):
 
 
 def test_links_to_files_are_read_as_file_links(root, repo):
-    (root / "doc/accueil/glossaire.md").write_text(
+    (root / "doc/wiki/accueil/glossaire.md").write_text(
         "---\ntitle: Glossaire\n---\n[rapport 1.pdf](glossaire/rapport%201.pdf)\n", encoding="utf-8"
     )
 

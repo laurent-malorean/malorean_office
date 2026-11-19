@@ -287,3 +287,7 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 42. **Corbeille : suppression définitive** — *terminée*
     - Bouton « Supprimer » par page, cases à cocher et « Tout sélectionner » pour supprimer en masse ; fenêtre de confirmation.
     - Seulement depuis le wiki : refusé aux clés d'API, aucun outil MCP.
+
+43. **Un dossier par outil dans chaque workspace** — *terminée*
+    - Le wiki d'un workspace est dans `workspaces/<ws>/wiki/` (pages, pièces jointes, corbeille, historique git) ; d'autres outils viendront à côté, chacun avec son historique.
+    - Migration faite par le wiki au démarrage ; vérifiée sur les données réelles (LDE-CONTEXT, anglais, scrapy : pages, versions et corbeille identiques).

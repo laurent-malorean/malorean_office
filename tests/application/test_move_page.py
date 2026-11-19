@@ -10,7 +10,7 @@ from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceReposi
 
 
 def page(root: Path, path: str, body: str = "") -> None:
-    file = root / "doc" / f"{path}.md"
+    file = root / "doc" / "wiki" / f"{path}.md"
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(f"---\ntitle: {path.rsplit('/', 1)[-1].upper()}\n---\n{body}", encoding="utf-8")
 

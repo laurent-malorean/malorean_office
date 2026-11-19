@@ -13,13 +13,13 @@ ACCUEIL = PageId.parse("accueil")
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
-    (tmp_path / "doc").mkdir()
-    (tmp_path / "doc/accueil.md").write_text("---\ntitle: Accueil\n---\nv1\n", encoding="utf-8")
+    (tmp_path / "doc/wiki").mkdir(parents=True)
+    (tmp_path / "doc/wiki/accueil.md").write_text("---\ntitle: Accueil\n---\nv1\n", encoding="utf-8")
     return tmp_path
 
 
 def edit(root: Path, text: str) -> None:
-    (root / "doc/accueil.md").write_text(f"---\ntitle: Accueil\n---\n{text}\n", encoding="utf-8")
+    (root / "doc/wiki/accueil.md").write_text(f"---\ntitle: Accueil\n---\n{text}\n", encoding="utf-8")
 
 
 def test_each_record_is_a_version_with_its_author(root):
@@ -55,11 +55,11 @@ def test_a_page_is_read_as_it_was(root):
 
 def test_the_history_follows_a_page_into_the_trash_and_back(root):
     history = GitHistory(root)
-    (root / "doc/accueil").mkdir()
-    page = root / "doc/accueil/note.md"
+    (root / "doc/wiki/accueil").mkdir()
+    page = root / "doc/wiki/accueil/note.md"
     page.write_text("---\ntitle: Note\n---\nnote\n", encoding="utf-8")
     history.record("doc", "laurent", "créée")
-    trash = root / "doc/.corbeille/1/accueil"
+    trash = root / "doc/wiki/.corbeille/1/accueil"
     trash.mkdir(parents=True)
     page.rename(trash / "note.md")
     history.record("doc", "laurent", "à la corbeille")
@@ -71,9 +71,9 @@ def test_the_history_follows_a_page_into_the_trash_and_back(root):
 
 def test_temporary_files_are_not_kept(root):
     history = GitHistory(root)
-    (root / "doc/.accueil.md.tmp").write_text("en cours", encoding="utf-8")
-    (root / "doc/.obsidian").mkdir()
-    (root / "doc/.obsidian/app.json").write_text("{}", encoding="utf-8")
+    (root / "doc/wiki/.accueil.md.tmp").write_text("en cours", encoding="utf-8")
+    (root / "doc/wiki/.obsidian").mkdir()
+    (root / "doc/wiki/.obsidian/app.json").write_text("{}", encoding="utf-8")
 
     history.record("doc", "laurent", "a")
 
@@ -85,8 +85,8 @@ def test_a_workspace_inside_another_git_repository_gets_no_history_of_its_own(tm
     import subprocess
 
     subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
-    (tmp_path / "ws/doc").mkdir(parents=True)
-    (tmp_path / "ws/doc/accueil.md").write_text("x", encoding="utf-8")
+    (tmp_path / "ws/doc/wiki").mkdir(parents=True)
+    (tmp_path / "ws/doc/wiki/accueil.md").write_text("x", encoding="utf-8")
 
     history = GitHistory(tmp_path / "ws")
 
@@ -99,7 +99,7 @@ def test_an_existing_repository_of_the_workspace_is_used(root):
     # Cas du dépôt créé par la sauvegarde automatique (cron).
     import subprocess
 
-    subprocess.run(["git", "init", "-q", str(root / "doc")], check=True)
+    subprocess.run(["git", "init", "-q", str(root / "doc/wiki")], check=True)
 
     assert GitHistory(root).record("doc", "laurent", "a") is not None
 
@@ -117,11 +117,11 @@ def test_only_real_versions_can_be_read(root, version_id):
 
 def test_a_version_from_when_the_page_was_elsewhere_can_be_read(root):
     history = GitHistory(root)
-    (root / "doc/accueil").mkdir()
-    page = root / "doc/accueil/note.md"
+    (root / "doc/wiki/accueil").mkdir()
+    page = root / "doc/wiki/accueil/note.md"
     page.write_text("---\ntitle: Note\n---\navant\n", encoding="utf-8")
     history.record("doc", "laurent", "créée")
-    trash = root / "doc/.corbeille/1/accueil"
+    trash = root / "doc/wiki/.corbeille/1/accueil"
     trash.mkdir(parents=True)
     page.rename(trash / "note.md")
     history.record("doc", "laurent", "à la corbeille")
@@ -139,9 +139,9 @@ def test_only_the_changed_pages_given_are_looked_at(root):
     history = GitHistory(root)
     history.record("doc", "laurent", "début")
     edit(root, "v2")
-    (root / "doc/accueil").mkdir()
-    (root / "doc/accueil/rapport.pdf").write_bytes(b"%PDF")  # pièce jointe de la page
-    (root / "doc/accueil/autre.md").write_text("pas signalée", encoding="utf-8")
+    (root / "doc/wiki/accueil").mkdir()
+    (root / "doc/wiki/accueil/rapport.pdf").write_bytes(b"%PDF")  # pièce jointe de la page
+    (root / "doc/wiki/accueil/autre.md").write_text("pas signalée", encoding="utf-8")
 
     history.record("doc", "laurent", "Accueil modifiée", [ACCUEIL])
 
@@ -158,10 +158,10 @@ def test_a_given_page_unchanged_means_no_new_version(root):
 
 def test_a_deleted_attachment_of_a_given_page_leaves_the_history(root):
     history = GitHistory(root)
-    (root / "doc/accueil").mkdir()
-    (root / "doc/accueil/rapport.pdf").write_bytes(b"%PDF")
+    (root / "doc/wiki/accueil").mkdir()
+    (root / "doc/wiki/accueil/rapport.pdf").write_bytes(b"%PDF")
     history.record("doc", "laurent", "avec pièce jointe")
-    (root / "doc/accueil/rapport.pdf").unlink()
+    (root / "doc/wiki/accueil/rapport.pdf").unlink()
     edit(root, "sans pièce jointe")
 
     history.record("doc", "laurent", "pièce jointe supprimée", [ACCUEIL])
@@ -171,12 +171,12 @@ def test_a_deleted_attachment_of_a_given_page_leaves_the_history(root):
 
 def test_a_given_page_followed_into_the_trash_then_deleted_for_good(root):
     history = GitHistory(root)
-    (root / "doc/accueil").mkdir()
-    page = root / "doc/accueil/note.md"
+    (root / "doc/wiki/accueil").mkdir()
+    page = root / "doc/wiki/accueil/note.md"
     page.write_text("---\ntitle: Note\n---\nnote\n", encoding="utf-8")
     note = PageId.parse("accueil/note")
     history.record("doc", "laurent", "créée", [note])
-    trash = root / "doc/.corbeille/1/accueil"
+    trash = root / "doc/wiki/.corbeille/1/accueil"
     trash.mkdir(parents=True)
     page.rename(trash / "note.md")
     history.record("doc", "laurent", "à la corbeille", [note])
@@ -190,13 +190,25 @@ def test_a_given_page_followed_into_the_trash_then_deleted_for_good(root):
 
 def test_the_subpages_of_a_given_page_stay_in_the_history(root):
     history = GitHistory(root)
-    (root / "doc/accueil/enfant").mkdir(parents=True)
-    (root / "doc/accueil/enfant.md").write_text("enfant", encoding="utf-8")
-    (root / "doc/accueil/enfant/petit.md").write_text("petit", encoding="utf-8")
-    (root / "doc/accueil/enfant/schema.png").write_bytes(b"png")
+    (root / "doc/wiki/accueil/enfant").mkdir(parents=True)
+    (root / "doc/wiki/accueil/enfant.md").write_text("enfant", encoding="utf-8")
+    (root / "doc/wiki/accueil/enfant/petit.md").write_text("petit", encoding="utf-8")
+    (root / "doc/wiki/accueil/enfant/schema.png").write_bytes(b"png")
     history.record("doc", "laurent", "début")
     edit(root, "v2")
 
     history.record("doc", "laurent", "Accueil modifiée", [ACCUEIL])
 
     assert history.tracked("doc") == ["accueil.md", "accueil/enfant.md", "accueil/enfant/petit.md", "accueil/enfant/schema.png"]
+
+
+
+def test_the_repository_is_in_the_wiki_folder_and_holds_only_the_wiki(root):
+    (root / "doc/autre-outil").mkdir()
+    (root / "doc/autre-outil/donnees.txt").write_text("x", encoding="utf-8")
+
+    GitHistory(root).record("doc", "laurent", "a")
+
+    assert (root / "doc/wiki/.git").is_dir()
+    assert not (root / "doc/.git").exists()
+    assert GitHistory(root).tracked("doc") == ["accueil.md"]

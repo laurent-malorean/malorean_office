@@ -59,15 +59,19 @@ Extension : un nouveau type de bloc = un type dans `domain/model.py`, une règle
 
 ```
 workspaces/
-  exemple1/                   ← un workspace = un sous-dossier de la racine
-    accueil.md                ← page principale = seul .md à la racine du workspace
-    accueil/                  ← enfants de accueil.md
-      architecture.md
-      architecture/
-        api.md
-    .corbeille/               ← corbeille du workspace
-      20261012T170102…-api/   ← une entrée : api.md, api/, entry.json
+  exemple1/                   ← un workspace = un sous-dossier de la racine ; un dossier par outil
+    wiki/                     ← le wiki du workspace
+      .git/                   ← historique du wiki (chaque outil a le sien)
+      accueil.md              ← page principale = seul .md à la racine du wiki
+      accueil/                ← enfants de accueil.md
+        architecture.md
+        architecture/
+          api.md
+      .corbeille/             ← corbeille du wiki
+        20261012T170102…-api/ ← une entrée : api.md, api/, entry.json
 ```
+
+- Au démarrage, un workspace à l'ancien rangement (pages à sa racine) est rangé dans `wiki/` avec tout son contenu, `.git` compris (`markdown_fs/layout.py`) : les chemins des pages ne changent pas pour git, l'historique est intact.
 
 - Règle unique : les enfants de `x.md` sont dans le dossier `x/` à côté.
 - Nom de fichier tiré du titre (minuscules, sans accents, tirets), figé à la création ; unique parmi les voisines, sans distinction de casse.

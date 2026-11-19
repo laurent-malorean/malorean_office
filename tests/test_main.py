@@ -12,9 +12,9 @@ def setup(tmp_path: Path, monkeypatch) -> Path:
     monkeypatch.chdir(tmp_path)
     for name in ("WIKI_SECRET_KEY", "WIKI_ACCOUNTS", "WIKI_SECURE_COOKIES", "WIKI_API_KEYS", "WIKI_PUBLIC_URL"):
         monkeypatch.delenv(name, raising=False)
-    (tmp_path / "ws/doc/accueil").mkdir(parents=True)
-    (tmp_path / "ws/doc/accueil.md").write_text("---\ntitle: Accueil\n---\nDu **gras**.", encoding="utf-8")
-    (tmp_path / "ws/doc/accueil/fille.md").write_text("Texte.", encoding="utf-8")
+    (tmp_path / "ws/doc/wiki/accueil").mkdir(parents=True)
+    (tmp_path / "ws/doc/wiki/accueil.md").write_text("---\ntitle: Accueil\n---\nDu **gras**.", encoding="utf-8")
+    (tmp_path / "ws/doc/wiki/accueil/fille.md").write_text("Texte.", encoding="utf-8")
     FileAccounts(tmp_path / "comptes.txt").save("laurent", "s3cret")
     return tmp_path
 
@@ -240,11 +240,24 @@ def test_a_change_made_in_the_wiki_becomes_a_git_version_signed_by_its_author(se
 
         log = ""
         for _ in range(100):
-            if (setup / "ws/doc/.git").is_dir():
-                log = subprocess.run(["git", "-C", str(setup / "ws/doc"), "log", "--format=%an|%s"],
+            if (setup / "ws/doc/wiki/.git").is_dir():
+                log = subprocess.run(["git", "-C", str(setup / "ws/doc/wiki"), "log", "--format=%an|%s"],
                                      capture_output=True, text=True).stdout
                 if log:
                     break
             time.sleep(0.1)
 
     assert log.splitlines()[0] == "laurent|Modifié : accueil"
+
+
+def test_workspaces_in_the_old_layout_are_moved_into_their_wiki_folder_at_startup(setup):
+    old = setup / "ancien"
+    (old / "doc/accueil").mkdir(parents=True)
+    (old / "doc/accueil.md").write_text("---\ntitle: Accueil\n---\nAncien rangement.", encoding="utf-8")
+    (old / "doc/accueil/fille.md").write_text("---\ntitle: Fille\n---\n", encoding="utf-8")
+
+    client = TestClient(build_app(workspaces_root=old, accounts_path=setup / "comptes.txt", env_file=setup / ".env"))
+    client.post("/api/connexion", json={"login": "laurent", "password": "s3cret"})
+
+    assert (old / "doc/wiki/accueil/fille.md").is_file()
+    assert client.get("/api/workspaces/doc/pages/accueil/fille").json()["title"] == "Fille"

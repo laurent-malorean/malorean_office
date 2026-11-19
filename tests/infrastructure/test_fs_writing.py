@@ -11,8 +11,8 @@ ACCUEIL = PageId.parse("accueil")
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
-    (tmp_path / "doc").mkdir()
-    (tmp_path / "doc/accueil.md").write_text("---\ntitle: Accueil\ntags: [a]\n---\nBonjour.\n", encoding="utf-8")
+    (tmp_path / "doc/wiki").mkdir(parents=True)
+    (tmp_path / "doc/wiki/accueil.md").write_text("---\ntitle: Accueil\ntags: [a]\n---\nBonjour.\n", encoding="utf-8")
     return tmp_path
 
 
@@ -37,18 +37,18 @@ def test_writing_replaces_the_body_and_keeps_the_header(root, repo):
 
     saved = repo.write_source("doc", ACCUEIL, "Nouveau **texte**.", version)
 
-    assert (root / "doc/accueil.md").read_text(encoding="utf-8") == "---\ntitle: Accueil\ntags: [a]\n---\nNouveau **texte**.\n"
+    assert (root / "doc/wiki/accueil.md").read_text(encoding="utf-8") == "---\ntitle: Accueil\ntags: [a]\n---\nNouveau **texte**.\n"
     assert saved.markdown == "Nouveau **texte**.\n"
     assert saved.version != version
 
 
 def test_writing_a_file_without_header(root, repo):
-    (root / "doc/accueil.md").write_text("Sans en-tête.", encoding="utf-8")
+    (root / "doc/wiki/accueil.md").write_text("Sans en-tête.", encoding="utf-8")
     version = repo.read_source("doc", ACCUEIL).version
 
     repo.write_source("doc", ACCUEIL, "Modifié.", version)
 
-    assert (root / "doc/accueil.md").read_text(encoding="utf-8") == "Modifié.\n"
+    assert (root / "doc/wiki/accueil.md").read_text(encoding="utf-8") == "Modifié.\n"
 
 
 def test_writing_with_an_outdated_version_is_refused(repo):
@@ -61,11 +61,11 @@ def test_writing_with_an_outdated_version_is_refused(repo):
 
 def test_a_change_made_outside_the_wiki_is_detected(root, repo):
     version = repo.read_source("doc", ACCUEIL).version
-    (root / "doc/accueil.md").write_text("Modifié à la main.", encoding="utf-8")
+    (root / "doc/wiki/accueil.md").write_text("Modifié à la main.", encoding="utf-8")
 
     with pytest.raises(VersionConflict):
         repo.write_source("doc", ACCUEIL, "Écrasement.", version)
-    assert (root / "doc/accueil.md").read_text(encoding="utf-8") == "Modifié à la main."
+    assert (root / "doc/wiki/accueil.md").read_text(encoding="utf-8") == "Modifié à la main."
 
 
 def test_writing_an_unknown_page(repo):
@@ -74,7 +74,7 @@ def test_writing_an_unknown_page(repo):
 
 
 def read(root: Path) -> str:
-    return (root / "doc/accueil.md").read_text(encoding="utf-8")
+    return (root / "doc/wiki/accueil.md").read_text(encoding="utf-8")
 
 
 def test_writing_the_title_replaces_it_in_the_header_and_keeps_the_rest(root, repo):
@@ -87,7 +87,7 @@ def test_writing_the_title_replaces_it_in_the_header_and_keeps_the_rest(root, re
 
 
 def test_writing_the_title_of_a_file_without_header_creates_one(root, repo):
-    (root / "doc/accueil.md").write_text("Texte.\n", encoding="utf-8")
+    (root / "doc/wiki/accueil.md").write_text("Texte.\n", encoding="utf-8")
     version = repo.read_source("doc", ACCUEIL).version
 
     repo.write_title("doc", ACCUEIL, "Accueil", version)
@@ -96,7 +96,7 @@ def test_writing_the_title_of_a_file_without_header_creates_one(root, repo):
 
 
 def test_writing_the_title_when_the_header_has_none(root, repo):
-    (root / "doc/accueil.md").write_text("---\ntags: [a]\n---\nTexte.\n", encoding="utf-8")
+    (root / "doc/wiki/accueil.md").write_text("---\ntags: [a]\n---\nTexte.\n", encoding="utf-8")
     version = repo.read_source("doc", ACCUEIL).version
 
     repo.write_title("doc", ACCUEIL, "Accueil", version)
@@ -107,7 +107,7 @@ def test_writing_the_title_when_the_header_has_none(root, repo):
 def test_writing_the_title_keeps_the_file_name(root, repo):
     repo.write_title("doc", ACCUEIL, "Tout autre chose", repo.read_source("doc", ACCUEIL).version)
 
-    assert (root / "doc/accueil.md").exists()
+    assert (root / "doc/wiki/accueil.md").exists()
 
 
 def test_writing_the_title_on_an_outdated_version_is_refused(repo):
@@ -119,7 +119,7 @@ def test_create_workspace_creates_its_folder_and_main_page(root, repo):
     workspace = repo.create_workspace("mon-projet", "Mon projet")
 
     assert workspace == Workspace("mon-projet", PageId.parse("mon-projet"))
-    assert (root / "mon-projet/mon-projet.md").read_text(encoding="utf-8") == "---\ntitle: Mon projet\n---\n"
+    assert (root / "mon-projet/wiki/mon-projet.md").read_text(encoding="utf-8") == "---\ntitle: Mon projet\n---\n"
     assert repo.get_page("mon-projet", PageId.parse("mon-projet")).title == "Mon projet"
 
 
@@ -131,7 +131,7 @@ def test_create_workspace_with_an_existing_name_is_refused(root, repo):
 
 
 def test_page_exposes_the_markdown_of_each_block(root, repo):
-    (root / "doc/accueil.md").write_text("---\ntitle: A\n---\n# T\n\n- a\n- b\n", encoding="utf-8")
+    (root / "doc/wiki/accueil.md").write_text("---\ntitle: A\n---\n# T\n\n- a\n- b\n", encoding="utf-8")
 
     assert repo.get_page("doc", ACCUEIL).block_sources == ("# T", "- a", "- b")
 
@@ -152,21 +152,21 @@ def test_write_blocks_on_an_outdated_version_is_refused(repo):
 def test_create_page_creates_the_file_under_its_parent(root, repo):
     repo.create_page("doc", PageId.parse("accueil/nouvelle"), "Nouvelle page")
 
-    assert (root / "doc/accueil/nouvelle.md").read_text(encoding="utf-8") == "---\ntitle: Nouvelle page\n---\n"
+    assert (root / "doc/wiki/accueil/nouvelle.md").read_text(encoding="utf-8") == "---\ntitle: Nouvelle page\n---\n"
     assert repo.list_children("doc", ACCUEIL)[0].title == "Nouvelle page"
 
 
 def test_create_page_with_its_content_in_one_write(root, repo):
     repo.create_page("doc", PageId.parse("accueil/nouvelle"), "Nouvelle page", "\n## Section\n\nTexte.\n\n")
 
-    assert (root / "doc/accueil/nouvelle.md").read_text(encoding="utf-8") == (
+    assert (root / "doc/wiki/accueil/nouvelle.md").read_text(encoding="utf-8") == (
         "---\ntitle: Nouvelle page\n---\n## Section\n\nTexte.\n"
     )
 
 
 def test_create_page_whose_name_is_taken_is_refused_whatever_the_case(root, repo):
-    (root / "doc/accueil").mkdir()
-    (root / "doc/accueil/Glossaire.md").write_text("x", encoding="utf-8")
+    (root / "doc/wiki/accueil").mkdir()
+    (root / "doc/wiki/accueil/Glossaire.md").write_text("x", encoding="utf-8")
 
     with pytest.raises(AlreadyExists):
         repo.create_page("doc", PageId.parse("accueil/glossaire"), "Glossaire")
@@ -182,7 +182,7 @@ def test_discard_page_removes_a_page_just_created(root, repo):
 
     repo.discard_page("doc", PageId.parse("accueil/nouvelle"))
 
-    assert not (root / "doc/accueil").exists()
+    assert not (root / "doc/wiki/accueil").exists()
 
 
 def test_link_markdown_is_relative_to_the_linking_page(repo):
@@ -201,7 +201,7 @@ def test_writing_a_property_changes_only_its_line(root, repo):
 
     source = repo.write_property("doc", ACCUEIL, "source", "https://exemple.org", version)
 
-    assert (root / "doc/accueil.md").read_text(encoding="utf-8") == (
+    assert (root / "doc/wiki/accueil.md").read_text(encoding="utf-8") == (
         "---\ntitle: Accueil\ntags: [a]\nsource: https://exemple.org\n---\nBonjour.\n"
     )
     assert source.version != version
@@ -213,7 +213,7 @@ def test_removing_a_property(root, repo):
 
     repo.write_property("doc", ACCUEIL, "tags", None, version)
 
-    assert (root / "doc/accueil.md").read_text(encoding="utf-8") == "---\ntitle: Accueil\n---\nBonjour.\n"
+    assert (root / "doc/wiki/accueil.md").read_text(encoding="utf-8") == "---\ntitle: Accueil\n---\nBonjour.\n"
 
 
 def test_writing_a_property_on_an_outdated_version_is_refused(repo):
@@ -224,6 +224,6 @@ def test_writing_a_property_on_an_outdated_version_is_refused(repo):
 def test_create_page_with_its_properties(root, repo):
     repo.create_page("doc", PageId.parse("accueil/nouvelle"), "Nouvelle", "Texte.", {"source": "https://x.y"})
 
-    assert (root / "doc/accueil/nouvelle.md").read_text(encoding="utf-8") == (
+    assert (root / "doc/wiki/accueil/nouvelle.md").read_text(encoding="utf-8") == (
         "---\ntitle: Nouvelle\nsource: https://x.y\n---\nTexte.\n"
     )

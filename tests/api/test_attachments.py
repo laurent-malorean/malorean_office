@@ -12,8 +12,8 @@ from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceReposi
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
-    (tmp_path / "doc").mkdir()
-    (tmp_path / "doc/accueil.md").write_text("---\ntitle: Accueil\n---\nA\n\nB\n", encoding="utf-8")
+    (tmp_path / "doc/wiki").mkdir(parents=True)
+    (tmp_path / "doc/wiki/accueil.md").write_text("---\ntitle: Accueil\n---\nA\n\nB\n", encoding="utf-8")
     return tmp_path
 
 
@@ -78,7 +78,7 @@ def test_a_file_too_large_is_refused_and_nothing_changes(client, root):
 
     assert response.status_code == 413
     assert version(client) == before
-    assert not (root / "doc/accueil").exists()
+    assert not (root / "doc/wiki/accueil").exists()
 
 
 def test_upload_errors(client):
@@ -89,7 +89,7 @@ def test_upload_errors(client):
 
 
 def test_a_link_to_a_missing_file_leads_nowhere(client, root):
-    (root / "doc/accueil.md").write_text("---\ntitle: Accueil\n---\n[x](accueil/absent.pdf)\n", encoding="utf-8")
+    (root / "doc/wiki/accueil.md").write_text("---\ntitle: Accueil\n---\n[x](accueil/absent.pdf)\n", encoding="utf-8")
 
     link = client.get("/api/workspaces/doc/pages/accueil").json()["blocks"][0]["spans"][0]["link"]
 

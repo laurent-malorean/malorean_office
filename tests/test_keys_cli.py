@@ -13,8 +13,8 @@ def path(tmp_path: Path, monkeypatch) -> Path:
     path = tmp_path / "cles.txt"
     workspaces = tmp_path / "workspaces"
     for name in ("doc", "notes", "flamenco"):
-        (workspaces / name).mkdir(parents=True)
-        (workspaces / name / "accueil.md").write_text("---\ntitle: Accueil\n---\n", encoding="utf-8")
+        (workspaces / name / "wiki").mkdir(parents=True)
+        (workspaces / name / "wiki" / "accueil.md").write_text("---\ntitle: Accueil\n---\n", encoding="utf-8")
     monkeypatch.setenv("WIKI_API_KEYS", str(path))
     monkeypatch.setenv("WIKI_WORKSPACES", str(workspaces))
     return path

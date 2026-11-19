@@ -1,8 +1,9 @@
-"""Workspaces stockés en fichiers Markdown.
+"""Workspaces stockés en fichiers Markdown. Le wiki d'un workspace est dans son dossier wiki/ (le workspace
+accueillera d'autres outils, chacun dans son dossier) :
 
-    <racine>/<workspace>/<principale>.md        page principale (seul .md à la racine du workspace)
-    <racine>/<workspace>/<principale>/<x>.md    enfants : les enfants de x.md sont dans x/
-    <racine>/<workspace>/.corbeille/<entrée>/   pages supprimées : x.md, x/ et entry.json
+    <racine>/<workspace>/wiki/<principale>.md        page principale (seul .md à la racine du wiki)
+    <racine>/<workspace>/wiki/<principale>/<x>.md    enfants : les enfants de x.md sont dans x/
+    <racine>/<workspace>/wiki/.corbeille/<entrée>/   pages supprimées : x.md, x/ et entry.json
 
 Une page lue est gardée en mémoire tant que son fichier ne change pas (même date, taille et inode) :
 une modification faite hors du wiki est vue à l'appel suivant. Un fichier modifié il y a moins de
@@ -44,6 +45,7 @@ from wiki.infrastructure.markdown_fs.page_links import file_href, fix_links, pag
 from wiki.infrastructure.watched_file import file_stamp
 
 _EXTENSION = ".md"
+WIKI = "wiki"  # dossier du wiki dans un workspace
 _TRASH = ".corbeille"
 _TRASH_META = "entry.json"
 # Au-delà, les résumés (titres, liens, texte brut) lus le moins récemment sont oubliés.
@@ -51,7 +53,7 @@ _MAX_CACHED_PAGES = 5000
 # Une page analysée pèse bien plus que son fichier : seules les dernières ouvertes sont gardées.
 _MAX_OPEN_PAGES = 100
 # À changer si le contenu d'un résumé change : un fichier d'un autre format est ignoré.
-_OUTLINES_VERSION = 2
+_OUTLINES_VERSION = 3
 
 
 class _FileMemory:
@@ -112,10 +114,10 @@ class FileSystemWorkspaceRepository:
     def list_workspaces(self) -> list[Workspace]:
         workspaces = []
         for directory in sorted(self._root.iterdir()):
-            if not directory.is_dir() or directory.name.startswith("."):
+            if directory.name.startswith(".") or not (directory / WIKI).is_dir():
                 continue
             try:
-                workspaces.append(self._load_workspace(directory))
+                workspaces.append(self._load_workspace(directory / WIKI))
             except InvalidWorkspace:
                 continue
         return workspaces
@@ -542,8 +544,8 @@ class FileSystemWorkspaceRepository:
             # Comparaison sans casse : certains systèmes de fichiers ne distinguent pas les majuscules.
             if any(entry.name.lower() == name.lower() for entry in self._root.iterdir()):
                 raise AlreadyExists(name)
-            directory = self._root / name
-            directory.mkdir()
+            directory = self._root / name / WIKI
+            directory.mkdir(parents=True)
             _write_atomically(directory / f"{name}{_EXTENSION}", with_title("", title))
         return self.get_workspace(name)
 
@@ -589,20 +591,21 @@ class FileSystemWorkspaceRepository:
             return False
 
     def _workspace_dir(self, name: str) -> Path:
+        """Le dossier du wiki du workspace : pages, pièces jointes et corbeille."""
         if not name or name.startswith(".") or "/" in name or "\\" in name:
             raise WorkspaceNotFound(name)
-        directory = self._root / name
+        directory = self._root / name / WIKI
         if not directory.is_dir():
             raise WorkspaceNotFound(name)
         return directory
 
     def _load_workspace(self, directory: Path) -> Workspace:
+        """directory : le dossier du wiki ; le workspace est le dossier qui le contient."""
+        name = directory.parent.name
         main_files = [f for f in directory.iterdir() if _is_page_file(f)]
         if len(main_files) != 1:
-            raise InvalidWorkspace(
-                f"{directory.name} : {len(main_files)} page(s) principale(s) au lieu d'une"
-            )
-        return Workspace(directory.name, PageId((main_files[0].stem,)))
+            raise InvalidWorkspace(f"{name} : {len(main_files)} page(s) principale(s) au lieu d'une")
+        return Workspace(name, PageId((main_files[0].stem,)))
 
     def _page_file(self, workspace: str, page_id: PageId) -> Path:
         directory = self._workspace_dir(workspace)

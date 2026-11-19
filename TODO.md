@@ -52,6 +52,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 40. ChatGPT : modifier une section, ajouter sous un titre, pertes signalées, renommer, corbeille, restaurer
 - [x] 41. Une clé d'API pour plusieurs workspaces (wiki-cle workspaces, list_workspaces)
 - [x] 42. Corbeille : suppression définitive (une ou plusieurs pages, avec confirmation, web seulement)
+- [x] 43. Un dossier par outil dans chaque workspace (wiki/), migration au démarrage
 - [ ] Sauvegarde hors du Pi (envoi du dépôt git ailleurs)
 
 ## Finitions
