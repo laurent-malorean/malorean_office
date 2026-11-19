@@ -37,7 +37,7 @@ from wiki.application.ports import (
     WorkspaceNotFound,
 )
 from wiki.domain.mindmap import MindMap
-from wiki.domain.model import InvalidPageId, Page, PageId, PageOutline, PageSource, PageSummary, TrashEntry, Workspace
+from wiki.domain.model import Block, InvalidPageId, Page, PageId, PageOutline, PageSource, PageSummary, TrashEntry, Workspace
 from wiki.domain.model import check_move
 from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_property, with_title, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
@@ -237,6 +237,9 @@ class FileSystemWorkspaceRepository:
 
     def read_file(self, workspace: str, page_id: PageId) -> str:
         return self._page_file(workspace, page_id).read_text(encoding="utf-8")
+
+    def blocks_of(self, workspace: str, page_id: PageId, markdown: str) -> tuple[Block, ...]:
+        return parse_document(markdown, resolve_link=lambda href: resolve_href(page_id, href))[0]
 
     def read_mindmap(self, workspace: str, page_id: PageId) -> tuple[MindMap, str]:
         raw = self._page_file(workspace, page_id).read_bytes()

@@ -49,3 +49,31 @@ def test_roots_without_place_are_placed_one_under_the_other():
 
 def test_other_lists_markers_and_indents_are_read():
     assert read_mindmap("* A\n    + A1\n\tB?\n- B\n") == MindMap((Root(Node("A", (Node("A1"),)), 0, 0), Root(Node("B"), 0, 160)))
+
+
+NOTES_FILE = """---
+title: Lancement
+type: mindmapping
+racines: [{x: 0, y: 0}]
+---
+- Objectifs
+  > - Gagner 10 clients
+  > - Avant **juin**
+  >
+  > Fin de la note.
+  - Clients pro
+    > Une note d'enfant.
+"""
+
+NOTES = MindMap((
+    Root(Node("Objectifs", (Node("Clients pro", note="Une note d'enfant."),),
+              note="- Gagner 10 clients\n- Avant **juin**\n\nFin de la note."), 0, 0),
+))
+
+
+def test_the_note_of_a_node_is_a_quote_under_it():
+    assert read_mindmap(NOTES_FILE) == NOTES
+
+
+def test_notes_are_written_back_as_quotes():
+    assert mindmap_file(NOTES_FILE, NOTES) == NOTES_FILE

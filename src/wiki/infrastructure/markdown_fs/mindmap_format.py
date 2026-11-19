@@ -6,10 +6,12 @@
     racines: [{x: 120, y: 80}, {x: 640, y: 300}]
     ---
     - Objectifs           ← une puce de premier niveau : une racine
+      > - Gagner 10 clients  ← la note du nœud : une citation juste sous lui (tout Markdown)
       - Clients **pro**   ← une sous-puce : un enfant
     - Risques
 
-La place de chaque racine est dans l'en-tête, dans l'ordre des racines. Ce qui n'est pas une puce est ignoré.
+La place de chaque racine est dans l'en-tête, dans l'ordre des racines. Ce qui n'est ni une puce ni une note est
+ignoré.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from wiki.infrastructure.markdown_fs.markdown_parser import split_front_matter, 
 ROOTS_PROPERTY = "racines"
 _ROOT_SPACING = 160  # écart vertical entre racines sans place
 _ITEM = re.compile(r"^([ \t]*)[-*+][ \t]+(.*\S)[ \t]*$")
+_QUOTE = re.compile(r"^([ \t]*)>[ ]?(.*)$")
 _INDENT = "  "
 
 
@@ -50,11 +53,16 @@ def mindmap_file(file: str, mindmap: MindMap) -> str:
 
 def _trees(body: str) -> list[Node]:
     """Les arbres de la liste à puces : la profondeur d'une puce vient de son retrait, comparé à ceux du dessus."""
-    items: list[tuple[int, str]] = []
+    items: list[tuple[int, str, list[str]]] = []  # (retrait, titre, lignes de la note)
     for line in body.split("\n"):
-        match = _ITEM.match(line)
-        if match:
-            items.append((len(match[1].expandtabs(4)), match[2]))
+        if match := _ITEM.match(line):
+            items.append((len(match[1].expandtabs(4)), match[2], []))
+        elif (match := _QUOTE.match(line)) and items:
+            # Une citation est la note du dernier nœud dont le retrait est plus petit que le sien.
+            indent = len(match[1].expandtabs(4))
+            owner = next((item for item in reversed(items) if item[0] < indent), None)
+            if owner is not None:
+                owner[2].append(match[2])
     position = 0
 
     def children_of(indent: int) -> list[Node]:
@@ -62,16 +70,22 @@ def _trees(body: str) -> list[Node]:
         nonlocal position
         nodes: list[Node] = []
         while position < len(items) and items[position][0] > indent:
-            own, text = items[position]
+            own, text, note = items[position]
             position += 1
-            nodes.append(Node(text, tuple(children_of(own))))
+            nodes.append(Node(text, tuple(children_of(own)), "\n".join(note)))
         return nodes
 
     return children_of(-1)
 
 
 def _lines(node: Node, depth: int) -> list[str]:
-    return [f"{_INDENT * depth}- {node.text}", *(line for child in node.children for line in _lines(child, depth + 1))]
+    quote = _INDENT * (depth + 1) + ">"
+    note = [f"{quote} {line}" if line else quote for line in node.note.split("\n")] if node.note else []
+    return [
+        f"{_INDENT * depth}- {node.text}",
+        *note,
+        *(line for child in node.children for line in _lines(child, depth + 1)),
+    ]
 
 
 def _number(value: object, default: float) -> float:

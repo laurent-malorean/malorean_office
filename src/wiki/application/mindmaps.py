@@ -3,12 +3,13 @@ sous-page ; elle s'ouvre et s'enregistre entière."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field
 
 from wiki.application.ports import WorkspaceRepository
 from wiki.application.use_cases import CreateChildPage
-from wiki.domain.mindmap import MINDMAP_TYPE, TYPE_PROPERTY, MindMap, NotAMindMap, is_mindmap
-from wiki.domain.model import Page, PageId, PageSummary
+from wiki.domain.mindmap import MINDMAP_TYPE, TYPE_PROPERTY, MindMap, Node, NotAMindMap, is_mindmap
+from wiki.domain.model import Block, Page, PageId, PageSummary
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,8 @@ class MindMapView:
     page: PageSummary
     version: str
     mindmap: MindMap
+    # La note de chaque nœud qui en a une, en blocs, par chemin du nœud (racine, enfant, petit-enfant…).
+    notes: Mapping[tuple[int, ...], tuple[Block, ...]] = field(default_factory=dict)
 
 
 class CreateMindMap:
@@ -35,7 +38,12 @@ class OpenMindMap:
     def __call__(self, workspace: str, page_id: PageId) -> MindMapView:
         page = _mindmap_page(self._repository, workspace, page_id)
         mindmap, version = self._repository.read_mindmap(workspace, page_id)
-        return MindMapView(page.summary, version, mindmap)
+        notes = {
+            path: self._repository.blocks_of(workspace, page_id, node.note)
+            for path, node in _nodes(mindmap)
+            if node.note
+        }
+        return MindMapView(page.summary, version, mindmap, notes)
 
 
 class SaveMindMap:
@@ -47,6 +55,16 @@ class SaveMindMap:
     def __call__(self, workspace: str, page_id: PageId, mindmap: MindMap, version: str) -> str:
         _mindmap_page(self._repository, workspace, page_id)
         return self._repository.write_mindmap(workspace, page_id, mindmap, version)
+
+
+def _nodes(mindmap: MindMap) -> Iterator[tuple[tuple[int, ...], Node]]:
+    def visit(node: Node, path: tuple[int, ...]) -> Iterator[tuple[tuple[int, ...], Node]]:
+        yield path, node
+        for i, child in enumerate(node.children):
+            yield from visit(child, (*path, i))
+
+    for i, root in enumerate(mindmap.roots):
+        yield from visit(root.node, (i,))
 
 
 def _mindmap_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:

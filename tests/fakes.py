@@ -180,6 +180,9 @@ class InMemoryWorkspaceRepository:
         del self._pages[(workspace, page_id)]
         self._sources.pop((workspace, page_id), None)
 
+    def blocks_of(self, workspace: str, page_id: PageId, markdown: str):
+        return tuple(Paragraph(_spans(chunk)) for chunk in markdown.split("\n\n") if chunk.strip())
+
     def read_mindmap(self, workspace: str, page_id: PageId):
         page = self.get_page(workspace, page_id)
         return self._mindmaps.get((workspace, page_id), MindMap(())), page.version

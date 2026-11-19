@@ -2,26 +2,34 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from fastapi import APIRouter
 from pydantic import BaseModel
 
 from wiki.api.errors import parse_page_id
-from wiki.api.schemas import ChildPageIn, PageSummaryOut
+from wiki.api.schemas import BlockOut, ChildPageIn, PageSummaryOut, block_out
 from wiki.application.mindmaps import CreateMindMap, MindMapView, OpenMindMap, SaveMindMap
 from wiki.application.ports import WorkspaceRepository
 from wiki.domain.mindmap import MindMap, Node, Root
+from wiki.domain.model import Block
+
+
+Notes = Mapping[tuple[int, ...], tuple[Block, ...]]
 
 
 class NodeIO(BaseModel):
     text: str
     children: list[NodeIO] = []
+    note: str | None = None  # Markdown sous le titre
+    note_blocks: list[BlockOut] | None = None  # la note mise en forme, pour l'affichage (en lecture seule)
 
     @classmethod
-    def of(cls, node: Node) -> NodeIO:
-        return cls(text=node.text, children=[cls.of(c) for c in node.children])
+    def of(cls, node: Node, path: tuple[int, ...], notes: Notes) -> NodeIO:
+        return cls(**_fields(node, path, notes))
 
     def node(self) -> Node:
-        return Node(self.text, tuple(c.node() for c in self.children))
+        return Node(self.text, tuple(c.node() for c in self.children), self.note or "")
 
 
 class RootIO(NodeIO):
@@ -29,8 +37,15 @@ class RootIO(NodeIO):
     y: float
 
     @classmethod
-    def of_root(cls, root: Root) -> RootIO:
-        return cls(x=root.x, y=root.y, text=root.node.text, children=[NodeIO.of(c) for c in root.node.children])
+    def of_root(cls, root: Root, index: int, notes: Notes) -> RootIO:
+        return cls(x=root.x, y=root.y, **_fields(root.node, (index,), notes))
+
+
+def _fields(node: Node, path: tuple[int, ...], notes: Notes) -> dict:
+    fields: dict = {"text": node.text, "children": [NodeIO.of(c, (*path, i), notes) for i, c in enumerate(node.children)]}
+    if node.note:
+        fields |= {"note": node.note, "note_blocks": [block_out(b) for b in notes.get(path, ())]}
+    return fields
 
 
 class MindMapOut(BaseModel):
@@ -42,7 +57,7 @@ class MindMapOut(BaseModel):
     @classmethod
     def of(cls, view: MindMapView) -> MindMapOut:
         return cls(id=str(view.page.id), title=view.page.title, version=view.version,
-                   roots=[RootIO.of_root(r) for r in view.mindmap.roots])
+                   roots=[RootIO.of_root(r, i, view.notes) for i, r in enumerate(view.mindmap.roots)])
 
 
 class MindMapIn(BaseModel):
@@ -68,7 +83,7 @@ def mindmap_routes(repository: WorkspaceRepository) -> APIRouter:
         """Une carte créée sous la page, à un endroit de celle-ci (son lien y apparaît)."""
         return PageSummaryOut.of(create(workspace, parse_page_id(page_id), body.title, body.position, body.version))
 
-    @router.get("/api/workspaces/{workspace}/mindmap/{page_id:path}")
+    @router.get("/api/workspaces/{workspace}/mindmap/{page_id:path}", response_model_exclude_none=True)
     def get_mindmap(workspace: str, page_id: str) -> MindMapOut:
         return MindMapOut.of(open_mindmap(workspace, parse_page_id(page_id)))
 

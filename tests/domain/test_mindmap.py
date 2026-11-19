@@ -28,3 +28,10 @@ def test_a_mindmap_has_any_number_of_roots():
 
     assert [r.node.text for r in mindmap.roots] == ["A", "B"]
     assert MindMap(()).roots == ()
+
+
+def test_a_node_can_have_a_note_under_its_title():
+    node = Node("Objectifs", note="- Gagner 10 clients\n- Avant **juin**\n\n")
+
+    assert node.note == "- Gagner 10 clients\n- Avant **juin**"
+    assert Node("Seul").note == ""

@@ -82,3 +82,17 @@ def test_an_ordinary_page_is_not_a_mindmap_and_a_mindmap_has_no_sub_pages(client
 
     assert ordinary.status_code == 422 and "carte mentale" in ordinary.json()["detail"]
     assert sub_page.status_code == 422 and "sous-pages" in sub_page.json()["detail"]
+
+
+def test_the_note_of_a_node_is_saved_and_given_as_blocks(client):
+    create(client)
+    version = client.get("/api/workspaces/doc/mindmap/accueil/lancement-produit").json()["version"]
+    roots = [{"x": 0, "y": 0, "text": "Objectifs", "note": "- Gagner **10** clients", "children": []}]
+
+    client.put("/api/workspaces/doc/mindmap/accueil/lancement-produit", json={"version": version, "roots": roots})
+
+    root = client.get("/api/workspaces/doc/mindmap/accueil/lancement-produit").json()["roots"][0]
+    assert root["note"] == "- Gagner **10** clients"
+    assert root["note_blocks"] == [
+        {"type": "bullet", "spans": [{"text": "Gagner ", "marks": []}, {"text": "10", "marks": ["bold"]}, {"text": " clients", "marks": []}], "children": []},
+    ]

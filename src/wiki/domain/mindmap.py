@@ -35,16 +35,19 @@ def check_can_have_sub_pages(page: Page) -> None:
 
 @dataclass(frozen=True)
 class Node:
-    """Un nœud : une ligne de texte (mise en forme et liens Markdown permis), et ses enfants."""
+    """Un nœud : son titre (une ligne ; mise en forme et liens Markdown permis), ses enfants, et une note
+    facultative sous le titre (du Markdown sur plusieurs lignes : puces, paragraphes…)."""
 
     text: str
     children: tuple[Node, ...] = ()
+    note: str = ""
 
     def __post_init__(self) -> None:
         text = " ".join(self.text.split())
         if not text:
             raise InvalidMindMap("un nœud doit avoir un texte")
         object.__setattr__(self, "text", text)
+        object.__setattr__(self, "note", "\n".join(line.rstrip() for line in self.note.strip("\n").split("\n")).strip("\n"))
 
 
 @dataclass(frozen=True)

@@ -9,7 +9,7 @@ from typing import Any, BinaryIO
 from typing import Protocol
 
 from wiki.domain.mindmap import MindMap
-from wiki.domain.model import Page, PageId, PageOutline, PageSource, PageSummary, TrashEntry, Workspace
+from wiki.domain.model import Block, Page, PageId, PageOutline, PageSource, PageSummary, TrashEntry, Workspace
 
 
 class WorkspaceNotFound(LookupError):
@@ -282,6 +282,10 @@ class WorkspaceRepository(Protocol):
 
     def link_markdown(self, source: PageId, target: PageId, text: str) -> str:
         """Le Markdown d'un lien vers target, écrit dans la page source."""
+        ...
+
+    def blocks_of(self, workspace: str, page_id: PageId, markdown: str) -> tuple[Block, ...]:
+        """Ce Markdown en blocs, comme s'il était écrit dans la page (ses liens partent d'elle)."""
         ...
 
     def read_mindmap(self, workspace: str, page_id: PageId) -> tuple[MindMap, str]:
