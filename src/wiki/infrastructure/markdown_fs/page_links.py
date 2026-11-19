@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from urllib.parse import quote, unquote
 
+from markdown_it import MarkdownIt
+
 from wiki.domain.model import InvalidPageId, PageId, PageLink
 
 _EXTENSION = ".md"
@@ -47,14 +49,15 @@ def page_href(source: PageId, target: PageId) -> str:
 # « [texte](lien) » et définition « [1]: lien » ; le lien est le groupe « href ».
 _INLINE_HREF = re.compile(r"(?<=\]\()(?P<href>[^)\s]+)")
 _DEFINITION_HREF = re.compile(r"^(?P<lead> {0,3}\[[^\]]+\]:[ \t]*)(?P<href>\S+)")
-_FENCE = re.compile(r"^ {0,3}(```|~~~)")
+_CODE_SPAN = re.compile(r"(`+).*?(?<!`)\1(?!`)")
+_md = MarkdownIt("commonmark")
 _SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
 
 def rebase_links(markdown: str, old: PageId, new: PageId, moved: tuple[PageId, PageId]) -> str:
     """Récrit les liens d'une page déplacée de old à new pour qu'ils désignent toujours les mêmes pages.
     moved : (ancienne, nouvelle) racine des pages déplacées avec elle, dont les liens suivent le déplacement.
-    Les blocs de code ne sont pas touchés ; un lien encore juste depuis new garde son écriture."""
+    Le code (blocs et `…` dans la ligne) n'est pas touché ; un lien encore juste depuis new garde son écriture."""
 
     def target(page: PageId) -> PageId:
         old_root, new_root = moved
@@ -74,14 +77,24 @@ def rebase_links(markdown: str, old: PageId, new: PageId, moved: tuple[PageId, P
         fragment = href[len(href.split("#", 1)[0]) :]
         return page_href(new, wanted) + fragment
 
+    def rebase_text(text: str) -> str:
+        return _INLINE_HREF.sub(lambda m: rebase(m["href"]), text)
+
+    def rebase_line(line: str) -> str:
+        """Hors du code dans la ligne (`…`)."""
+        parts, start = [], 0
+        for span in _CODE_SPAN.finditer(line):
+            parts += [rebase_text(line[start : span.start()]), span.group()]
+            start = span.end()
+        parts.append(rebase_text(line[start:]))
+        return _DEFINITION_HREF.sub(lambda m: m["lead"] + rebase(m["href"]), "".join(parts))
+
+    # Lignes des blocs de code (délimités ou indentés), repérées comme le fait l'affichage.
+    code = {
+        n
+        for token in _md.parse(markdown)
+        if token.type in ("fence", "code_block") and token.map
+        for n in range(*token.map)
+    }
     lines = markdown.split("\n")
-    in_code = False
-    for n, line in enumerate(lines):
-        if _FENCE.match(line):
-            in_code = not in_code
-            continue
-        if in_code:
-            continue
-        line = _INLINE_HREF.sub(lambda m: rebase(m["href"]), line)
-        lines[n] = _DEFINITION_HREF.sub(lambda m: m["lead"] + rebase(m["href"]), line)
-    return "\n".join(lines)
+    return "\n".join(line if n in code else rebase_line(line) for n, line in enumerate(lines))

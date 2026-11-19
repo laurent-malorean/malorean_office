@@ -37,3 +37,20 @@ def test_page_href_roundtrip():
     for target in ["accueil", "accueil/glossaire", "accueil/architecture/api/routes"]:
         target_id = PageId.parse(target)
         assert resolve_page_href(ARCHI, page_href(ARCHI, target_id)) == PageLink(target_id)
+
+
+def test_rebasing_links_leaves_every_kind_of_code_untouched():
+    from wiki.infrastructure.markdown_fs.page_links import rebase_links
+
+    old, new = PageId.parse("accueil/a/b"), PageId.parse("accueil/b")
+    markdown = (
+        "[G](../glossaire.md) et `[G](../glossaire.md)` et ``[G](../glossaire.md)``\n\n"
+        "    [G](../glossaire.md)\n\n"
+        "````\n```\n[G](../glossaire.md)\n````\n\n"
+        "~~~\n```\n[G](../glossaire.md)\n~~~\n\n"
+        "- puce\n\n    [G](../glossaire.md)\n"
+    )
+
+    assert rebase_links(markdown, old, new, (old, new)) == markdown.replace(
+        "[G](../glossaire.md) et", "[G](glossaire.md) et", 1
+    ).replace("- puce\n\n    [G](../glossaire.md)", "- puce\n\n    [G](glossaire.md)")
