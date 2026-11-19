@@ -338,7 +338,8 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
   let hideTimer = null;
   container.addEventListener("mousemove", (event) => {
     clearTimeout(hideTimer);
-    if (openEditor || !menu.hidden || event.target.closest(".block-handle")) return;
+    // Bouton enfoncé : début d'un glisser, le bloc visé ne doit plus changer.
+    if (openEditor || !menu.hidden || event.buttons || event.target.closest(".block-handle")) return;
     // Dans la marge, on prend le bloc qui se trouve à la même hauteur.
     const block =
       event.target.closest("[data-block]") ??
@@ -396,8 +397,11 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
       (a, b) => a.dataset.block - b.dataset.block,
     );
 
+  let pressed = null;
+  menuButton.addEventListener("mousedown", () => (pressed = hovered));
+
   menuButton.addEventListener("dragstart", (event) => {
-    dragged = hovered;
+    dragged = pressed ?? hovered;
     event.dataTransfer.effectAllowed = "move";
     event.dataTransfer.setData("text/plain", String(dragged));
     const block = blockElement(dragged);
