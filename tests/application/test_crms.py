@@ -1049,3 +1049,15 @@ def test_an_action_without_direction_is_born_in_the_chosen_status_and_gets_one_l
     assert "sens: IN" in page.read_text(encoding="utf-8")
     ChangeAction(repo)("doc", summary.id, direction="")
     assert "sens:" not in page.read_text(encoding="utf-8")
+
+
+def test_an_action_gets_a_color_at_creation_changes_it_and_loses_it(repo, root):
+    jean(repo)
+    summary = add(repo, color="rose")
+    page = root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md"
+    assert "couleur: rose" in page.read_text(encoding="utf-8")
+
+    ChangeAction(repo)("doc", summary.id, color="bleu")
+    assert "couleur: bleu" in page.read_text(encoding="utf-8")
+    ChangeAction(repo)("doc", summary.id, color="")
+    assert "couleur:" not in page.read_text(encoding="utf-8")

@@ -1003,6 +1003,7 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-board .kanban-column { flex: 1 0 272px; max-width: 544px; } /* de la place : jusqu'au double, sans dépasser l'écran */
 .crm-card.in { border-left: 4px solid rgb(var(--color-blue-rgb)); }
 .crm-card.out { border-left: 4px solid rgb(var(--color-green-rgb)); }
+.crm-card[data-color] { border-top: 4px solid var(--action-color); }
 .crm-card-date { color: var(--muted); font-size: 12px; }
 /* Retard : un rouge franc ; à faire aujourd'hui : un ambre, nettement plus jaune. Le plus urgent est le plus rouge. */
 :root { --late: #dc2626; --due: #f59e0b; }
@@ -1023,11 +1024,13 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-swatch { flex: none; width: 26px; height: 26px; padding: 0; border: 2px solid var(--border); border-radius: 50%; cursor: pointer; }
 .crm-project-open { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .crm-project-late { padding: 0 8px; border-radius: 999px; background: var(--late); color: #ffffff; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.crm-palette { display: grid; grid-template-columns: repeat(10, 28px); gap: 6px; padding: 4px 8px 10px 44px; }
+.crm-palette { display: grid; grid-template-columns: repeat(11, 28px); gap: 6px; }
+.crm-project-palette { grid-template-columns: repeat(10, 28px); padding: 4px 8px 10px 44px; }
+.crm-palette-color.none { border-color: var(--border); background: linear-gradient(135deg, transparent 45%, var(--muted) 45% 55%, transparent 55%); }
 .crm-palette-color { width: 28px; height: 28px; padding: 0; border: 2px solid transparent; border-radius: 50%; cursor: pointer; }
 .crm-palette-color[aria-pressed="true"] { border-color: var(--fg); box-shadow: inset 0 0 0 2px var(--bg); }
 .crm-palette-color:disabled { opacity: 0.22; cursor: not-allowed; }
-@media (max-width: 640px) { .crm-palette { grid-template-columns: repeat(5, 28px); padding-left: 8px; } }
+@media (max-width: 640px) { .crm-palette { grid-template-columns: repeat(6, 28px); } .crm-project-palette { grid-template-columns: repeat(5, 28px); padding-left: 8px; } }
 .crm-late-count { min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--late); color: #ffffff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
 .crm-card-person { margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 /* Entreprises du CRM : l'onglet, la fiche d'une entreprise, le parcours et le changement d'entreprise d'une personne. */

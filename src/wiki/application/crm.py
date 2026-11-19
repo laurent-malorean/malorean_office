@@ -312,6 +312,7 @@ class NewAction:
     description: str = ""
     project: PageId | None = None  # la page de son projet ; sans elle, sans projet
     checklists: tuple[Checklist, ...] = ()
+    color: str = ""  # une couleur de la palette des projets ; vide : sans couleur
 
 
 class AddAction:
@@ -331,7 +332,8 @@ class AddAction:
             project_in(self._repository, workspace, crm_id, given.project)
         action = Action(given.direction, initial_status(given.direction, given.status), given.date or self._clock.today(),
                         given.title, given.channel, given.description, author, company_of(page) if page else "",
-                        person_id.segments[-1] if page else "", given.project.segments[-1] if given.project else "", given.checklists)
+                        person_id.segments[-1] if page else "", given.project.segments[-1] if given.project else "", given.checklists,
+                        color=given.color)
         folder = folder_of(self._repository, workspace, crm_id, ACTIONS_FOLDER)
         name = page_name(f"{action.date} {action.title}")
         for number in range(1, 1000):
@@ -354,7 +356,7 @@ class UpdateAction:
     def __call__(self, workspace: str, action_id: PageId, version: str, fields: Action,
                  checklists: tuple[Checklist, ...] | None = None, comments: tuple[Comment, ...] | None = None,
                  author: str = "") -> str:
-        """fields : sens, statut, date, titre, canal et description ; l'auteur, l'entreprise et la personne sont ceux de
+        """fields : sens, statut, date, titre, canal, description et couleur ; l'auteur, l'entreprise et la personne sont ceux de
         l'action. checklists, comments : les nouveaux ; sans eux (None), ceux de l'action restent. Les commentaires
         sont signés author et datés par le wiki (sign_action_comments)."""
         page = action_page(self._repository, workspace, action_id)
@@ -371,7 +373,7 @@ class ChangeAction:
     """Change d'une action seulement ce qui est donné ; le reste ne change pas. Sur la version du moment : une IA ne
     suit pas les versions. Rend la nouvelle version."""
 
-    _FIELDS = ("direction", "status", "date", "title", "channel", "description")
+    _FIELDS = ("direction", "status", "date", "title", "channel", "description", "color")
 
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository

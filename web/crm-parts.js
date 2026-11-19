@@ -4,6 +4,7 @@
 import { pageUrl, workspaceUrl } from "./api-client.js";
 import { el, pageHref } from "./dom.js";
 import { projectColor } from "./crm-colors.js";
+import { colorPalette } from "./crm-palette.js";
 import { dictatable } from "./dictation-button.js";
 import { settleOnce } from "./inline-edit.js";
 import { notify } from "./notify.js";
@@ -41,6 +42,7 @@ export const actionBody = (a) => ({
   comments: a.comments, // idem : le wiki les signe et les date à l'enregistrement
   ...(a.id && a.personId !== undefined ? { person: a.personId } : {}), // sa personne (« » : aucune), si la fenêtre la propose ; sinon elle ne change pas
   project: a.project_id ?? null, // la page de son projet ; null : sans projet (toujours envoyé : une action modifiée garde son projet)
+  color: a.color ?? "", // sa couleur, de la palette des projets ; « » : sans couleur
 });
 
 // L'étiquette du projet d'une action sur sa carte : un point à la couleur du projet, son nom, un fond léger de cette couleur.
@@ -231,6 +233,7 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       draw();
       auto.commit();
     });
+    const color = colorPalette({ label: "Couleur de l'action", chosen: a.color ?? "", withNone: true, pick: (picked) => (c.read(), (a.color = picked), draw(), auto.commit()) });
     const submit = async () => {
       addTypedComment(dialog, c.read());
       if (!a.title.trim()) return c.title.focus();
@@ -252,6 +255,7 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       el("div", { class: "crm-toggles", role: "group", "aria-label": "Sens" }, [direction("IN"), direction("OUT")]),
       el("div", { class: "crm-row" }, [field("Statut", c.status), field("Date", c.date), field("Canal", c.channel)]),
       ...(c.project ? [field("Projet", c.project)] : []),
+      el("div", { class: "crm-label" }, [el("span", {}, ["Couleur"]), color]),
       field("Titre", c.title),
       field("Description", dictatable(c.description)),
       checklistsSection(a, { editing }, act),

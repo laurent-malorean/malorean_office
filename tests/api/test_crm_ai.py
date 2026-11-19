@@ -152,3 +152,13 @@ def test_an_ai_adds_an_action_without_direction_and_gives_it_one_later(client):
 
     content(client, "update_crm_action", action=action["page"], direction="OUT")
     assert [a["direction"] for a in content(client, "read_crm", crm="accueil/clients")["actions"]] == ["OUT"]
+
+
+def test_an_ai_gives_an_action_a_color_and_reads_it(client):
+    person = build(client)
+
+    action = content(client, "add_crm_action", person=person["page"], title="Démo", date="2026-10-26", color="violet")
+    assert [a["color"] for a in content(client, "read_crm", crm="accueil/clients")["actions"]] == ["violet"]
+
+    content(client, "update_crm_action", action=action["page"], color="")
+    assert [a["color"] for a in content(client, "read_crm", crm="accueil/clients")["actions"]] == [""]

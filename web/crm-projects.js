@@ -5,7 +5,8 @@
 import { pageUrl } from "./api-client.js";
 import { el } from "./dom.js";
 import { confirmDialog } from "./confirm.js";
-import { PROJECT_COLORS, projectColorLabel, projectStyle } from "./crm-colors.js";
+import { projectColorLabel, projectStyle } from "./crm-colors.js";
+import { colorPalette } from "./crm-palette.js";
 import { unfoldButton } from "./crm-cards.js";
 import { lateCount, openByUrgency, openCount } from "./crm-model.js";
 import { today } from "./dates.js";
@@ -23,17 +24,7 @@ function nameField(project, rename) {
 }
 
 // Les 10 couleurs, toutes choisissables (un autre projet peut avoir la même). pick(couleur) : la choisir.
-function palette(project, crm, pick) {
-  return el("div", { class: "crm-palette", role: "group", "aria-label": `Couleurs pour ${project.title}` },
-    crm.colors.map((color) =>
-      el("button", {
-        type: "button", class: "crm-palette-color", style: `background: ${PROJECT_COLORS[color]}`, "aria-label": projectColorLabel(color),
-        "aria-pressed": String(color === project.color), title: projectColorLabel(color),
-        onclick: () => pick(color),
-      }),
-    ),
-  );
-}
+const palette = (project, pick) => colorPalette({ label: `Couleurs pour ${project.title}`, chosen: project.color, pick, className: "crm-project-palette" });
 
 // Rend le panneau (rows, et le bouton « Nouveau projet » avec son champ), et render(crm) pour le redessiner.
 // onShow(projet) : ouvre le Kanban filtré sur ce projet ; openAction(action) : ouvre la fenêtre d'une action.
@@ -76,7 +67,7 @@ export function projectsPanel({ api, workspace, pageId, reload, onShow, openActi
         ]),
         el("button", { type: "button", class: "button danger crm-project-remove", "aria-label": `Supprimer ${project.title}`, onclick: () => confirmRemove(project, mine.length) }, ["Supprimer"]),
       ]),
-      ...(paletteOf === project.id ? [palette(project, crm, (color) => ((paletteOf = null), change(project, { color }, "Couleur changée.")))] : []),
+      ...(paletteOf === project.id ? [palette(project, (color) => ((paletteOf = null), change(project, { color }, "Couleur changée.")))] : []),
       ...(isUnfolded ? [el("div", { class: "crm-project-actions" }, [actionItems(openByUrgency(mine), openAction, "Aucune action en cours.")])] : []),
     ]);
   }

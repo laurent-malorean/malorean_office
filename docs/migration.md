@@ -31,4 +31,6 @@
 
 - **Sens facultatif d'une action du CRM** : rien à faire. Une action sans sens n'a pas de propriété `sens` ; les actions existantes gardent le leur. *Actualiser* le plugin ChatGPT (`direction` devient facultatif dans `add_crm_action`).
 
+- **Couleur d'une action du CRM** : rien à faire. Une action sans couleur n'a pas de propriété `couleur`. *Actualiser* le plugin ChatGPT (`color` dans `add_crm_action` et `update_crm_action`).
+
 En cas de problème : remettre la sauvegarde (`tar xzf ~/wiki-sauvegarde-….tgz -C ~/wiki`) et l'ancien code.

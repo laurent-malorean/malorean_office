@@ -70,7 +70,7 @@ Code : `Board`, `Column`, `Card`, `Checklist`, `Comment` ; `sign_action_comments
 | **Personne** | Quelqu'un, rattaché à **une** entreprise à la fois (NODATA sinon). Son nom est unique dans le CRM. |
 | **Parcours** | Les entreprises par lesquelles une personne est passée, avec leurs dates. |
 | **Passage** | Un élément du parcours : une entreprise, du … au … (fin vide : elle y est encore). |
-| **Action** | Un échange entre nous et **une personne précise**, facultative (une action peut n'avoir personne, et la recevoir ou la perdre après coup, `AssignPerson`) : sens (facultatif), statut, date, titre, canal, description, checklists, commentaires. Auteur et entreprise sont fixés par le wiki. |
+| **Action** | Un échange entre nous et **une personne précise**, facultative (une action peut n'avoir personne, et la recevoir ou la perdre après coup, `AssignPerson`) : sens (facultatif), statut, date, titre, canal, description, couleur (facultative), checklists, commentaires. Auteur et entreprise sont fixés par le wiki. |
 | **Étape** (d'un CRM) | Une colonne du Kanban du CRM entre TODO et Done ; chaque CRM a les siennes (Progress et WaitingFor tant qu'il n'a pas choisi). TODO, Done et Cancel sont fixes ; seules Done et Cancel terminent une action. Une étape renommée garde ses actions ; une étape retirée renvoie les siennes en TODO. | `check_steps`, `statuses_of`, `Step`, `ChangeSteps`, `InvalidSteps` |
 | **Rang** (d'une action) | Sa place choisie à la main dans la colonne de son statut du Kanban. Les actions classées passent avant les autres (rangées par date) ; changer de statut l'efface. | `Action.rank`, `OrderActions` |
 | **Sens** | **IN** : de la personne vers nous. **OUT** : de nous vers la personne. Facultatif : une action peut n'avoir **aucun sens** (« sans sens »), le choix par défaut à sa création. | `Action.direction` (vide : sans sens) |
@@ -84,6 +84,7 @@ Code : `Board`, `Column`, `Card`, `Checklist`, `Comment` ; `sign_action_comments
 | **À faire aujourd'hui** | Une action en cours dont la date est aujourd'hui : pas encore en retard, mais c'est le dernier jour. | `isDueToday` (interface), `is_due_today` (domaine, pour les IA) |
 | **Projet** (d'un CRM) | Un regroupement d'actions, propre à un CRM : une action a **un seul** projet, ou aucun. Un nom (unique dans le CRM) et une couleur. Une page du dossier des projets. **Pas** le « Projet » de la section 1, qui réunit des workspaces. | `crm-projet` |
 | **Couleur d'un projet** | L'une des 10 couleurs de la palette, bien distinctes les unes des autres. **Plusieurs projets d'un CRM peuvent avoir la même.** Les anciennes couleurs, retirées de la palette, s'affichent comme la couleur la plus proche. | `PROJECT_COLORS` |
+| **Couleur d'une action** | Facultative : l'une des couleurs des projets, choisie dans la fenêtre de l'action, visible sur sa carte. Sans rapport avec la couleur de son projet. | `Action.color` |
 | **Sans projet** | L'absence de projet d'une action. Ce n'est pas une fiche, comme NODATA pour l'entreprise. | — |
 | **En cours** / **terminée** | En cours : TODO, Progress, WaitingFor. Terminée : Done, Cancel. |
 

@@ -32,6 +32,7 @@ const SHELL = [
   "text-search.js",
   "column-groups.js",
   "crm-colors.js",
+  "crm-palette.js",
   "crm-model.js",
   "crm-drops.js",
   "crm-parts.js",

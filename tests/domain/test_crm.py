@@ -85,6 +85,25 @@ def test_an_action_may_have_no_direction_and_its_page_then_has_no_direction_prop
     assert action_of(page) == a
 
 
+def test_an_action_may_have_a_color_of_the_project_palette_kept_in_its_properties():
+    a = action(color="turquoise")
+
+    assert action_properties(a)["couleur"] == "turquoise"
+    assert "couleur" not in action_properties(action())
+    page = Page(PageId.parse("accueil/clients/actions/x"), a.title, (),
+                properties=tuple(Property(k, v) for k, v in action_properties(a).items()))
+    assert action_of(page) == a
+    with pytest.raises(InvalidAction):
+        action(color="chartreuse")
+
+
+def test_an_action_written_with_an_unknown_color_by_hand_is_read_without_color():
+    properties = {**action_properties(action()), "couleur": "chartreuse"}
+    page = Page(PageId.parse("accueil/clients/actions/x"), "T", (), properties=tuple(Property(k, v) for k, v in properties.items()))
+
+    assert action_of(page).color == ""
+
+
 def test_everything_but_done_and_cancel_is_open():
     assert [is_open(s) for s in ("TODO", "Progress", "WaitingFor", "Devis envoyé", "Done", "Cancel")] == [True, True, True, True, False, False]
 

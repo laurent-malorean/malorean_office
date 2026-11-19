@@ -175,7 +175,7 @@ def test_the_crm_lists_its_people_and_the_actions_for_its_board(client):
         "id": "accueil/clients/actions/2026-10-26-demande-de-devis", "version": action_version(client),
         "person": {"id": "accueil/clients/personnes/jean-dupont", "title": "Jean Dupont"},
         "direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "channel": "e-mail",
-        "description": "", "author": "laurent", "company": "NODATA", "project_id": None, "checklists": [], "comments": [], "rank": None,
+        "description": "", "author": "laurent", "company": "NODATA", "project_id": None, "checklists": [], "comments": [], "rank": None, "color": "",
     }]
     assert crm["statuses"] == ["TODO", "Progress", "WaitingFor", "Done", "Cancel"]
     assert "appel" in crm["channels"]
@@ -530,3 +530,13 @@ def test_an_action_is_created_without_direction_in_the_status_of_its_column(clie
     assert response.status_code == 201
     action = client.get(PERSON).json()["actions"][0]
     assert (action["direction"], action["status"]) == ("", "WaitingFor")
+
+
+def test_an_action_has_a_color_given_at_creation_and_changed_by_put(client):
+    create_jean(client)
+    add(client, color="vert")
+    assert client.get(PERSON).json()["actions"][0]["color"] == "vert"
+
+    body = {"version": action_version(client), "direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "color": "rouge"}
+    assert client.put(DEVIS, json=body).status_code == 200
+    assert client.get(PERSON).json()["actions"][0]["color"] == "rouge"

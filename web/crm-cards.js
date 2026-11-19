@@ -6,6 +6,7 @@ import { directionLabel, isOpen, lateCount, urgencyOf } from "./crm-model.js";
 import { dueFlag } from "./due.js";
 import { projectTag } from "./crm-parts.js";
 import { el } from "./dom.js";
+import { projectColor } from "./crm-colors.js";
 
 export const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
@@ -16,7 +17,7 @@ export function actionCard(a, day, { projects, open, onDragStart }) {
   const project = projects.find((p) => p.id === a.project_id);
   const flag = dueFlag(a.date, day, !isOpen(a.status));
   const when = flag.kind === "later" ? a.date : duePill(flag, "crm-card-badge"); // en retard ou pour aujourd'hui : une pastille à la place de la date
-  return cardTile({
+  const tile = cardTile({
     className: `kanban-card crm-card${a.direction ? ` ${a.direction.toLowerCase()}` : ""}${flag.kind === "later" ? "" : ` ${flag.kind}`}`,
     children: [
       el("div", { class: "crm-card-date" }, [when, ...(a.direction ? [` · ${directionLabel(a.direction)}`] : [])]),
@@ -29,6 +30,11 @@ export function actionCard(a, day, { projects, open, onDragStart }) {
     onOpen: () => open(a),
     onDragStart: () => onDragStart(a),
   });
+  if (a.color) { // sa couleur : un bandeau en haut de la carte
+    tile.dataset.color = a.color;
+    tile.style.setProperty("--action-color", projectColor(a.color));
+  }
+  return tile;
 }
 
 // Le nombre d'actions en retard d'une colonne, en rouge à côté de son nombre de cartes ; rien s'il n'y en a pas.

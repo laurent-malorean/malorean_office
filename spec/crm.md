@@ -54,7 +54,8 @@ CRM (un ou plusieurs par workspace)
   - **description** : Markdown, facultative ;
   - **auteur** : la personne connectée (ou la clé d'API d'une IA), fixé par le wiki ;
   - **entreprise** : celle de la personne au moment de l'action, fixée par le wiki. Une action passée reste ainsi attachée à l'ancienne entreprise quand la personne change ;
-  - **projet** : **un seul**, ou aucun (« Sans projet ») ; se choisit dans une liste déroulante, voir 1.6.
+  - **projet** : **un seul**, ou aucun (« Sans projet ») ; se choisit dans une liste déroulante, voir 1.6 ;
+  - **couleur**, facultative : l'une des 10 couleurs des projets (1.6), sans rapport avec celle de son projet. Elle se choisit dans la fenêtre de l'action (une pastille par couleur, et « Sans couleur ») et se voit sur sa carte, en bandeau en haut. Propriété `couleur` de sa page, absente sans couleur ; une couleur écrite à la main hors de la palette se lit « sans couleur ».
 - On **modifie** et **supprime** une action (confirmation pour la suppression). Tout le monde peut modifier toutes les actions : l'équipe est petite. Une action n'est **affectée à personne**.
 
 ### 1.6 Projet

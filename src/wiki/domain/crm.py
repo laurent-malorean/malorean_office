@@ -40,7 +40,7 @@ PERSON_PAGE_TYPE = PageType(PERSON_TYPE, "une personne du CRM", {
 })
 # Les champs d'une action se changent dans le CRM : à la main, une valeur invalide la rendrait illisible.
 ACTION_PAGE_TYPE = PageType(ACTION_TYPE, "une action du CRM", {
-    name: f"« {name} » se change dans le CRM" for name in ("personne", "sens", "statut", "date", "canal", "auteur", "entreprise", "projet")
+    name: f"« {name} » se change dans le CRM" for name in ("personne", "sens", "statut", "date", "canal", "auteur", "entreprise", "projet", "couleur")
 })
 # Les dossiers d'un CRM : (nom de la page, titre).
 COMPANIES_FOLDER = ("entreprises", "Entreprises")
@@ -57,10 +57,10 @@ CAREER_PROPERTY = "parcours"
 PROJECT_PROPERTY = "projet"
 RANK_PROPERTY = "rang"
 DIRECTION_PROPERTY = "sens"
-# Les propriétés qu'une page d'action n'a que si l'action a la valeur (sans projet, sans rang, sans sens).
-OPTIONAL_ACTION_PROPERTIES = (PROJECT_PROPERTY, RANK_PROPERTY, DIRECTION_PROPERTY)
+COLOR_PROPERTY = "couleur"  # celle d'un projet, et celle d'une action (de la même palette)
+# Les propriétés qu'une page d'action n'a que si l'action a la valeur (sans projet, sans rang, sans sens, sans couleur).
+OPTIONAL_ACTION_PROPERTIES = (PROJECT_PROPERTY, RANK_PROPERTY, DIRECTION_PROPERTY, COLOR_PROPERTY)
 STEPS_PROPERTY = "etapes"  # sur la page du CRM : ses étapes, dans l'ordre de ses colonnes
-COLOR_PROPERTY = "couleur"
 # Les 10 couleurs des projets, par leur nom : les teintes sont dans l'interface. Bien distinctes ; plusieurs projets d'un
 # CRM peuvent avoir la même.
 PROJECT_COLORS = ("rouge", "orange", "jaune", "vert", "turquoise", "bleu", "violet", "rose", "marron", "ardoise")
@@ -220,8 +220,11 @@ class Action:
     checklists: tuple[Checklist, ...] = ()  # écrites après la description, comme celles d'une carte de Kanban
     comments: tuple[Comment, ...] = ()  # écrits après les checklists, signés et datés par le wiki
     rank: int | None = None  # sa place choisie à la main dans la colonne de son statut ; None : classée par date
+    color: str = ""  # une couleur de la palette des projets ; vide : sans couleur
 
     def __post_init__(self) -> None:
+        if self.color and self.color not in PROJECT_COLORS:
+            raise InvalidAction(f"couleur inconnue : {self.color} (au choix : {', '.join(PROJECT_COLORS)}, ou rien)")
         if self.direction and self.direction not in DIRECTIONS:
             raise InvalidAction(f"sens inconnu : {self.direction} (IN, OUT, ou rien)")
         status = " ".join(self.status.split())
@@ -263,7 +266,7 @@ def is_due_today(action: Action, today: str) -> bool:
 
 # Les champs d'une action dans les propriétés de sa page, dans leur ordre : la propriété → le champ.
 _FIELDS = {"personne": "person", DIRECTION_PROPERTY: "direction", "statut": "status", "date": "date", "canal": "channel",
-           "auteur": "author", "entreprise": "company", PROJECT_PROPERTY: "project"}
+           "auteur": "author", "entreprise": "company", PROJECT_PROPERTY: "project", COLOR_PROPERTY: "color"}
 
 
 def action_properties(action: Action) -> dict[str, str]:
@@ -274,8 +277,9 @@ def action_properties(action: Action) -> dict[str, str]:
         values[PROJECT_PROPERTY] = f"[[{action.project}]]"
     else:
         del values[PROJECT_PROPERTY]
-    if not action.direction:  # sans sens, la page n'a pas la propriété
-        del values[DIRECTION_PROPERTY]
+    for name in (DIRECTION_PROPERTY, COLOR_PROPERTY):  # sans sens, sans couleur : la page n'a pas la propriété
+        if not values[name]:
+            del values[name]
     if action.rank is not None:  # sans rang, la page n'a pas la propriété
         values[RANK_PROPERTY] = str(action.rank)
     return {TYPE_PROPERTY: ACTION_TYPE, **values}
@@ -298,6 +302,7 @@ def action_from(properties: dict[str, str], title: str, description: str) -> Act
     fields = {field: properties.get(name, "") for name, field in _FIELDS.items()}
     fields["person"] = _unlinked(fields["person"])
     fields["project"] = _unlinked(fields["project"])
+    fields["color"] = palette_color(fields["color"].strip())  # une couleur écrite à la main hors palette : sans couleur
     description, checklists, comments = split_body(description)
     rank = properties.get(RANK_PROPERTY, "")
     return Action(**fields, title=title, description=description, checklists=checklists, comments=comments,

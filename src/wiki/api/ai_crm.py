@@ -45,6 +45,7 @@ class AiAction(BaseModel):
     due_today: bool = Field(description="Vrai si elle est en cours et datée d'aujourd'hui.")
     channel: str
     description: str
+    color: str = Field(description="Sa couleur, parmi celles des projets ; vide : sans couleur.")
     author: str
     company: str = Field(description="L'entreprise de la personne au moment de l'action (NODATA : sans entreprise).")
     person: str | None = Field(None, description="Le nom de sa personne (dans read_crm).")
@@ -115,7 +116,7 @@ def _action(entry: ActionEntry, titles: Mapping[str, str], urgency: Urgency, per
     return AiAction(
         page=str(entry.id), title=a.title, direction=a.direction, status=a.status, date=a.date, late_days=urgency.late_days,
         due_today=urgency.due_today, channel=a.channel,
-        description=a.description, author=a.author, company=titles.get(a.company, a.company) or NODATA,
+        description=a.description, color=a.color, author=a.author, company=titles.get(a.company, a.company) or NODATA,
         person=person.title if person else None, person_page=str(person.id) if person else None,
     )
 
