@@ -424,7 +424,7 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
   }
 }
 
-.children { margin-top: 40px; border-top: 1px solid var(--border); padding-top: 16px; }
+.children { margin-top: 24px; border-top: 1px solid var(--border); padding-top: 16px; }
 .children h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
 
 .page-list { list-style: none; margin: 0; padding: 0; }
@@ -528,6 +528,10 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 .block-menu-item:hover:not(:disabled) { background: var(--hover); }
 .block-menu-item:disabled { color: var(--muted); cursor: default; }
 .block-menu-sep { height: 1px; margin: 4px 2px; background: var(--border); }
+.page-create { display: flex; align-items: center; gap: 6px; padding: 2px 6px; border-radius: 4px; background: var(--hover); outline: 2px solid var(--selected); }
+.page-create-input { flex: 1; min-width: 0; border: 0; background: none; color: var(--fg); font: inherit; outline: none; }
+.new-page { margin-top: 8px; padding: 6px 8px; border: 0; border-radius: 4px; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+.new-page:hover { background: var(--hover); color: var(--fg); }
 .blocks-end { min-height: 48px; color: var(--muted); cursor: text; padding: 4px 6px; }
 .blocks-end:hover { background: linear-gradient(var(--hover), transparent); border-radius: 4px; }
 

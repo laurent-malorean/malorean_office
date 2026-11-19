@@ -265,17 +265,21 @@ function renderPage(workspace, page, root) {
       })
       .catch((error) => renderError(error.message));
   renderBreadcrumb(workspace, page.breadcrumb, root);
-  const children = page.children.length
-    ? [
-        el("section", { class: "children" }, [
+  const blocks = el("div", { class: "blocks" }, renderBlocks(page.blocks, { workspace, page }));
+  const newPage = el("button", { type: "button", class: "new-page" }, ["+ Nouvelle page"]);
+  const children = el("section", { class: "children" }, [
+    ...(page.children.length
+      ? [
           el("h2", {}, ["Pages"]),
           el("ul", { class: "page-list" }, page.children.map((p) => el("li", {}, [el("a", { href: pageHref(workspace, p.id) }, [p.title])]))),
-        ]),
-      ]
-    : [];
-  const blocks = el("div", { class: "blocks" }, renderBlocks(page.blocks, { workspace, page }));
-  content.replaceChildren(editableTitle(workspace, page), blocks, ...children);
-  attachBlockEditor({ container: blocks, page, workspace, api, onChange: (updated) => renderPage(workspace, updated, root) });
+        ]
+      : []),
+    newPage,
+  ]);
+  content.replaceChildren(editableTitle(workspace, page), blocks, children);
+  const editor = attachBlockEditor({ container: blocks, page, workspace, api, onChange: (updated) => renderPage(workspace, updated, root) });
+  // Depuis le bas de la page : la nouvelle page et son lien vont à la fin.
+  newPage.addEventListener("click", () => editor.askPageTitle(page.sources.length));
   renderOutline();
 }
 

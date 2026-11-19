@@ -1,11 +1,12 @@
 // Édition bloc par bloc, comme dans Notion.
 // Chaque bloc de premier niveau porte sa position (data-block) ; son Markdown est dans page.sources.
 
-import { el } from "./dom.js";
+import { el, pageHref } from "./dom.js";
 import { notify } from "./notify.js";
 
 const LIST_MARKER = /^(\s*)([-*+] \[[ xX]\] |[-*+] |\d+[.)] )/;
 const ONLY_MARKER = /^\s*([-*+] \[[ xX]\]|[-*+]|\d+[.)])\s*$/;
+const PAGE_COMMAND = /^\/page\s+(.+)$/s;
 
 let openEditor = null; // { dirty() }
 let currentInstance = null;
@@ -43,6 +44,47 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
       }
       return null;
     }
+  }
+
+  // --- Nouvelle page enfant : son lien apparaît à l'endroit où on la crée, puis on l'ouvre ---
+
+  async function createPage(position, title) {
+    try {
+      const child = await api(`/workspaces/${encodeURIComponent(workspace)}/children/${page.id.split("/").map(encodeURIComponent).join("/")}`, {
+        method: "POST",
+        body: { title, position, version: page.version },
+      });
+      openEditor = null;
+      notify(`Page « ${child.title} » créée.`);
+      location.hash = pageHref(workspace, child.id);
+      return true;
+    } catch (error) {
+      notify(error.message, "error");
+      return false;
+    }
+  }
+
+  function askPageTitle(position) {
+    const input = el("input", { class: "page-create-input", type: "text", placeholder: "Titre de la nouvelle page", "aria-label": "Titre de la nouvelle page" });
+    const row = el("div", { class: "block-editing page-create" }, [el("span", { "aria-hidden": "true" }, ["📄"]), input]);
+    insertEditorAt(position, row);
+    let done = false;
+    openEditor = { dirty: () => !done && input.value.trim() !== "" };
+    const close = () => {
+      done = true;
+      openEditor = null;
+      onChange(page);
+    };
+    input.addEventListener("keydown", async (event) => {
+      if (event.key === "Escape") close();
+      if (event.key === "Enter" && input.value.trim()) {
+        event.preventDefault();
+        done = true;
+        if (!(await createPage(position, input.value))) close();
+      }
+    });
+    input.addEventListener("blur", () => setTimeout(() => !done && close(), 0));
+    input.focus();
   }
 
   // --- Éditeur d'un bloc : une zone de texte à la place du bloc ---
@@ -100,7 +142,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
     };
 
     textarea.addEventListener("input", resize);
-    textarea.addEventListener("keydown", (event) => {
+    textarea.addEventListener("keydown", async (event) => {
       const code = textarea.value.startsWith("```") || textarea.value.startsWith("    ");
       if (event.key === "Escape") {
         event.preventDefault();
@@ -111,6 +153,13 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
         finish({ save: true });
       } else if (event.key === "Enter" && !event.shiftKey && !code) {
         event.preventDefault();
+        const command = insert && textarea.value.trim().match(PAGE_COMMAND);
+        if (command) {
+          // « /page Titre » : crée une page enfant à cet endroit.
+          finished = true;
+          if (!(await createPage(position, command[1]))) cancel();
+          return;
+        }
         if (ONLY_MARKER.test(textarea.value)) {
           // Entrée sur un élément de liste vide : on sort de la liste.
           textarea.value = "";
@@ -204,6 +253,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
     menu.replaceChildren(
       item("Modifier", () => edit(position)),
       item("Insérer au-dessus", () => edit(position, { insert: true })),
+      item("Nouvelle page en dessous", () => askPageTitle(position + 1)),
       item("Monter", () => send({ action: "move", position, offset: -1 }), position === 0),
       item("Descendre", () => send({ action: "move", position, offset: 1 }), position === last),
       el("div", { class: "block-menu-sep" }),
@@ -244,7 +294,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
     return { edit: (position, options) => window.requestAnimationFrame(() => currentInstance?.edit(position, options)) };
   }
 
-  const instance = { edit };
+  const instance = { edit, askPageTitle };
   currentInstance = instance;
   return instance;
 }
