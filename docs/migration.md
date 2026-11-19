@@ -135,7 +135,7 @@ Une entrée par version qui change le format des données ou le comportement att
 - IA à prévenir : non | actualiser le plugin, réimporter le schéma
 ```
 
-### 2026-10-23 — 32e6492 — Workspaces indépendants pour les IA
+### 2026-10-19 — 32e6492 — Workspaces indépendants pour les IA
 
 - Ce qui change : chaque outil MCP et chaque action GPT exige le workspace (sauf la liste des workspaces) ; plus de workspace par défaut, plus de recherche à travers les workspaces.
 - Migration des données : aucune.
