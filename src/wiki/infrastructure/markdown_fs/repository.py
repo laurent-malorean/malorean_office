@@ -163,6 +163,15 @@ class FileSystemWorkspaceRepository:
 
         return self._rewrite(workspace, page_id, expected_version, replace_title)
 
+    def page_from_text(self, workspace: str, page_id: PageId, text: str) -> Page:
+        path = self._page_file(workspace, page_id)
+        meta, body = split_front_matter(text)
+        blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_href(page_id, href))
+        return Page(page_id, _title(meta, path), blocks, _version(text.encode()), chunks, body, read_properties(meta))
+
+    def write_file(self, workspace: str, page_id: PageId, text: str, expected_version: str) -> PageSource:
+        return self._rewrite(workspace, page_id, expected_version, lambda _: text)
+
     def write_property(
         self, workspace: str, page_id: PageId, name: str, value: str | None, expected_version: str
     ) -> PageSource:

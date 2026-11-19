@@ -13,6 +13,7 @@ class InMemoryWorkspaceRepository:
         self._pages: dict[tuple[str, PageId], Page] = {}
         self._sources: dict[tuple[str, PageId], str] = {}
         self._files: dict[tuple[str, str], bytes] = {}
+        self._texts: dict[tuple[str, PageId], str] = {}
         self._trash: dict[tuple[str, str], tuple[TrashEntry, dict[PageId, Page]]] = {}
 
     def add_page(self, workspace: str, page_id: str, title: str, text: str = "") -> None:
@@ -100,6 +101,22 @@ class InMemoryWorkspaceRepository:
 
     def discard_attachment(self, workspace, path):
         del self._files[(workspace, path)]
+
+    def page_from_text(self, workspace, page_id, text):
+        self.get_page(workspace, page_id)
+        header, _, body = text.removeprefix("---\n").partition("---\n")
+        title = next((line[6:].strip() for line in header.splitlines() if line.startswith("title:")), str(page_id))
+        return Page(page_id, title, (Paragraph((Span(body.strip()),)),), _version(text), (body.strip(),), body)
+
+    def write_file(self, workspace, page_id, text, expected_version):
+        if self.read_source(workspace, page_id).version != expected_version:
+            raise VersionConflict(str(page_id))
+        self._texts[(workspace, page_id)] = text
+        self._sources[(workspace, page_id)] = text
+        return self.read_source(workspace, page_id)
+
+    def read_file(self, workspace, page_id):
+        return self._texts[(workspace, page_id)]
 
     def set_properties(self, workspace: str, page_id: str, properties: tuple) -> None:
         pid = PageId.parse(page_id)

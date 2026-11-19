@@ -39,6 +39,10 @@ class AttachmentNotFound(LookupError):
     pass
 
 
+class VersionNotFound(LookupError):
+    pass
+
+
 class AttachmentTooLarge(Exception):
     """Le fichier joint dépasse la taille permise."""
 
@@ -215,6 +219,14 @@ class WorkspaceRepository(Protocol):
         ...
 
     def discard_attachment(self, workspace: str, path: str) -> None: ...
+
+    def page_from_text(self, workspace: str, page_id: PageId, text: str) -> Page:
+        """La page que donnerait ce contenu de fichier (en-tête compris) : pour afficher une ancienne version."""
+        ...
+
+    def write_file(self, workspace: str, page_id: PageId, text: str, expected_version: str) -> PageSource:
+        """Remplace tout le fichier (en-tête compris) ; VersionConflict comme write_source."""
+        ...
 
     def write_property(
         self, workspace: str, page_id: PageId, name: str, value: str | None, expected_version: str

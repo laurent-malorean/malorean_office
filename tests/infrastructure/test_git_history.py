@@ -102,3 +102,33 @@ def test_an_existing_repository_of_the_workspace_is_used(root):
     subprocess.run(["git", "init", "-q", str(root / "doc")], check=True)
 
     assert GitHistory(root).record("doc", "laurent", "a") is not None
+
+
+@pytest.mark.parametrize("version_id", ["0123456789abcdef0123456789abcdef01234567", "--output=/tmp/piege", "HEAD", "../x"])
+def test_only_real_versions_can_be_read(root, version_id):
+    from wiki.application.ports import VersionNotFound
+
+    history = GitHistory(root)
+    history.record("doc", "laurent", "v1")
+
+    with pytest.raises(VersionNotFound):
+        history.page_at("doc", ACCUEIL, version_id)
+
+
+def test_a_version_from_when_the_page_was_elsewhere_can_be_read(root):
+    history = GitHistory(root)
+    (root / "doc/accueil").mkdir()
+    page = root / "doc/accueil/note.md"
+    page.write_text("---\ntitle: Note\n---\navant\n", encoding="utf-8")
+    history.record("doc", "laurent", "créée")
+    trash = root / "doc/.corbeille/1/accueil"
+    trash.mkdir(parents=True)
+    page.rename(trash / "note.md")
+    history.record("doc", "laurent", "à la corbeille")
+    (trash / "note.md").rename(page)
+    page.write_text("---\ntitle: Note\n---\naprès\n", encoding="utf-8")
+    history.record("doc", "laurent", "restaurée et modifiée")
+
+    versions = history.versions("doc", PageId.parse("accueil/note"))
+
+    assert history.page_at("doc", PageId.parse("accueil/note"), versions[1].id).endswith("avant\n")

@@ -9,17 +9,19 @@ au dossier du workspace).
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import threading
 from datetime import datetime
 from pathlib import Path
 
-from wiki.application.ports import Version
+from wiki.application.ports import Version, VersionNotFound
 from wiki.domain.model import PageId
 
 _EXTENSION = ".md"
 _EXCLUDED = ".*.tmp\n.*.envoi\n.obsidian/\n"
 _SEPARATOR = "\x1f"
+_VERSION_ID = re.compile(r"[0-9a-f]{40}")
 
 
 class GitHistory:
@@ -53,17 +55,20 @@ class GitHistory:
         return versions
 
     def page_at(self, workspace: str, page_id: PageId, version_id: str) -> str:
-        """Le fichier de la page tel qu'il était dans cette version (là où il était alors)."""
-        changed = self._git(
-            workspace, "log", "--follow", "--name-only", "--format=%H", "--", _page_path(page_id)
-        ).split("\n\n")
-        path = _page_path(page_id)
-        for block in changed:
-            lines = [line for line in block.splitlines() if line]
-            if lines and lines[0] == version_id and len(lines) > 1:
-                path = lines[-1]
-                break
-        return self._git(workspace, "show", f"{version_id}:{path}")
+        """Le fichier de la page tel qu'il était dans cette version (là où il était alors) ; VersionNotFound si
+        ce n'est pas une version de cette page (seuls de vrais identifiants sont acceptés : rien qui ressemble
+        à une option de git)."""
+        if not _VERSION_ID.fullmatch(version_id) or not (self._dir(workspace) / ".git").is_dir():
+            raise VersionNotFound(version_id)
+        # Chaque version, suivie du chemin qu'avait alors le fichier (il a pu passer par la corbeille).
+        log = self._git(workspace, "log", "--follow", "--name-only", "--format=%H", "--", _page_path(page_id))
+        commit = None
+        for line in filter(None, log.splitlines()):
+            if _VERSION_ID.fullmatch(line):
+                commit = line
+            elif commit == version_id:
+                return self._git(workspace, "show", f"{version_id}:{line}")
+        raise VersionNotFound(version_id)
 
     def tracked(self, workspace: str) -> list[str]:
         return sorted(self._git(workspace, "ls-files").splitlines())
