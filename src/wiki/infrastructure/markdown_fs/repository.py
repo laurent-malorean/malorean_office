@@ -36,11 +36,13 @@ from wiki.application.ports import (
     VersionConflict,
     WorkspaceNotFound,
 )
+from wiki.domain.mindmap import MindMap
 from wiki.domain.model import InvalidPageId, Page, PageId, PageOutline, PageSource, PageSummary, TrashEntry, Workspace
 from wiki.domain.model import check_move
 from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_property, with_title, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
+from wiki.infrastructure.markdown_fs.mindmap_format import mindmap_file, read_mindmap
 from wiki.infrastructure.markdown_fs.page_links import file_href, fix_links, page_href, rebase_links, resolve_href
 from wiki.infrastructure.watched_file import file_stamp
 
@@ -235,6 +237,13 @@ class FileSystemWorkspaceRepository:
 
     def read_file(self, workspace: str, page_id: PageId) -> str:
         return self._page_file(workspace, page_id).read_text(encoding="utf-8")
+
+    def read_mindmap(self, workspace: str, page_id: PageId) -> tuple[MindMap, str]:
+        raw = self._page_file(workspace, page_id).read_bytes()
+        return read_mindmap(raw.decode("utf-8")), _version(raw)
+
+    def write_mindmap(self, workspace: str, page_id: PageId, mindmap: MindMap, expected_version: str) -> str:
+        return self._rewrite(workspace, page_id, expected_version, lambda text: mindmap_file(text, mindmap)).version
 
     def write_source(self, workspace: str, page_id: PageId, markdown: str, expected_version: str) -> PageSource:
         def replace_body(text: str) -> str:

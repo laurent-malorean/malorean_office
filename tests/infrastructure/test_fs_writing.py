@@ -3,6 +3,7 @@ from pathlib import Path
 import pytest
 
 from wiki.application.ports import AlreadyExists, PageNotFound, VersionConflict
+from wiki.domain.mindmap import MindMap, Node, Root
 from wiki.domain.model import PageId, Property, Workspace
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
@@ -227,3 +228,22 @@ def test_create_page_with_its_properties(root, repo):
     assert (root / "doc/wiki/accueil/nouvelle.md").read_text(encoding="utf-8") == (
         "---\ntitle: Nouvelle\nsource: https://x.y\n---\nTexte.\n"
     )
+
+
+# --- Cartes mentales ---
+
+
+def test_a_mindmap_is_read_and_written_in_its_page_file(root, repo):
+    (root / "doc/wiki/accueil.md").write_text("---\ntitle: Carte\ntype: mindmapping\n---\n", encoding="utf-8")
+    empty, version = repo.read_mindmap("doc", PageId.parse("accueil"))
+    mindmap = MindMap((Root(Node("Idée", (Node("Détail"),)), 10, 20),))
+
+    new_version = repo.write_mindmap("doc", PageId.parse("accueil"), mindmap, version)
+
+    assert empty == MindMap(())
+    assert (root / "doc/wiki/accueil.md").read_text(encoding="utf-8") == (
+        "---\ntitle: Carte\ntype: mindmapping\nracines: [{x: 10, y: 20}]\n---\n- Idée\n  - Détail\n"
+    )
+    assert repo.read_mindmap("doc", PageId.parse("accueil")) == (mindmap, new_version)
+    with pytest.raises(VersionConflict):
+        repo.write_mindmap("doc", PageId.parse("accueil"), MindMap(()), version)

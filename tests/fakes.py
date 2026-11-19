@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from wiki.application.ports import LinkFix
 from wiki.application.ports import AlreadyExists, AttachmentNotFound, AttachmentTooLarge, PageNotFound, TrashEntryNotFound, VersionConflict, WorkspaceNotFound
+from wiki.domain.mindmap import MindMap
 from wiki.domain.model import InvalidPageId, Page, PageId, PageOutline, PageLink, PageSource, PageSummary, Paragraph, Property, Span, TrashEntry, Workspace
 
 
@@ -16,6 +17,7 @@ class InMemoryWorkspaceRepository:
         self._sources: dict[tuple[str, PageId], str] = {}
         self._files: dict[tuple[str, str], bytes] = {}
         self._texts: dict[tuple[str, PageId], str] = {}
+        self._mindmaps: dict = {}
         self._trash: dict[tuple[str, str], tuple[TrashEntry, dict[PageId, Page]]] = {}
 
     def add_page(self, workspace: str, page_id: str, title: str, text: str = "") -> None:
@@ -177,6 +179,17 @@ class InMemoryWorkspaceRepository:
     def discard_page(self, workspace: str, page_id: PageId) -> None:
         del self._pages[(workspace, page_id)]
         self._sources.pop((workspace, page_id), None)
+
+    def read_mindmap(self, workspace: str, page_id: PageId):
+        page = self.get_page(workspace, page_id)
+        return self._mindmaps.get((workspace, page_id), MindMap(())), page.version
+
+    def write_mindmap(self, workspace: str, page_id: PageId, mindmap, expected_version: str) -> str:
+        if self.get_page(workspace, page_id).version != expected_version:
+            raise VersionConflict(str(page_id))
+        self._mindmaps[(workspace, page_id)] = mindmap
+        self._sources[(workspace, page_id)] = repr(mindmap)  # la version suit le contenu
+        return self.get_page(workspace, page_id).version
 
     def link_markdown(self, source: PageId, target: PageId, text: str) -> str:
         return f"[{text}]({target})"

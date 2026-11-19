@@ -21,6 +21,7 @@ from wiki.application.ports import (
     Transcriber,
 )
 from wiki.application.ports import PropertyNotFound, TrashEntryNotFound, VersionConflict, WorkspaceRepository
+from wiki.domain.mindmap import check_can_have_sub_pages
 from wiki.domain.editing import BlockEdit, InsertBlock, insert_block, replace_section, section_end
 from wiki.domain.model import (
     CannotDeleteMainPage,
@@ -293,6 +294,7 @@ class CreateChildPage:
         cleaned = dict(clean_property(name, value) for name, value in properties.items())
         child_id = parent_id.child(page_name(title))
         parent = self._repository.get_page(workspace, parent_id)
+        check_can_have_sub_pages(parent)
         if parent.version != version:
             raise VersionConflict(str(parent_id))
         link = self._repository.link_markdown(parent_id, child_id, title)
@@ -883,7 +885,7 @@ class MovePage:
     def __call__(self, workspace: str, page_id: PageId, new_parent: PageId) -> PageSummary:
         check_move(page_id, new_parent)
         page = self._repository.get_page(workspace, page_id)
-        self._repository.get_page(workspace, new_parent)  # destination inconnue : PageNotFound
+        check_can_have_sub_pages(self._repository.get_page(workspace, new_parent))  # inconnue : PageNotFound
         if page_id.parent == new_parent:
             return page.summary
         old_parent = self._repository.get_page(workspace, page_id.parent)

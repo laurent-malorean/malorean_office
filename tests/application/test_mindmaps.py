@@ -1,0 +1,84 @@
+"""Cartes mentales : un type de page du wiki. Créer une carte sous une page, l'ouvrir, l'enregistrer ; une carte n'a pas
+de sous-pages."""
+
+import pytest
+
+from tests.fakes import InMemoryWorkspaceRepository
+from wiki.application.mindmaps import CreateMindMap, OpenMindMap, SaveMindMap
+from wiki.application.ports import VersionConflict
+from wiki.application.use_cases import CreateChildPage, MovePage, OpenPage
+from wiki.domain.mindmap import MindMap, MindMapHasNoSubPages, Node, NotAMindMap, Root
+from wiki.domain.model import PageId, Property
+
+ACCUEIL = PageId.parse("accueil")
+CARTE = PageId.parse("accueil/lancement-produit")
+
+
+@pytest.fixture
+def repo():
+    repo = InMemoryWorkspaceRepository()
+    repo.add_page("doc", "accueil", "Accueil")
+    repo.set_chunks("doc", "accueil", ("Intro.",))
+    return repo
+
+
+def version(repo, page=ACCUEIL):
+    return OpenPage(repo)("doc", page).page.version
+
+
+def create(repo):
+    return CreateMindMap(repo)("doc", ACCUEIL, "Lancement produit", 1, version(repo))
+
+
+def test_a_mindmap_is_created_under_a_page_with_its_link_there(repo):
+    summary = create(repo)
+
+    assert summary.id == CARTE
+    page = OpenPage(repo)("doc", CARTE).page
+    assert page.title == "Lancement produit"
+    assert Property("type", "mindmapping") in page.properties
+    assert OpenPage(repo)("doc", ACCUEIL).page.block_sources[1] == "[Lancement produit](accueil/lancement-produit)"
+
+
+def test_a_new_mindmap_is_empty(repo):
+    create(repo)
+
+    opened = OpenMindMap(repo)("doc", CARTE)
+
+    assert opened.page.title == "Lancement produit"
+    assert opened.mindmap == MindMap(())
+
+
+def test_a_mindmap_is_saved_then_opened_again(repo):
+    create(repo)
+    mindmap = MindMap((Root(Node("Objectifs", (Node("Clients"),)), 120, 80),))
+
+    new_version = SaveMindMap(repo)("doc", CARTE, mindmap, OpenMindMap(repo)("doc", CARTE).version)
+
+    opened = OpenMindMap(repo)("doc", CARTE)
+    assert opened.mindmap == mindmap and opened.version == new_version
+
+
+def test_a_mindmap_changed_meanwhile_is_not_overwritten(repo):
+    create(repo)
+
+    with pytest.raises(VersionConflict):
+        SaveMindMap(repo)("doc", CARTE, MindMap(()), "perimee")
+
+
+def test_an_ordinary_page_is_not_opened_or_saved_as_a_mindmap(repo):
+    with pytest.raises(NotAMindMap):
+        OpenMindMap(repo)("doc", ACCUEIL)
+    with pytest.raises(NotAMindMap):
+        SaveMindMap(repo)("doc", ACCUEIL, MindMap(()), version(repo))
+
+
+def test_a_mindmap_has_no_sub_pages(repo):
+    create(repo)
+    repo.add_page("doc", "accueil/notes", "Notes")
+
+    with pytest.raises(MindMapHasNoSubPages):
+        CreateChildPage(repo)("doc", CARTE, "Sous-page", 0, version(repo, CARTE))
+    with pytest.raises(MindMapHasNoSubPages):
+        MovePage(repo)("doc", PageId.parse("accueil/notes"), CARTE)
+    assert not repo.page_exists("doc", PageId.parse("accueil/lancement-produit/sous-page"))

@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from typing import Any, BinaryIO
 from typing import Protocol
 
+from wiki.domain.mindmap import MindMap
 from wiki.domain.model import Page, PageId, PageOutline, PageSource, PageSummary, TrashEntry, Workspace
 
 
@@ -281,6 +282,15 @@ class WorkspaceRepository(Protocol):
 
     def link_markdown(self, source: PageId, target: PageId, text: str) -> str:
         """Le Markdown d'un lien vers target, écrit dans la page source."""
+        ...
+
+    def read_mindmap(self, workspace: str, page_id: PageId) -> tuple[MindMap, str]:
+        """La carte mentale de la page, et sa version."""
+        ...
+
+    def write_mindmap(self, workspace: str, page_id: PageId, mindmap: MindMap, expected_version: str) -> str:
+        """Enregistre la carte (le reste de l'en-tête est gardé) ; VersionConflict si la page a changé. Rend la
+        nouvelle version."""
         ...
 
     def fix_links(self, workspace: str, source: PageId, markdown: str) -> LinkFix:

@@ -20,8 +20,17 @@ class NotAMindMap(ValueError):
     pass
 
 
+class MindMapHasNoSubPages(ValueError):
+    pass
+
+
 def is_mindmap(page: Page) -> bool:
     return any(p.name == TYPE_PROPERTY and p.value == MINDMAP_TYPE for p in page.properties)
+
+
+def check_can_have_sub_pages(page: Page) -> None:
+    if is_mindmap(page):
+        raise MindMapHasNoSubPages(f"« {page.title} » est une carte mentale : elle n'a pas de sous-pages")
 
 
 @dataclass(frozen=True)
