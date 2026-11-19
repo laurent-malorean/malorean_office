@@ -150,11 +150,11 @@ workspaceButton.addEventListener("click", (event) => {
   setMenuOpen(workspaceMenu.hidden);
 });
 document.addEventListener("click", (event) => {
-  if (!workspaceMenu.contains(event.target)) setMenuOpen(false);
+  if (!event.target.closest(".workspace-menu, .crumb-menu")) closeMenus();
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
-    setMenuOpen(false);
+    closeMenus();
     setSidebarOpen(false);
   }
 });
@@ -163,19 +163,72 @@ backdrop.addEventListener("click", () => setSidebarOpen(false));
 
 // --- Contenu ---
 
-function renderBreadcrumb(workspace, items) {
+function findNode(node, id) {
+  if (node.id === id) return node;
+  for (const child of node.children) {
+    const found = findNode(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+// Fil d'Ariane : un clic sur un élément propose d'aller sur cette page ou sur l'une de ses pages enfants.
+function renderBreadcrumb(workspace, items, root) {
   breadcrumb.replaceChildren(
     ...items.flatMap((item, i) => {
       const last = i === items.length - 1;
-      const node = last ? el("span", { class: "current" }, [item.title]) : el("a", { href: pageHref(workspace, item.id) }, [item.title]);
+      const children = findNode(root, item.id)?.children ?? [];
+      const nextId = items[i + 1]?.id;
+      const label = el("span", { class: last ? "crumb current" : "crumb" }, [item.title]);
+      let node;
+      if (!children.length) {
+        node = last ? label : el("a", { class: "crumb", href: pageHref(workspace, item.id) }, [item.title]);
+      } else {
+        const menu = el("ul", { class: "crumb-menu", role: "menu", hidden: "" }, [
+          el("li", { role: "none" }, [el("a", { role: "menuitem", class: "crumb-self", href: pageHref(workspace, item.id) }, [item.title])]),
+          el("li", { role: "separator", class: "crumb-sep" }),
+          ...children.map((child) =>
+            el("li", { role: "none" }, [
+              el("a", { role: "menuitem", href: pageHref(workspace, child.id) }, [
+                el("span", { class: "crumb-child-title" }, [child.title]),
+                ...(child.id === nextId ? [el("span", { class: "check" }, ["✓"])] : []),
+              ]),
+            ]),
+          ),
+        ]);
+        const button = el(
+          "button",
+          {
+            type: "button",
+            class: last ? "crumb current" : "crumb",
+            "aria-haspopup": "menu",
+            "aria-expanded": "false",
+            onclick: (event) => {
+              event.stopPropagation();
+              const open = menu.hidden;
+              closeMenus();
+              menu.hidden = !open;
+              button.setAttribute("aria-expanded", String(open));
+            },
+          },
+          [item.title],
+        );
+        node = el("span", { class: "crumb-wrap" }, [button, menu]);
+      }
       return i === 0 ? [node] : [el("span", { class: "sep" }, ["/"]), node];
     }),
   );
 }
 
-function renderPage(workspace, page) {
+function closeMenus() {
+  setMenuOpen(false);
+  for (const menu of breadcrumb.querySelectorAll(".crumb-menu")) menu.hidden = true;
+  for (const button of breadcrumb.querySelectorAll("button.crumb")) button.setAttribute("aria-expanded", "false");
+}
+
+function renderPage(workspace, page, root) {
   document.title = page.title;
-  renderBreadcrumb(workspace, page.breadcrumb);
+  renderBreadcrumb(workspace, page.breadcrumb, root);
   const children = page.children.length
     ? [
         el("section", { class: "children" }, [
@@ -195,7 +248,7 @@ function renderError(message) {
 // --- Navigation ---
 
 async function route() {
-  setMenuOpen(false);
+  closeMenus();
   setSidebarOpen(false);
   const [workspace, ...rest] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   try {
@@ -215,7 +268,7 @@ async function route() {
     ]);
     renderSwitcher(workspaces, workspace);
     renderTree(workspace, root, pageId);
-    renderPage(workspace, page);
+    renderPage(workspace, page, root);
   } catch (error) {
     renderError(error.message);
   }
