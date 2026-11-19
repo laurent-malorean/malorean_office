@@ -37,4 +37,6 @@
 
 - **Kanban rangé en pages, une par carte** : rien à faire. Un tableau existant (tout entier dans le texte de sa page) est rangé à sa première ouverture, par l'écran ou par une IA : une page par carte sous le tableau (`type: kanban-carte`), ses colonnes dans la propriété `colonnes` de la page du tableau, l'ancien texte retiré. Le rangement est enregistré dans l'historique ; interrompu, il est terminé au lancement suivant. Pour revenir en arrière : remettre la sauvegarde et l'ancien code (un tableau rangé ne se relit pas avec l'ancien code). *Actualiser* le plugin ChatGPT (instructions sur les tableaux Kanban retouchées).
 
+- **Outils Kanban pour les IA** : rien à faire. *Actualiser* le plugin ChatGPT (nouveaux outils `create_kanban`, `read_kanban`, `add_kanban_card`, `update_kanban_card`, `move_kanban_card`).
+
 En cas de problème : remettre la sauvegarde (`tar xzf ~/wiki-sauvegarde-….tgz -C ~/wiki`) et l'ancien code.

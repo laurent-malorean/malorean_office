@@ -245,7 +245,7 @@ Le Kanban et le CRM partagent le plus de code possible, sans dégrader sa qualit
 
 - [x] Corps d'une carte commun : description, checklists, commentaires, tags, rang et couleur écrits pareil par une carte de Kanban et une action du CRM ; signature des commentaires d'une page commune (aucun changement de comportement)
 - [x] Kanban : une page par carte sous le tableau, colonnes dans la page du tableau ; chaque geste n'écrit que la carte touchée (et le rang de ses voisines) ; colonne renommée ou supprimée en un geste ; ancien tableau rangé en pages à sa première ouverture ; plus de fusion du tableau ; écran, spec, migration, tests
-- [ ] IA : outils dédiés pour le Kanban (lire un tableau, ajouter, modifier, déplacer une carte) ; `docs/mcp.md`
+- [x] IA : outils dédiés pour le Kanban (lire un tableau, ajouter, modifier, déplacer une carte) ; `docs/mcp.md`
 - [ ] Mesurer de nouveau la part de code commun
 
 ## Planning mensuel (décidé avec toi, pas commencé)

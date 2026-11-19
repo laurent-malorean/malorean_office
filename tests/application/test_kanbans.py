@@ -11,7 +11,7 @@ from tests.fakes import FixedClock
 from wiki.application.ai_writing import AppendToPage
 from wiki.application.intents import FinishIntents
 from wiki.application.kanbans import (
-    AddCard, ChangeCard, ChangeColumns, CreateBoard, DeleteCard, OpenBoard, OrderCards,
+    AddCard, ChangeCard, ChangeColumns, CreateBoard, DeleteCard, MoveCard, OpenBoard, OrderCards,
 )
 from wiki.application.ports import VersionConflict
 from wiki.application.reading import OpenPage
@@ -328,3 +328,31 @@ def test_an_old_board_whose_arrangement_was_interrupted_is_finished_without_doub
     FinishIntents(repo)("doc")
 
     assert titles(repo) == {"À faire": ["Préparer la démo", "Préparer la démo"], "Fait": ["Relire le contrat"]}
+
+
+# --- Pour une IA : une carte ajoutée avec ses champs, déplacée à une place ---
+
+
+def test_a_card_is_added_with_its_fields_in_one_write(repo):
+    create(repo)
+
+    entry = AddCard(repo)("doc", TABLEAU, "En cours", "Livrer", {"description": "La V1.", "color": "vert", "due": "2026-11-10", "tags": ["Client"]})
+
+    card = OpenBoard(repo)("doc", TABLEAU).board.columns[1].cards[0].card
+    assert (card.description, card.color, card.due, card.tags, card.rank) == ("La V1.", "vert", "2026-11-10", ("Client",), 1)
+    assert entry.version == OpenPage(repo)("doc", entry.id).page.version
+
+
+def test_a_card_is_moved_to_a_place_in_a_column_or_at_its_end(repo):
+    create(repo)
+    for title in ("A", "B"):
+        add(repo, title, "Fait")
+    c = add(repo, "C").id
+
+    MoveCard(repo)("doc", c, "Fait", 1)
+    assert titles(repo)["Fait"] == ["C", "A", "B"]
+
+    MoveCard(repo)("doc", c, "Fait")
+    assert titles(repo)["Fait"] == ["A", "B", "C"]
+    with pytest.raises(InvalidBoard):
+        MoveCard(repo)("doc", c, "Inconnue")

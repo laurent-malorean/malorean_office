@@ -81,17 +81,19 @@ class OpenBoard:
 
 class AddCard:
     """Ajoute une carte à la fin d'une colonne du tableau : une page sous lui, nommée d'après son titre (suivi d'un numéro si
-    le nom est pris)."""
+    le nom est pris), avec les champs donnés (description, couleur, échéance, tags), en une écriture."""
 
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
 
-    def __call__(self, workspace: str, board_id: PageId, column: str, title: str) -> CardEntry:
+    def __call__(self, workspace: str, board_id: PageId, column: str, title: str, fields: Mapping[str, Any] | None = None) -> CardEntry:
         _, columns = _columns(self._repository, workspace, board_id)
         _check_column(columns, column)
         last = max((e.card.rank or 0 for e in cards_of(self._repository, workspace, board_id) if e.card.column == column), default=0)
-        card = Card(title, column=column, rank=last + 1)
-        card_id = create_numbered_page(self._repository, workspace, board_id, page_name(card.title), card.title, "", card_properties(card))
+        given = {name: _field(name, value) for name, value in (fields or {}).items() if name in ("description", "color", "due", "tags")}
+        card = Card(title, column=column, rank=last + 1, **given)
+        card_id = create_numbered_page(self._repository, workspace, board_id, page_name(card.title), card.title, card_text(card),
+                                       card_properties(card))
         return CardEntry(card_id, self._repository.get_page(workspace, card_id).version, card)
 
 
@@ -132,6 +134,24 @@ class OrderCards:
             raise NotACard("une carte d'un autre tableau ne se place pas ici")
         entries = [(page.id, page.version, card_of(page)) for page in pages]
         return order_pages(self._repository, workspace, CARD_TYPE, entries, lambda card, rank: replace(card, column=column, rank=rank))
+
+
+class MoveCard:
+    """Déplace une carte dans une colonne de son tableau, à la place position (1 : en haut ; sans elle, en dernier) : les cartes
+    de la colonne sont placées dans ce nouvel ordre (OrderCards)."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+        self._order = OrderCards(repository)
+
+    def __call__(self, workspace: str, card_id: PageId, column: str, position: int | None = None) -> dict[PageId, str]:
+        board_id = card_page(self._repository, workspace, card_id).id.parent
+        _, columns = _columns(self._repository, workspace, board_id)
+        _check_column(columns, column)
+        board = board_of(columns, cards_of(self._repository, workspace, board_id), card_of=lambda entry: entry.card)
+        others = [e.id for e in board.columns[columns.index(column)].cards if e.id != card_id]
+        place = len(others) if position is None else min(max(position, 1) - 1, len(others))
+        return self._order(workspace, board_id, column, [*others[:place], card_id, *others[place:]])
 
 
 class DeleteCard:

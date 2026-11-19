@@ -20,6 +20,7 @@ from wiki.application.clock import SYSTEM_CLOCK
 from wiki.application.ports import Clock, WorkspaceRepository
 from wiki.application.imports import ImportPageAtEnd, ImportPdfAtEnd
 from wiki.api.mcp_crm import register_crm_reading_tools, register_crm_writing_tools
+from wiki.api.mcp_kanban import register_kanban_tools
 from wiki.api.mcp_mindmaps import register_mindmap_tools
 from wiki.api.mcp_pages import (
     register_editing_tools,
@@ -48,11 +49,12 @@ les modifier nœud par nœud (add_mindmap_node, update_mindmap_node, move_mindma
 plutôt que de réécrire la page ; après chaque opération, utiliser les chemins de nœuds de la réponse. Une carte
 n'a pas de sous-pages.
 
-Tableaux Kanban (pages lues avec kanban à true) : la page du tableau donne ses colonnes ; chaque carte est une sous-page
-du tableau (get_page_tree les donne). Le texte d'une carte (replace_page, append_to_page) : sa description, puis
-« #### Checklist : nom » et ses cases, puis « #### Commentaires » et « - **auteur** · AAAA-MM-JJ HH:MM · texte » : le
-wiki signe et date lui-même les commentaires ajoutés ; ceux des autres ne se modifient ni ne se suppriment (refusé). Ses
-champs (colonne, rang, couleur, échéance, tags) se changent dans le tableau, pas à la main.
+Tableaux Kanban (pages lues avec kanban à true) : chaque carte est une page à elle, sous le tableau. Les créer avec
+create_kanban, les lire avec read_kanban, et les changer carte par carte (add_kanban_card, update_kanban_card,
+move_kanban_card), plutôt que de réécrire des pages. Le texte d'une carte (read_page, replace_page, append_to_page) : sa
+description, puis « #### Checklist : nom » et ses cases, puis « #### Commentaires » et
+« - **auteur** · AAAA-MM-JJ HH:MM · texte » : le wiki signe et date lui-même les commentaires ajoutés ; ceux des autres ne
+se modifient ni ne se suppriment (refusé).
 
 CRM (pages lues avec crm à true) : un CRM range ses entreprises, ses personnes et ses actions, une page chacune,
 dans ses dossiers. Le lire avec read_crm (personnes, entreprises, toutes les actions, nombre d'actions en cours), une
@@ -84,6 +86,7 @@ def create_mcp(
     register_management_tools(server, repository)
     register_import_tools(server, repository, import_pdf, import_page)
     register_mindmap_tools(server, repository)
+    register_kanban_tools(server, repository)
     register_crm_reading_tools(server, repository, day_clock)
     register_crm_writing_tools(server, repository)
 
