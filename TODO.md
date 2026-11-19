@@ -138,7 +138,7 @@ Audit du 28 octobre 2026 ; règles dans `spec/code.md`, vocabulaire dans `docs/o
 Relevé du 2 novembre 2026 (blocs répétés repérés par script, puis relus) ; un commit par tâche, sans changer le comportement, les tests existants servent de filet.
 
 - [x] 12. Format des commentaires et des checklists en Markdown : une seule lecture et une seule écriture (domaine Kanban), utilisées par le Kanban et par les actions du CRM ; corrige au passage la ligne vide d'un commentaire d'action, perdue à la relecture
-- [ ] 13. Écriture d'un fichier secret (temporaire, `chmod 600`, remplacement) : une seule fonction pour `accounts.py`, `api_keys.py` et `revoked_sessions.py`
+- [x] 13. Écriture d'un fichier secret (temporaire, `chmod 600`, remplacement) : une seule fonction pour `accounts.py`, `api_keys.py` et `revoked_sessions.py`
 - [ ] 14. Saisie sur place (Entrée valide, Échap annule, sortie du champ valide) : un composant pour `crm-parts.js`, `kanban-view.js` et `properties.js`
 - [ ] 15. Date et heure au format « AAAA-MM-JJ HH:MM » : un module de dates pour `kanban.js`, `crm-parts.js` et `crm-model.js`
 - [ ] 16. Fenêtres modales (clic sur le fond qui ferme, ouverture) : un `modale()` pour `confirm.js`, `crm-parts.js` et `kanban.js`

@@ -10,12 +10,12 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
-import os
 import re
 import secrets
 import threading
 from pathlib import Path
 
+from wiki.infrastructure.secret_file import write_private
 from wiki.infrastructure.watched_file import WatchedFile
 
 # Paramètres scrypt : coût mémoire ~16 Mo par vérification, raisonnable pour un serveur.
@@ -101,10 +101,6 @@ class FileAccounts:
         return dict(self._file.read())
 
     def _write(self, accounts: dict[str, str]) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
         text = "# Comptes du wiki : login:empreinte du mot de passe (scrypt). Géré par « uv run wiki-compte ».\n"
         text += "".join(f"{login}:{stored}\n" for login, stored in sorted(accounts.items()))
-        temporary = self._path.with_name(f".{self._path.name}.tmp")
-        temporary.write_text(text, encoding="utf-8")
-        os.chmod(temporary, 0o600)  # lisible par son seul propriétaire
-        os.replace(temporary, self._path)
+        write_private(self._path, text)

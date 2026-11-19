@@ -6,12 +6,12 @@ Le fichier survit aux redémarrages du wiki. Fichier destiné à `_SECRET/`.
 
 from __future__ import annotations
 
-import os
 import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
 
+from wiki.infrastructure.secret_file import write_private
 from wiki.infrastructure.watched_file import WatchedFile
 
 
@@ -46,9 +46,5 @@ class FileRevokedSessions:
         return {session_id: expires for session_id, expires in self._file.read().items() if expires > now}
 
     def _write(self, sessions: dict[str, int]) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
         text = "".join(f"{session_id}:{expires}\n" for session_id, expires in sessions.items())
-        temporary = self._path.with_name(f".{self._path.name}.tmp")
-        temporary.write_text(text, encoding="utf-8")
-        os.chmod(temporary, 0o600)
-        os.replace(temporary, self._path)
+        write_private(self._path, text)

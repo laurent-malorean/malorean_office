@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import os
 import re
 import secrets
 import threading
@@ -19,6 +18,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from wiki.application.ports import ApiKey
+from wiki.infrastructure.secret_file import write_private
 from wiki.infrastructure.watched_file import WatchedFile
 
 _NAME = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
@@ -114,12 +114,8 @@ class FileApiKeys:
         return dict(self._file.read())
 
     def _write(self, keys: dict[str, Entry]) -> None:
-        self._path.parent.mkdir(parents=True, exist_ok=True)
         text = "# Clés d'API du wiki : nom:workspaces:empreinte SHA-256. Géré par « uv run wiki-cle ».\n"
         text += "".join(
             f"{name}:{','.join(workspaces)}:{stored}\n" for name, (workspaces, stored) in sorted(keys.items())
         )
-        temporary = self._path.with_name(f".{self._path.name}.tmp")
-        temporary.write_text(text, encoding="utf-8")
-        os.chmod(temporary, 0o600)
-        os.replace(temporary, self._path)
+        write_private(self._path, text)
