@@ -29,9 +29,11 @@ from wiki.api.security_headers import install_security_headers
 from wiki.api.crm_day import day_routes
 from wiki.api.crm_history import action_history_routes
 from wiki.api.trash import trash_routes
+from wiki.application.clock import SYSTEM_CLOCK
 from wiki.application.history import RecordedWrites
 from wiki.application.imports import ImportPage, ImportPageAtEnd, ImportPdf, ImportPdfAtEnd
 from wiki.application.ports import Accounts, ApiKeys, History, PageChanges, RevokedSessions, WorkspaceRepository
+from wiki.application.ports import Clock as DayClock
 
 DEFAULT_MAX_ATTACHMENT_BYTES = 200 * 1024 * 1024
 # Taille maximale d'une requête : la connexion, ouverte à tous, n'a besoin que d'un login et d'un mot de passe.
@@ -58,12 +60,13 @@ def _body_limit(path: str) -> int | None:
     return MAX_REQUEST_BYTES
 
 
-def _mcp(repository: WorkspaceRepository, pdf_import: ImportPdf | None, page_import: ImportPage | None):
+def _mcp(repository: WorkspaceRepository, pdf_import: ImportPdf | None, page_import: ImportPage | None, day_clock: DayClock):
     """Le serveur MCP : ses imports se rangent à la fin de la page parente, comme ceux d'une IA."""
     return create_mcp(
         repository,
         ImportPdfAtEnd(pdf_import, repository) if pdf_import else None,
         ImportPageAtEnd(page_import, repository) if page_import else None,
+        day_clock,
     )
 
 
@@ -83,12 +86,13 @@ def create_app(  # noqa: PLR0913 — l'assemblage : un réglage par paramètre, 
     history: History | None = None,
     history_calm: float = 3.0,
     clock: Clock = time.time,
+    day_clock: DayClock = SYSTEM_CLOCK,  # le jour : les retards des actions (« Ma journée », MCP)
 ) -> FastAPI:
     hub = ChangeHub()
     login = Login(accounts, secret_key, api_keys, revoked_sessions or InMemoryRevokedSessions(), clock, secure_cookies)
     lifecycle = Lifecycle(hub, page_changes, history, history_calm)
     repository = RecordedWrites(repository, lifecycle.report_write)
-    mcp_routes, mcp_sessions = _mcp(repository, pdf_import, page_import)
+    mcp_routes, mcp_sessions = _mcp(repository, pdf_import, page_import, day_clock)
     app = FastAPI(
         title="Wiki", dependencies=[Depends(workspace_in_path_allowed)], lifespan=lifecycle.lifespan(repository, mcp_sessions)
     )
@@ -103,7 +107,7 @@ def create_app(  # noqa: PLR0913 — l'assemblage : un réglage par paramètre, 
     app.include_router(page_routes(repository, hub, pdf_import, page_import))
     app.include_router(history_routes(repository, history))
     app.include_router(trash_routes(repository))
-    app.include_router(day_routes(repository))
+    app.include_router(day_routes(repository, day_clock))
     app.include_router(action_history_routes(repository, history))
     app.include_router(attachment_routes(repository, max_attachment_bytes))
     app.router.routes.extend(mcp_routes)  # le serveur MCP (plugin ChatGPT, Claude…), sous la même protection

@@ -16,7 +16,8 @@ from starlette.routing import BaseRoute
 from wiki.api.ai_models import (
     DESCRIPTION,
 )
-from wiki.application.ports import WorkspaceRepository
+from wiki.application.clock import SYSTEM_CLOCK
+from wiki.application.ports import Clock, WorkspaceRepository
 from wiki.application.imports import ImportPageAtEnd, ImportPdfAtEnd
 from wiki.api.mcp_crm import register_crm_reading_tools, register_crm_writing_tools
 from wiki.api.mcp_mindmaps import register_mindmap_tools
@@ -73,6 +74,7 @@ def create_mcp(
     repository: WorkspaceRepository,
     import_pdf: ImportPdfAtEnd | None = None,
     import_page: ImportPageAtEnd | None = None,
+    day_clock: Clock = SYSTEM_CLOCK,
 ) -> tuple[list[BaseRoute], StreamableHTTPSessionManager]:
     """Les routes du serveur MCP, et le gestionnaire de sessions à faire tourner pendant la vie de l'application."""
     server = MCPServer(name="Wiki", instructions=INSTRUCTIONS)
@@ -82,7 +84,7 @@ def create_mcp(
     register_management_tools(server, repository)
     register_import_tools(server, repository, import_pdf, import_page)
     register_mindmap_tools(server, repository)
-    register_crm_reading_tools(server, repository)
+    register_crm_reading_tools(server, repository, day_clock)
     register_crm_writing_tools(server, repository)
 
     app = server.streamable_http_app(

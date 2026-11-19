@@ -7,7 +7,8 @@ from pydantic import BaseModel
 
 from wiki.api.crm import ActionOut
 from wiki.application.crm_day import DayView, OpenDay
-from wiki.application.ports import WorkspaceRepository
+from wiki.application.clock import SYSTEM_CLOCK
+from wiki.application.ports import Clock, WorkspaceRepository
 
 
 class DayActionOut(ActionOut):
@@ -34,9 +35,9 @@ class DayOut(BaseModel):
             for c in view.crms])
 
 
-def day_routes(repository: WorkspaceRepository) -> APIRouter:
+def day_routes(repository: WorkspaceRepository, day_clock: Clock = SYSTEM_CLOCK) -> APIRouter:
     router = APIRouter()
-    open_day = OpenDay(repository)
+    open_day = OpenDay(repository, day_clock)
 
     @router.get("/api/workspaces/{workspace}/my-day")
     def my_day(workspace: str) -> DayOut:

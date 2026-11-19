@@ -352,20 +352,24 @@ def test_a_person_sheet_and_a_company_sheet_list_the_projects_for_the_dropdown(c
         assert [(p["id"], p["title"], p["color"]) for p in sheet["projects"]] == [(SITE_ID, "Refonte du site", "rouge")]
 
 
-def test_my_day_lists_the_late_and_due_today_actions_of_the_workspace_crms(client):
-    from datetime import date, timedelta
-    today = date.today()
-    create_jean(client)
-    add(client, title="Vieille", date=(today - timedelta(days=4)).isoformat())
-    add(client, title="Du jour", date=today.isoformat())
-    add(client, title="Demain", date=(today + timedelta(days=1)).isoformat())
+def test_my_day_lists_the_late_and_due_today_actions_of_the_workspace_crms(root):
+    from tests.fakes import FixedClock
+    app = create_app(FileSystemWorkspaceRepository(root), accounts=InMemoryAccounts({"laurent": "x"}), secret_key="k",
+                     day_clock=FixedClock("2026-10-27"))
+    with TestClient(app) as client:
+        client.post("/api/connexion", json={"login": "laurent", "password": "x"})
+        create_jean(client)
+        add(client, title="Vieille", date="2026-10-23")
+        add(client, title="Du jour", date="2026-10-27")
+        add(client, title="Demain", date="2026-10-28")
 
-    day = client.get("/api/workspaces/doc/my-day").json()
+        day = client.get("/api/workspaces/doc/my-day").json()
 
-    assert day["today"] == today.isoformat()
-    assert [(c["id"], c["title"]) for c in day["crms"]] == [("accueil/clients", "Clients")]
-    assert [(a["title"], a["late_days"], a["due_today"], a["person"]["title"]) for a in day["crms"][0]["actions"]] == [
-        ("Vieille", 4, False, "Jean Dupont"), ("Du jour", 0, True, "Jean Dupont")]
+        assert day["today"] == "2026-10-27"
+        assert [(c["id"], c["title"]) for c in day["crms"]] == [("accueil/clients", "Clients")]
+        assert [(a["title"], a["late_days"], a["due_today"], a["person"]["title"]) for a in day["crms"][0]["actions"]] == [
+            ("Vieille", 4, False, "Jean Dupont"), ("Du jour", 0, True, "Jean Dupont")]
+
 
 
 def test_an_action_history_by_the_api(root):

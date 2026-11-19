@@ -9,13 +9,14 @@ from wiki.api.ai_models import (
     Saved,
 )
 from wiki.api.ai_crm import STATUS_FIELD, AiCompany, AiCrm, AiCrmTools, AiPerson
-from wiki.application.ports import WorkspaceRepository
+from wiki.application.clock import SYSTEM_CLOCK
+from wiki.application.ports import Clock, WorkspaceRepository
 from wiki.api.mcp_common import READ, WRITE, author, optional, fiche, parse, run, target
 
 
-def register_crm_reading_tools(server: MCPServer, repository: WorkspaceRepository) -> None:
-    """Créer un CRM, et lire un CRM, une personne, une entreprise."""
-    crm_tools = AiCrmTools(repository)
+def register_crm_reading_tools(server: MCPServer, repository: WorkspaceRepository, day_clock: Clock = SYSTEM_CLOCK) -> None:
+    """Créer un CRM, et lire un CRM, une personne, une entreprise (les retards sont comptés au jour de day_clock)."""
+    crm_tools = AiCrmTools(repository, day_clock)
 
     @server.tool(description="Crée un CRM vide sous une page (son lien est ajouté à la fin de la page parente, ou de "
                  "la section « section »). Puis y créer entreprises et personnes.", annotations=WRITE)

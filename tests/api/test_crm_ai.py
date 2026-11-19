@@ -1,13 +1,12 @@
 """CRM pour une IA (serveur MCP) : créer un CRM, ses entreprises, ses personnes ; ajouter des actions (signées par la
 clé d'API), changer leur statut ; lire le CRM, une personne, une entreprise ; changer une personne d'entreprise."""
 
-from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.fakes import InMemoryAccounts
+from tests.fakes import FixedClock, InMemoryAccounts
 from wiki.api.app import create_app
 from wiki.application.ports import ApiKey
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
@@ -59,8 +58,8 @@ def test_an_ai_builds_a_crm_and_reads_it(client):
     assert person["page"] == "accueil/clients/personnes/jean-dupont"
 
     action = content(client, "add_crm_action", person=person["page"], direction="IN", title="Demande de devis",
-                     channel="e-mail", description="Pour 3 postes.")
-    assert action["page"] == f"accueil/clients/actions/{date.today().isoformat()}-demande-de-devis"
+                     channel="e-mail", description="Pour 3 postes.", date="2026-10-26")
+    assert action["page"] == "accueil/clients/actions/2026-10-26-demande-de-devis"
 
     crm = content(client, "read_crm", crm="accueil/clients")
     assert crm["companies"] == [{"page": "accueil/clients/entreprises/acme", "title": "Acme"}]
@@ -109,17 +108,19 @@ def test_a_refused_change_comes_back_as_a_readable_message(client):
     assert "sens inconnu" in result["content"][0]["text"]
 
 
-def test_an_ai_reads_which_actions_are_late_or_due_today(client):
-    person = build(client)
-    today = date.today()
-    for title, status, day in (("Vieille", "TODO", today - timedelta(days=3)), ("Du jour", "Progress", today),
-                               ("Demain", "TODO", today + timedelta(days=1)), ("Finie", "Done", today - timedelta(days=9))):
-        content(client, "add_crm_action", person=person["page"], direction="OUT", title=title, status=status, date=day.isoformat())
+def test_an_ai_reads_which_actions_are_late_or_due_today(root):
+    app = create_app(FileSystemWorkspaceRepository(root), accounts=InMemoryAccounts({}), api_keys=Keys(), secret_key="k",
+                     day_clock=FixedClock("2026-10-27"))
+    with TestClient(app) as client:
+        person = build(client)
+        for title, status, day in (("Vieille", "TODO", "2026-10-24"), ("Du jour", "Progress", "2026-10-27"),
+                                   ("Demain", "TODO", "2026-10-28"), ("Finie", "Done", "2026-10-18")):
+            content(client, "add_crm_action", person=person["page"], direction="OUT", title=title, status=status, date=day)
 
-    crm = content(client, "read_crm", crm="accueil/clients")
-    assert {a["title"]: (a["late_days"], a["due_today"]) for a in crm["actions"]} == {
-        "Vieille": (3, False), "Du jour": (0, True), "Demain": (0, False), "Finie": (0, False)}
-    assert (crm["late_actions"], crm["due_today_actions"], crm["today"]) == (1, 1, today.isoformat())
+        crm = content(client, "read_crm", crm="accueil/clients")
+        assert {a["title"]: (a["late_days"], a["due_today"]) for a in crm["actions"]} == {
+            "Vieille": (3, False), "Du jour": (0, True), "Demain": (0, False), "Finie": (0, False)}
+        assert (crm["late_actions"], crm["due_today_actions"], crm["today"]) == (1, 1, "2026-10-27")
 
-    read = content(client, "read_crm_person", person=person["page"])
-    assert {a["title"]: a["late_days"] for a in read["actions"]}["Vieille"] == 3
+        read = content(client, "read_crm_person", person=person["page"])
+        assert {a["title"]: a["late_days"] for a in read["actions"]}["Vieille"] == 3
