@@ -25,6 +25,22 @@ function panel(name, search, add, list) {
   return el("div", { role: "tabpanel", "aria-label": name }, [el("div", { class: "crm-toolbar" }, [search, add.button]), add.row, list]);
 }
 
+// Une personne qui se déplie sur ses actions : son nom (un lien vers sa fiche), `aside`, le nombre de ses actions en cours ;
+// dépliée, `shown` (ou `empty` s'il n'y en a pas). unfolded : les personnes dépliées, gardées quand l'écran est redessiné.
+function personItem({ workspace, person, actions, unfolded, render, openAction, aside, shown, empty }) {
+  const isUnfolded = unfolded.has(person.id);
+  const fold = () => (isUnfolded ? unfolded.delete(person.id) : unfolded.add(person.id), render());
+  return el("div", { class: "crm-person" }, [
+    el("div", { class: "crm-person-row" }, [
+      unfoldButton(isUnfolded, person.title, fold),
+      el("a", { class: "crm-person-name", href: pageHref(workspace, person.id) }, [person.title]),
+      aside,
+      el("span", { class: "crm-person-open" }, [`${openCount(actions)} en cours`]),
+    ]),
+    ...(isUnfolded ? [el("div", { class: "crm-person-actions" }, [actionItems(shown, openAction, empty)])] : []),
+  ]);
+}
+
 // unfolded : les personnes dépliées, gardées quand la page est relue et communes aux deux onglets.
 export function peoplePanel({ workspace, api, pageId, openAction, crm, unfolded }) {
   let query = "";
@@ -35,17 +51,8 @@ export function peoplePanel({ workspace, api, pageId, openAction, crm, unfolded 
 
   function row(p) {
     const actions = actionsOf(crm().actions, p.id);
-    const isUnfolded = unfolded.has(p.id);
-    const fold = () => (isUnfolded ? unfolded.delete(p.id) : unfolded.add(p.id), render());
-    return el("div", { class: "crm-person" }, [
-      el("div", { class: "crm-person-row" }, [
-        unfoldButton(isUnfolded, p.title, fold),
-        el("a", { class: "crm-person-name", href: pageHref(workspace, p.id) }, [p.title]),
-        el("span", { class: "crm-person-meta" }, [[p.function, p.company].filter(Boolean).join(" · ")]),
-        el("span", { class: "crm-person-open" }, [`${openCount(actions)} en cours`]),
-      ]),
-      ...(isUnfolded ? [el("div", { class: "crm-person-actions" }, [actionItems(actions, openAction, "Aucune action.")])] : []),
-    ]);
+    const meta = el("span", { class: "crm-person-meta" }, [[p.function, p.company].filter(Boolean).join(" · ")]);
+    return personItem({ workspace, person: p, actions, unfolded, render, openAction, aside: meta, shown: actions, empty: "Aucune action." });
   }
 
   function render() {
@@ -75,17 +82,7 @@ export function companiesPanel({ workspace, api, pageId, openAction, crm, unfold
   // Une personne d'une entreprise : se déplie sur ses actions en cours.
   function member(p, day) {
     const actions = actionsOf(crm().actions, p.id);
-    const isUnfolded = unfolded.has(p.id);
-    const fold = () => (isUnfolded ? unfolded.delete(p.id) : unfolded.add(p.id), render());
-    return el("div", { class: "crm-person" }, [
-      el("div", { class: "crm-person-row" }, [
-        unfoldButton(isUnfolded, p.title, fold),
-        el("a", { class: "crm-person-name", href: pageHref(workspace, p.id) }, [p.title]),
-        urgencyPills(actions, day),
-        el("span", { class: "crm-person-open" }, [`${openCount(actions)} en cours`]),
-      ]),
-      ...(isUnfolded ? [el("div", { class: "crm-person-actions" }, [actionItems(openByUrgency(actions), openAction, "Aucune action en cours.")])] : []),
-    ]);
+    return personItem({ workspace, person: p, actions, unfolded, render, openAction, aside: urgencyPills(actions, day), shown: openByUrgency(actions), empty: "Aucune action en cours." });
   }
 
   function node(c, day) {

@@ -17,9 +17,10 @@ import tempfile
 import time
 from collections.abc import Callable
 from email.message import Message
-from urllib.parse import unquote, urljoin, urlsplit
+from urllib.parse import unquote, urljoin
 
 from wiki.application.ports import AttachmentTooLarge, Download, FetchError, ForbiddenAddress, InvalidAddress
+from wiki.infrastructure.web_address import http_address
 
 MAX_REDIRECTS = 5
 USER_AGENT = "Mozilla/5.0 (compatible; wiki)"
@@ -53,9 +54,7 @@ class HttpFetcher:
     def fetch(self, url: str, max_bytes: int) -> Download:
         started = time.monotonic()
         for _ in range(MAX_REDIRECTS + 1):
-            parts = urlsplit(url)
-            if parts.scheme not in ("http", "https") or not parts.hostname:
-                raise InvalidAddress("adresse invalide : seules les adresses http et https sont acceptées")
+            parts = http_address(url)
             try:
                 port = parts.port or (443 if parts.scheme == "https" else 80)
             except ValueError:

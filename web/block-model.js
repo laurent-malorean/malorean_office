@@ -3,6 +3,7 @@
 
 import { config } from "./config.js";
 import { month } from "./dates.js";
+import { plain } from "./text-search.js";
 import { indentAll, isListLine, markerWidth } from "./text-editing.js";
 
 const LIST_MARKER = /^(\s*)([-*+] \[[ xX]\] |[-*+] |\d+[.)] )/;
@@ -72,18 +73,14 @@ export function slashCommands() {
   ];
 }
 
-function simplify(text) {
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-}
-
 // La saisie « /texte » : le texte cherché dans le menu, ou null.
 export function slashQuery(value) {
   return value.match(SLASH)?.[1] ?? null;
 }
 
 export function matchingCommands(query) {
-  const words = simplify(query).split(/\s+/).filter(Boolean);
-  return slashCommands().filter((c) => words.every((w) => simplify(`${c.label} ${c.keys}`).includes(w)));
+  const words = plain(query).split(/\s+/).filter(Boolean);
+  return slashCommands().filter((c) => words.every((w) => plain(`${c.label} ${c.keys}`).includes(w)));
 }
 
 // Le texte avant le curseur finit par « [[début » ou « @début » : { start, text, query }, ou null.

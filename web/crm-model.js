@@ -1,6 +1,8 @@
 // CRM : les règles de l'écran, sans écran (testées sans navigateur). Le serveur donne les actions dans l'ordre
 // d'affichage (en cours d'abord, puis terminées, chaque groupe du plus récent au plus ancien).
 
+import { plain } from "./text-search.js";
+
 export const OPEN_STATUSES = ["TODO", "Progress", "WaitingFor"];
 
 export const isOpen = (status) => OPEN_STATUSES.includes(status);
@@ -35,12 +37,12 @@ export const urgencyOf = (actions, day) => ({ late: lateCount(actions, day), tod
 
 export const lateCount = (actions, day) => actions.filter((a) => isLate(a, day)).length;
 
-const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+const wanted = (query) => plain(query).trim();
 
 // Les personnes dont le nom contient la recherche, sans compter majuscules ni accents.
 export function filterPeople(people, query) {
-  const wanted = plain(query);
-  return wanted ? people.filter((p) => plain(p.title).includes(wanted)) : people;
+  const text = wanted(query);
+  return text ? people.filter((p) => plain(p.title).includes(text)) : people;
 }
 
 // Idem pour les entreprises.
@@ -114,9 +116,9 @@ export const visibleActions = (actions, selected) => (selected.size === 0 ? acti
 // La recherche d'actions : un mot du titre ou de la description (sans compter majuscules ni accents), une personne (sa page),
 // une entreprise (son titre, NODATA comprise) ; ce qui est donné s'additionne, ce qui ne l'est pas ne filtre pas.
 export function searchActions(actions, { query = "", person = "", company = "" }) {
-  const wanted = plain(query);
+  const text = wanted(query);
   return actions.filter((a) =>
-    (!wanted || plain(`${a.title} ${a.description ?? ""}`).includes(wanted)) &&
+    (!text || plain(`${a.title} ${a.description ?? ""}`).includes(text)) &&
     (!person || a.person?.id === person) &&
     (!company || a.company === company));
 }

@@ -13,7 +13,8 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urljoin, urlsplit
 
-from wiki.application.ports import FetchError, ForbiddenAddress, InvalidAddress
+from wiki.application.ports import FetchError, ForbiddenAddress
+from wiki.infrastructure.web_address import http_address
 from wiki.infrastructure.web_fetch import MAX_REDIRECTS, USER_AGENT, _resolve, is_public
 
 QUIET_WAIT_MS = 5000  # après le chargement, attente que la page cesse ses requêtes (au plus)
@@ -34,9 +35,7 @@ class BrowserRenderer:
         self._thread = ThreadPoolExecutor(max_workers=1, thread_name_prefix="navigateur")
 
     def render(self, url: str) -> bytes:
-        parts = urlsplit(url)
-        if parts.scheme not in ("http", "https") or not parts.hostname:
-            raise InvalidAddress("adresse invalide : seules les adresses http et https sont acceptées")
+        http_address(url)
         if not self._allowed(url):
             raise ForbiddenAddress("adresse du réseau local refusée")
         return self._thread.submit(self._render, url).result()
