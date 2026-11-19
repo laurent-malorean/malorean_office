@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from wiki.application.ports import ApiKey
 from wiki.infrastructure.api_keys import FileApiKeys
 from wiki.keys_cli import main
 
@@ -9,22 +10,39 @@ from wiki.keys_cli import main
 @pytest.fixture
 def path(tmp_path: Path, monkeypatch) -> Path:
     path = tmp_path / "cles.txt"
+    workspaces = tmp_path / "workspaces"
+    (workspaces / "doc").mkdir(parents=True)
+    (workspaces / "doc" / "accueil.md").write_text("---\ntitle: Accueil\n---\n", encoding="utf-8")
     monkeypatch.setenv("WIKI_API_KEYS", str(path))
+    monkeypatch.setenv("WIKI_WORKSPACES", str(workspaces))
     return path
 
 
 def test_create_prints_the_key_once(path, capsys):
-    assert main(["creer", "chatgpt"]) == 0
+    assert main(["creer", "chatgpt", "--workspace", "doc"]) == 0
 
     key = next(word for word in capsys.readouterr().out.split() if word.startswith("wiki_"))
-    assert FileApiKeys(path).identify(key) == "chatgpt"
+    assert FileApiKeys(path).identify(key) == ApiKey("chatgpt", "doc")
+
+
+def test_the_workspace_is_required(path, capsys):
+    with pytest.raises(SystemExit):
+        main(["creer", "chatgpt"])
+    assert FileApiKeys(path).all() == []
+
+
+def test_an_unknown_workspace_is_refused(path, capsys):
+    assert main(["creer", "chatgpt", "--workspace", "inconnu"]) == 1
+
+    assert "inconnu" in capsys.readouterr().err
+    assert FileApiKeys(path).all() == []
 
 
 def test_list_and_remove(path, capsys):
-    FileApiKeys(path).create("chatgpt")
+    FileApiKeys(path).create("chatgpt", "doc")
 
     assert main(["lister"]) == 0
-    assert capsys.readouterr().out.split() == ["chatgpt"]
+    assert capsys.readouterr().out.split() == ["chatgpt", "doc"]
     assert main(["supprimer", "chatgpt"]) == 0
-    assert FileApiKeys(path).names() == []
+    assert FileApiKeys(path).all() == []
     assert main(["supprimer", "chatgpt"]) == 1

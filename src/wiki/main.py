@@ -65,11 +65,15 @@ def api_keys_file() -> Path:
     return Path(os.environ.get("WIKI_API_KEYS", DEFAULT_API_KEYS_FILE))
 
 
+def workspaces_dir() -> Path:
+    return Path(os.environ.get("WIKI_WORKSPACES", DEFAULT_WORKSPACES_ROOT))
+
+
 def build_app(
     workspaces_root: Path | None = None, accounts_path: Path | None = None, env_file: Path = ENV_FILE
 ) -> FastAPI:
     key = secret_key(env_file)
-    root = workspaces_root or Path(os.environ.get("WIKI_WORKSPACES", DEFAULT_WORKSPACES_ROOT))
+    root = workspaces_root or workspaces_dir()
     accounts = FileAccounts(accounts_path or accounts_file())
     if not accounts.logins():
         print("Aucun compte : créez-en un avec « uv run wiki-compte ajouter <login> ».")

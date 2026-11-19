@@ -1,14 +1,16 @@
 """Routes pour un GPT de ChatGPT (« Actions ») : peu d'opérations, paramètres simples, descriptions
 écrites pour une IA. Montées sous /api/gpt ; protégées comme le reste de l'API (clé d'API).
+Une clé ne donne accès qu'à son workspace : le préciser est alors inutile.
 Leur description OpenAPI (/api/gpt/openapi.json) est publique : ChatGPT l'importe par son adresse.
 """
 
 from __future__ import annotations
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from wiki.api.errors import install_error_handlers, parse_page_id
+from wiki.api.scope import check_workspace, key_workspace
 from wiki.application.ports import WorkspaceRepository
 from wiki.application.use_cases import (
     AppendToPage,
@@ -24,9 +26,12 @@ from wiki.application.use_cases import (
 
 DESCRIPTION = """Wiki de documentation organisé en workspaces. Chaque workspace a une page principale ;
 les autres pages sont rangées les unes sous les autres. Une page est identifiée par son workspace
-et son chemin (ex. workspace « doc », page « accueil/architecture »). Le contenu est du Markdown :
+et son chemin (ex. workspace « doc », page « accueil/architecture »). Avec une clé d'API, seul le
+workspace de la clé est accessible et il peut être omis dans les requêtes. Le contenu est du Markdown :
 titres (# à #####), puces, listes numérotées, cases à cocher (- [ ]), citations, callouts Obsidian
 (> [!note] Titre), blocs de code, séparateurs, gras, italique, barré, code, liens."""
+
+WORKSPACE_FIELD = "Workspace ; facultatif : par défaut, celui de la clé d'API."
 
 # Les écritures peuvent être « toujours autorisées » dans ChatGPT (sinon confirmation à chaque fois).
 WRITE = {"x-openai-isConsequential": False}
@@ -72,7 +77,7 @@ class PageContent(BaseModel):
 
 
 class NewPage(BaseModel):
-    workspace: str
+    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
     parent: str = Field(description="Chemin de la page sous laquelle ranger la nouvelle page.")
     title: str
     markdown: str = Field("", description="Contenu Markdown de la page (facultatif).")
@@ -85,13 +90,13 @@ class PageRef(BaseModel):
 
 
 class Append(BaseModel):
-    workspace: str
+    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
     page: str
     markdown: str = Field(description="Markdown à ajouter à la fin de la page.")
 
 
 class Replace(BaseModel):
-    workspace: str
+    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
     page: str
     markdown: str = Field(description="Nouveau contenu complet de la page (sans le titre).")
     version: str = Field(description="Version obtenue par readPage juste avant.")
@@ -123,12 +128,22 @@ def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> F
     create_child = CreateChildPage(repository)
     append = AppendToPage(repository)
 
+    def target(request: Request, workspace: str | None) -> str:
+        """Le workspace visé : celui de la clé d'API s'il n'est pas précisé."""
+        if not workspace:
+            workspace = key_workspace(request)
+            if workspace is None:
+                raise HTTPException(status_code=422, detail="Préciser le workspace.")
+        check_workspace(request, workspace)
+        return workspace
+
     @app.get(
         "/workspaces",
         operation_id="listWorkspaces",
         description="Liste les workspaces du wiki, avec leur page principale.",
     )
-    def workspaces() -> list[WorkspaceItem]:
+    def workspaces(request: Request) -> list[WorkspaceItem]:
+        allowed = key_workspace(request)
         return [
             WorkspaceItem(
                 workspace=w.name,
@@ -136,15 +151,18 @@ def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> F
                 title=open_page(w.name, w.main_page).page.title,
             )
             for w in list_workspaces()
+            if allowed in (None, w.name)
         ]
 
     @app.get(
         "/search",
         operation_id="searchPages",
         description="Cherche des pages contenant tous les mots donnés (sans tenir compte des majuscules ni des "
-        "accents), dans tous les workspaces ou dans un seul. Meilleurs résultats d'abord.",
+        "accents), dans le workspace de la clé d'API (ou, sans clé, dans tous ou dans un seul). Meilleurs résultats d'abord.",
     )
-    def search_pages(q: str, workspace: str | None = None) -> list[SearchResult]:
+    def search_pages(request: Request, q: str, workspace: str | None = None) -> list[SearchResult]:
+        if workspace or key_workspace(request) is not None:
+            workspace = target(request, workspace)
         return [
             SearchResult(workspace=name, page=str(m.page.id), title=m.page.title, snippet=m.snippet)
             for name, m in search(q, workspace)
@@ -155,7 +173,9 @@ def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> F
         operation_id="getPageTree",
         description="Toutes les pages d'un workspace, dans l'ordre, avec leur profondeur dans le rangement.",
     )
-    def tree(workspace: str) -> Tree:
+    def tree(request: Request, workspace: str | None = None) -> Tree:
+        workspace = target(request, workspace)
+
         def flatten(node: PageTree, depth: int) -> list[TreeItem]:
             item = TreeItem(page=str(node.page.id), title=node.page.title, depth=depth)
             return [item, *(i for child in node.children for i in flatten(child, depth + 1))]
@@ -168,7 +188,8 @@ def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> F
         description="Lit une page : son titre, son contenu Markdown, son chemin depuis la page principale et "
         "ses pages enfants.",
     )
-    def read_page(workspace: str, page: str) -> PageContent:
+    def read_page(request: Request, page: str, workspace: str | None = None) -> PageContent:
+        workspace = target(request, workspace)
         page_id = parse_page_id(page)
         view = open_page(workspace, page_id)
         source = get_source(workspace, page_id)
@@ -190,14 +211,15 @@ def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> F
         "parente), avec éventuellement son contenu Markdown. Refusé si une page voisine porte déjà ce titre.",
         openapi_extra=WRITE,
     )
-    def create_page(body: NewPage) -> PageRef:
+    def create_page(request: Request, body: NewPage) -> PageRef:
+        workspace = target(request, body.workspace)
         parent_id = parse_page_id(body.parent)
-        parent = open_page(body.workspace, parent_id).page
-        child = create_child(body.workspace, parent_id, body.title, len(parent.block_sources), parent.version)
+        parent = open_page(workspace, parent_id).page
+        child = create_child(workspace, parent_id, body.title, len(parent.block_sources), parent.version)
         if body.markdown.strip():
-            version = get_source(body.workspace, child.id).version
-            save_source(body.workspace, child.id, body.markdown, version)
-        return PageRef(workspace=body.workspace, page=str(child.id), title=child.title)
+            version = get_source(workspace, child.id).version
+            save_source(workspace, child.id, body.markdown, version)
+        return PageRef(workspace=workspace, page=str(child.id), title=child.title)
 
     @app.post(
         "/append",
@@ -205,9 +227,10 @@ def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> F
         description="Ajoute du Markdown à la fin d'une page existante, sans toucher au reste.",
         openapi_extra=WRITE,
     )
-    def append_to_page(body: Append) -> Saved:
-        view = append(body.workspace, parse_page_id(body.page), body.markdown)
-        return Saved(workspace=body.workspace, page=body.page, version=view.page.version)
+    def append_to_page(request: Request, body: Append) -> Saved:
+        workspace = target(request, body.workspace)
+        view = append(workspace, parse_page_id(body.page), body.markdown)
+        return Saved(workspace=workspace, page=body.page, version=view.page.version)
 
     @app.put(
         "/page",
@@ -216,8 +239,9 @@ def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> F
         "si la page a changé entre-temps, la modification est refusée (409) et il faut la relire.",
         openapi_extra=WRITE,
     )
-    def replace_page(body: Replace) -> Saved:
-        source = save_source(body.workspace, parse_page_id(body.page), body.markdown, body.version)
-        return Saved(workspace=body.workspace, page=body.page, version=source.version)
+    def replace_page(request: Request, body: Replace) -> Saved:
+        workspace = target(request, body.workspace)
+        source = save_source(workspace, parse_page_id(body.page), body.markdown, body.version)
+        return Saved(workspace=workspace, page=body.page, version=source.version)
 
     return app

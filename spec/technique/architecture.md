@@ -17,7 +17,7 @@ Référence fonctionnelle : `spec/spec-fonctionnelles.md`. Périmètre et décis
 - Lancement : `uv run wiki` → serveur uvicorn sur le port **8090**.
 - Développement : `uv run uvicorn wiki.main:build_app --factory --reload --reload-dir src --port 8090`.
 - Variables d'environnement, ou fichier `.env` à la racine (exclu de git) : `WIKI_WORKSPACES` (racine des workspaces, défaut `workspaces/`), `WIKI_ACCOUNTS` (comptes, défaut `_SECRET/comptes.txt`), `WIKI_SECRET_KEY` (signature des sessions, créée dans `.env` au premier lancement), `WIKI_SECURE_COOKIES=1` (en HTTPS), `WIKI_API_KEYS` (clés d'API, défaut `_SECRET/cles-api.txt`), `WIKI_PUBLIC_URL` (adresse publique annoncée à ChatGPT), `WIKI_WEB` (front), `WIKI_HOST` (défaut 127.0.0.1).
-- Comptes : `uv run wiki-compte ajouter <login>` (voir `docs/connexion.md`). Clés d'API : `uv run wiki-cle creer <nom>` (voir `docs/chatgpt.md`).
+- Comptes : `uv run wiki-compte ajouter <login>` (voir `docs/connexion.md`). Clés d'API : `uv run wiki-cle creer <nom> --workspace <ws>` (voir `docs/chatgpt.md`).
 - Tests : `uv run pytest` (tout) ; `uv run pytest -m "not navigateur"` (rapides, sans navigateur).
 - Première installation du navigateur de test : `uv run playwright install chromium` (téléchargé dans le cache de la machine, hors du projet).
 
@@ -90,7 +90,7 @@ workspaces/
 - Un intergiciel refuse (401) toute route `/api/` sans session valide, sauf connexion et déconnexion. Le front statique est public : il ne contient aucune donnée.
 - Après 5 échecs en 5 minutes depuis une même adresse : refus (429) jusqu'à la fin de la fenêtre.
 - Un compte voit tous les workspaces.
-- Clés d'API (accès des IA) : `_SECRET/cles-api.txt`, une ligne `nom:empreinte SHA-256` (la clé, longue et aléatoire, n'est montrée qu'à sa création). Envoyée en `Authorization: Bearer <clé>`, elle ouvre l'API comme une session. Commande `wiki-cle` (voir `docs/chatgpt.md`).
+- Clés d'API (accès des IA) : `_SECRET/cles-api.txt`, une ligne `nom:workspace:empreinte SHA-256` (la clé, longue et aléatoire, n'est montrée qu'à sa création ; une ligne de l'ancien format sans workspace est ignorée). Envoyée en `Authorization: Bearer <clé>`, elle ouvre l'API **pour son seul workspace** (`api/scope.py`) : le middleware range le workspace de la clé dans `request.state.workspace` (None pour une session) ; une dépendance commune à toutes les routes refuse un autre workspace dans l'adresse par un 404 « introuvable » (on ne révèle pas qu'il existe) ; la liste des workspaces est filtrée ; créer un workspace est refusé (403). Côté GPT, le workspace est facultatif et vaut par défaut celui de la clé. Commande `wiki-cle` (voir `docs/chatgpt.md`).
 
 ## ChatGPT (GPT personnalisé avec Actions)
 

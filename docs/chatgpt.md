@@ -1,6 +1,6 @@
 # Brancher le wiki sur ChatGPT
 
-Un GPT personnalisé (« Mon wiki ») appelle le wiki par ses **Actions** : il peut chercher, lire, créer des pages et y écrire. Il faut trois choses : une **clé d'API**, un **tunnel** qui rend le wiki joignable depuis internet en HTTPS, et le **GPT** lui-même.
+Un GPT personnalisé (« Mon wiki ») appelle le wiki par ses **Actions** : il peut chercher, lire, créer des pages et y écrire, **dans un seul workspace** : celui de sa clé. Pour brancher deux workspaces, créer deux clés et deux GPT. Il faut trois choses : une **clé d'API**, un **tunnel** qui rend le wiki joignable depuis internet en HTTPS, et le **GPT** lui-même.
 
 Prérequis : un abonnement ChatGPT qui permet de créer des GPT (Plus suffit), et Tailscale installé et connecté sur la machine du wiki, avec un compte administrateur du tailnet.
 
@@ -9,15 +9,19 @@ Prérequis : un abonnement ChatGPT qui permet de créer des GPT (Plus suffit), e
 À la racine du projet :
 
 ```sh
-uv run wiki-cle creer chatgpt
+uv run wiki-cle creer chatgpt --workspace exemple1
 ```
 
-La clé (`wiki_…`) s'affiche **une seule fois** : copiez-la, elle servira à l'étape 4. Seule son empreinte est gardée, dans `_SECRET/cles-api.txt` (hors de git). Relancer la commande crée une nouvelle clé et rend l'ancienne inutilisable.
+Remplacer `exemple1` par le nom du workspace (le nom de son dossier dans `workspaces/`). La clé ne donne accès qu'à ce workspace : les autres n'existent pas pour elle, et elle ne peut pas en créer.
+
+La clé (`wiki_…`) s'affiche **une seule fois** : copiez-la, elle servira à l'étape 4. Seuls le nom, le workspace et l'empreinte de la clé sont gardés, dans `_SECRET/cles-api.txt` (hors de git). Relancer la commande crée une nouvelle clé (éventuellement pour un autre workspace) et rend l'ancienne inutilisable.
 
 ```sh
-uv run wiki-cle lister              # liste les clés
+uv run wiki-cle lister              # liste les clés et leur workspace
 uv run wiki-cle supprimer chatgpt   # coupe l'accès de ChatGPT immédiatement
 ```
+
+Une clé créée avant l'arrivée des workspaces par clé ne fonctionne plus : la recréer avec la commande ci-dessus, puis la recoller dans le GPT (étape 4).
 
 ## 2. Ouvrir le tunnel (Tailscale Funnel)
 
@@ -56,7 +60,7 @@ Dans ChatGPT : *Explorer les GPT* → *Créer* → onglet *Configurer*.
 - **Nom** : Mon wiki
 - **Instructions** (à coller) :
 
-  > Tu es l'assistant de mon wiki de documentation. Avant de répondre à une question sur le contenu du wiki, cherche (searchPages) puis lis les pages utiles (readPage), et cite les pages utilisées. Pour écrire : retrouve d'abord l'endroit avec searchPages ou getPageTree ; crée une nouvelle page avec createPage (sous la page la plus pertinente) ; complète une page existante avec appendToPage ; ne remplace une page entière (replacePage) que si je le demande, après l'avoir relue. Écris en Markdown clair, avec des titres (##). Si une opération est refusée parce qu'une page porte déjà ce titre ou a changé entre-temps, explique-le-moi au lieu de recommencer à l'aveugle.
+  > Tu es l'assistant de mon wiki de documentation. Tu n'as accès qu'à un seul workspace : inutile de le préciser dans tes requêtes. Avant de répondre à une question sur le contenu du wiki, cherche (searchPages) puis lis les pages utiles (readPage), et cite les pages utilisées. Pour écrire : retrouve d'abord l'endroit avec searchPages ou getPageTree ; crée une nouvelle page avec createPage (sous la page la plus pertinente) ; complète une page existante avec appendToPage ; ne remplace une page entière (replacePage) que si je le demande, après l'avoir relue. Écris en Markdown clair, avec des titres (##). Si une opération est refusée parce qu'une page porte déjà ce titre ou a changé entre-temps, explique-le-moi au lieu de recommencer à l'aveugle.
 
 - **Fonctionnalités** : cocher *Recherche sur le web* si le GPT doit chercher sur internet avant d'écrire.
 - **Partage** : *Moi uniquement*.
@@ -71,7 +75,7 @@ Toujours dans *Configurer*, tout en bas : *Créer une action*.
 
 ## 5. Essayer
 
-- « Quels sont les workspaces du wiki ? »
+- « Quelle est l'organisation des pages du wiki ? »
 - « Que dit le wiki sur la corbeille ? »
 - « Cherche sur internet les nouveautés de Python 3.14 et crée une page qui les résume sous Architecture. »
 
@@ -82,7 +86,8 @@ Toujours dans *Configurer*, tout en bas : *Créer une action*.
 | Symptôme | Cause probable |
 |---|---|
 | ChatGPT ne peut pas importer le schéma | tunnel arrêté (`tailscale funnel status`) ou wiki arrêté |
-| Erreur 401 dans les actions | clé mal collée, supprimée, ou type d'authentification autre que Bearer |
+| Erreur 401 dans les actions | clé mal collée, supprimée, créée sans workspace (ancienne clé), ou type d'authentification autre que Bearer |
+| « introuvable » sur un workspace | la clé donne accès à un autre workspace (`uv run wiki-cle lister`) |
 | Les adresses du schéma ne sont pas les bonnes | `WIKI_PUBLIC_URL` absent ou faux dans `.env` (relancer le wiki après correction) |
 | « existe déjà à cet endroit » | une page voisine porte déjà ce titre |
 | « modifiée entre-temps » | la page a changé depuis sa lecture : la relire avant de la remplacer |

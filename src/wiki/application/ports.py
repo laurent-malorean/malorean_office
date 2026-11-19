@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Protocol
 
 from wiki.domain.model import Page, PageId, PageSource, PageSummary, TrashEntry, Workspace
@@ -37,10 +38,18 @@ class Accounts(Protocol):
     def check(self, login: str, password: str) -> bool: ...
 
 
-class ApiKeys(Protocol):
-    """Les clés d'API (accès des IA) ; identify rend le nom de la clé, ou None."""
+@dataclass(frozen=True)
+class ApiKey:
+    """Une clé d'API ne donne accès qu'à un seul workspace."""
 
-    def identify(self, key: str) -> str | None: ...
+    name: str
+    workspace: str
+
+
+class ApiKeys(Protocol):
+    """Les clés d'API (accès des IA) ; identify rend la clé reconnue, ou None."""
+
+    def identify(self, key: str) -> ApiKey | None: ...
 
 
 class WorkspaceRepository(Protocol):

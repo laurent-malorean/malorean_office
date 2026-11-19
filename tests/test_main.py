@@ -79,7 +79,7 @@ def test_load_env_reads_simple_assignments_without_overriding_the_environment(se
 def test_api_keys_and_public_address_are_wired(setup, monkeypatch):
     from wiki.infrastructure.api_keys import FileApiKeys
 
-    key = FileApiKeys(setup / "cles.txt").create("chatgpt")
+    key = FileApiKeys(setup / "cles.txt").create("chatgpt", "doc")
     monkeypatch.setenv("WIKI_API_KEYS", str(setup / "cles.txt"))
     monkeypatch.setenv("WIKI_PUBLIC_URL", "https://wiki.exemple.ts.net")
     client = app_for(setup)

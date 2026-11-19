@@ -5,12 +5,13 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from wiki.api.gpt import create_gpt_app
 from wiki.api.errors import install_error_handlers, parse_page_id
+from wiki.api.scope import key_workspace, workspace_in_path_allowed
 from wiki.api.security import Clock, LoginThrottle, SessionSigner
 from wiki.api.schemas import (
     BlockEditIn,
@@ -30,7 +31,7 @@ from wiki.api.schemas import (
     WorkspaceIn,
     WorkspaceOut,
 )
-from wiki.application.ports import Accounts, ApiKeys, WorkspaceRepository
+from wiki.application.ports import Accounts, ApiKey, ApiKeys, WorkspaceRepository
 from wiki.application.use_cases import (
     CreateChildPage,
     CreateWorkspace,
@@ -68,28 +69,31 @@ def create_app(
     secure_cookies: bool = False,
     clock: Clock = time.time,
 ) -> FastAPI:
-    app = FastAPI(title="Wiki")
+    app = FastAPI(title="Wiki", dependencies=[Depends(workspace_in_path_allowed)])
     sessions = SessionSigner(secret_key, SESSION_DURATION, clock)
     throttle = LoginThrottle(clock)
 
-    # --- Connexion : toute l'API est réservée aux comptes connectés ---
+    # --- Connexion : toute l'API est réservée aux comptes connectés et aux clés d'API ---
 
     @app.middleware("http")
     async def require_login(request: Request, call_next):
         if request.url.path.startswith("/api/") and request.url.path not in PUBLIC_ROUTES:
-            login = sessions.read(request.cookies.get(SESSION_COOKIE)) or key_owner(request)
+            login = sessions.read(request.cookies.get(SESSION_COOKIE))
+            workspace = None
+            if login is None and (key := api_key(request)) is not None:
+                login, workspace = f"clé {key.name}", key.workspace
             if login is None:
                 return JSONResponse(status_code=401, content={"detail": "Connexion requise."})
             request.state.login = login
+            request.state.workspace = workspace  # None : tous les workspaces
         return await call_next(request)
 
-    def key_owner(request: Request) -> str | None:
+    def api_key(request: Request) -> ApiKey | None:
         """Une IA s'identifie par « Authorization: Bearer <clé d'API> »."""
         scheme, _, key = request.headers.get("authorization", "").partition(" ")
         if api_keys is None or scheme.lower() != "bearer" or not key:
             return None
-        name = api_keys.identify(key.strip())
-        return f"clé {name}" if name else None
+        return api_keys.identify(key.strip())
 
     @app.post("/api/connexion")
     def log_in(body: LoginIn, request: Request, response: Response) -> SessionOut:
@@ -140,11 +144,14 @@ def create_app(
     install_error_handlers(app)
 
     @app.get("/api/workspaces")
-    def workspaces() -> list[WorkspaceOut]:
-        return [WorkspaceOut.of(w) for w in list_workspaces()]
+    def workspaces(request: Request) -> list[WorkspaceOut]:
+        allowed = key_workspace(request)
+        return [WorkspaceOut.of(w) for w in list_workspaces() if allowed in (None, w.name)]
 
     @app.post("/api/workspaces", status_code=201)
-    def new_workspace(body: WorkspaceIn) -> WorkspaceOut:
+    def new_workspace(body: WorkspaceIn, request: Request) -> WorkspaceOut:
+        if key_workspace(request) is not None:
+            raise HTTPException(status_code=403, detail="Une clé d'API ne peut pas créer de workspace.")
         return WorkspaceOut.of(create_workspace(body.name))
 
     @app.get("/api/workspaces/{workspace}")

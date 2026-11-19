@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from tests.fakes import InMemoryAccounts, InMemoryWorkspaceRepository
 from wiki.api.app import create_app
+from wiki.application.ports import ApiKey
 from wiki.domain.model import PageId
 
 KEY = {"Authorization": "Bearer wiki_cle"}
@@ -13,7 +14,7 @@ WRITES = {"createPage", "appendToPage", "replacePage"}
 
 class Keys:
     def identify(self, key: str):
-        return "chatgpt" if key == "wiki_cle" else None
+        return ApiKey("chatgpt", "doc") if key == "wiki_cle" else None
 
 
 @pytest.fixture
@@ -29,7 +30,11 @@ def repo() -> InMemoryWorkspaceRepository:
 @pytest.fixture
 def client(repo) -> TestClient:
     app = create_app(
-        repo, accounts=InMemoryAccounts({}), api_keys=Keys(), secret_key="k", public_url="https://wiki.exemple.ts.net"
+        repo,
+        accounts=InMemoryAccounts({"laurent": "s3cret"}),
+        api_keys=Keys(),
+        secret_key="k",
+        public_url="https://wiki.exemple.ts.net",
     )
     return TestClient(app)
 
@@ -50,21 +55,53 @@ def test_everything_else_requires_the_key(client):
     assert client.get("/api/gpt/workspaces", headers=KEY).status_code == 200
 
 
-def test_list_workspaces(client):
+def test_list_workspaces_shows_only_the_workspace_of_the_key(client):
     assert client.get("/api/gpt/workspaces", headers=KEY).json() == [
         {"workspace": "doc", "main_page": "accueil", "title": "Accueil"},
-        {"workspace": "notes", "main_page": "index", "title": "Notes"},
     ]
 
 
-def test_search_everywhere_and_in_one_workspace(client):
-    everywhere = client.get("/api/gpt/search", params={"q": "archi"}, headers=KEY).json()
-    assert [(r["workspace"], r["page"], r["title"]) for r in everywhere] == [
+def test_search_stays_in_the_workspace_of_the_key(client):
+    found = client.get("/api/gpt/search", params={"q": "archi"}, headers=KEY).json()
+    assert [(r["workspace"], r["page"], r["title"]) for r in found] == [
         ("doc", "accueil/architecture", "Architecture"),
-        ("notes", "index/archi", "Notes d'architecture"),
     ]
-    only = client.get("/api/gpt/search", params={"q": "archi", "workspace": "notes"}, headers=KEY).json()
-    assert [r["workspace"] for r in only] == ["notes"]
+    assert client.get("/api/gpt/search", params={"q": "archi", "workspace": "notes"}, headers=KEY).status_code == 404
+
+
+def test_the_workspace_can_be_left_out_with_a_key(client):
+    tree = client.get("/api/gpt/tree", headers=KEY).json()
+    assert tree["workspace"] == "doc"
+    page = client.get("/api/gpt/page", params={"page": "accueil"}, headers=KEY).json()
+    assert page["title"] == "Accueil"
+
+
+@pytest.mark.parametrize(
+    "method, url, params, body",
+    [
+        ("get", "/api/gpt/tree", {"workspace": "notes"}, None),
+        ("get", "/api/gpt/page", {"workspace": "notes", "page": "index"}, None),
+        ("post", "/api/gpt/pages", None, {"workspace": "notes", "parent": "index", "title": "T"}),
+        ("post", "/api/gpt/append", None, {"workspace": "notes", "page": "index", "markdown": "x"}),
+        ("put", "/api/gpt/page", None, {"workspace": "notes", "page": "index", "markdown": "x", "version": "v"}),
+    ],
+)
+def test_other_workspaces_do_not_exist_for_the_key(repo, client, method, url, params, body):
+    response = client.request(method, url, params=params, json=body, headers=KEY)
+
+    assert response.status_code == 404
+    assert "introuvable" in response.json()["detail"]
+    assert repo.get_page("notes", PageId.parse("index")).block_sources == ()
+
+
+def test_a_logged_in_person_sees_every_workspace_but_must_name_it(client):
+    client.post("/api/connexion", json={"login": "laurent", "password": "s3cret"})
+
+    assert [w["workspace"] for w in client.get("/api/gpt/workspaces").json()] == ["doc", "notes"]
+    found = client.get("/api/gpt/search", params={"q": "archi"}).json()
+    assert [r["workspace"] for r in found] == ["doc", "notes"]
+    assert client.get("/api/gpt/tree", params={"workspace": "notes"}).status_code == 200
+    assert client.get("/api/gpt/tree").status_code == 422
 
 
 def test_page_tree_is_a_flat_list_with_depth(client):

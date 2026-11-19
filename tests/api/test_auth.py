@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from tests.fakes import InMemoryAccounts, InMemoryWorkspaceRepository
 from wiki.api.app import create_app
 from wiki.api.security import SessionSigner
+from wiki.application.ports import ApiKey
 
 TWELVE_HOURS = 12 * 3600
 
@@ -128,22 +129,65 @@ def test_secure_cookies_when_served_over_https(clock):
 
 class Keys:
     def identify(self, key: str):
-        return "chatgpt" if key == "wiki_bonne-cle" else None
+        return ApiKey("chatgpt", "doc") if key == "wiki_bonne-cle" else None
+
+
+KEY = {"Authorization": "Bearer wiki_bonne-cle"}
 
 
 @pytest.fixture
 def keyed(clock) -> TestClient:
     repo = InMemoryWorkspaceRepository()
     repo.add_page("doc", "accueil", "Accueil")
-    app = create_app(repo, accounts=InMemoryAccounts({}), api_keys=Keys(), secret_key="k", clock=clock)
+    repo.add_page("notes", "index", "Notes")
+    app = create_app(
+        repo, accounts=InMemoryAccounts({"laurent": "s3cret"}), api_keys=Keys(), secret_key="k", clock=clock
+    )
     return TestClient(app)
 
 
 def test_an_api_key_opens_the_api_without_a_session(keyed):
-    response = keyed.get("/api/workspaces", headers={"Authorization": "Bearer wiki_bonne-cle"})
+    response = keyed.get("/api/workspaces/doc/tree", headers=KEY)
 
     assert response.status_code == 200
-    assert keyed.get("/api/session", headers={"Authorization": "Bearer wiki_bonne-cle"}).json() == {"login": "clé chatgpt"}
+    assert keyed.get("/api/session", headers=KEY).json() == {"login": "clé chatgpt"}
+
+
+def test_an_api_key_only_sees_its_workspace(keyed):
+    assert [w["name"] for w in keyed.get("/api/workspaces", headers=KEY).json()] == ["doc"]
+    assert keyed.get("/api/workspaces/doc", headers=KEY).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "method, url",
+    [
+        ("get", "/api/workspaces/notes"),
+        ("get", "/api/workspaces/notes/tree"),
+        ("get", "/api/workspaces/notes/pages/index"),
+        ("get", "/api/workspaces/notes/search?q=notes"),
+        ("put", "/api/workspaces/notes/source/index"),
+        ("delete", "/api/workspaces/notes/pages/index"),
+    ],
+)
+def test_other_workspaces_do_not_exist_for_an_api_key(keyed, method, url):
+    response = keyed.request(method, url, headers=KEY, json={"markdown": "x", "version": "v"})
+
+    assert response.status_code == 404
+    assert "introuvable" in response.json()["detail"]
+
+
+def test_an_api_key_cannot_create_a_workspace(keyed):
+    response = keyed.post("/api/workspaces", json={"name": "nouveau"}, headers=KEY)
+
+    assert response.status_code == 403
+    assert keyed.get("/api/workspaces/nouveau", headers=KEY).status_code == 404
+
+
+def test_a_logged_in_person_sees_every_workspace(keyed):
+    login(keyed)
+
+    assert [w["name"] for w in keyed.get("/api/workspaces").json()] == ["doc", "notes"]
+    assert keyed.get("/api/workspaces/notes/tree").status_code == 200
 
 
 @pytest.mark.parametrize("header", ["Bearer wiki_mauvaise", "wiki_bonne-cle", "Basic wiki_bonne-cle", ""])

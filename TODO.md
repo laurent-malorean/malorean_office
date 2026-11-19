@@ -33,6 +33,8 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 19. Lignes vides
 - [x] 20. Connexion par identifiant et mot de passe
 - [x] 21. ChatGPT : GPT personnalisé avec Actions, clé d'API (docs/chatgpt.md)
+- [x] 22. Callouts sur plusieurs lignes
+- [x] 23. Une clé d'API = un workspace
 
 ## Finitions
 

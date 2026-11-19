@@ -1,8 +1,9 @@
-"""Clés d'API, pour les IA (par exemple un GPT de ChatGPT) : une ligne « nom:empreinte » par clé.
+"""Clés d'API, pour les IA (par exemple un GPT de ChatGPT) : une ligne « nom:workspace:empreinte » par clé.
 
-Une clé est longue et tirée au hasard : une empreinte SHA-256 suffit à la protéger (contrairement
-à un mot de passe, elle ne peut pas être devinée), et se vérifie assez vite pour chaque requête.
-La clé elle-même n'est affichée qu'une fois, à sa création. Fichier destiné à `_SECRET/`.
+Une clé ne donne accès qu'à son workspace. Elle est longue et tirée au hasard : une empreinte SHA-256
+suffit à la protéger (contrairement à un mot de passe, elle ne peut pas être devinée), et se vérifie
+assez vite pour chaque requête. La clé elle-même n'est affichée qu'une fois, à sa création.
+Fichier destiné à `_SECRET/`.
 """
 
 from __future__ import annotations
@@ -15,7 +16,10 @@ import secrets
 import threading
 from pathlib import Path
 
+from wiki.application.ports import ApiKey
+
 _NAME = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+_WORKSPACE = re.compile(r"^(?!\.)[A-Za-z0-9._-]{1,64}$")
 _PREFIX = "wiki_"
 
 
@@ -28,30 +32,33 @@ class FileApiKeys:
         self._path = path
         self._lock = threading.Lock()
 
-    def create(self, name: str) -> str:
-        """Crée la clé de ce nom (et remplace l'ancienne s'il y en avait une) ; la rend en clair, une seule fois."""
+    def create(self, name: str, workspace: str) -> str:
+        """Crée la clé de ce nom pour ce workspace (et remplace l'ancienne s'il y en avait une) ;
+        la rend en clair, une seule fois."""
         if not _NAME.match(name):
             raise ValueError("nom invalide : lettres, chiffres, point, tiret ou souligné, sans espace")
+        if not _WORKSPACE.match(workspace):
+            raise ValueError(f"workspace invalide : {workspace!r}")
         key = _PREFIX + secrets.token_urlsafe(32)
         with self._lock:
             keys = self._read()
-            keys[name] = _fingerprint(key)
+            keys[name] = (workspace, _fingerprint(key))
             self._write(keys)
         return key
 
-    def identify(self, key: str) -> str | None:
-        """Le nom de la clé, ou None si elle n'est pas reconnue."""
+    def identify(self, key: str) -> ApiKey | None:
+        """La clé reconnue (nom et workspace), ou None."""
         if not key.startswith(_PREFIX):
             return None
         fingerprint = _fingerprint(key)
         found = None
-        for name, stored in self._read().items():
+        for name, (workspace, stored) in self._read().items():
             if hmac.compare_digest(stored, fingerprint):
-                found = name
+                found = ApiKey(name, workspace)
         return found
 
-    def names(self) -> list[str]:
-        return sorted(self._read())
+    def all(self) -> list[ApiKey]:
+        return [ApiKey(name, workspace) for name, (workspace, _) in sorted(self._read().items())]
 
     def remove(self, name: str) -> bool:
         with self._lock:
@@ -61,20 +68,21 @@ class FileApiKeys:
             self._write(keys)
             return True
 
-    def _read(self) -> dict[str, str]:
+    def _read(self) -> dict[str, tuple[str, str]]:
+        """Nom → (workspace, empreinte). Une ligne sans workspace (ancien format) est ignorée."""
         if not self._path.is_file():
             return {}
         keys = {}
         for line in self._path.read_text(encoding="utf-8").splitlines():
-            name, sep, stored = line.strip().partition(":")
-            if sep and not name.startswith("#") and _NAME.match(name):
-                keys[name] = stored
+            parts = line.strip().split(":")
+            if len(parts) == 3 and _NAME.match(parts[0]) and _WORKSPACE.match(parts[1]):
+                keys[parts[0]] = (parts[1], parts[2])
         return keys
 
-    def _write(self, keys: dict[str, str]) -> None:
+    def _write(self, keys: dict[str, tuple[str, str]]) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
-        text = "# Clés d'API du wiki : nom:empreinte SHA-256. Géré par « uv run wiki-cle ».\n"
-        text += "".join(f"{name}:{stored}\n" for name, stored in sorted(keys.items()))
+        text = "# Clés d'API du wiki : nom:workspace:empreinte SHA-256. Géré par « uv run wiki-cle ».\n"
+        text += "".join(f"{name}:{workspace}:{stored}\n" for name, (workspace, stored) in sorted(keys.items()))
         temporary = self._path.with_name(f".{self._path.name}.tmp")
         temporary.write_text(text, encoding="utf-8")
         os.chmod(temporary, 0o600)

@@ -176,6 +176,13 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Chaque ligne écrite dans un callout reste une ligne à l'affichage, comme dans Obsidian.
     - Maj+Entrée dans un callout ou une citation ajoute une ligne au même bloc.
 
+23. **Une clé d'API = un workspace** — *terminée*
+    - Une clé est créée pour un workspace précis, qui doit exister : `uv run wiki-cle creer <nom> --workspace <ws>`.
+    - La clé ne voit que son workspace : les autres sont « introuvables » (on ne révèle pas qu'ils existent) ; elle ne peut pas créer de workspace.
+    - Pour ChatGPT, le workspace devient facultatif : par défaut, celui de la clé. Un GPT = une clé = un workspace.
+    - Le workspace est rangé avec l'empreinte de la clé, dans le même fichier secret, hors de git.
+    - Les personnes connectées voient toujours tous les workspaces. Les anciennes clés sans workspace sont refusées : à recréer.
+
 ### À part
 
 - **MCP** : plus tard, si besoin (par exemple pour Claude, ou si ChatGPT ouvre l'écriture aux connecteurs).
