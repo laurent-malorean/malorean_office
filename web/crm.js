@@ -129,7 +129,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     const choose = (next) => ((selected = next), renderFilter(), renderBoard());
     filter.replaceChildren(...(crm.projects.length
       ? [el("div", { class: "crm-project-filter", role: "group", "aria-label": "Filtrer les actions par projet" }, [
-          pill("Tous les projets", selected.size === 0, () => choose(new Set()), "--project: currentColor; --ink: var(--bg)"),
+          pill("Tous les projets", selected.size === 0, () => choose(new Set()), "--project: var(--fg); --ink: var(--bg)"),
           ...crm.projects.map((p) => {
             const color = PROJECT_COLORS[p.color] ?? "#9ca3af";
             return pill(p.title, selected.has(p.id), () => choose(toggleProject(selected, p.id)), `--project: ${color}; --ink: ${projectInk(color)}`);

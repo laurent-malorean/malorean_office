@@ -330,3 +330,53 @@ def test_a_project_unfolds_on_its_open_actions_most_late_first(wiki):
     expect(page.locator(".crm-projects .crm-action-badge.late")).to_have_text("En retard de 3 jours")
     page.locator(".crm-projects .crm-action").first.click()
     expect(page.get_by_label("Titre de l'action")).to_have_value("Relancer Acme")
+
+
+# --- Lisibilité dans les deux thèmes (clair, sombre) : le texte sur chaque pastille de projet et de retard, contraste 4,5 au moins ---
+
+COLORS = ("rouge", "corail", "orange", "ambre", "jaune", "citron", "vert", "emeraude", "menthe", "turquoise", "cyan", "ciel",
+          "bleu", "indigo", "violet", "pourpre", "rose", "fuchsia", "marron", "ardoise")
+
+RGB_OF = """(el, property) => {
+  const pixel = document.createElement("canvas").getContext("2d");
+  pixel.fillStyle = getComputedStyle(el)[property]; pixel.fillRect(0, 0, 1, 1);
+  return Array.from(pixel.getImageData(0, 0, 1, 1).data).slice(0, 3);
+}"""
+
+
+def luminance(rgb):
+    linear = [c / 255 / 12.92 if c / 255 <= 0.03928 else ((c / 255 + 0.055) / 1.055) ** 2.4 for c in rgb]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def contrast(a, b):
+    high, low = sorted((luminance(a), luminance(b)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def worst_contrast(element):
+    return contrast(element.evaluate(RGB_OF, "color"), element.evaluate(RGB_OF, "backgroundColor"))
+
+
+def test_project_and_late_pills_are_readable_in_light_and_dark(wiki):
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    projects = [(f"p-{color}", f"Projet {color}", color) for color in COLORS]
+    actions = [(f"a-{color}", f"Action {color}", "TODO", yesterday, f"p-{color}") for color in COLORS]
+    actions.append(("a-jour", "Action du jour", "TODO", TODAY, "p-rouge"))
+    page = open_crm(wiki, projects, actions, tab="Kanban")
+    expect(page.locator(".crm-card-project")).to_have_count(21)
+    for scheme in ("light", "dark"):
+        page.emulate_media(color_scheme=scheme)
+        assert (luminance(page.locator("body").evaluate(RGB_OF, "backgroundColor")) < 0.1) == (scheme == "dark")
+        elements = [("pastille d'un projet", e) for e in page.locator(".crm-filter-pill").all()]
+        elements += [("étiquette d'une carte", e) for e in page.locator(".crm-card-project").all()]
+        elements += [("retard", e) for e in page.locator(".crm-card-badge.late").all()[:1]]
+        elements += [("à faire aujourd'hui", e) for e in page.locator(".crm-card-badge.today").all()]
+        assert len(elements) == 21 + 21 + 1 + 1  # « Tous les projets » et 20 projets ; 21 étiquettes ; les deux pastilles
+        for pill in page.locator(".crm-filter-pill").all()[1:]:  # chaque projet coché : le bouton plein, au texte de sa couleur
+            pill.click()
+            elements.append(("bouton plein", pill))
+            assert worst_contrast(pill) >= 4.5, (scheme, "bouton plein", pill.inner_text())
+            pill.click()
+        for name, element in elements:
+            assert worst_contrast(element) >= 4.5, (scheme, name, element.inner_text())
