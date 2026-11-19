@@ -5,7 +5,8 @@ import pytest
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
 
-EXAMPLES = sorted(Path(__file__).parents[2].joinpath("workspaces").rglob("*.md"))
+# Jeu de données figé des tests (copie des exemples) : ne dépend pas des pages en cours d'écriture.
+EXAMPLES = sorted(Path(__file__).parents[1].joinpath("donnees").rglob("*.md"))
 
 
 def sources(markdown: str) -> tuple[str, ...]:

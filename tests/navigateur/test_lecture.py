@@ -1,0 +1,128 @@
+"""Lecture : navigation, rendu, liens, recherche, table des matières."""
+
+import re
+
+import pytest
+from playwright.sync_api import expect
+
+PAGES = [
+    ("accueil", "Accueil"),
+    ("accueil/architecture", "Architecture"),
+    ("accueil/architecture/api", "API"),
+    ("accueil/blocs-simples", "Blocs simples"),
+    ("accueil/callouts", "Callouts"),
+    ("accueil/listes", "Listes"),
+    ("accueil/mise-en-forme", "Mise en forme"),
+    ("accueil/guide-utilisateur/manuel-complet", "Manuel complet"),
+]
+
+
+@pytest.mark.parametrize(("chemin", "titre"), PAGES)
+def test_every_example_page_renders(wiki, chemin, titre):
+    wiki.ouvrir(chemin, titre)
+
+    expect(wiki.page.locator(".blocks [data-block]").first).to_be_visible()
+
+
+def test_opening_the_site_lands_on_the_first_workspace_main_page(wiki):
+    wiki.page.goto(wiki.base + "/")
+
+    expect(wiki.page).to_have_url(re.compile(r"#/exemple1/accueil$"))
+
+
+def test_sidebar_tree_shows_the_path_to_the_current_page(wiki):
+    page = wiki.ouvrir("accueil/architecture/api/routes", "Routes")
+
+    expect(page.locator(".tree-row.current")).to_have_text("Routes")
+    expect(page.locator(".tree-link", has_text="Persistance")).to_be_visible()
+
+
+def test_workspace_switcher(wiki):
+    page = wiki.ouvrir("accueil", "Accueil")
+
+    page.click("#workspace-button")
+    page.click(".workspace-menu a:has-text('exemple2')")
+
+    expect(page.locator("h1")).to_have_text("Notes personnelles")
+    expect(page.locator("#workspace-name")).to_have_text("exemple2")
+
+
+def test_breadcrumb_item_offers_the_page_and_its_children(wiki):
+    page = wiki.ouvrir("accueil/architecture/api", "API")
+
+    page.locator(".breadcrumb button.crumb", has_text="Architecture").click()
+
+    expect(page.locator(".crumb-menu:not([hidden]) a")).to_have_text(["Architecture", "API✓", "Persistance"])
+    page.locator(".crumb-menu:not([hidden]) a", has_text="Persistance").click()
+    expect(page.locator("h1")).to_have_text("Persistance")
+
+
+def test_page_links_lead_to_pages_and_broken_links_are_marked(wiki):
+    page = wiki.ouvrir("accueil/mise-en-forme", "Mise en forme")
+
+    expect(page.locator(".link-broken")).to_have_text(["ne mène nulle part"])
+    page.locator(".link-page", has_text="Glossaire métier").click()
+    expect(page.locator("h1")).to_have_text("Glossaire métier")
+
+
+def test_search_with_keyboard_shortcut(wiki):
+    page = wiki.ouvrir("accueil", "Accueil")
+
+    page.keyboard.press("Control+k")
+    expect(page.locator("#search")).to_be_focused()
+    page.keyboard.type("metier glossaire")
+
+    expect(page.locator(".search-result .search-title").first).to_have_text("Glossaire métier")
+    expect(page.locator(".search-results mark").first).to_have_text("Glossaire")
+    expect(page.locator("#tree")).to_be_hidden()
+    page.keyboard.press("Enter")
+    expect(page.locator("h1")).to_have_text("Glossaire métier")
+    expect(page.locator("#search")).to_have_value("")
+
+
+def test_search_without_result_and_escape(wiki):
+    page = wiki.ouvrir("accueil", "Accueil")
+
+    page.fill("#search", "zzzzz")
+    expect(page.locator(".search-empty")).to_have_text("Aucun résultat.")
+    page.locator("#search").press("Escape")
+    expect(page.locator("#search")).to_have_value("")
+    expect(page.locator("#tree")).to_be_visible()
+
+
+def test_table_of_contents_is_closed_by_default_and_lists_every_heading(wiki):
+    page = wiki.ouvrir("accueil/guide-utilisateur/manuel-complet", "Manuel complet")
+    expect(page.locator("#outline")).to_be_hidden()
+
+    page.click("#outline-button")
+
+    entries = page.locator("#outline-list a")
+    expect(entries).to_have_count(page.locator(".block-heading").count())
+    entries.filter(has_text="Savoir où l'on est").click()
+    expect(page.locator("#outline-list a.active")).to_have_text("Savoir où l'on est")
+
+
+def test_table_of_contents_choice_is_remembered(wiki):
+    page = wiki.ouvrir("accueil/guide-utilisateur/manuel-complet", "Manuel complet")
+    page.click("#outline-button")
+
+    page.reload()
+
+    expect(page.locator("#outline")).to_be_visible()
+
+
+def test_table_of_contents_absent_on_a_page_without_headings(wiki):
+    page = wiki.ouvrir("accueil", "Accueil")
+
+    expect(page.locator("#outline-button")).to_be_hidden()
+
+
+def test_table_of_contents_on_a_narrow_screen_closes_after_a_choice(wiki):
+    wiki.page.set_viewport_size({"width": 900, "height": 700})
+    page = wiki.ouvrir("accueil/guide-utilisateur/manuel-complet", "Manuel complet")
+
+    page.click("#outline-button")
+    expect(page.locator("#outline")).to_be_visible()
+    page.locator("#outline-list a").nth(3).click()
+
+    expect(page.locator("#outline")).to_be_hidden()
