@@ -31,6 +31,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 17. Titres sur fond bleu, toute la largeur
 - [x] 18. Tab / Maj+Tab, raccourcis ⌘B ⌘I ⌘K, lien « [[ » ou « @ », types de callout, pages qui pointent ici
 - [x] 19. Lignes vides
+- [x] 20. Connexion par identifiant et mot de passe
 
 ## Finitions
 
@@ -40,4 +41,5 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 
 ## Plus tard
 
-- [ ] Connexion et sécurité de l'API (avant toute mise en ligne)
+- [ ] MCP pour les IA (jetons personnels)
+- [ ] HTTPS au moment de la mise en ligne

@@ -159,6 +159,13 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Une ligne vide s'ouvre vide ; Retour arrière sur un bloc vide le supprime ; quitter une ligne vide sans rien taper la garde.
     - Un bloc vide qu'on quitte sans appuyer sur Entrée n'ajoute rien.
 
+20. **Connexion** par identifiant et mot de passe. — *terminée*
+    - Sans connexion, rien n'est accessible : un écran de connexion s'affiche, puis la page demandée s'ouvre.
+    - Les comptes se créent en ligne de commande (`uv run wiki-compte ajouter <login>`, voir `docs/connexion.md`) ; le mot de passe n'est jamais stocké, seulement son empreinte.
+    - Un compte voit tous les workspaces. Une connexion dure 12 heures ; « Se déconnecter » en bas de la barre latérale.
+    - Après 5 essais ratés, les essais sont refusés pendant 5 minutes.
+    - Connexion par Google : abandonnée.
+
 ### À part
 
-- **Connexion et sécurité de l'API** : obligatoires avant toute mise en ligne sur un serveur accessible, au plus tard avant d'y ouvrir l'écriture.
+- **MCP** : à faire plus tard (accès des IA par jeton personnel).

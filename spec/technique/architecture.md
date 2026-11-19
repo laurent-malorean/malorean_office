@@ -9,14 +9,15 @@ Référence fonctionnelle : `spec/spec-fonctionnelles.md`. Périmètre et décis
 - TDD, couche par couche (domaine → persistance → cas d'usage → API) ; le front est testé dans un vrai navigateur (Playwright pour Python, `tests/navigateur/`).
 - Les tests utilisent un jeu de données figé (`tests/donnees/`, copie des exemples) : ils ne dépendent pas des pages en cours d'écriture et ne les touchent jamais.
 - Markdown non reconnu : bloc rendu en texte brut (source d'origine) ; élément en ligne non reconnu rendu par son texte.
-- Hors périmètre actuel : connexion et sécurité de l'API (obligatoires avant toute mise en ligne).
+- Toute l'API est réservée aux comptes connectés (voir « Connexion » ; mode d'emploi : `docs/connexion.md`).
 
 ## Environnement
 
 - Python 3.13, environnement géré par **uv** (venv + lockfile). Pas de Docker.
 - Lancement : `uv run wiki` → serveur uvicorn sur le port **8090**.
 - Développement : `uv run uvicorn wiki.main:build_app --factory --reload --reload-dir src --port 8090`.
-- Variables d'environnement : `WIKI_WORKSPACES` (racine des workspaces, défaut `workspaces/`), `WIKI_WEB` (front), `WIKI_HOST` (défaut 127.0.0.1).
+- Variables d'environnement, ou fichier `.env` à la racine (exclu de git) : `WIKI_WORKSPACES` (racine des workspaces, défaut `workspaces/`), `WIKI_ACCOUNTS` (comptes, défaut `_SECRET/comptes.txt`), `WIKI_SECRET_KEY` (signature des sessions, créée dans `.env` au premier lancement), `WIKI_SECURE_COOKIES=1` (en HTTPS), `WIKI_WEB` (front), `WIKI_HOST` (défaut 127.0.0.1).
+- Comptes : `uv run wiki-compte ajouter <login>` (voir `docs/connexion.md`).
 - Tests : `uv run pytest` (tout) ; `uv run pytest -m "not navigateur"` (rapides, sans navigateur).
 - Première installation du navigateur de test : `uv run playwright install chromium` (téléchargé dans le cache de la machine, hors du projet).
 
@@ -82,10 +83,21 @@ workspaces/
 - **Page enfant** : création du fichier, puis insertion du lien dans la page d'origine ; si celle-ci a changé entre-temps, la création est défaite.
 - **Corbeille** : la page et son dossier d'enfants sont déplacés dans une entrée de `.corbeille/`, avec l'emplacement d'origine. Restauration vers la page parente d'origine si elle existe, sinon sous la page principale ; refus si le nom y est pris.
 
+## Connexion
+
+- Comptes : `_SECRET/comptes.txt` (exclu de git), une ligne `login:empreinte` ; empreinte scrypt salée (bibliothèque standard), vérification en temps constant, y compris pour un login inconnu. Géré par la commande `wiki-compte` (`src/wiki/accounts_cli.py`).
+- Session : cookie `wiki_session` signé HMAC-SHA256 (`login|expiration`), HttpOnly, SameSite=Lax, Secure si `WIKI_SECURE_COOKIES=1`, valable 12 h. Rien n'est stocké côté serveur hormis la clé ; la changer déconnecte tout le monde. La déconnexion efface le cookie du navigateur.
+- Un intergiciel refuse (401) toute route `/api/` sans session valide, sauf connexion et déconnexion. Le front statique est public : il ne contient aucune donnée.
+- Après 5 échecs en 5 minutes depuis une même adresse : refus (429) jusqu'à la fin de la fenêtre.
+- Un compte voit tous les workspaces. Plus tard, pour le MCP : jetons personnels acceptés par la même vérification.
+
 ## API
 
 | Méthode | Route | Rôle |
 |---|---|---|
+| POST | `/api/connexion` | se connecter `{login, password}` → cookie de session |
+| POST | `/api/deconnexion` | se déconnecter |
+| GET | `/api/session` | compte connecté |
 | GET | `/api/workspaces` | workspaces |
 | POST | `/api/workspaces` | créer un workspace `{name}` |
 | GET | `/api/workspaces/{ws}` | workspace et page principale |
@@ -100,7 +112,7 @@ workspaces/
 | GET | `/api/workspaces/{ws}/trash` | corbeille |
 | POST | `/api/workspaces/{ws}/trash/{entrée}/restore` | restaurer |
 
-Codes d'erreur : 404 introuvable, 409 version périmée ou nom déjà pris, 422 donnée invalide (titre vide, position de bloc, page principale non supprimable, workspace invalide). Documentation interactive : `/docs` (OpenAPI).
+Codes d'erreur : 401 connexion requise ou identifiants incorrects, 429 trop d'essais, 404 introuvable, 409 version périmée ou nom déjà pris, 422 donnée invalide (titre vide, position de bloc, page principale non supprimable, workspace invalide). Documentation interactive : `/docs` (OpenAPI).
 
 ## Librairies
 

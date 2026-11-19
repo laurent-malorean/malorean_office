@@ -1,5 +1,14 @@
 # API — liste simple
 
+## Connexion
+
+- Se connecter
+  - Ouvrir une session avec un identifiant et un mot de passe ; sans session, rien n'est accessible.
+- Se déconnecter
+  - Fermer la session.
+- Session en cours
+  - Savoir qui est connecté.
+
 ## Lire
 
 - Lister les workspaces
