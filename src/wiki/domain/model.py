@@ -230,7 +230,12 @@ def linked_pages(blocks: Iterable[Block]) -> list[PageId]:
 def order_children(children: Iterable[PageSummary], parent_blocks: Iterable[Block]) -> list[PageSummary]:
     """Les pages enfants dans l'ordre de leurs liens dans la page parente ; celles sans lien
     viennent ensuite, par ordre alphabétique."""
-    rank = {page_id: n for n, page_id in enumerate(linked_pages(parent_blocks))}
+    return order_by_links(children, linked_pages(parent_blocks))
+
+
+def order_by_links(children: Iterable[PageSummary], links: Iterable[PageId]) -> list[PageSummary]:
+    """Comme order_children, d'après les pages liées par la page parente, dans l'ordre."""
+    rank = {page_id: n for n, page_id in enumerate(links)}
     return sorted(children, key=lambda child: (rank.get(child.id, len(rank)), child.title.casefold()))
 
 
@@ -334,6 +339,19 @@ class Page:
     @property
     def summary(self) -> PageSummary:
         return PageSummary(self.id, self.title)
+
+    @property
+    def outline(self) -> PageOutline:
+        return PageOutline(self.summary, tuple(linked_pages(self.blocks)))
+
+
+@dataclass(frozen=True)
+class PageOutline:
+    """Ce qu'il faut d'une page pour la situer parmi les autres : son titre et les pages qu'elle lie,
+    dans l'ordre de leur premier lien."""
+
+    summary: PageSummary
+    links: tuple[PageId, ...]
 
 
 @dataclass(frozen=True)

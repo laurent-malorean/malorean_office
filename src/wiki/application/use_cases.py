@@ -27,6 +27,7 @@ from wiki.domain.model import (
     InvalidProperty,
     Page,
     PageId,
+    PageOutline,
     PageSource,
     PageSummary,
     Property,
@@ -38,6 +39,7 @@ from wiki.domain.model import (
     clean_title,
     file_links,
     is_page_block,
+    order_by_links,
     order_children,
     page_links,
     page_name,
@@ -95,15 +97,18 @@ class GetPageTree:
         self._repository = repository
 
     def __call__(self, workspace: str) -> PageTree:
-        main_page = self._repository.get_workspace(workspace).main_page
-        return self._subtree(workspace, self._repository.get_page(workspace, main_page))
+        """D'après le titre et les liens de chaque page : aucune page n'est ouverte en entier."""
+        outline = self._repository.outline(workspace)
+        children: dict[PageId, list[PageOutline]] = {}
+        for page in outline[1:]:
+            children.setdefault(page.summary.id.parent, []).append(page)
 
-    def _subtree(self, workspace: str, page: Page) -> PageTree:
-        children = _children(self._repository, workspace, page)
-        return PageTree(
-            page.summary,
-            tuple(self._subtree(workspace, self._repository.get_page(workspace, child.id)) for child in children),
-        )
+        def subtree(page: PageOutline) -> PageTree:
+            by_id = {child.summary.id: child for child in children.get(page.summary.id, [])}
+            ordered = order_by_links((child.summary for child in by_id.values()), page.links)
+            return PageTree(page.summary, tuple(subtree(by_id[child.id]) for child in ordered))
+
+        return subtree(outline[0])
 
 
 def _children(repository: WorkspaceRepository, workspace: str, page: Page) -> list[PageSummary]:

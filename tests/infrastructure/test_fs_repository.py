@@ -212,6 +212,49 @@ def test_listing_children_reads_only_their_titles(root, repo, monkeypatch):
     assert parsed == []
 
 
+def test_outline_lists_every_page_with_its_title_and_links(root, repo, tmp_path_factory):
+    write(root, "exemple1/accueil.md", "---\ntitle: Accueil\n---\n[G](accueil/glossaire-metier.md) puis [A](accueil/architecture.md)")
+    write(root, "exemple1/accueil/sans-parent/orpheline.md")
+    write(root, "exemple1/accueil/.cachee.md")
+    outside = tmp_path_factory.mktemp("dehors") / "secret.md"
+    outside.write_text("secret", encoding="utf-8")
+    (root / "exemple1/accueil/fuite.md").symlink_to(outside)
+
+    outline = repo.outline("exemple1")
+
+    assert [(str(p.summary.id), p.summary.title) for p in outline] == [
+        ("accueil", "Accueil"),
+        ("accueil/architecture", "Architecture"),
+        ("accueil/architecture/api", "api"),
+        ("accueil/glossaire-metier", "Glossaire métier"),
+    ]
+    assert outline[0].links == (PageId.parse("accueil/glossaire-metier"), PageId.parse("accueil/architecture"))
+
+
+def test_outline_of_unknown_workspace(repo):
+    with pytest.raises(WorkspaceNotFound):
+        repo.outline("inconnu")
+
+
+def test_outline_reads_again_only_the_pages_that_changed(root, repo, monkeypatch):
+    from wiki.infrastructure.markdown_fs import repository
+
+    old = time.time() - 60
+    for page in root.rglob("*.md"):
+        os.utime(page, (old, old))
+    repo.outline("exemple1")
+    parsed = []
+    parse = repository.parse_document
+    monkeypatch.setattr(repository, "parse_document", lambda *a, **k: parsed.append(1) or parse(*a, **k))
+
+    repo.outline("exemple1")
+    write(root, "exemple1/accueil/architecture.md", "---\ntitle: Archi\n---\n")
+    titles = [p.summary.title for p in repo.outline("exemple1")]
+
+    assert parsed == [1]
+    assert "Archi" in titles
+
+
 def test_links_written_with_the_page_path_are_fixed_against_the_pages_of_the_workspace(repo):
     result = repo.fix_links(
         "exemple1", PageId.parse("accueil/architecture"),

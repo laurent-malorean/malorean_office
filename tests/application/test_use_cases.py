@@ -118,6 +118,17 @@ def test_children_without_link_in_the_page_are_listed_apart(repo):
     assert view.unlinked_children == (summary("accueil/architecture", "Architecture"),)
 
 
+def test_page_tree_does_not_open_each_page(repo, monkeypatch):
+    """Sur un gros wiki, ouvrir chaque page pour n'en montrer que le titre ralentit tout l'affichage."""
+    repo.add_page("doc", "accueil/zebre", "Zèbre")
+    repo.set_blocks("doc", "accueil", (link_to("accueil/zebre"),))
+    expected = GetPageTree(repo)("doc")
+    monkeypatch.setattr(repo, "get_page", lambda *_: pytest.fail("page ouverte"))
+    monkeypatch.setattr(repo, "list_children", lambda *_: pytest.fail("enfants listés page par page"))
+
+    assert GetPageTree(repo)("doc") == expected
+
+
 def test_page_tree_of_unknown_workspace(repo):
     with pytest.raises(WorkspaceNotFound):
         GetPageTree(repo)("inconnu")

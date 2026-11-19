@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator, Callable, Mapping
 from typing import Any, BinaryIO
 from typing import Protocol
 
-from wiki.domain.model import Page, PageId, PageSource, PageSummary, TrashEntry, Workspace
+from wiki.domain.model import Page, PageId, PageOutline, PageSource, PageSummary, TrashEntry, Workspace
 
 
 class WorkspaceNotFound(LookupError):
@@ -202,6 +202,10 @@ class WorkspaceRepository(Protocol):
     def page_exists(self, workspace: str, page_id: PageId) -> bool: ...
 
     def list_children(self, workspace: str, page_id: PageId) -> list[PageSummary]: ...
+
+    def outline(self, workspace: str) -> list[PageOutline]:
+        """Toutes les pages du workspace, chaque page avant ses enfants : titre et pages liées, sans le reste."""
+        ...
 
     def read_source(self, workspace: str, page_id: PageId) -> PageSource: ...
 

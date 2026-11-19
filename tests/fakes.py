@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from wiki.application.ports import LinkFix
 from wiki.application.ports import AlreadyExists, AttachmentNotFound, AttachmentTooLarge, PageNotFound, TrashEntryNotFound, VersionConflict, WorkspaceNotFound
-from wiki.domain.model import InvalidPageId, Page, PageId, PageLink, PageSource, PageSummary, Paragraph, Property, Span, TrashEntry, Workspace
+from wiki.domain.model import InvalidPageId, Page, PageId, PageOutline, PageLink, PageSource, PageSummary, Paragraph, Property, Span, TrashEntry, Workspace
 
 
 class InMemoryWorkspaceRepository:
@@ -58,6 +58,11 @@ class InMemoryWorkspaceRepository:
             (p.summary for (ws, pid), p in self._pages.items() if ws == workspace and pid.parent == page_id),
             key=lambda s: s.title,
         )
+
+    def outline(self, workspace: str) -> list[PageOutline]:
+        main_page = self.get_workspace(workspace).main_page
+        pages = sorted((p for (ws, _), p in self._pages.items() if ws == workspace), key=lambda p: p.id != main_page)
+        return [p.outline for p in pages]
 
     def read_source(self, workspace: str, page_id: PageId) -> PageSource:
         self.get_workspace(workspace)

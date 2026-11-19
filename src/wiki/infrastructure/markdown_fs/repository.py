@@ -35,7 +35,7 @@ from wiki.application.ports import (
     VersionConflict,
     WorkspaceNotFound,
 )
-from wiki.domain.model import Page, PageId, PageSource, PageSummary, TrashEntry, Workspace
+from wiki.domain.model import Page, PageId, PageOutline, PageSource, PageSummary, TrashEntry, Workspace
 from wiki.domain.model import check_move
 from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_property, with_title, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
@@ -94,7 +94,8 @@ class FileSystemWorkspaceRepository:
         # Vérifier la version puis écrire doit être indivisible entre deux requêtes simultanées.
         self._write_lock = threading.Lock()
         self._pages = _FileMemory()  # pages lues
-        self._titles = _FileMemory()  # titres seuls, pour l'arborescence et les pages enfants
+        self._titles = _FileMemory()  # titres seuls, pour les pages enfants
+        self._outlines = _FileMemory()  # titres et liens seuls, pour l'arborescence
 
     def list_workspaces(self) -> list[Workspace]:
         workspaces = []
@@ -117,12 +118,51 @@ class FileSystemWorkspaceRepository:
         stamp = file_stamp(path.stat())
         page = self._pages.get((path, page_id), stamp)
         if page is None:
-            raw = path.read_bytes()
-            meta, body = split_front_matter(raw.decode("utf-8"))
-            blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_href(page_id, href))
-            page = Page(page_id, _title(meta, path), blocks, _version(raw), chunks, body, read_properties(meta))
+            page = _read_page(path, page_id)
             self._pages.put((path, page_id), stamp, page)
         return page
+
+    def outline(self, workspace: str) -> list[PageOutline]:
+        """Un seul parcours des dossiers ; seul le résumé de chaque page est gardé en mémoire, pas son contenu."""
+        directory = self._workspace_dir(workspace)
+        main_page = self._load_workspace(directory).main_page
+        outline: list[PageOutline] = []
+
+        def visit(path: Path, page_id: PageId, stat: os.stat_result) -> None:
+            outline.append(self._outline_of(path, page_id, stat))
+            folder = path.with_suffix("")
+            try:
+                entries = sorted(os.scandir(folder), key=lambda entry: entry.name)
+            except (FileNotFoundError, NotADirectoryError):
+                return
+            folder_is_link = folder.is_symlink()
+            for entry in entries:
+                child = Path(entry.path)
+                # Un raccourci (fichier ou dossier) peut mener hors du wiki : vérifié ; le reste y est forcément.
+                if (
+                    entry.name.endswith(_EXTENSION)
+                    and not entry.name.startswith(".")
+                    and entry.is_file()
+                    and (not (entry.is_symlink() or folder_is_link) or self._is_inside_root(child))
+                ):
+                    visit(child, page_id.child(child.stem), entry.stat())
+
+        main_file = directory / f"{main_page.segments[0]}{_EXTENSION}"
+        if not self._is_inside_root(main_file):
+            raise PageNotFound(str(main_page))
+        visit(main_file, main_page, main_file.stat())
+        return outline
+
+    def _outline_of(self, path: Path, page_id: PageId, stat: os.stat_result) -> PageOutline:
+        stamp = file_stamp(stat)
+        page = self._pages.get((path, page_id), stamp)
+        if page is not None:
+            return page.outline
+        outline = self._outlines.get((path, page_id), stamp)
+        if outline is None:
+            outline = _read_page(path, page_id).outline
+            self._outlines.put((path, page_id), stamp, outline)
+        return outline
 
     def _title_of(self, path: Path, page_id: PageId) -> str:
         """Le titre seul : l'en-tête suffit, sans analyser tout le Markdown de la page."""
@@ -140,6 +180,7 @@ class FileSystemWorkspaceRepository:
         """Oublie la page de ce fichier et celles de ses enfants (envoyées à la corbeille, supprimées)."""
         self._pages.forget(path)
         self._titles.forget(path)
+        self._outlines.forget(path)
 
     def read_source(self, workspace: str, page_id: PageId) -> PageSource:
         page = self._load(self._page_file(workspace, page_id), page_id)
@@ -522,6 +563,13 @@ def _free_name(folder: Path, name: str) -> str:
         n += 1
         candidate = f"{stem} {n}{dot}{extension}"
     return candidate
+
+
+def _read_page(path: Path, page_id: PageId) -> Page:
+    raw = path.read_bytes()
+    meta, body = split_front_matter(raw.decode("utf-8"))
+    blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_href(page_id, href))
+    return Page(page_id, _title(meta, path), blocks, _version(raw), chunks, body, read_properties(meta))
 
 
 def _version(raw: bytes) -> str:
