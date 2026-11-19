@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 from datetime import date as calendar
 
 from wiki.domain.days import is_day
+from wiki.domain.board_columns import column_names
 from wiki.domain.card_body import (
     Checklist,
     Comment,
@@ -102,20 +103,7 @@ def statuses_of(steps: tuple[str, ...]) -> tuple[str, ...]:
 def check_steps(names: list[str] | tuple[str, ...]) -> tuple[str, ...]:
     """Les étapes d'un CRM, nettoyées (espaces en trop retirés) ; InvalidSteps si l'une est vide, sur plusieurs lignes, trop
     longue, en double (la casse ne compte pas) ou porte le nom d'une colonne fixe (TODO, Done, Cancel)."""
-    fixed = {name.casefold() for name in (FIRST_STATUS, *CLOSED_STATUSES)}
-    steps: list[str] = []
-    for raw in names:
-        step = " ".join(raw.split())
-        if not step or "\n" in raw or "\r" in raw:
-            raise InvalidSteps("une étape tient sur une ligne et n'est pas vide")
-        if len(step) > MAX_STEP_LENGTH:
-            raise InvalidSteps(f"« {step[:20]}… » est trop longue (au plus {MAX_STEP_LENGTH} caractères)")
-        if step.casefold() in fixed:
-            raise InvalidSteps(f"« {step} » est une colonne fixe ({FIRST_STATUS}, {', '.join(CLOSED_STATUSES)})")
-        if any(step.casefold() == other.casefold() for other in steps):
-            raise InvalidSteps(f"« {step} » est en double")
-        steps.append(step)
-    return tuple(steps)
+    return column_names(names, InvalidSteps, "une étape", MAX_STEP_LENGTH, (FIRST_STATUS, *CLOSED_STATUSES))
 
 
 class NotACrm(ValueError):

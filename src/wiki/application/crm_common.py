@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from wiki.application.ports import AlreadyExists, TrashEntry, WorkspaceRepository
+from wiki.application.ports import AlreadyExists, WorkspaceRepository
 from wiki.domain.crm import (
     ACTIONS_FOLDER,
     COMPANIES_FOLDER,
@@ -166,15 +166,6 @@ def person_page(repository: WorkspaceRepository, workspace: str, page_id: PageId
     if not is_person(page):
         raise NotAPerson(f"« {page.title} » n'est pas une personne d'un CRM")
     return page
-
-
-def run_intent(repository: WorkspaceRepository, workspace: str, intent: Mapping[str, str], steps) -> TrashEntry | None:
-    """Un geste sur plusieurs fichiers : noté, fait (steps(dépôt, workspace, geste), chaque étape refaite sans dommage), puis
-    oublié ; s'il est interrompu, FinishIntents le termine au lancement suivant."""
-    intent_id = repository.note_intent(workspace, intent)
-    result = steps(repository, workspace, intent)
-    repository.clear_intent(workspace, intent_id)
-    return result
 
 
 def crm_steps(repository: WorkspaceRepository, workspace: str, crm_id: PageId) -> tuple[str, ...]:

@@ -48,11 +48,11 @@ les modifier nœud par nœud (add_mindmap_node, update_mindmap_node, move_mindma
 plutôt que de réécrire la page ; après chaque opération, utiliser les chemins de nœuds de la réponse. Une carte
 n'a pas de sous-pages.
 
-Tableaux Kanban (pages lues avec kanban à true) : tout le tableau est dans le Markdown de la page ; le modifier
-(replace_section sur une colonne, ou replace_page) en gardant son format : « ## » une colonne, « ### » une carte (couleur, échéance et tags facultatifs en commentaires au bout du titre : « <!-- échéance: 2026-11-10 --> », « <!-- tags: Urgent, Site mobile --> »),
-sa description dessous, « #### Checklist : nom » et ses cases, « #### Commentaires » et
-« - **auteur** · AAAA-MM-JJ HH:MM · texte » : le wiki signe et date lui-même les commentaires ajoutés ;
-ceux des autres ne se modifient ni ne se suppriment (refusé). Un tableau n'a pas de sous-pages.
+Tableaux Kanban (pages lues avec kanban à true) : la page du tableau donne ses colonnes ; chaque carte est une sous-page
+du tableau (get_page_tree les donne). Le texte d'une carte (replace_page, append_to_page) : sa description, puis
+« #### Checklist : nom » et ses cases, puis « #### Commentaires » et « - **auteur** · AAAA-MM-JJ HH:MM · texte » : le
+wiki signe et date lui-même les commentaires ajoutés ; ceux des autres ne se modifient ni ne se suppriment (refusé). Ses
+champs (colonne, rang, couleur, échéance, tags) se changent dans le tableau, pas à la main.
 
 CRM (pages lues avec crm à true) : un CRM range ses entreprises, ses personnes et ses actions, une page chacune,
 dans ses dossiers. Le lire avec read_crm (personnes, entreprises, toutes les actions, nombre d'actions en cours), une

@@ -18,7 +18,6 @@ from wiki.application.crm import (
     CreatePerson,
     DeleteAction,
     DeleteCompany,
-    FinishIntents,
     NewAction,
     OpenCompany,
     OpenCrm,
@@ -31,6 +30,7 @@ from datetime import datetime, timezone
 from wiki.application.crm_day import OpenDay
 from wiki.application.crm_history import ActionHistory
 from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
+from wiki.application.intents import FinishIntents
 from wiki.application.ports import AlreadyExists, Version, VersionConflict
 from wiki.application.reading import OpenPage
 from wiki.application.trash import DeletePage, RestorePage
@@ -947,22 +947,24 @@ def test_a_crm_starts_with_progress_and_waiting_for_as_its_steps(repo):
 
 
 def test_steps_are_added_and_reordered_and_the_statuses_follow(repo):
-    from wiki.application.crm_steps import ChangeSteps, Step
+    from wiki.application.crm_steps import ChangeSteps
+    from wiki.domain.board_columns import ColumnChange
 
     crm(repo)
 
-    ChangeSteps(repo)("doc", CRM, [Step("À chiffrer"), Step("WaitingFor", "WaitingFor"), Step("Progress", "Progress")])
+    ChangeSteps(repo)("doc", CRM, [ColumnChange("À chiffrer"), ColumnChange("WaitingFor", "WaitingFor"), ColumnChange("Progress", "Progress")])
 
     assert statuses(repo) == ("TODO", "À chiffrer", "WaitingFor", "Progress", "Done", "Cancel")
 
 
 def test_a_renamed_step_takes_its_actions_with_it(repo):
-    from wiki.application.crm_steps import ChangeSteps, Step
+    from wiki.application.crm_steps import ChangeSteps
+    from wiki.domain.board_columns import ColumnChange
 
     jean(repo)
     action = add(repo, direction="OUT", status="Progress").id
 
-    ChangeSteps(repo)("doc", CRM, [Step("En cours", "Progress"), Step("WaitingFor", "WaitingFor")])
+    ChangeSteps(repo)("doc", CRM, [ColumnChange("En cours", "Progress"), ColumnChange("WaitingFor", "WaitingFor")])
 
     assert status_of(repo, action) == "En cours"
     assert statuses(repo) == ("TODO", "En cours", "WaitingFor", "Done", "Cancel")
@@ -970,37 +972,40 @@ def test_a_renamed_step_takes_its_actions_with_it(repo):
 
 def test_a_removed_step_sends_its_actions_back_to_todo_and_forgets_their_hand_made_place(repo):
     from wiki.application.crm_order import OrderActions
-    from wiki.application.crm_steps import ChangeSteps, Step
+    from wiki.application.crm_steps import ChangeSteps
+    from wiki.domain.board_columns import ColumnChange
 
     jean(repo)
     action = add(repo, direction="OUT", status="WaitingFor").id
     OrderActions(repo)("doc", CRM, [action])
 
-    ChangeSteps(repo)("doc", CRM, [Step("Progress", "Progress")])
+    ChangeSteps(repo)("doc", CRM, [ColumnChange("Progress", "Progress")])
 
     assert status_of(repo, action) == "TODO"
     assert next(e.action.rank for e in OpenCrm(repo)("doc", CRM).actions) is None
 
 
 def test_bad_steps_are_refused_and_nothing_changes(repo):
-    from wiki.application.crm_steps import ChangeSteps, Step
+    from wiki.application.crm_steps import ChangeSteps
+    from wiki.domain.board_columns import ColumnChange
     from wiki.domain.crm import InvalidSteps
 
     jean(repo)
     action = add(repo, direction="OUT", status="Progress").id
 
     with pytest.raises(InvalidSteps):
-        ChangeSteps(repo)("doc", CRM, [Step("Done"), Step("Autre", "Progress")])
+        ChangeSteps(repo)("doc", CRM, [ColumnChange("Done"), ColumnChange("Autre", "Progress")])
 
     assert statuses(repo) == ("TODO", "Progress", "WaitingFor", "Done", "Cancel")
     assert status_of(repo, action) == "Progress"
 
 
 def test_an_action_takes_a_step_of_its_crm_and_no_other_status(repo):
-    from wiki.application.crm_steps import ChangeSteps, Step
+    from wiki.application.crm_steps import ChangeSteps
+    from wiki.domain.board_columns import ColumnChange
 
     jean(repo)
-    ChangeSteps(repo)("doc", CRM, [Step("Devis envoyé")])
+    ChangeSteps(repo)("doc", CRM, [ColumnChange("Devis envoyé")])
 
     action = add(repo, direction="OUT", status="Devis envoyé").id
     assert status_of(repo, action) == "Devis envoyé"

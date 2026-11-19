@@ -22,7 +22,8 @@ from wiki.domain.model import (
     clean_title,
     page_name,
 )
-from wiki.application.crm_common import actions_of, crm_of, crm_page, folder_of, project_page, project_pages, run_intent
+from wiki.application.crm_common import actions_of, crm_of, crm_page, folder_of, project_page, project_pages
+from wiki.application.intent_log import run_intent
 
 
 

@@ -11,7 +11,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
 
 from wiki.api.errors import parse_page_id
-from wiki.api.schemas import BlockOut, ChecklistIO, ChildPageIn, CommentIO, PageSummaryOut, SavedOut, block_out
+from wiki.api.schemas import BlockOut, ChecklistIO, ChildPageIn, ColumnChangeIn, CommentIO, PageSummaryOut, SavedOut, block_out
 from wiki.application.crm import (
     ActionEntry,
     AddAction,
@@ -34,7 +34,7 @@ from wiki.application.crm import (
 from wiki.application.crm_common import ProjectLine, project_id_of
 from wiki.application.crm_order import OrderActions
 from wiki.application.crm_person import AssignPerson
-from wiki.application.crm_steps import ChangeSteps, Step
+from wiki.application.crm_steps import ChangeSteps
 from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
 from wiki.application.ports import WorkspaceRepository
 from wiki.domain.crm import CHANNELS, NODATA, PROJECT_COLORS, Action
@@ -246,13 +246,8 @@ class ActionIn(BaseModel):
     tags: list[str] = []  # sans eux, sans tag
 
 
-class StepIn(BaseModel):
-    name: str
-    was: str | None = None  # le nom que portait l'étape (renommée) ; sans lui, une étape neuve
-
-
 class StepsIn(BaseModel):
-    steps: list[StepIn]  # les étapes voulues, dans l'ordre : entre TODO et Done
+    steps: list[ColumnChangeIn]  # les étapes voulues, dans l'ordre : entre TODO et Done
 
 
 class OrderIn(BaseModel):
@@ -366,7 +361,7 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
     def put_steps(workspace: str, page_id: str, body: StepsIn) -> Response:
         """Les étapes du CRM (ses colonnes entre TODO et Done), dans l'ordre voulu : une étape renommée garde ses actions, une
         étape retirée renvoie les siennes en TODO."""
-        change_steps(workspace, parse_page_id(page_id), [Step(s.name, s.was) for s in body.steps])
+        change_steps(workspace, parse_page_id(page_id), [s.to_domain() for s in body.steps])
         return Response(status_code=204)
 
     @router.put("/api/workspaces/{workspace}/crm-order/{page_id:path}", status_code=204)

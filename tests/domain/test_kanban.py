@@ -1,22 +1,22 @@
-"""Kanban : un type de page du wiki, comme Trello. Des colonnes de cartes ; une carte a une description, des
-checklists (une ou plusieurs), des commentaires et une couleur."""
+"""Kanban : un type de page du wiki, comme Trello. Des colonnes (dans la page du tableau) et des cartes, chacune une page à elle :
+une description, des checklists, des commentaires, une couleur, une échéance, des tags, sa colonne et son rang."""
 
 import pytest
 
 from wiki.domain.card_body import Checklist, ChecklistItem, Comment
-from wiki.domain.kanban import Board, Card, Column, InvalidBoard, is_kanban, new_board
+from wiki.domain.kanban import (
+    Board, Card, Column, InvalidBoard, board_of, card_from, card_of, card_properties, changed_card, check_columns, is_card,
+    is_kanban,
+)
 from wiki.domain.model import Page, PageId, Property
 
 
-def test_a_page_is_a_kanban_by_its_type_property():
+def test_a_page_is_a_kanban_or_a_card_by_its_type_property():
     page = Page(PageId.parse("accueil/tableau"), "Tableau", ())
 
     assert is_kanban(Page(page.id, page.title, (), properties=(Property("type", "kanban"),)))
-    assert not is_kanban(page)
-
-
-def test_a_new_board_has_three_columns():
-    assert [c.title for c in new_board().columns] == ["À faire", "En cours", "Fait"]
+    assert is_card(Page(page.id, page.title, (), properties=(Property("type", "kanban-carte"),)))
+    assert not is_kanban(page) and not is_card(page)
 
 
 def test_titles_are_one_trimmed_line_and_cannot_be_empty():
@@ -48,74 +48,70 @@ def test_a_board_holds_its_columns_in_order():
     assert [card.title for card in board.columns[0].cards] == ["A", "B"]
 
 
-# --- Commentaires signés par le wiki : l'auteur et la date ne viennent pas de qui enregistre ---
-
-from wiki.domain.card_body import ForeignComment
-from wiki.domain.kanban import sign_comments  # noqa: E402
-
-NOW = "2026-10-25 09:00"
+# --- Les colonnes, dans la page du tableau ---
 
 
-def board_with(*cards: Card, column: str = "À faire") -> Board:
-    return Board((Column(column, cards),))
+def test_the_columns_of_a_board_are_trimmed_lines_without_duplicates():
+    assert check_columns([" À faire ", "En  cours"]) == ("À faire", "En cours")
+    for bad in (["À faire", "à faire"], [""], ["Deux\nlignes"]):
+        with pytest.raises(InvalidBoard):
+            check_columns(bad)
 
 
-def card(title: str, *comments: Comment) -> Card:
-    return Card(title, comments=comments)
+def test_a_board_puts_each_card_in_its_column_by_rank_then_in_the_given_order():
+    cards = [Card("C", column="À faire"), Card("B", column="À faire", rank=2), Card("A", column="À faire", rank=1),
+             Card("D", column="Fait", rank=1), Card("E", column="À faire")]
+
+    board = board_of(("À faire", "Fait"), cards)
+
+    assert [[c.title for c in column.cards] for column in board.columns] == [["A", "B", "C", "E"], ["D"]]
+    assert [column.title for column in board.columns] == ["À faire", "Fait"]
 
 
-def test_a_new_comment_gets_the_author_and_the_date_of_the_wiki():
-    before = board_with(card("Démo"))
-    after = board_with(card("Démo", Comment("marie", "2020-01-01 00:00", "Je signe pour Marie")))
+def test_a_card_whose_column_is_gone_goes_to_the_first_one():
+    board = board_of(("À faire", "Fait"), [Card("Perdue", column="Supprimée")])
 
-    signed = sign_comments(before, after, "laurent", NOW)
-
-    assert signed.columns[0].cards[0].comments == (Comment("laurent", NOW, "Je signe pour Marie"),)
+    assert [c.title for c in board.columns[0].cards] == ["Perdue"]
 
 
-def test_the_comments_already_there_are_kept_as_they_are_even_on_a_moved_card():
-    marie = Comment("marie", "2026-10-24 10:12", "Penser au micro")
-    before = Board((Column("À faire", (card("Démo", marie),)), Column("Fait", ())))
-    after = Board((Column("À faire", ()), Column("Fait", (card("Démo", marie),))))
+def test_a_board_can_hold_entries_that_carry_a_card():
+    entries = [("b", Card("B", column="Fait")), ("a", Card("A", column="À faire"))]
 
-    assert sign_comments(before, after, "laurent", NOW) == after
+    board = board_of(("À faire", "Fait"), entries, card_of=lambda entry: entry[1])
 
-
-def test_the_author_edits_their_own_comment_which_keeps_its_date():
-    before = board_with(card("Démo", Comment("laurent", "2026-10-24 10:12", "Penser au micro")))
-    after = board_with(card("Démo", Comment("laurent", "2026-10-24 10:12", "Penser au micro et au câble")))
-
-    assert sign_comments(before, after, "laurent", NOW) == after
+    assert [[e[0] for e in column.cards] for column in board.columns] == [["a"], ["b"]]
 
 
-def test_the_comment_of_someone_else_cannot_be_changed():
-    before = board_with(card("Démo", Comment("marie", "2026-10-24 10:12", "Penser au micro")))
-    after = board_with(card("Démo", Comment("marie", "2026-10-24 10:12", "Rien à prévoir")))
-
-    with pytest.raises(ForeignComment):
-        sign_comments(before, after, "laurent", NOW)
+# --- La page d'une carte : ses champs en propriétés, son corps en texte ---
 
 
-def test_the_comment_of_someone_else_cannot_be_deleted():
-    before = board_with(card("Démo", Comment("marie", "2026-10-24 10:12", "Penser au micro")))
-    after = board_with(card("Démo"))
-
-    with pytest.raises(ForeignComment):
-        sign_comments(before, after, "laurent", NOW)
-
-
-def test_deleting_a_card_deletes_its_comments_whoever_wrote_them():
-    before = board_with(card("Démo", Comment("marie", "2026-10-24 10:12", "Penser au micro")), card("Contrat"))
-    after = board_with(card("Contrat"))
-
-    assert sign_comments(before, after, "laurent", NOW) == after
+def test_a_card_page_has_its_column_and_rank_and_only_the_fields_it_has():
+    assert card_properties(Card("Livrer", column="En cours", rank=2)) == {"type": "kanban-carte", "colonne": "En cours", "rang": "2"}
+    assert card_properties(Card("Livrer", color="rouge", due="2026-11-10", tags=("Urgent", "Site mobile"), column="Fait")) == {
+        "type": "kanban-carte", "colonne": "Fait", "couleur": "rouge", "echeance": "2026-11-10", "tags": "Urgent, Site mobile",
+    }
 
 
-def test_the_author_deletes_their_own_comment():
-    before = board_with(card("Démo", Comment("laurent", "2026-10-24 10:12", "Penser au micro")))
-    after = board_with(card("Démo"))
+def test_a_card_is_read_back_from_its_page():
+    card = Card("Livrer", "Pour **lundi**.", (Checklist("Préparation", (ChecklistItem("Slides", True),)),),
+                (Comment("laurent", "2026-10-24 10:12", "Penser au micro"),), "rouge", "2026-11-10", ("Urgent",), "En cours", 3)
+    page = Page(PageId.parse("accueil/tableau/livrer"), "Livrer", (),
+                properties=tuple(Property(name, value) for name, value in card_properties(card).items()),
+                markdown="Pour **lundi**.\n\n#### Checklist : Préparation\n- [x] Slides\n\n#### Commentaires\n- **laurent** · 2026-10-24 10:12 · Penser au micro")
 
-    assert sign_comments(before, after, "laurent", NOW) == after
+    assert card_of(page) == card
+
+
+def test_a_color_or_a_due_day_written_by_hand_out_of_the_rules_is_ignored():
+    card = card_from({"colonne": "À faire", "couleur": "fuchsia", "echeance": "demain", "rang": "deux"}, "Livrer", "")
+
+    assert (card.color, card.due, card.rank) == ("", "", None)
+
+
+def test_a_card_changed_in_its_window_keeps_its_column_and_rank():
+    before = Card("Livrer", column="En cours", rank=2)
+
+    assert changed_card(before, Card("Livrer vite", color="rouge")) == Card("Livrer vite", color="rouge", column="En cours", rank=2)
 
 
 def test_a_card_may_have_a_due_day_which_must_be_a_real_day():

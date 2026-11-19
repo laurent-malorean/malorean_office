@@ -14,6 +14,7 @@ from wiki.application.reading import BranchView, PageTree, PageView
 from wiki.domain.editing import BlockEdit, DeleteBlock, InsertBlock, MoveBlock, ReplaceBlock
 from wiki.domain.search import SearchMatch, marked
 from wiki.domain.crm import is_action, is_company, is_crm, is_person
+from wiki.domain.board_columns import ColumnChange
 from wiki.domain.card_body import Checklist, ChecklistItem, Comment
 from wiki.domain.kanban import is_kanban
 from wiki.domain.mindmap import is_mindmap
@@ -95,6 +96,17 @@ class CommentIO(BaseModel):
 
     def to_domain(self) -> Comment:
         return Comment(self.author, self.date, self.text)
+
+
+class ColumnChangeIn(BaseModel):
+    """Une colonne de la liste voulue (celles d'un Kanban, les étapes d'un CRM) : son nom, et le nom qu'elle portait (renommée) ;
+    sans lui, une colonne neuve."""
+
+    name: str
+    was: str | None = None
+
+    def to_domain(self) -> ColumnChange:
+        return ColumnChange(self.name, self.was)
 
 
 class SavedOut(BaseModel):

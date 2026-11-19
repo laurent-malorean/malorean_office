@@ -415,14 +415,6 @@ class TypedPages(Protocol):
     """Les pages d'un type (Kanban, carte mentale…), lues et écrites dans le format de leur type (page_type : la valeur
     de leur propriété « type », par exemple KANBAN_TYPE)."""
 
-    def typed_of(self, page_type: str, markdown: str) -> Any:
-        """Ce Markdown (le corps d'une page) lu dans le format de ce type."""
-        ...
-
-    def typed_text(self, page_type: str, content: Any) -> str:
-        """Le corps d'une page qui a ce contenu (l'inverse de typed_of) : une page créée avec lui l'a dès sa naissance."""
-        ...
-
     def read_typed(self, workspace: str, page_id: PageId, page_type: str) -> tuple[Any, str]:
         """Le contenu de la page dans le format de son type, et sa version."""
         ...

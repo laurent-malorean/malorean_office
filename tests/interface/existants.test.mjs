@@ -1,9 +1,8 @@
-// Les modules de l'interface sans écran : opération refaite sur une page changée ailleurs, fusion de tableaux,
+// Les modules de l'interface sans écran : opération refaite sur une page changée ailleurs,
 // file d'enregistrement, mise en forme de la saisie.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { rebaseEdit } from "../../web/rebase-edit.js";
-import { mergeBoard } from "../../web/merge-board.js";
 import { saveQueue } from "../../web/save-queue.js";
 import { indent, outdent, toggleWrap } from "../../web/text-editing.js";
 
@@ -18,14 +17,6 @@ test("un bloc remplacé qui a changé ailleurs n'est pas écrasé : le texte sai
   const rebased = rebaseEdit({ action: "replace", position: 0, markdown: "le mien" }, ["a"], ["le leur"]);
   assert.deepEqual(rebased, { edit: { action: "insert", position: 0, markdown: "le mien" }, kept: true });
   assert.equal(rebaseEdit({ action: "delete", position: 1 }, ["a", "b", "c"], ["x", "le leur", "y"]), null); // voisins changés
-});
-
-test("deux tableaux changés chacun de leur côté sont fusionnés ; la même carte changée des deux côtés, non", () => {
-  const base = [{ title: "A", cards: [{ title: "x" }] }, { title: "B", cards: [] }];
-  const mine = [{ title: "A", cards: [{ title: "x", color: "rouge" }] }, { title: "B", cards: [] }];
-  const theirs = [{ title: "A", cards: [{ title: "x" }] }, { title: "B", cards: [{ title: "y" }] }];
-  assert.deepEqual(mergeBoard(base, mine, theirs), [mine[0], theirs[1]]);
-  assert.equal(mergeBoard(base, mine, [{ title: "A", cards: [{ title: "x", color: "vert" }] }, base[1]]), null);
 });
 
 test("une tâche en échec est signalée et la suivante part quand même", async () => {

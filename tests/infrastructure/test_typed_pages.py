@@ -38,6 +38,3 @@ def test_a_page_of_a_registered_type_is_read_and_written_in_its_format(repo, tmp
     with pytest.raises(VersionConflict):
         repo.write_typed("doc", PAGE, "agenda", (), version)
 
-
-def test_a_markdown_is_read_in_the_format_of_a_type(repo):
-    assert repo.typed_of("agenda", "vendredi\n") == ("vendredi",)

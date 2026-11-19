@@ -2,7 +2,7 @@
 
 from playwright.sync_api import expect
 
-from tests.navigateur.test_tableaux import FILE, column, open_board
+from tests.navigateur.test_tableaux import body, column, open_board
 
 BOARD = (
     "## À faire\n\n### Livrer <!-- tags: Urgent, Site mobile -->\n\n### Relire le contrat <!-- tags: Client -->\n\n"
@@ -16,10 +16,10 @@ def titles(page, column_title):
 
 def file_has(wiki, text):
     for _ in range(50):
-        if text in wiki.fichier(FILE):
+        if text in body(wiki):
             return
         wiki.page.wait_for_timeout(100)
-    assert text in wiki.fichier(FILE)
+    assert text in body(wiki)
 
 
 def test_a_card_shows_its_tags_and_the_board_offers_one_filter_button_per_tag(wiki):

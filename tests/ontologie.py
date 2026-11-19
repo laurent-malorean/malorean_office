@@ -84,7 +84,7 @@ ONTOLOGY_TOLERATED = {
     "PageHistory", "PageLinks", "PageNotFound", "PageReading", "PageSource", "PageStore", "PageText", "PageTexts",
     "PageTitles", "PageTree", "PageView", "PersonLine", "PersonView", "Project", "ProjectLine", "PropertyNotFound",
     "PurgeTrash", "Quote", "ReadPage", "RecordedWrites", "RemoveProperty", "RenamePage", "RenamePageNow",
-    "ReplaceBlock", "ReplacePage", "ReplaceSection", "RestorePage", "RestoreVersion", "SaveBoard", "SaveMindMap",
+    "ReplaceBlock", "ReplacePage", "ReplaceSection", "RestorePage", "RestoreVersion", "SaveMindMap",
     "SaveNotes", "SavePageSource", "SearchMatch", "SearchPages", "SectionNotFound", "SetProperty", "SetTranscript",
     "Span", "SystemClock", "Todo", "TrashEntry", "TrashEntryNotFound", "TypedPages",
     "UpdateAction", "Urgency", "VersionNotFound", "VersionRecorder", "WorkspaceNotFound", "WorkspaceRepository",

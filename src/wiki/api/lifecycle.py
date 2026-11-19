@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 
 from wiki.api.events import ChangeHub
-from wiki.application.crm import FinishIntents
+from wiki.application.intents import FinishIntents
 from wiki.application.history import VersionRecorder
 from wiki.application.ports import History, PageChange, PageChanges, WorkspaceRepository
 
@@ -65,7 +65,7 @@ def _read_ahead(repository: WorkspaceRepository) -> None:
     for workspace in repository.list_workspaces():
         try:
             repository.prepare(workspace.name)
-            FinishIntents(repository)(workspace.name)  # un geste du CRM interrompu par un arrêt du wiki
+            FinishIntents(repository)(workspace.name)  # un geste interrompu par un arrêt du wiki
         except Exception:  # une page illisible : elle le sera aussi au premier affichage, qui le dira
             logging.getLogger("wiki").exception("lecture d'avance du workspace %s en échec", workspace.name)
     _save_indexes(repository)

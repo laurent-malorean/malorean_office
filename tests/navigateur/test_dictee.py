@@ -118,7 +118,7 @@ def test_the_description_of_a_kanban_card_is_dictated(wiki):
     dire(page, "prévoir les slides")
     expect(dialog.locator(".kanban-description-input")).to_have_value("Prévoir les slides")
     dialog.get_by_role("button", name="Enregistrer la description").click()
-    saved(wiki, BOARD, "Prévoir les slides")
+    saved(wiki, BOARD.replace(".md", "/preparer-la-demo.md"), "Prévoir les slides")  # la page de la carte
 
 
 def test_the_state_of_the_dictation_is_shown_under_the_field(wiki):

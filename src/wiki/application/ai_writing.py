@@ -8,7 +8,7 @@ from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from wiki.application.kanban_comments import signed_board
+from wiki.application.card_comments import signed_card_page
 from wiki.application.clock import SYSTEM_CLOCK
 from wiki.application.ports import (
     Clock,
@@ -24,7 +24,6 @@ from wiki.application.writing import (
     SetProperty,
 )
 from wiki.domain.editing import InsertBlock, replace_section, section_end
-from wiki.domain.kanban import KANBAN_TYPE
 from wiki.domain.model import (
     PageId,
     PageSource,
@@ -120,13 +119,13 @@ class AppendToPage:
         self, workspace: str, page_id: PageId, markdown: str, section: str | None = None, author: str = ""
     ) -> Written:
         """section : titre sous lequel ajouter (à la fin de sa section) ; la fin de la page par défaut. author : qui
-        écrit, pour signer les commentaires ajoutés à un Kanban."""
+        écrit, pour signer les commentaires ajoutés à une carte ou à une action."""
         page = self._repository.get_page(workspace, page_id)
         position = section_end(page.block_sources, section) if section else len(page.block_sources)
         links = self._repository.fix_links(workspace, page_id, markdown)
         chunks = InsertBlock(position, links.markdown).apply(page.block_sources)
-        if (board := signed_board(self._repository, workspace, page, "\n\n".join(chunks), author, self._clock)) is not None:
-            return Written(self._repository.write_typed(workspace, page_id, KANBAN_TYPE, board, page.version), links)
+        if (signed := signed_card_page(page, "\n\n".join(chunks), author, self._clock)) is not None:
+            return Written(self._repository.write_typed(workspace, page_id, *signed, page.version), links)
         view = self._edit(workspace, page_id, page.version, InsertBlock(position, links.markdown))
         return Written(view.page.version, links)
 
@@ -140,11 +139,11 @@ class ReplacePage:
         self._clock = clock
 
     def __call__(self, workspace: str, page_id: PageId, markdown: str, version: str, author: str = "") -> Written:
-        """author : qui écrit, pour signer les commentaires ajoutés à un Kanban."""
+        """author : qui écrit, pour signer les commentaires ajoutés à une carte ou à une action."""
         before = self._open(workspace, page_id)
         links = self._repository.fix_links(workspace, page_id, markdown)
-        if (board := signed_board(self._repository, workspace, before.page, links.markdown, author, self._clock)) is not None:
-            self._repository.write_typed(workspace, page_id, KANBAN_TYPE, board, version)
+        if (signed := signed_card_page(before.page, links.markdown, author, self._clock)) is not None:
+            self._repository.write_typed(workspace, page_id, *signed, version)
         else:
             self._repository.write_source(workspace, page_id, links.markdown, version)
         return _written(before, self._open(workspace, page_id), links)
@@ -159,12 +158,12 @@ class ReplaceSection:
         self._clock = clock
 
     def __call__(self, workspace: str, page_id: PageId, section: str, markdown: str, author: str = "") -> Written:
-        """author : qui écrit, pour signer les commentaires ajoutés à un Kanban."""
+        """author : qui écrit, pour signer les commentaires ajoutés à une carte ou à une action."""
         before = self._open(workspace, page_id)
         links = self._repository.fix_links(workspace, page_id, markdown)
         chunks = replace_section(before.page.block_sources, section, links.markdown)
-        if (board := signed_board(self._repository, workspace, before.page, "\n\n".join(chunks), author, self._clock)) is not None:
-            self._repository.write_typed(workspace, page_id, KANBAN_TYPE, board, before.page.version)
+        if (signed := signed_card_page(before.page, "\n\n".join(chunks), author, self._clock)) is not None:
+            self._repository.write_typed(workspace, page_id, *signed, before.page.version)
         else:
             self._repository.write_blocks(workspace, page_id, chunks, before.page.version)
         return _written(before, self._open(workspace, page_id), links)

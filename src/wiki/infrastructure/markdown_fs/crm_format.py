@@ -29,6 +29,7 @@ from wiki.domain.crm import (
 )
 from wiki.domain.card_body import card_body
 from wiki.domain.model import TYPE_PROPERTY
+from wiki.infrastructure.markdown_fs.card_page_format import rewritten_page
 from wiki.infrastructure.markdown_fs.front_matter import with_property, with_title, with_yaml_property, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import split_front_matter, split_header
 
@@ -40,16 +41,8 @@ def read_action(file: str) -> Action:
 
 
 def action_file(file: str, action: Action) -> str:
-    header, _ = split_header(file)
-    header = with_title(header, action.title)
-    properties = action_properties(action)
-    for name, value in properties.items():
-        header = with_property(header, name, value)
-    for name in OPTIONAL_ACTION_PROPERTIES:  # absente de l'action : retirée de la page
-        if name not in properties:
-            header = without_property(header, name)
     body = card_body(action.description, action.checklists, action.comments)
-    return header + (f"{body}\n" if body else "")
+    return rewritten_page(file, action.title, action_properties(action), OPTIONAL_ACTION_PROPERTIES, body)
 
 
 def read_project(file: str) -> Project:

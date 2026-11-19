@@ -5,7 +5,7 @@ from datetime import timedelta
 from playwright.sync_api import expect
 
 from tests.fakes import FIXED_DAY
-from tests.navigateur.test_tableaux import FILE, column, open_board
+from tests.navigateur.test_tableaux import body, column, open_board
 from datetime import date
 
 DAY = date.fromisoformat(FIXED_DAY)  # le jour du navigateur et du serveur de test
@@ -17,10 +17,10 @@ def ago(days):
 
 def due_of(wiki, title):
     for _ in range(50):
-        if f"### {title} <!-- échéance: " in wiki.fichier(FILE):
+        if f"### {title} <!-- échéance: " in body(wiki):
             return
         wiki.page.wait_for_timeout(100)
-    assert f"### {title} <!-- échéance: " in wiki.fichier(FILE)
+    assert f"### {title} <!-- échéance: " in body(wiki)
 
 
 def test_a_card_gets_a_due_day_from_its_window_and_shows_it(wiki):
@@ -31,7 +31,7 @@ def test_a_card_gets_a_due_day_from_its_window_and_shows_it(wiki):
     dialog.get_by_label("Échéance").fill((DAY + timedelta(days=5)).isoformat())
 
     due_of(wiki, "Livrer")
-    assert f"### Livrer <!-- échéance: {(DAY + timedelta(days=5)).isoformat()} -->" in wiki.fichier(FILE)
+    assert f"### Livrer <!-- échéance: {(DAY + timedelta(days=5)).isoformat()} -->" in body(wiki)
     expect(column(page, "À faire").locator(".kanban-due")).to_have_text((DAY + timedelta(days=5)).isoformat())
 
 
@@ -58,7 +58,7 @@ def test_clearing_the_due_day_removes_it(wiki):
     page.locator("dialog.kanban-dialog[open]").get_by_label("Échéance").fill("")
 
     for _ in range(50):
-        if "échéance" not in wiki.fichier(FILE):
+        if "échéance" not in body(wiki):
             break
         page.wait_for_timeout(100)
-    assert "échéance" not in wiki.fichier(FILE)
+    assert "échéance" not in body(wiki)

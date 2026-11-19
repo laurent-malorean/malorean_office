@@ -6,7 +6,7 @@ recopiées. Les fiches se désignent par le nom de leur page, qui ne change pas 
 
 Un geste qui écrit plusieurs fichiers (supprimer une entreprise) est noté d'abord dans le journal des gestes en
 cours, effacé une fois fini ; chaque étape se refait sans dommage : interrompu, il est terminé au lancement suivant
-(FinishIntents). Ses écritures, faites d'affilée par le même auteur, forment une seule version de l'historique."""
+(intents.py FinishIntents). Ses écritures, faites d'affilée par le même auteur, forment une seule version de l'historique."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
 from wiki.application.clock import SYSTEM_CLOCK
-from wiki.application.ports import AlreadyExists, Clock, TrashEntry, WorkspaceRepository
+from wiki.application.ports import Clock, TrashEntry, WorkspaceRepository
 from wiki.application.writing import CreateChildPage
 from wiki.domain.crm import (
     ACTION_TYPE,
@@ -55,10 +55,10 @@ from wiki.domain.model import (
 
 from wiki.application.crm_common import (
     ActionEntry, ProjectLine, action_page, actions_of, clean_fields, company_in, company_page, company_ref, crm_of, crm_page, folder_of, pages_of,
-    check_status, crm_statuses, owner_of, person_page, project_id_of, project_in, project_lines, property_of, run_intent, titles_of,
+    check_status, crm_statuses, owner_of, person_page, project_id_of, project_in, project_lines, property_of, titles_of,
 )
-from wiki.application.crm_projects import DELETE_PROJECT, delete_project
-from wiki.application.crm_steps import CHANGE_STEPS, apply_steps
+from wiki.application.card_pages import create_numbered_page
+from wiki.application.intent_log import run_intent
 
 # Sur la fiche d'une entreprise : les dernières actions de chacune de ses personnes.
 LATEST_ACTIONS = 10
@@ -334,15 +334,10 @@ class AddAction:
                         person_id.segments[-1] if page else "", given.project.segments[-1] if given.project else "", given.checklists,
                         color=given.color, tags=given.tags)
         folder = folder_of(self._repository, workspace, crm_id, ACTIONS_FOLDER)
-        name = page_name(f"{action.date} {action.title}")
-        for number in range(1, 1000):
-            action_id = folder.child(name if number == 1 else f"{name}-{number}")
-            try:
-                self._repository.create_page(workspace, action_id, action.title, card_body(action.description, action.checklists, action.comments), action_properties(action))
-            except AlreadyExists:
-                continue
-            return PageSummary(action_id, action.title)
-        raise AlreadyExists(name)
+        body = card_body(action.description, action.checklists, action.comments)
+        action_id = create_numbered_page(self._repository, workspace, folder, page_name(f"{action.date} {action.title}"), action.title,
+                                         body, action_properties(action))
+        return PageSummary(action_id, action.title)
 
 
 class UpdateAction:
@@ -408,26 +403,13 @@ class DeleteCompany:
     def __call__(self, workspace: str, company_id: PageId) -> TrashEntry:
         company_page(self._repository, workspace, company_id)
         intent = {"geste": DELETE_COMPANY, "entreprise": str(company_id), "jour": self._clock.today()}
-        return run_intent(self._repository, workspace, intent, _delete_company)
-
-
-class FinishIntents:
-    """Termine les gestes du CRM interrompus (arrêt du wiki) : au lancement, pour chaque workspace."""
-
-    def __init__(self, repository: WorkspaceRepository) -> None:
-        self._repository = repository
-
-    def __call__(self, workspace: str) -> None:
-        for intent_id, intent in self._repository.pending_intents(workspace):
-            if steps := _INTENT_STEPS.get(intent.get("geste", "")):
-                steps(self._repository, workspace, intent)
-                self._repository.clear_intent(workspace, intent_id)
+        return run_intent(self._repository, workspace, intent, delete_company)
 
 
 DELETE_COMPANY = "supprimer-entreprise"
 
 
-def _delete_company(repository: WorkspaceRepository, workspace: str, intent: Mapping[str, str]) -> TrashEntry | None:
+def delete_company(repository: WorkspaceRepository, workspace: str, intent: Mapping[str, str]) -> TrashEntry | None:
     """Les étapes de la suppression d'une entreprise, chacune refaite sans dommage : les personnes encore dedans
     passent à NODATA, puis l'entreprise va à la corbeille si elle n'y est pas déjà."""
     company_id = PageId.parse(intent["entreprise"])
@@ -440,10 +422,6 @@ def _delete_company(repository: WorkspaceRepository, workspace: str, intent: Map
     if repository.page_exists(workspace, company_id):
         return repository.trash_page(workspace, company_id)
     return None
-
-
-# Chaque geste interrompu se termine par ses étapes : le nom du geste → ses étapes.
-_INTENT_STEPS = {DELETE_COMPANY: _delete_company, DELETE_PROJECT: delete_project, CHANGE_STEPS: apply_steps}
 
 
 class SaveNotes:

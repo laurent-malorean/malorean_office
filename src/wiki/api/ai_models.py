@@ -38,11 +38,10 @@ CRM_FIELD = (
     "outils du CRM (read_crm, read_crm_person, read_crm_company, add_crm_action, update_crm_action…)."
 )
 KANBAN_FIELD = (
-    "La page est un tableau Kanban, tout entier dans ce Markdown : « ## » une colonne, « ### » une carte (couleur "
-    "facultative « <!-- couleur: rouge --> » au bout du titre), sa description juste dessous, « #### Checklist : nom » "
-    "suivi de cases « - [ ] », « #### Commentaires » suivi de « - **auteur** · AAAA-MM-JJ HH:MM · texte ». Le wiki "
-    "signe et date les commentaires ajoutés ; ceux des autres ne se modifient pas. Garder ce format en le modifiant ; "
-    "un tableau n'a pas de sous-pages."
+    "La page est un tableau Kanban : elle donne ses colonnes, et chaque carte est une de ses sous-pages. Le texte d'une "
+    "carte : sa description, puis « #### Checklist : nom » suivi de cases « - [ ] », puis « #### Commentaires » suivi de "
+    "« - **auteur** · AAAA-MM-JJ HH:MM · texte ». Le wiki signe et date les commentaires ajoutés ; ceux des autres ne se "
+    "modifient pas. Les champs d'une carte (colonne, rang, couleur, échéance, tags) se changent dans le tableau."
 )
 class WorkspaceItem(BaseModel):
     workspace: str

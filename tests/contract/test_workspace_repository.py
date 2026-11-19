@@ -17,7 +17,7 @@ from wiki.application.ports import (
     WorkspaceNotFound,
 )
 from wiki.domain.model import PageId
-from wiki.infrastructure.markdown_fs.page_formats import KANBAN_TYPE
+from wiki.domain.kanban import CARD_TYPE, Card
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
 DOC = PageId.parse("doc")
@@ -160,23 +160,15 @@ def test_a_property_is_set_then_removed(repo):
 
 
 def test_a_typed_page_is_read_back_and_checks_its_version(repo):
-    board, version = repo.read_typed("doc", NOTES, KANBAN_TYPE)
-    changed = repo.typed_of(KANBAN_TYPE, "## À faire\n\n### Écrire\n")
+    version = repo.get_page("doc", NOTES).version
+    changed = Card("Écrire", "Le texte.", column="À faire", rank=1)
 
-    new_version = repo.write_typed("doc", NOTES, KANBAN_TYPE, changed, version)
+    new_version = repo.write_typed("doc", NOTES, CARD_TYPE, changed, version)
 
-    assert repo.read_typed("doc", NOTES, KANBAN_TYPE) == (changed, new_version)
+    assert repo.read_typed("doc", NOTES, CARD_TYPE) == (changed, new_version)
     assert new_version != version
     with pytest.raises(VersionConflict):
-        repo.write_typed("doc", NOTES, KANBAN_TYPE, board, version)
-
-
-def test_a_page_created_with_the_text_of_a_typed_content_reads_it_back(repo):
-    board = repo.typed_of(KANBAN_TYPE, "## À faire\n\n### Écrire\n")
-
-    repo.create_page("doc", PageId.parse("doc/tableau"), "Tableau", repo.typed_text(KANBAN_TYPE, board))
-
-    assert repo.read_typed("doc", PageId.parse("doc/tableau"), KANBAN_TYPE)[0] == board
+        repo.write_typed("doc", NOTES, CARD_TYPE, Card("Autre"), version)
 
 
 # --- Titres, liens, texte ---

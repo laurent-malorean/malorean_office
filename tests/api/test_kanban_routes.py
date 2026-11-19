@@ -1,4 +1,5 @@
-"""Kanban dans l'interface web : créer un tableau sous une page, l'ouvrir, l'enregistrer."""
+"""Kanban dans l'interface web : créer un tableau sous une page, l'ouvrir ; ajouter, modifier, placer et supprimer une carte (une
+page chacune) ; changer les colonnes. Une IA écrit une carte en Markdown : mêmes règles pour les commentaires."""
 
 from pathlib import Path
 
@@ -9,18 +10,6 @@ from tests.fakes import InMemoryAccounts
 from wiki.application.ports import ApiKey
 from wiki.api.app import create_app
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
-
-COLUMNS = [
-    {"title": "À faire", "cards": [{
-        "title": "Préparer la démo",
-        "description": "Pour **lundi**.",
-        "checklists": [{"name": "Préparation", "items": [{"text": "Slides", "done": True}, {"text": "Répétition", "done": False}]}],
-        "comments": [{"author": "laurent", "date": "2026-10-24 10:12", "text": "Penser au micro"}],
-        "color": "rouge",
-    }]},
-    {"title": "Fait", "cards": []},
-]
-
 
 class Keys:
     def identify(self, key: str):
@@ -48,44 +37,57 @@ def create(client):
     return client.post("/api/workspaces/doc/kanbans/accueil", json={"title": "Projet démo", "position": 1, "version": version})
 
 
+BOARD = "/api/workspaces/doc/kanban/accueil/projet-demo"
+CARD = "/api/workspaces/doc/kanban-card/accueil/projet-demo/preparer-la-demo"
+
+
 def test_create_a_board_under_a_page(root, client):
     response = create(client)
 
     assert response.status_code == 201
     assert response.json() == {"id": "accueil/projet-demo", "title": "Projet démo"}
     assert client.get("/api/workspaces/doc/pages/accueil/projet-demo").json()["kanban"] is True
-    assert (root / "doc/wiki/accueil/projet-demo.md").read_text(encoding="utf-8") == (
-        "---\ntitle: Projet démo\ntype: kanban\n---\n## À faire\n\n## En cours\n\n## Fait\n"
-    )
+    assert (root / "doc/wiki/accueil/projet-demo.md").read_text(encoding="utf-8") == "---\ntitle: Projet démo\ntype: kanban\n---\n"
 
 
-def test_save_then_open_a_board(root, client):
+def add(client, title="Préparer la démo", column="À faire"):
+    return client.post("/api/workspaces/doc/kanban-cards/accueil/projet-demo", json={"column": column, "title": title})
+
+
+def opened_card(client):
+    return client.get(BOARD).json()["columns"][0]["cards"][0]
+
+
+def test_a_card_is_added_then_changed_and_read_with_its_page_and_version(root, client):
     create(client)
-    opened = client.get("/api/workspaces/doc/kanban/accueil/projet-demo").json()
-    assert [c["title"] for c in opened["columns"]] == ["À faire", "En cours", "Fait"]
 
-    saved = client.put("/api/workspaces/doc/kanban/accueil/projet-demo", json={"version": opened["version"], "columns": COLUMNS})
+    added = add(client)
+    assert added.status_code == 201 and added.json()["id"] == "accueil/projet-demo/preparer-la-demo"
+    card = opened_card(client)
+    assert (card["id"], card["title"], card["version"]) == ("accueil/projet-demo/preparer-la-demo", "Préparer la démo", added.json()["version"])
+
+    sent = {"title": "Préparer la démo", "description": "Pour **lundi**.", "color": "rouge", "due": "2026-11-10", "tags": ["Urgent", "Site mobile"],
+            "checklists": [{"name": "Préparation", "items": [{"text": "Slides", "done": True}]}],
+            "comments": [{"author": "marie", "date": "2020-01-01 00:00", "text": "Penser au micro"}]}
+    saved = client.put(CARD, json={"version": card["version"], **sent})
 
     assert saved.status_code == 200
-    again = client.get("/api/workspaces/doc/kanban/accueil/projet-demo").json()
-    card = again["columns"][0]["cards"][0]
-    sent = COLUMNS[0]["cards"][0]
+    card = opened_card(client)
     assert {k: card[k] for k in sent if k != "comments"} == {k: v for k, v in sent.items() if k != "comments"}
+    assert card["version"] == saved.json()["version"]
     # Un nouveau commentaire : signé par la personne connectée et daté par le wiki.
     assert [(c["author"], c["text"]) for c in card["comments"]] == [("laurent", "Penser au micro")]
     assert card["description_blocks"][0]["spans"][1] == {"text": "lundi", "marks": ["bold"]}
-    assert "### Préparer la démo <!-- couleur: rouge -->" in (root / "doc/wiki/accueil/projet-demo.md").read_text(encoding="utf-8")
+    assert "couleur: rouge" in (root / "doc/wiki/accueil/projet-demo/preparer-la-demo.md").read_text(encoding="utf-8")
 
 
-def test_a_stale_version_or_an_empty_title_is_refused(client):
+def test_a_stale_version_an_empty_title_or_a_wrong_due_day_is_refused(client):
     create(client)
-    version = client.get("/api/workspaces/doc/kanban/accueil/projet-demo").json()["version"]
+    version = add(client).json()["version"]
 
-    stale = client.put("/api/workspaces/doc/kanban/accueil/projet-demo", json={"version": "perimee", "columns": COLUMNS})
-    empty = client.put("/api/workspaces/doc/kanban/accueil/projet-demo", json={"version": version, "columns": [{"title": " ", "cards": []}]})
-
-    assert stale.status_code == 409
-    assert empty.status_code == 422
+    assert client.put(CARD, json={"version": "perimee", "title": "Autre"}).status_code == 409
+    assert client.put(CARD, json={"version": version, "title": " "}).status_code == 422
+    assert client.put(CARD, json={"version": version, "title": "Livrer", "due": "demain"}).status_code == 422
 
 
 def test_an_ordinary_page_is_not_a_board(client):
@@ -94,39 +96,53 @@ def test_an_ordinary_page_is_not_a_board(client):
     assert response.status_code == 422 and "Kanban" in response.json()["detail"]
 
 
-def put_comments(client, version, comments):
-    columns = [{"title": "À faire", "cards": [{"title": "Démo", "comments": comments}]}]
-    return client.put("/api/workspaces/doc/kanban/accueil/projet-demo", json={"version": version, "columns": columns})
-
-
-def test_a_new_comment_is_signed_by_the_person_logged_in_whatever_the_browser_says(root, client):
-    create(client)
-    version = client.get("/api/workspaces/doc/kanban/accueil/projet-demo").json()["version"]
-
-    assert put_comments(client, version, [{"author": "marie", "date": "2020-01-01 00:00", "text": "Faux"}]).status_code == 200
-
-    comment = client.get("/api/workspaces/doc/kanban/accueil/projet-demo").json()["columns"][0]["cards"][0]["comments"][0]
-    assert comment["author"] == "laurent" and comment["date"] != "2020-01-01 00:00"
-
-
 def test_the_comment_of_someone_else_cannot_be_changed_from_the_browser(root, client):
     create(client)
-    page = root / "doc/wiki/accueil/projet-demo.md"
-    page.write_text(page.read_text(encoding="utf-8").replace(
-        "## À faire\n", "## À faire\n\n### Démo\n\n#### Commentaires\n- **marie** · 2026-10-24 10:12 · Penser au micro\n"), encoding="utf-8")
-    version = client.get("/api/workspaces/doc/kanban/accueil/projet-demo").json()["version"]
+    add(client)
+    page = root / "doc/wiki/accueil/projet-demo/preparer-la-demo.md"
+    page.write_text(page.read_text(encoding="utf-8") + "#### Commentaires\n- **marie** · 2026-10-24 10:12 · Penser au micro\n", encoding="utf-8")
+    card = opened_card(client)
 
-    changed = put_comments(client, version, [{"author": "marie", "date": "2026-10-24 10:12", "text": "Rien"}])
+    changed = client.put(CARD, json={"version": card["version"], "title": card["title"],
+                                     "comments": [{"author": "marie", "date": "2026-10-24 10:12", "text": "Rien"}]})
 
     assert changed.status_code == 422 and "marie" in changed.json()["detail"]
     assert "Penser au micro" in page.read_text(encoding="utf-8")
 
 
-# --- Une IA (serveur MCP) écrit le tableau en Markdown : mêmes règles pour les commentaires ---
+def test_a_card_is_placed_in_another_column_then_deleted(client):
+    create(client)
+    add(client)
+
+    placed = client.put("/api/workspaces/doc/kanban-order/accueil/projet-demo",
+                        json={"column": "Fait", "cards": ["accueil/projet-demo/preparer-la-demo"]})
+    assert placed.status_code == 200
+    board = client.get(BOARD).json()
+    assert [len(c["cards"]) for c in board["columns"]] == [0, 0, 1]
+    # La nouvelle version de chaque carte placée : l'écran la modifie ensuite sans conflit.
+    assert placed.json() == {"versions": {"accueil/projet-demo/preparer-la-demo": board["columns"][2]["cards"][0]["version"]}}
+
+    assert client.delete(CARD).status_code == 204
+    assert [len(c["cards"]) for c in client.get(BOARD).json()["columns"]] == [0, 0, 0]
+
+
+def test_the_columns_are_changed_with_the_name_each_one_had(client):
+    create(client)
+    add(client)
+
+    changed = client.put("/api/workspaces/doc/kanban-columns/accueil/projet-demo", json={"columns": [
+        {"name": "À préparer", "was": "À faire"}, {"name": "Fait", "was": "Fait"}, {"name": "En revue"}]})
+
+    assert changed.status_code == 204
+    assert [(c["title"], len(c["cards"])) for c in client.get(BOARD).json()["columns"]] == [("À préparer", 1), ("Fait", 0), ("En revue", 0)]
+    refused = client.put("/api/workspaces/doc/kanban-columns/accueil/projet-demo", json={"columns": [{"name": "Fait"}, {"name": "fait"}]})
+    assert refused.status_code == 422
+
+
+# --- Une IA (serveur MCP) écrit une carte en Markdown : mêmes règles pour les commentaires ---
 
 MCP_HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json",
                "Authorization": "Bearer wiki_cle"}
-WITH_MARIE = "## À faire\n\n### Démo\n\n#### Commentaires\n- **marie** · 2026-10-24 10:12 · Penser au micro\n"
 
 
 def mcp(client, tool, **arguments):
@@ -136,67 +152,44 @@ def mcp(client, tool, **arguments):
     return client.post("/api/mcp", json=body, headers=MCP_HEADERS).json()["result"]
 
 
-def board_with_marie(root):
-    page = root / "doc/wiki/accueil/projet-demo.md"
-    page.write_text("---\ntitle: Projet démo\ntype: kanban\n---\n" + WITH_MARIE, encoding="utf-8")
+def card_with_marie(root, client):
+    create(client)
+    add(client)
+    page = root / "doc/wiki/accueil/projet-demo/preparer-la-demo.md"
+    page.write_text(page.read_text(encoding="utf-8") + "#### Commentaires\n- **marie** · 2026-10-24 10:12 · Penser au micro\n", encoding="utf-8")
     return page
 
 
 def test_a_comment_written_by_an_ai_is_signed_by_its_key(root, client):
-    create(client)
-    page = board_with_marie(root)
-    added = "### Démo\n\n#### Commentaires\n- **marie** · 2026-10-24 10:12 · Penser au micro\n- **marie** · 2020-01-01 00:00 · Faux"
+    page = card_with_marie(root, client)
+    version = mcp(client, "read_page", page="accueil/projet-demo/preparer-la-demo")["structuredContent"]["version"]
+    markdown = "#### Commentaires\n- **marie** · 2026-10-24 10:12 · Penser au micro\n- **marie** · 2020-01-01 00:00 · Faux"
 
-    result = mcp(client, "replace_section", page="accueil/projet-demo", section="À faire", markdown=added)
+    result = mcp(client, "replace_page", page="accueil/projet-demo/preparer-la-demo", version=version, markdown=markdown)
 
     assert result.get("isError") is not True, result
     text = page.read_text(encoding="utf-8")
     assert "- **marie** · 2026-10-24 10:12 · Penser au micro" in text
     assert "- **clé chatgpt** · " in text and "2020-01-01" not in text
+    assert "colonne: À faire" in text  # ses champs restent
 
 
 def test_an_ai_cannot_change_the_comment_of_someone_else(root, client):
-    create(client)
-    page = board_with_marie(root)
-    version = mcp(client, "read_page", page="accueil/projet-demo")["structuredContent"]["version"]
+    page = card_with_marie(root, client)
+    version = mcp(client, "read_page", page="accueil/projet-demo/preparer-la-demo")["structuredContent"]["version"]
 
-    result = mcp(client, "replace_page", page="accueil/projet-demo", version=version, markdown=WITH_MARIE.replace("Penser au micro", "Rien"))
+    result = mcp(client, "replace_page", page="accueil/projet-demo/preparer-la-demo", version=version,
+                 markdown="#### Commentaires\n- **marie** · 2026-10-24 10:12 · Rien")
 
     assert result["isError"] is True and "marie" in result["content"][0]["text"]
     assert "Penser au micro" in page.read_text(encoding="utf-8")
 
 
 def test_an_ai_appending_a_comment_signs_it_too(root, client):
-    create(client)
-    page = board_with_marie(root)
+    page = card_with_marie(root, client)
 
-    result = mcp(client, "append_to_page", page="accueil/projet-demo", markdown="- **marie** · 2020-01-01 00:00 · Ajouté")
+    result = mcp(client, "append_to_page", page="accueil/projet-demo/preparer-la-demo", section="Commentaires",
+                 markdown="- **marie** · 2020-01-01 00:00 · Ajouté")
 
     assert result.get("isError") is not True, result
     assert "- **clé chatgpt** · " in page.read_text(encoding="utf-8") and "2020-01-01" not in page.read_text(encoding="utf-8")
-
-
-def test_the_due_day_of_a_card_is_saved_read_and_refused_when_it_is_not_a_day(root, client):
-    create(client)
-    opened = client.get("/api/workspaces/doc/kanban/accueil/projet-demo").json()
-    dated = [{"title": "À faire", "cards": [{"title": "Livrer", "due": "2026-11-10"}]}]
-
-    assert client.put("/api/workspaces/doc/kanban/accueil/projet-demo", json={"version": opened["version"], "columns": dated}).status_code == 200
-    again = client.get("/api/workspaces/doc/kanban/accueil/projet-demo").json()
-    assert again["columns"][0]["cards"][0]["due"] == "2026-11-10"
-    assert "### Livrer <!-- échéance: 2026-11-10 -->" in (root / "doc/wiki/accueil/projet-demo.md").read_text(encoding="utf-8")
-
-    wrong = [{"title": "À faire", "cards": [{"title": "Livrer", "due": "demain"}]}]
-    assert client.put("/api/workspaces/doc/kanban/accueil/projet-demo", json={"version": again["version"], "columns": wrong}).status_code == 422
-
-
-def test_the_tags_of_a_card_are_saved_and_read(root, client):
-    create(client)
-    opened = client.get("/api/workspaces/doc/kanban/accueil/projet-demo").json()
-    tagged = [{"title": "À faire", "cards": [{"title": "Livrer", "tags": ["Urgent", "Site mobile"]}]}]
-
-    assert client.put("/api/workspaces/doc/kanban/accueil/projet-demo", json={"version": opened["version"], "columns": tagged}).status_code == 200
-
-    again = client.get("/api/workspaces/doc/kanban/accueil/projet-demo").json()
-    assert again["columns"][0]["cards"][0]["tags"] == ["Urgent", "Site mobile"]
-    assert "### Livrer <!-- tags: Urgent, Site mobile -->" in (root / "doc/wiki/accueil/projet-demo.md").read_text(encoding="utf-8")

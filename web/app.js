@@ -211,8 +211,8 @@ function renderKanbanPage(workspace, page) {
   content.replaceChildren(editableTitle(workspace, page), surface);
   attachKanban({ container: surface, workspace, pageId: page.id, api, login: $("session-login").textContent })
     .then((board) => {
-      // Changé ailleurs (une IA, un autre onglet, Obsidian) : le tableau se met à jour.
-      tree.watch(workspace, (changed) => changed === page.id && relire(board.refresh), () => relire(board.refresh));
+      // Changé ailleurs (une IA, un autre onglet, Obsidian) : le tableau se met à jour, ses colonnes comme ses cartes.
+      tree.watch(workspace, (changed) => (changed === page.id || changed.startsWith(`${page.id}/`)) && relire(board.refresh), () => relire(board.refresh));
     })
     .catch((error) => renderError(error.message));
 }

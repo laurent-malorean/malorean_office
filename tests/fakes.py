@@ -208,12 +208,6 @@ class InMemoryWorkspaceRepository:
     def blocks_of(self, workspace: str, page_id: PageId, markdown: str):
         return tuple(Paragraph(_spans(chunk)) for chunk in markdown.split("\n\n") if chunk.strip())
 
-    def typed_of(self, page_type: str, markdown: str):
-        return PAGE_FORMATS[page_type].read(markdown)
-
-    def typed_text(self, page_type: str, content) -> str:
-        return PAGE_FORMATS[page_type].write("", content)
-
     def read_typed(self, workspace: str, page_id: PageId, page_type: str):
         page = self.get_page(workspace, page_id)
         if (workspace, page_id) in self._typed:

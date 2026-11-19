@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 
+from wiki.application.card_pages import order_pages
 from wiki.application.crm_common import crm_of
 from wiki.application.ports import WorkspaceRepository
 from wiki.domain.crm import ACTION_TYPE, NotAnAction, action_of, is_action
@@ -24,7 +25,5 @@ class OrderActions:
         for page in pages:
             if not is_action(page) or crm_of(page.id) != crm_id:
                 raise NotAnAction(f"« {page.title} » n'est pas une action de ce CRM")
-        for rank, page in enumerate(pages, start=1):
-            action = action_of(page)
-            if action.rank != rank:
-                self._repository.write_typed(workspace, page.id, ACTION_TYPE, replace(action, rank=rank), page.version)
+        entries = [(page.id, page.version, action_of(page)) for page in pages]
+        order_pages(self._repository, workspace, ACTION_TYPE, entries, lambda action, rank: replace(action, rank=rank))

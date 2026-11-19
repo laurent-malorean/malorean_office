@@ -1,18 +1,37 @@
-"""Kanban, comme Trello : « /kanban » crée un tableau ; colonnes et cartes ; une carte ouverte a une description, des
-checklists, des commentaires et une couleur."""
+"""Kanban, comme Trello : « /kanban » crée un tableau ; colonnes et cartes (une page chacune) ; une carte ouverte a une
+description, des checklists, des commentaires et une couleur."""
 
 from playwright.sync_api import expect
 
+from wiki.domain.card_body import checklist_markdown, comments_markdown
+from wiki.domain.kanban import board_of
+from wiki.infrastructure.markdown_fs.kanban_format import read_board, read_card
+
 FILE = "accueil/glossaire-metier/projet.md"
 HEADER = "---\ntitle: Projet\ntype: kanban\n---\n"
+CARDS = FILE.removesuffix(".md")  # le dossier de ses cartes
+
+
+def _card(card) -> str:
+    marks = "".join(f" <!-- {name}: {value} -->" for name, value in (("couleur", card.color), ("échéance", card.due), ("tags", ", ".join(card.tags))) if value)
+    parts = [f"### {card.title}{marks}" + (f"\n{card.description}" if card.description else "")]
+    parts += [checklist_markdown(checklist) for checklist in card.checklists]
+    return "\n\n".join(parts + ([comments_markdown(card.comments)] if card.comments else []))
 
 
 def body(wiki):
-    return wiki.fichier(FILE).split("---\n", 2)[2]
+    """Le tableau écrit comme dans un seul fichier (## une colonne, ### une carte et ses repères, son texte) : recomposé à partir
+    de la page du tableau (ses colonnes) et des pages de ses cartes, pour le lire d'un coup d'œil."""
+    folder = wiki.racine / "exemple1" / "wiki" / CARDS
+    cards = [read_card(path.read_text(encoding="utf-8")) for path in sorted(folder.glob("*.md"))] if folder.is_dir() else []
+    columns = [column.title for column in read_board(wiki.fichier(FILE)).columns]
+    board = board_of(columns, cards)
+    text = "\n\n".join("\n\n".join([f"## {column.title}", *map(_card, column.cards)]) for column in board.columns)
+    return text + "\n" if text else ""
 
 
 def saved(wiki, expected):
-    """Attend que le fichier du tableau contienne ce Markdown (l'enregistrement suit chaque changement)."""
+    """Attend que le tableau contienne ce Markdown (l'enregistrement suit chaque changement)."""
     for _ in range(50):
         if body(wiki) == expected:
             return
@@ -20,10 +39,19 @@ def saved(wiki, expected):
     assert body(wiki) == expected
 
 
+def card_file(wiki, name, title, column, rank, text=""):
+    """Une carte écrite ailleurs (une IA, Obsidian) : sa page sous le tableau."""
+    wiki.ecrire(f"{CARDS}/{name}.md", f"---\ntitle: {title}\ntype: kanban-carte\ncolonne: {column}\nrang: {rank}\n---\n{text}")
+
+
 def open_board(wiki, markdown):
+    """Un tableau écrit comme avant, tout entier dans le texte de sa page : rangé en pages, une par carte, à son ouverture."""
     wiki.ecrire(FILE, HEADER + markdown)
     wiki.ecrire("accueil/glossaire-metier.md", wiki.fichier("accueil/glossaire-metier.md") + "\n[Projet](glossaire-metier/projet.md)\n")
-    return wiki.ouvrir("accueil/glossaire-metier/projet", "Projet")
+    page = wiki.ouvrir("accueil/glossaire-metier/projet", "Projet")
+    if "\n### " in f"\n{markdown}":
+        page.wait_for_timeout(800)  # ses cartes rangées en pages : l'écran se relit une fois
+    return page
 
 
 def column(page, title):
@@ -164,7 +192,7 @@ def test_a_card_is_colored_renamed_and_deleted(wiki):
 
 def test_after_a_network_cut_the_next_change_is_saved_with_the_lost_one(wiki):
     page = open_board(wiki, "## À faire\n")
-    cut = "**/api/workspaces/*/kanban/**"
+    cut = "**/api/workspaces/*/kanban-cards/**"
     page.route(cut, lambda route: route.abort())
     column(page, "À faire").get_by_role("button", name="Ajouter une carte").click()
     page.keyboard.type("Préparer la démo")
@@ -183,7 +211,7 @@ def test_a_change_made_while_another_column_changed_elsewhere_keeps_both(wiki):
     page.wait_for_timeout(800)  # mise à jour en direct branchée
     column(page, "À faire").get_by_role("button", name="Ajouter une carte").click()
     page.keyboard.type("Préparer la démo")
-    wiki.ecrire(FILE, HEADER + "## À faire\n\n## Fait\n\n### Écrit par une IA\n")
+    card_file(wiki, "ecrit-par-une-ia", "Écrit par une IA", "Fait", 1)
     page.wait_for_timeout(1500)
 
     page.keyboard.press("Enter")
@@ -225,7 +253,7 @@ def test_a_change_that_could_not_be_sent_is_kept_even_if_the_board_can_be_read_a
     """Coupure pendant l'enregistrement seulement : le tableau relu ne remplace pas ce qui n'a pas pu partir."""
     page = open_board(wiki, "## À faire\n")
     cut = [True]
-    page.route("**/kanban/**", lambda route: route.abort() if cut[0] and route.request.method == "PUT" else route.continue_())
+    page.route("**/kanban-cards/**", lambda route: route.abort() if cut[0] else route.continue_())
     column(page, "À faire").get_by_role("button", name="Ajouter une carte").click()
     page.keyboard.type("Préparer la démo")
     page.keyboard.press("Enter")
@@ -244,7 +272,7 @@ def test_a_change_made_while_the_same_column_changed_elsewhere_keeps_both(wiki):
     page.wait_for_timeout(800)  # mise à jour en direct branchée
     column(page, "À faire").get_by_role("button", name="Ajouter une carte").click()
     page.keyboard.type("Préparer la démo")
-    wiki.ecrire(FILE, HEADER + "## À faire\n\n### Démo\n\n### Écrit par une IA\n\n## Fait\n")
+    card_file(wiki, "ecrit-par-une-ia", "Écrit par une IA", "À faire", 2)
     page.wait_for_timeout(1500)
 
     page.keyboard.press("Enter")

@@ -4,22 +4,16 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import replace
 
-from wiki.application.crm_common import actions_of, crm_page, crm_steps, run_intent
+from wiki.application.crm_common import actions_of, crm_page, crm_steps
+from wiki.application.intent_log import run_intent
 from wiki.application.ports import WorkspaceRepository
+from wiki.domain.board_columns import ColumnChange, column_plan
 from wiki.domain.crm import ACTION_TYPE, CRM_TYPE, FIRST_STATUS, InvalidSteps, check_steps
 from wiki.domain.model import PageId
 
 CHANGE_STEPS = "changer-etapes"
-
-
-@dataclass(frozen=True)
-class Step:
-    """Une étape de la liste voulue : son nom, et was : le nom qu'elle portait (renommée) ; None : une étape neuve."""
-
-    name: str
-    was: str | None = None
 
 
 class ChangeSteps:
@@ -30,19 +24,13 @@ class ChangeSteps:
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
 
-    def __call__(self, workspace: str, crm_id: PageId, steps: Sequence[Step]) -> None:
+    def __call__(self, workspace: str, crm_id: PageId, steps: Sequence[ColumnChange]) -> None:
         crm_page(self._repository, workspace, crm_id)
         names = check_steps([step.name for step in steps])
-        old = crm_steps(self._repository, workspace, crm_id)
-        for step in steps:
-            if step.was is not None and step.was not in old:
-                raise InvalidSteps(f"« {step.was} » n'est pas une étape de ce CRM")
-            if step.name in old and step.was != step.name:  # un nom pris par une autre étape : les renommages se mêleraient
-                raise InvalidSteps(f"« {step.name} » est déjà une étape de ce CRM : renommez ou retirez-la d'abord, en deux fois")
-        kept = {step.was for step in steps if step.was is not None}
+        columns = column_plan(crm_steps(self._repository, workspace, crm_id), steps, names, InvalidSteps, "une étape", "ce CRM")
         plan = {
             "etapes": json.dumps([{"name": name, "was": step.was} for name, step in zip(names, steps, strict=True)]),
-            "retirees": json.dumps([step for step in old if step not in kept]),
+            "retirees": json.dumps(list(columns.removed)),
         }
         run_intent(self._repository, workspace, {"geste": CHANGE_STEPS, "crm": str(crm_id), **plan}, apply_steps)
 

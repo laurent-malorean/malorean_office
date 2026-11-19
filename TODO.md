@@ -244,7 +244,7 @@ Décidées avec toi ; pas retenues pour l'instant : actions récurrentes, projet
 Le Kanban et le CRM partagent le plus de code possible, sans dégrader sa qualité. Mesure de départ (lignes de code propres aux deux fonctions, communes / totales) : CRM 798 / 4 241 (18,8 %), Kanban 798 / 1 253 (63,7 %).
 
 - [x] Corps d'une carte commun : description, checklists, commentaires, tags, rang et couleur écrits pareil par une carte de Kanban et une action du CRM ; signature des commentaires d'une page commune (aucun changement de comportement)
-- [ ] Kanban : une page par carte sous le tableau, colonnes dans la page du tableau ; chaque geste n'écrit que la carte touchée (et le rang de ses voisines) ; colonne renommée ou supprimée en un geste ; ancien tableau rangé en pages à sa première ouverture ; plus de fusion du tableau ; écran, spec, migration, tests
+- [x] Kanban : une page par carte sous le tableau, colonnes dans la page du tableau ; chaque geste n'écrit que la carte touchée (et le rang de ses voisines) ; colonne renommée ou supprimée en un geste ; ancien tableau rangé en pages à sa première ouverture ; plus de fusion du tableau ; écran, spec, migration, tests
 - [ ] IA : outils dédiés pour le Kanban (lire un tableau, ajouter, modifier, déplacer une carte) ; `docs/mcp.md`
 - [ ] Mesurer de nouveau la part de code commun
 

@@ -35,4 +35,6 @@
 
 - **Tags d'une action du CRM** : rien à faire. Une action sans tag n'a pas de propriété `tags`. *Actualiser* le plugin ChatGPT (`tags` dans `add_crm_action` et `update_crm_action`).
 
+- **Kanban rangé en pages, une par carte** : rien à faire. Un tableau existant (tout entier dans le texte de sa page) est rangé à sa première ouverture, par l'écran ou par une IA : une page par carte sous le tableau (`type: kanban-carte`), ses colonnes dans la propriété `colonnes` de la page du tableau, l'ancien texte retiré. Le rangement est enregistré dans l'historique ; interrompu, il est terminé au lancement suivant. Pour revenir en arrière : remettre la sauvegarde et l'ancien code (un tableau rangé ne se relit pas avec l'ancien code). *Actualiser* le plugin ChatGPT (instructions sur les tableaux Kanban retouchées).
+
 En cas de problème : remettre la sauvegarde (`tar xzf ~/wiki-sauvegarde-….tgz -C ~/wiki`) et l'ancien code.
