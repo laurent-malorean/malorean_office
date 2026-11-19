@@ -16,9 +16,11 @@ from wiki.api.schemas import (
     SourceOut,
     TitleIn,
     TitleOut,
+    WorkspaceIn,
     WorkspaceOut,
 )
 from wiki.application.ports import (
+    AlreadyExists,
     InvalidWorkspace,
     PageNotFound,
     VersionConflict,
@@ -26,6 +28,7 @@ from wiki.application.ports import (
     WorkspaceRepository,
 )
 from wiki.application.use_cases import (
+    CreateWorkspace,
     GetPageSource,
     GetPageTree,
     GetWorkspace,
@@ -48,6 +51,7 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     get_page_source = GetPageSource(repository)
     save_page_source = SavePageSource(repository)
     rename_page = RenamePage(repository)
+    create_workspace = CreateWorkspace(repository)
 
     @app.exception_handler(WorkspaceNotFound)
     @app.exception_handler(PageNotFound)
@@ -61,6 +65,10 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
             content={"detail": "La page a été modifiée entre-temps : rechargez-la avant d'enregistrer."},
         )
 
+    @app.exception_handler(AlreadyExists)
+    def already_exists(_: Request, error: AlreadyExists) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": f"« {error} » existe déjà à cet endroit."})
+
     @app.exception_handler(InvalidTitle)
     def invalid_title(_: Request, error: InvalidTitle) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": f"titre invalide : {error}"})
@@ -72,6 +80,10 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     @app.get("/api/workspaces")
     def workspaces() -> list[WorkspaceOut]:
         return [WorkspaceOut.of(w) for w in list_workspaces()]
+
+    @app.post("/api/workspaces", status_code=201)
+    def new_workspace(body: WorkspaceIn) -> WorkspaceOut:
+        return WorkspaceOut.of(create_workspace(body.name))
 
     @app.get("/api/workspaces/{workspace}")
     def workspace(workspace: str) -> WorkspaceOut:

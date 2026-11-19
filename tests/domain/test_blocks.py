@@ -15,6 +15,7 @@ from wiki.domain.model import (
     callout_kind,
     clean_title,
     page_links,
+    page_name,
 )
 
 
@@ -61,3 +62,25 @@ def test_title_is_trimmed_and_single_line():
 def test_empty_title_is_refused():
     with pytest.raises(InvalidTitle):
         clean_title("   \n ")
+
+
+@pytest.mark.parametrize(
+    ("title", "name"),
+    [
+        ("Glossaire métier", "glossaire-metier"),
+        ("  L'API : routes & accès !  ", "l-api-routes-acces"),
+        ("Œuvre Æther Straße", "oeuvre-aether-strasse"),
+        ("Version 2.0", "version-2-0"),
+    ],
+)
+def test_name_is_derived_from_the_title(title, name):
+    assert page_name(title) == name
+
+
+def test_titles_differing_only_by_case_accents_or_punctuation_give_the_same_name():
+    assert page_name("Glossaire Métier") == page_name("glossaire metier !")
+
+
+def test_title_without_any_letter_or_digit_cannot_give_a_name():
+    with pytest.raises(InvalidTitle):
+        page_name("!!! ???")

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -209,6 +211,19 @@ def clean_title(title: str) -> str:
     if not cleaned:
         raise InvalidTitle("le titre ne peut pas être vide")
     return cleaned
+
+
+_LIGATURES = str.maketrans({"œ": "oe", "Œ": "oe", "æ": "ae", "Æ": "ae", "ß": "ss"})
+
+
+def page_name(title: str) -> str:
+    """Nom d'une page (ou d'un workspace) tiré de son titre : sert d'identifiant, donc doit être unique
+    parmi ses voisins. Majuscules, accents et ponctuation sont ignorés."""
+    ascii_text = unicodedata.normalize("NFKD", title.translate(_LIGATURES)).encode("ascii", "ignore").decode()
+    name = re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-")
+    if not name:
+        raise InvalidTitle("le titre doit contenir au moins une lettre ou un chiffre")
+    return name
 
 
 @dataclass(frozen=True)

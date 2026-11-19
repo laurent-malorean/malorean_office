@@ -262,3 +262,18 @@ def test_rename_page_with_empty_title_is_422(client):
 
     assert response.status_code == 422
     assert "titre" in response.json()["detail"]
+
+
+def test_create_workspace(client):
+    response = client.post("/api/workspaces", json={"name": "Mon projet"})
+
+    assert response.status_code == 201
+    assert response.json() == {"name": "mon-projet", "main_page": "mon-projet"}
+    assert client.get("/api/workspaces/mon-projet/pages/mon-projet").json()["title"] == "Mon projet"
+
+
+def test_create_existing_workspace_is_409(client):
+    response = client.post("/api/workspaces", json={"name": "Doc"})
+
+    assert response.status_code == 409
+    assert "existe déjà" in response.json()["detail"]

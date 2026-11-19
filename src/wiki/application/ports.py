@@ -19,6 +19,10 @@ class InvalidWorkspace(Exception):
     """Le contenu stocké ne respecte pas la structure d'un workspace."""
 
 
+class AlreadyExists(Exception):
+    """Une page ou un workspace porte déjà ce nom à cet endroit."""
+
+
 class VersionConflict(Exception):
     """La page a changé depuis la version sur laquelle la modification a été faite."""
 
@@ -40,6 +44,10 @@ class WorkspaceRepository(Protocol):
 
     def write_source(self, workspace: str, page_id: PageId, markdown: str, expected_version: str) -> PageSource:
         """Remplace le Markdown de la page ; VersionConflict si elle a changé depuis expected_version."""
+        ...
+
+    def create_workspace(self, name: str, title: str) -> Workspace:
+        """Crée le workspace et sa page principale ; AlreadyExists si le nom est pris."""
         ...
 
     def write_title(self, workspace: str, page_id: PageId, title: str, expected_version: str) -> PageSource:

@@ -17,7 +17,7 @@ from pathlib import Path
 
 import yaml
 
-from wiki.application.ports import InvalidWorkspace, PageNotFound, VersionConflict, WorkspaceNotFound
+from wiki.application.ports import AlreadyExists, InvalidWorkspace, PageNotFound, VersionConflict, WorkspaceNotFound
 from wiki.domain.model import Page, PageId, PageSource, PageSummary, Workspace
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_blocks, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.page_links import resolve_page_href
@@ -71,6 +71,16 @@ class FileSystemWorkspaceRepository:
             return with_title(header, title) + body
 
         return self._rewrite(workspace, page_id, expected_version, replace_title)
+
+    def create_workspace(self, name: str, title: str) -> Workspace:
+        with self._write_lock:
+            # Comparaison sans casse : certains systèmes de fichiers ne distinguent pas les majuscules.
+            if any(entry.name.lower() == name.lower() for entry in self._root.iterdir()):
+                raise AlreadyExists(name)
+            directory = self._root / name
+            directory.mkdir()
+            _write_atomically(directory / f"{name}{_EXTENSION}", with_title("", title))
+        return self.get_workspace(name)
 
     def _rewrite(
         self, workspace: str, page_id: PageId, expected_version: str, transform: Callable[[str], str]

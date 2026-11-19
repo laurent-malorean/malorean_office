@@ -2,7 +2,7 @@
 
 import hashlib
 
-from wiki.application.ports import PageNotFound, VersionConflict, WorkspaceNotFound
+from wiki.application.ports import AlreadyExists, PageNotFound, VersionConflict, WorkspaceNotFound
 from wiki.domain.model import Page, PageId, PageSource, PageSummary, Paragraph, Span, Workspace
 
 
@@ -69,6 +69,12 @@ class InMemoryWorkspaceRepository:
         self._pages[(workspace, page_id)] = Page(page_id, title, page.blocks)
         self._sources[(workspace, page_id)] = self._sources.get((workspace, page_id), "") + " "
         return self.read_source(workspace, page_id)
+
+    def create_workspace(self, name: str, title: str) -> Workspace:
+        if name in self._workspaces:
+            raise AlreadyExists(name)
+        self.add_page(name, name, title)
+        return self._workspaces[name]
 
 
 def _version(markdown: str) -> str:

@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from wiki.application.ports import PageNotFound, VersionConflict
-from wiki.domain.model import PageId
+from wiki.application.ports import AlreadyExists, PageNotFound, VersionConflict
+from wiki.domain.model import PageId, Workspace
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
 ACCUEIL = PageId.parse("accueil")
@@ -113,3 +113,18 @@ def test_writing_the_title_keeps_the_file_name(root, repo):
 def test_writing_the_title_on_an_outdated_version_is_refused(repo):
     with pytest.raises(VersionConflict):
         repo.write_title("doc", ACCUEIL, "X", "perimee")
+
+
+def test_create_workspace_creates_its_folder_and_main_page(root, repo):
+    workspace = repo.create_workspace("mon-projet", "Mon projet")
+
+    assert workspace == Workspace("mon-projet", PageId.parse("mon-projet"))
+    assert (root / "mon-projet/mon-projet.md").read_text(encoding="utf-8") == "---\ntitle: Mon projet\n---\n"
+    assert repo.get_page("mon-projet", PageId.parse("mon-projet")).title == "Mon projet"
+
+
+def test_create_workspace_with_an_existing_name_is_refused(root, repo):
+    (root / "Mon-Projet").mkdir()
+
+    with pytest.raises(AlreadyExists):
+        repo.create_workspace("mon-projet", "Mon projet")

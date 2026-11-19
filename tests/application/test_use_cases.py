@@ -1,8 +1,9 @@
 import pytest
 
 from tests.fakes import InMemoryWorkspaceRepository
-from wiki.application.ports import PageNotFound, VersionConflict, WorkspaceNotFound
+from wiki.application.ports import AlreadyExists, PageNotFound, VersionConflict, WorkspaceNotFound
 from wiki.application.use_cases import (
+    CreateWorkspace,
     GetPageSource,
     GetPageTree,
     ListWorkspaces,
@@ -140,3 +141,22 @@ def test_rename_page(repo):
 def test_rename_page_with_empty_title_is_refused(repo):
     with pytest.raises(InvalidTitle):
         RenamePage(repo)("doc", PageId.parse("accueil/glossaire"), "  ", "v")
+
+
+def test_create_workspace_names_it_from_its_title(repo):
+    workspace = CreateWorkspace(repo)("  Mon   Projet ")
+
+    assert workspace.name == "mon-projet"
+    assert OpenPage(repo)("mon-projet", workspace.main_page).page.title == "Mon Projet"
+
+
+def test_create_workspace_with_the_same_name_is_refused(repo):
+    CreateWorkspace(repo)("Mon projet")
+
+    with pytest.raises(AlreadyExists):
+        CreateWorkspace(repo)("mon PROJET !")
+
+
+def test_create_workspace_without_a_usable_name_is_refused(repo):
+    with pytest.raises(InvalidTitle):
+        CreateWorkspace(repo)("???")

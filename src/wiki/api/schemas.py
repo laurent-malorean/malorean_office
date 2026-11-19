@@ -48,6 +48,10 @@ class PageSummaryOut(BaseModel):
         return cls(id=str(summary.id), title=summary.title)
 
 
+class WorkspaceIn(BaseModel):
+    name: str
+
+
 class PageTreeOut(BaseModel):
     id: str
     title: str

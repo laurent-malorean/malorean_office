@@ -5,7 +5,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from wiki.application.ports import WorkspaceRepository
-from wiki.domain.model import Page, PageId, PageSource, PageSummary, Workspace, clean_title, page_links
+from wiki.domain.model import (
+    Page,
+    PageId,
+    PageSource,
+    PageSummary,
+    Workspace,
+    clean_title,
+    page_links,
+    page_name,
+)
 from wiki.domain.search import SearchMatch, match_page, query_words
 
 
@@ -126,3 +135,14 @@ class RenamePage:
 
     def __call__(self, workspace: str, page_id: PageId, title: str, version: str) -> PageSource:
         return self._repository.write_title(workspace, page_id, clean_title(title), version)
+
+
+class CreateWorkspace:
+    """Crée un workspace et sa page principale, tous deux nommés d'après le titre donné."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, title: str) -> Workspace:
+        title = clean_title(title)
+        return self._repository.create_workspace(page_name(title), title)
