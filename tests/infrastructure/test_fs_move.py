@@ -86,3 +86,24 @@ def test_a_taken_name_at_the_destination_is_refused(root, repo):
     with pytest.raises(AlreadyExists):
         repo.move_page("doc", PageId.parse("accueil/b"), PageId.parse("accueil/a"))
     assert (root / "doc/accueil/b.md").is_file()
+
+
+def test_only_the_pages_that_cite_the_moved_page_are_read_again(root, monkeypatch):
+    """Relire tout le wiki pour corriger ses liens rendrait un déplacement très lent sur un gros wiki."""
+    import os
+    import time
+
+    page(root, "accueil/sans-lien", "Rien à voir.\n")
+    old = time.time() - 60
+    for file in root.rglob("*.md"):
+        os.utime(file, (old, old))
+    repo = FileSystemWorkspaceRepository(root)
+    repo.outline("doc")
+    reads = []
+    read_text = Path.read_text
+    monkeypatch.setattr(Path, "read_text", lambda self, *a, **k: reads.append(self.name) or read_text(self, *a, **k))
+
+    repo.move_page("doc", PageId.parse("accueil/b"), PageId.parse("accueil/a"))
+
+    assert "sans-lien.md" not in reads
+    assert links(repo, "accueil") == {"accueil/a", "accueil/a/b", "accueil/a/b/sous-b", "accueil/a/b/doc.pdf"}

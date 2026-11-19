@@ -51,7 +51,7 @@ _MAX_CACHED_PAGES = 5000
 # Une page analysée pèse bien plus que son fichier : seules les dernières ouvertes sont gardées.
 _MAX_OPEN_PAGES = 100
 # À changer si le contenu d'un résumé change : un fichier d'un autre format est ignoré.
-_OUTLINES_VERSION = 1
+_OUTLINES_VERSION = 2
 
 
 class _FileMemory:
@@ -179,7 +179,7 @@ class FileSystemWorkspaceRepository:
         if self._outlines_file is None:
             return
         pages = [
-            [path.relative_to(self._root).as_posix(), str(page_id), list(stamp), o.summary.title, [str(link) for link in o.links], o.text]
+            [path.relative_to(self._root).as_posix(), str(page_id), list(stamp), o.summary.title, [str(link) for link in o.links], o.text, list(o.files)]
             for (path, page_id), stamp, o in self._outlines.snapshot()
             if path.is_relative_to(self._root)
         ]
@@ -197,9 +197,12 @@ class FileSystemWorkspaceRepository:
                 (
                     (self._root / path, PageId.parse(page_id)),
                     (int(stamp[0]), int(stamp[1]), int(stamp[2])),
-                    PageOutline(PageSummary(PageId.parse(page_id), str(title)), tuple(PageId.parse(link) for link in links), str(text)),
+                    PageOutline(
+                        PageSummary(PageId.parse(page_id), str(title)), tuple(PageId.parse(link) for link in links), str(text),
+                        tuple(str(file) for file in files),
+                    ),
                 )
-                for path, page_id, stamp, title, links, text in saved["pages"]
+                for path, page_id, stamp, title, links, text, files in saved["pages"]
             ]
         except (OSError, ValueError, TypeError, KeyError, InvalidPageId):
             return
@@ -479,16 +482,22 @@ class FileSystemWorkspaceRepository:
 
     def _rebase_links_to(self, workspace: str, original: PageId, moved: PageId) -> None:
         """Les autres pages du workspace : leurs liens vers la page déplacée (ou ses sous-pages, ses pièces
-        jointes) sont récrits ; leur propre place ne change pas."""
+        jointes) sont récrits ; leur propre place ne change pas. Seules les pages qui en ont sont relues, trouvées
+        d'après leur résumé."""
         directory = self._workspace_dir(workspace)
-        moved_folder = directory.joinpath(*moved.segments)
-        for file in sorted(directory.rglob(f"*{_EXTENSION}")):
-            relative = file.relative_to(directory)
-            if any(part.startswith(".") for part in relative.parts) or file.is_symlink():
-                continue
-            if file == moved_folder.with_suffix(_EXTENSION) or moved_folder in file.parents:
+        folder = "/".join(original.segments)
+        for outline in self.outline(workspace):
+            page_id = outline.summary.id
+            if page_id == moved or moved in page_id.lineage:
                 continue  # la page déplacée et ses sous-pages : déjà récrites
-            page_id = PageId(relative.with_suffix("").parts)
+            cites = any(target == original or original in target.lineage for target in outline.links) or any(
+                file.startswith(f"{folder}/") for file in outline.files
+            )
+            if not cites:
+                continue
+            file = directory.joinpath(*page_id.segments).with_suffix(_EXTENSION)
+            if file.is_symlink():
+                continue  # raccourci : on ne remplace pas ce qu'il désigne
             try:
                 raw = file.read_text(encoding="utf-8")
                 header, body = split_header(raw)

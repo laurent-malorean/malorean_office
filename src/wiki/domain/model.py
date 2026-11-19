@@ -342,7 +342,7 @@ class Page:
 
     @property
     def outline(self) -> PageOutline:
-        return PageOutline(self.summary, tuple(linked_pages(self.blocks)), page_text(self.blocks))
+        return PageOutline(self.summary, tuple(linked_pages(self.blocks)), page_text(self.blocks), tuple(sorted(file_links(self.blocks))))
 
 
 @dataclass(frozen=True)
@@ -353,6 +353,8 @@ class PageOutline:
     summary: PageSummary
     links: tuple[PageId, ...]
     text: str = ""
+    # Pièces jointes liées (chemins dans le workspace).
+    files: tuple[str, ...] = ()
 
 
 def page_text(blocks: Iterable[Block]) -> str:
