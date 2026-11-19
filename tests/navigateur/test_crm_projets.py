@@ -385,3 +385,31 @@ def test_project_and_late_pills_are_readable_in_light_and_dark(wiki):
             pill.click()
         for name, element in elements:
             assert worst_contrast(element) >= 4.5, (scheme, name, element.inner_text())
+
+
+# --- Contexte d'une action : ce que l'écran ne dit pas déjà, avant son titre ---
+
+
+def test_people_and_companies_tabs_show_the_project_of_each_action(wiki):
+    page = open_crm(wiki, [SITE], [
+        ("devis", "Envoyer le devis", "Progress", TODAY, "refonte-du-site"),
+        ("appel", "Appeler", "TODO", TODAY),
+    ], tab="Entreprises")
+
+    page.get_by_role("button", name="Déplier NODATA").click()
+    page.get_by_role("button", name="Déplier Jean Dupont").click()
+    devis = page.locator(".crm-action-line", has_text="Envoyer le devis")
+    expect(devis).to_have_text(f"{TODAY} · OUT · Progress · Refonte du site · Envoyer le devis")
+    expect(devis.locator(".crm-card-project")).to_have_text("Refonte du site")
+    expect(page.locator(".crm-action-line", has_text="Appeler")).to_have_text(f"{TODAY} · OUT · TODO · Appeler")
+
+    page.get_by_role("tab", name="Personnes").click()
+    expect(page.locator(".crm-action-line", has_text="Envoyer le devis")).to_have_text(f"{TODAY} · OUT · Progress · Refonte du site · Envoyer le devis")
+
+
+def test_the_page_of_a_status_shows_the_person_and_the_project_of_each_action(wiki):
+    days = [(DAY - timedelta(days=i)).isoformat() for i in range(11)]
+    page = open_crm(wiki, [SITE], [(f"fait-{i}", f"Fait {i}", "Done", day, "refonte-du-site") for i, day in enumerate(days)], tab="Kanban")
+
+    page.get_by_role("button", name="Voir tout (11)").click()
+    expect(page.locator(".crm-status-page .crm-action-line").first).to_have_text(f"{TODAY} · OUT · Done · Jean Dupont · NODATA · Refonte du site · Fait 0")

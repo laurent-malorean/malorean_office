@@ -25,8 +25,9 @@ function panel(name, search, add, list) {
 }
 
 // Une personne qui se déplie sur ses actions : son nom (un lien vers sa fiche), `aside`, le nombre de ses actions en cours ;
-// dépliée, `shown` (ou `empty` s'il n'y en a pas). unfolded : les personnes dépliées, gardées quand l'écran est redessiné.
-function personItem({ workspace, person, actions, unfolded, render, openAction, aside, shown, empty }) {
+// dépliée, `shown` (ou `empty` s'il n'y en a pas), chacune avec son projet (`projects` : ceux du CRM). unfolded : les
+// personnes dépliées, gardées quand l'écran est redessiné.
+function personItem({ workspace, person, actions, unfolded, render, openAction, aside, shown, empty, projects }) {
   const isUnfolded = unfolded.has(person.id);
   const fold = () => (isUnfolded ? unfolded.delete(person.id) : unfolded.add(person.id), render());
   return el("div", { class: "crm-person" }, [
@@ -36,7 +37,7 @@ function personItem({ workspace, person, actions, unfolded, render, openAction, 
       aside,
       el("span", { class: "crm-person-open" }, [`${openCount(actions)} en cours`]),
     ]),
-    ...(isUnfolded ? [el("div", { class: "crm-person-actions" }, [actionItems(shown, openAction, empty)])] : []),
+    ...(isUnfolded ? [el("div", { class: "crm-person-actions" }, [actionItems(shown, openAction, empty, { projects })])] : []),
   ]);
 }
 
@@ -51,7 +52,7 @@ export function peoplePanel({ workspace, api, pageId, openAction, crm, unfolded 
   function row(p) {
     const actions = actionsOf(crm().actions, p.id);
     const meta = el("span", { class: "crm-person-meta" }, [[p.function, p.company].filter(Boolean).join(" · ")]);
-    return personItem({ workspace, person: p, actions, unfolded, render, openAction, aside: meta, shown: actions, empty: "Aucune action." });
+    return personItem({ workspace, person: p, actions, unfolded, render, openAction, aside: meta, shown: actions, empty: "Aucune action.", projects: crm().projects });
   }
 
   function render() {
@@ -81,7 +82,7 @@ export function companiesPanel({ workspace, api, pageId, openAction, crm, unfold
   // Une personne d'une entreprise : se déplie sur ses actions en cours.
   function member(p, day) {
     const actions = actionsOf(crm().actions, p.id);
-    return personItem({ workspace, person: p, actions, unfolded, render, openAction, aside: urgencyPills(actions, day), shown: openByUrgency(actions), empty: "Aucune action en cours." });
+    return personItem({ workspace, person: p, actions, unfolded, render, openAction, aside: urgencyPills(actions, day), shown: openByUrgency(actions), empty: "Aucune action en cours.", projects: crm().projects });
   }
 
   function node(c, day) {

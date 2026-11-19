@@ -127,7 +127,7 @@ Le statut d'une action est la **colonne** où elle est dans le Kanban de son CRM
   - **« + Ajouter une action »** au pied de chaque jour : la date de ce jour est préremplie, le statut est TODO.
 - **Onglet Personnes** : une recherche par nom, « Nouvelle personne », et le tableau des personnes : nom (lien vers sa fiche), fonction et entreprise, **nombre d'actions en cours**.
   - Une personne **se déplie** sur la liste de ses actions (en cours d'abord) ; un clic sur une action ouvre **la même fenêtre** que dans le Kanban. Une personne dépliée le reste quand la page se met à jour.
-- **Onglet Projets** (à droite d'Entreprises) : chaque projet **se déplie** (▸ / ▾) sur ses **actions en cours**, une par ligne (date · sens · statut · **personne · entreprise** · titre ; une action sans personne n'en dit rien), la plus en retard d'abord, avec les mêmes pastilles que sur la fiche d'une personne ; un clic ouvre la fenêtre de l'action. Un projet déplié le reste quand la page se met à jour. « Nouveau projet » (le nom ; la couleur est la première libre, modifiable), puis la liste : pastille de couleur, nom, nombre d'actions en cours et en retard. Un clic sur les compteurs d'un projet (« Voir les actions de … ») ouvre le Kanban filtré sur lui seul. On y renomme, change la couleur (les couleurs prises sont grisées) et supprime un projet.
+- **Onglet Projets** (à droite d'Entreprises) : chaque projet **se déplie** (▸ / ▾) sur ses **actions en cours**, une par ligne, la plus en retard d'abord, avec les mêmes pastilles que sur la fiche d'une personne ; un clic ouvre la fenêtre de l'action. Un projet déplié le reste quand la page se met à jour. « Nouveau projet » (le nom ; la couleur est la première libre, modifiable), puis la liste : pastille de couleur, nom, nombre d'actions en cours et en retard. Un clic sur les compteurs d'un projet (« Voir les actions de … ») ouvre le Kanban filtré sur lui seul. On y renomme, change la couleur (les couleurs prises sont grisées) et supprime un projet.
 - **Onglet Entreprises** : comme Personnes, une recherche (nom, sans compter majuscules ni accents) et « Nouvelle entreprise » à droite ; puis NODATA (masqué pendant une recherche) (les personnes sans entreprise), puis les entreprises : nom (lien vers sa fiche), nombre de personnes, nombre d'actions en cours de ses personnes.
   - **Arbre** : chaque entreprise (et NODATA) se déplie sur ses personnes, chaque personne sur ses **actions en cours**, une par ligne, la plus en retard d'abord (même ligne et mêmes pastilles que sur la fiche d'une personne ; un clic ouvre la fenêtre de l'action). Entreprise et personne, même repliées, montrent en rouge le nombre d'actions **en retard** et en ambre le nombre **à faire aujourd'hui**, quand il y en a. Les niveaux dépliés le restent quand la page se met à jour.
 - **Au bout de la ligne des onglets**, à droite : **deux pastilles**, « N actions à faire » (le statut TODO de tout le CRM) et « N actions en cours » (toutes les **étapes** d'entre TODO et Done, WaitingFor comprise ; une action dont le statut a disparu compte « à faire », sa colonne), chacune suivie de « · M en retard » s'il y en a ; une pastille à zéro est grise (« 0 action à faire »), sinon blanche sur fond rouge. Une action en attente (WaitingFor) n'est dans aucune des deux.
@@ -261,3 +261,13 @@ Pour 3 postes.
 - Droits différents selon les fiches
 - Fonction dédiée aux données personnelles (RGPD) : le CRM n'est pas sur internet ; une demande d'effacement arrive par e-mail et se traite par la suppression habituelle
 
+## Contexte d'une action dans une liste
+
+Une ligne d'action dit, avant son titre, ce que l'écran ne dit pas déjà : `date · sens · statut · [personne · entreprise] · [projet] · titre`. Le projet s'affiche dans sa couleur, comme sur une carte du Kanban. Une action sans personne ou sans projet n'en dit rien.
+
+| Écran | Personne et entreprise | Projet |
+|---|---|---|
+| Onglet Projets | oui | non (c'est le projet déplié) |
+| Onglets Personnes et Entreprises | non (c'est la personne dépliée) | oui |
+| Fiche d'une personne, fiche d'une entreprise | non | oui |
+| Liste d'un statut du Kanban | oui | oui |

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionLine, actionLineWithPerson, personLabel, actionsOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, openCount, countChips, orderedWith, stepsOf, addStep, renameStep, removeStep, moveStep,
+  actionLead, personLabel, actionsOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, openCount, countChips, orderedWith, stepsOf, addStep, renameStep, removeStep, moveStep,
   keptProjects, projectForNewAction, splitActions, toggleProject, visibleActions, actionTags,
 } from "../../web/crm-model.js";
 
@@ -19,22 +19,15 @@ test("une action sans sens naît au statut choisi, TODO par défaut", () => {
   assert.equal(initialStatus(""), "TODO");
 });
 
-test("une ligne d'action sans sens ne le mentionne pas", () => {
-  assert.equal(actionLine({ date: "2026-10-26", direction: "", status: "TODO", title: "Devis" }), "2026-10-26 · TODO · Devis");
-});
-
-test("une ligne d'action : date · sens · statut · titre", () => {
-  assert.equal(actionLine({ date: "2026-10-26", direction: "IN", status: "TODO", title: "Devis" }), "2026-10-26 · IN · TODO · Devis");
-});
-
-test("une ligne d'action avec sa personne et son entreprise avant son titre", () => {
+test("le début d'une ligne d'action : date · sens · statut, puis sa personne et son entreprise si on les demande", () => {
   const a = { date: "2026-11-03", direction: "IN", status: "WaitingFor", title: "Interview", person: { title: "Marie Durand" }, company: "Acme" };
-  assert.equal(actionLineWithPerson(a), "2026-11-03 · IN · WaitingFor · Marie Durand · Acme · Interview");
-  assert.equal(actionLineWithPerson({ ...a, company: "" }), "2026-11-03 · IN · WaitingFor · Marie Durand · NODATA · Interview");
+  assert.equal(actionLead(a), "2026-11-03 · IN · WaitingFor");
+  assert.equal(actionLead(a, { withPerson: true }), "2026-11-03 · IN · WaitingFor · Marie Durand · Acme");
+  assert.equal(actionLead({ ...a, company: "" }, { withPerson: true }), "2026-11-03 · IN · WaitingFor · Marie Durand · NODATA");
 });
 
-test("une action sans personne se lit sans personne ni entreprise", () => {
-  assert.equal(actionLineWithPerson({ date: "2026-11-18", direction: "", status: "Progress", title: "Interview", person: null }), "2026-11-18 · Progress · Interview");
+test("une action sans personne ne dit ni personne ni entreprise", () => {
+  assert.equal(actionLead({ date: "2026-11-18", direction: "", status: "Progress", person: null }, { withPerson: true }), "2026-11-18 · Progress");
 });
 
 test("une personne à choisir se lit avec son entreprise, NODATA comprise", () => {

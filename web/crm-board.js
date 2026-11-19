@@ -14,7 +14,7 @@ import { quickAdd } from "./crm-quick-add.js";
 import { stepControls } from "./crm-steps.js";
 
 // La page d'un statut terminé : toutes ses actions (celles des filtres), la plus récente d'abord, et « ← Kanban » pour revenir.
-function statusPage({ filters, openAction, show }) {
+function statusPage({ filters, openAction, show, crm }) {
   const page = el("div", { class: "crm-status-page" });
   let shown = null;
 
@@ -26,7 +26,7 @@ function statusPage({ filters, openAction, show }) {
         el("button", { type: "button", class: "crm-status-back", onclick: () => show("kanban") }, ["← Kanban"]),
         el("h2", {}, [`${shown} · ${plural(actions.length, "action")}`]),
       ]),
-      actionItems(actions, openAction, "Aucune action."),
+      actionItems(actions, openAction, "Aucune action.", { withPerson: true, projects: crm().projects }),
     );
   }
 
@@ -43,7 +43,7 @@ const quickCreate = ({ api, workspace, filters, reload, crm }) => (status, title
 // crm() : le CRM lu ; filters : les filtres ; show(onglet) : change d'onglet ; reload() : relit l'écran.
 export function boardPanel({ workspace, api, reload, openAction, dialog, filters, crm, show }) {
   const board = el("div", { class: "kanban crm-board", role: "region", "aria-label": "Kanban des actions" });
-  const statuses = statusPage({ filters, openAction, show });
+  const statuses = statusPage({ filters, openAction, show, crm });
   const steps = stepControls({ api, workspace, board, crm, reload, redraw: () => renderBoard() });
   const drops = cardDrops({ api, workspace, reload, filters, crm });
   const card = (a, day = today()) => actionCard(a, day, { projects: crm().projects, open: openAction, onDragStart: drops.start });

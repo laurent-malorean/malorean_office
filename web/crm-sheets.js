@@ -99,7 +99,7 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
   }
 
   const actionList = (title, kind, actions, empty) =>
-    el("section", { class: `crm-section ${kind}` }, [el("h3", {}, [`${title} (${actions.length})`]), actionItems(actions, s.openAction, empty)]);
+    el("section", { class: `crm-section ${kind}` }, [el("h3", {}, [`${title} (${actions.length})`]), actionItems(actions, s.openAction, empty, { projects: s.state.data.projects })]);
 
   function newAction(direction) {
     const a = { id: null, direction, status: initialStatus(direction), date: today(), title: "", channel: "", description: "", project_id: null };
@@ -140,7 +140,7 @@ export async function attachCrmCompany({ container, workspace, pageId, api }) {
         el("span", { class: "crm-person-meta" }, [p.function]),
         el("a", { class: "crm-all-actions", href: pageHref(workspace, p.id) }, [`Toutes les actions (${p.total})`]),
       ]),
-      actionItems(p.actions, s.openAction, "Aucune action."),
+      actionItems(p.actions, s.openAction, "Aucune action.", { projects: s.state.data.projects }),
     ]);
 
   s.state.render = () => {

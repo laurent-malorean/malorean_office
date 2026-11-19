@@ -18,13 +18,12 @@ export const initialStatus = (direction, chosen) => (direction === "IN" ? "TODO"
 // Le libellé d'un sens, sa flèche dans le sens de l'échange.
 export const directionLabel = (direction) => (direction === "IN" ? "← IN" : "OUT →");
 
-// Une ligne d'action : date · sens · statut · titre (sans sens, il n'est pas écrit).
-export const actionLine = (a) => [a.date, a.direction, a.status, a.title].filter(Boolean).join(" · ");
-
-// Une ligne d'action là où l'on ne sait pas de qui il s'agit (onglet Projets) : sa personne et son entreprise avant son
-// titre ; une action sans personne n'en dit rien.
-export const actionLineWithPerson = (a) =>
-  [a.date, a.direction, a.status, ...(a.person ? [a.person.title, a.company || "NODATA"] : []), a.title].filter(Boolean).join(" · ");
+// Le début d'une ligne d'action, avant son projet et son titre : date · sens · statut, puis sa personne et son entreprise
+// si l'écran ne les dit pas déjà (withPerson) ; une action sans personne n'en dit rien.
+export function actionLead(a, { withPerson = false } = {}) {
+  const person = withPerson && a.person ? [a.person.title, a.company || "NODATA"] : [];
+  return [a.date, a.direction, a.status, ...person].filter(Boolean).join(" · ");
+}
 
 // Une personne dans une liste à choisir : son nom et son entreprise (NODATA si elle n'en a pas).
 export const personLabel = (p) => `${p.title} · ${p.company || "NODATA"}`;

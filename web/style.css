@@ -966,6 +966,7 @@ dialog.confirm p.confirm-type { margin: 0 0 8px; }
 .crm-action { display: flex; gap: 8px; width: 100%; padding: 6px; border: 0; border-radius: 4px; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
 .crm-action:hover { background: var(--hover); }
 .crm-action-line { overflow-wrap: anywhere; }
+.crm-action-line .crm-card-project { margin-top: 0; vertical-align: 1px; }
 .crm-action-badge { margin-left: auto; align-self: flex-start; white-space: nowrap; }
 .crm-direction { width: 1em; font-weight: 700; }
 .crm-direction.in { color: rgb(var(--color-blue-rgb)); }
