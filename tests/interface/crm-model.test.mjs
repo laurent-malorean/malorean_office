@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionLine, actionsOf, boardColumns, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, openLabel,
+  actionLine, actionsOf, boardColumns, filterCompanies, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, openLabel,
   keptProjects, projectForNewAction, splitActions, toggleProject, today, visibleActions,
 } from "../../web/crm-model.js";
 
@@ -182,4 +182,10 @@ test("une nouvelle action reprend le projet filtré, seulement s'il n'y en a qu'
   assert.equal(projectForNewAction(new Set([SITE])), SITE);
   assert.equal(projectForNewAction(new Set()), null);
   assert.equal(projectForNewAction(new Set([SITE, MOBILE])), null);
+});
+
+test("la recherche d'une entreprise : le nom contient la recherche, sans compter majuscules ni accents", () => {
+  const companies = [{ title: "Société Générale" }, { title: "Acme" }];
+  assert.deepEqual(filterCompanies(companies, "societe").map((c) => c.title), ["Société Générale"]);
+  assert.deepEqual(filterCompanies(companies, " ").map((c) => c.title), ["Société Générale", "Acme"]);
 });

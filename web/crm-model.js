@@ -43,6 +43,9 @@ export function filterPeople(people, query) {
   return wanted ? people.filter((p) => plain(p.title).includes(wanted)) : people;
 }
 
+// Idem pour les entreprises.
+export const filterCompanies = filterPeople;
+
 // Le Kanban des actions : une colonne par statut, dans l'ordre des statuts ; dans chaque colonne, de la plus ancienne
 // à la plus récente. Done et Cancel ne gardent que les 30 derniers jours (les autres restent sur la fiche).
 export const STATUSES = ["TODO", "Progress", "WaitingFor", "Done", "Cancel"];

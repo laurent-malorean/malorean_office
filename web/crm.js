@@ -10,7 +10,7 @@ import { pageUrl } from "./api-client.js";
 import { el, pageHref } from "./dom.js";
 import { cardList, cardTile } from "./board-view.js";
 import {
-  actionsOf, boardColumns, filterPeople, initialStatus, isDueToday, keptProjects, lateCount, lateDays, lateLabel, openCount, openLabel,
+  actionsOf, boardColumns, filterCompanies, filterPeople, initialStatus, isDueToday, keptProjects, lateCount, lateDays, lateLabel, openCount, openLabel,
   projectForNewAction, toggleProject, today, visibleActions,
 } from "./crm-model.js";
 import { actionBody, actionDialog, actionItems, actionOpener, nameInput, openActionDialog, projectTag, send } from "./crm-parts.js";
@@ -27,6 +27,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   const url = pageUrl(workspace, "crm", pageId);
   let crm = await api(url);
   let query = "";
+  let companyQuery = "";
   let dragging = null; // l'action glissée dans le Kanban
   let tab = "kanban"; // l'onglet affiché
   let selected = new Set(); // les projets cochés dans le filtre du Kanban (aucun : tous) ; gardés quand la page est relue
@@ -43,6 +44,8 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   const filter = el("div", { class: "crm-filter-host" }); // la rangée de projets ; absente si le CRM n'a pas de projet
   const search = el("input", { class: "crm-search", type: "search", placeholder: "Rechercher une personne", "aria-label": "Rechercher une personne" });
   search.addEventListener("input", () => ((query = search.value), renderPeople()));
+  const searchCompany = el("input", { class: "crm-search", type: "search", placeholder: "Rechercher une entreprise", "aria-label": "Rechercher une entreprise" });
+  searchCompany.addEventListener("input", () => ((companyQuery = searchCompany.value), renderCompanies()));
   const newPerson = nameInput({
     workspace, button: "Nouvelle personne", label: "Prénom et nom",
     create: (title) => api(pageUrl(workspace, "crm-people", pageId), { method: "POST", body: { title, fields: {} } }),
@@ -61,7 +64,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   const panels = {
     kanban: el("div", { role: "tabpanel", "aria-label": "Kanban" }, [filter, board]),
     people: el("div", { role: "tabpanel", "aria-label": "Personnes" }, [el("div", { class: "crm-toolbar" }, [search, newPerson.button]), newPerson.row, people]),
-    companies: el("div", { role: "tabpanel", "aria-label": "Entreprises" }, [el("div", { class: "crm-toolbar" }, [newCompany.button]), newCompany.row, companies]),
+    companies: el("div", { role: "tabpanel", "aria-label": "Entreprises" }, [el("div", { class: "crm-toolbar" }, [searchCompany, newCompany.button]), newCompany.row, companies]),
     projects: el("div", { role: "tabpanel", "aria-label": "Projets" }, [el("div", { class: "crm-toolbar" }, [projects.toolbar]), projects.row, projects.rows]),
   };
   container.replaceChildren(el("div", { class: "crm-tabs", role: "tablist" }, [...Object.values(tabs), count]), ...Object.values(panels), dialog);
@@ -211,7 +214,8 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   // --- Entreprises : NODATA d'abord (les personnes sans entreprise), puis les entreprises du CRM ---
 
   function renderCompanies() {
-    const rows = [{ id: null, title: "NODATA" }, ...crm.companies].map((c) => {
+    const shown = filterCompanies(crm.companies, companyQuery);
+    const rows = [...(companyQuery.trim() ? [] : [{ id: null, title: "NODATA" }]), ...shown].map((c) => {
       const members = crm.people.filter((p) => (p.company_id ?? null) === c.id);
       const open = members.reduce((sum, p) => sum + openCount(actionsOf(crm.actions, p.id)), 0);
       return el("div", { class: "crm-company-row" }, [
@@ -228,7 +232,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   return {
     // Changé ailleurs (une IA, un autre onglet, Obsidian) : relu, sauf pendant une saisie ou un glisser.
     refresh: async () => {
-      if (dialog.open || dragging || newPerson.open() || newCompany.open() || projects.busy() || (search.matches(":focus") && query)) return;
+      if (dialog.open || dragging || newPerson.open() || newCompany.open() || projects.busy() || (search.matches(":focus") && query) || (searchCompany.matches(":focus") && companyQuery)) return;
       await reload();
     },
   };

@@ -101,7 +101,7 @@ CRM (un ou plusieurs par workspace)
 - **Onglet Personnes** : une recherche par nom, « Nouvelle personne », et le tableau des personnes : nom (lien vers sa fiche), fonction et entreprise, **nombre d'actions en cours**.
   - Une personne **se déplie** sur la liste de ses actions (en cours d'abord) ; un clic sur une action ouvre **la même fenêtre** que dans le Kanban. Une personne dépliée le reste quand la page se met à jour.
 - **Onglet Projets** (à droite d'Entreprises) : « Nouveau projet » (le nom ; la couleur est la première libre, modifiable), puis la liste : pastille de couleur, nom, nombre d'actions en cours et en retard. Un clic sur les compteurs d'un projet (« Voir les actions de … ») ouvre le Kanban filtré sur lui seul. On y renomme, change la couleur (les couleurs prises sont grisées) et supprime un projet.
-- **Onglet Entreprises** : « Nouvelle entreprise », puis NODATA (les personnes sans entreprise), puis les entreprises : nom (lien vers sa fiche), nombre de personnes, nombre d'actions en cours de ses personnes.
+- **Onglet Entreprises** : comme Personnes, une recherche (nom, sans compter majuscules ni accents) et « Nouvelle entreprise » à droite ; puis NODATA (masqué pendant une recherche) (les personnes sans entreprise), puis les entreprises : nom (lien vers sa fiche), nombre de personnes, nombre d'actions en cours de ses personnes.
 - **Au bout de la ligne des onglets**, à droite : « N actions en cours » (TODO, Progress, WaitingFor de tout le CRM), en blanc sur fond rouge, suivi de « · M en retard » s'il y en a ; « Aucune action en cours » en gris.
 - Calculé à l'affichage, jamais écrit dans un fichier ; mis à jour en direct.
 

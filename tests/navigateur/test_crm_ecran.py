@@ -460,3 +460,19 @@ def test_a_person_sheet_flags_late_and_due_today_actions_with_the_same_flags(wik
     due = page.locator(".crm-action", has_text="Envoyer le devis")
     expect(due.locator(".crm-action-badge")).to_have_text("À faire aujourd'hui")
     expect(page.locator(".crm-action", has_text="Appel passé").locator(".crm-action-badge")).to_have_count(0)
+
+
+def test_the_companies_tab_has_a_search_and_its_new_company_button_on_the_right(wiki):
+    wiki.ecrire("accueil/glossaire-metier/clients.md", "---\ntitle: Clients\ntype: crm\n---\n")
+    wiki.ecrire("accueil/glossaire-metier/clients/entreprises.md", "---\ntitle: Entreprises\ntype: crm-dossier\n---\n")
+    wiki.ecrire(ACME, "---\ntitle: Acme\ntype: crm-entreprise\n---\n")
+    wiki.ecrire("accueil/glossaire-metier/clients/entreprises/globex.md", "---\ntitle: Globex\ntype: crm-entreprise\n---\n")
+    wiki.ecrire("accueil/glossaire-metier.md", wiki.fichier("accueil/glossaire-metier.md") + "\n[Clients](glossaire-metier/clients.md)\n")
+    page = wiki.ouvrir("accueil/glossaire-metier/clients", "Clients")
+    page.get_by_role("tab", name="Entreprises").click()
+
+    search = page.get_by_label("Rechercher une entreprise")
+    button = page.get_by_role("button", name="Nouvelle entreprise")
+    assert search.bounding_box()["x"] < button.bounding_box()["x"]
+    search.fill("glo")
+    expect(page.locator(".crm-company-name")).to_have_text(["Globex"])
