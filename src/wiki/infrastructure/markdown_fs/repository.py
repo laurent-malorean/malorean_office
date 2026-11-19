@@ -49,7 +49,8 @@ class FileSystemWorkspaceRepository:
         self._root = root.resolve()
         # Vérifier la version puis écrire doit être indivisible entre deux requêtes simultanées.
         self._write_lock = threading.Lock()
-        self._pages: dict[tuple[Path, PageId], tuple[tuple[int, int, int], Page]] = {}
+        # Page lue et son Markdown (sans l'en-tête), avec l'empreinte du fichier lu.
+        self._pages: dict[tuple[Path, PageId], tuple[tuple[int, int, int], Page, str]] = {}
 
     def list_workspaces(self) -> list[Workspace]:
         workspaces = []
@@ -69,10 +70,14 @@ class FileSystemWorkspaceRepository:
         return self._load(self._page_file(workspace, page_id), page_id)
 
     def _load(self, path: Path, page_id: PageId) -> Page:
+        return self._read(path, page_id)[0]
+
+    def _read(self, path: Path, page_id: PageId) -> tuple[Page, str]:
+        """La page et son Markdown, tirés d'une même lecture du fichier."""
         stamp = file_stamp(path.stat())
         cached = self._pages.get((path, page_id))
         if stamp is not None and cached is not None and cached[0] == stamp:
-            return cached[1]
+            return cached[1], cached[2]
         raw = path.read_bytes()
         meta, body = split_front_matter(raw.decode("utf-8"))
         blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_page_href(page_id, href))
@@ -82,8 +87,8 @@ class FileSystemWorkspaceRepository:
         else:
             if len(self._pages) >= _MAX_CACHED_PAGES:
                 self._pages.clear()
-            self._pages[(path, page_id)] = (stamp, page)
-        return page
+            self._pages[(path, page_id)] = (stamp, page, body)
+        return page, body
 
     def _forget(self, path: Path) -> None:
         """Oublie la page de ce fichier et celles de ses enfants (envoyées à la corbeille, supprimées)."""
@@ -93,9 +98,8 @@ class FileSystemWorkspaceRepository:
             self._pages.pop(key, None)
 
     def read_source(self, workspace: str, page_id: PageId) -> PageSource:
-        raw = self._page_file(workspace, page_id).read_bytes()
-        _, body = split_header(raw.decode("utf-8"))
-        return PageSource(body, _version(raw))
+        page, body = self._read(self._page_file(workspace, page_id), page_id)
+        return PageSource(body, page.version)
 
     def write_source(self, workspace: str, page_id: PageId, markdown: str, expected_version: str) -> PageSource:
         def replace_body(text: str) -> str:

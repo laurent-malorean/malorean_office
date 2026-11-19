@@ -181,3 +181,19 @@ def test_a_page_changed_just_now_is_always_read_again(repo, monkeypatch):
         repo.get_page("exemple1", PageId.parse("accueil"))
 
     assert reads == ["accueil.md"] * 3
+
+
+def test_markdown_of_a_page_already_read_is_not_read_again(root, repo, monkeypatch):
+    old = time.time() - 60
+    for page in root.rglob("*.md"):
+        os.utime(page, (old, old))
+    reads = []
+    read_bytes = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes", lambda self: reads.append(self.name) or read_bytes(self))
+    accueil = PageId.parse("accueil")
+
+    page = repo.get_page("exemple1", accueil)
+    source = repo.read_source("exemple1", accueil)
+
+    assert reads == ["accueil.md"]
+    assert (source.markdown, source.version) == ("Bienvenue.", page.version)

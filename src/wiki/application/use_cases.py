@@ -323,7 +323,18 @@ class ReadPage:
         self._source = GetPageSource(repository)
 
     def __call__(self, workspace: str, page_id: PageId) -> PageReading:
-        return PageReading(self._open(workspace, page_id), self._source(workspace, page_id))
+        # Vue et Markdown lus l'un après l'autre : si la page est enregistrée entre les deux, on relit.
+        for _ in range(_READ_ATTEMPTS):
+            view = self._open(workspace, page_id)
+            source = self._source(workspace, page_id)
+            if source.version == view.page.version:
+                break
+        else:
+            raise VersionConflict(str(page_id))
+        return PageReading(view, source)
+
+
+_READ_ATTEMPTS = 5
 
 
 class CreatePageAtEnd:

@@ -410,3 +410,22 @@ def test_create_page_at_end_links_it_after_the_last_block_of_its_parent(repo):
     assert sources[:2] == ("Bienvenue.", "Suite.")
     assert len(sources) == 3 and "notes" in sources[2]
     assert GetPageSource(repo)("doc", child.id).markdown.strip() == "Contenu."
+
+
+def test_read_page_never_mixes_two_states_of_a_page_saved_meanwhile(repo, monkeypatch):
+    repo.set_chunks("doc", "accueil", ("Avant.",))
+    read_source = repo.read_source
+    saves = [("Après.",)]
+
+    def saved_just_before(workspace, page_id):
+        if saves:
+            repo.set_chunks("doc", "accueil", saves.pop())
+        return read_source(workspace, page_id)
+
+    monkeypatch.setattr(repo, "read_source", saved_just_before)
+
+    reading = ReadPage(repo)("doc", PageId.parse("accueil"))
+
+    assert reading.source.markdown == "Après."
+    assert reading.view.page.block_sources == ("Après.",)
+    assert reading.view.page.version == reading.source.version
