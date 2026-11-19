@@ -6,7 +6,7 @@ from dataclasses import replace
 
 from wiki.application.ports import LinkFix
 from wiki.application.ports import AlreadyExists, AttachmentNotFound, AttachmentTooLarge, PageNotFound, TrashEntryNotFound, VersionConflict, WorkspaceNotFound
-from wiki.domain.model import Page, PageId, PageSource, PageSummary, Paragraph, Property, Span, TrashEntry, Workspace
+from wiki.domain.model import InvalidPageId, Page, PageId, PageLink, PageSource, PageSummary, Paragraph, Property, Span, TrashEntry, Workspace
 
 
 class InMemoryWorkspaceRepository:
@@ -70,6 +70,8 @@ class InMemoryWorkspaceRepository:
         if self.read_source(workspace, page_id).version != expected_version:
             raise VersionConflict(str(page_id))
         self._sources[(workspace, page_id)] = markdown
+        if (workspace, page_id) in self._pages and self._pages[(workspace, page_id)].block_sources:
+            self.set_chunks(workspace, str(page_id), tuple(c for c in markdown.split("\n\n") if c.strip()))
         return self.read_source(workspace, page_id)
 
 
@@ -139,7 +141,7 @@ class InMemoryWorkspaceRepository:
     def set_chunks(self, workspace: str, page_id: str, chunks: tuple[str, ...]) -> None:
         pid = PageId.parse(page_id)
         page = self._pages[(workspace, pid)]
-        blocks = tuple(Paragraph((Span(c),)) for c in chunks)
+        blocks = tuple(Paragraph(_spans(c)) for c in chunks)
         self._sources[(workspace, pid)] = "\n\n".join(chunks)
         self._pages[(workspace, pid)] = Page(pid, page.title, blocks, _version(self._sources[(workspace, pid)]), chunks)
 
@@ -219,6 +221,19 @@ class InMemoryWorkspaceRepository:
             raise AlreadyExists(name)
         self.add_page(name, name, title)
         return self._workspaces[name]
+
+
+def _spans(chunk: str) -> tuple[Span, ...]:
+    """Le texte d'un bloc, avec ses liens « [texte](identifiant de page) »."""
+    spans, last = [], 0
+    for match in re.finditer(r"\[([^\]]*)\]\(([^)\s]+)\)", chunk):
+        try:
+            link = PageLink(PageId.parse(match[2]))
+        except InvalidPageId:
+            continue
+        spans += [Span(chunk[last : match.start()]), Span(match[1], link=link)]
+        last = match.end()
+    return tuple(s for s in [*spans, Span(chunk[last:])] if s.text) or (Span(chunk),)
 
 
 def _version(markdown: str) -> str:

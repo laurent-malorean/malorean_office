@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import BinaryIO, Protocol
@@ -20,7 +21,7 @@ from wiki.application.ports import (
     Transcriber,
 )
 from wiki.application.ports import PropertyNotFound, TrashEntryNotFound, VersionConflict, WorkspaceRepository
-from wiki.domain.editing import BlockEdit, InsertBlock, insert_block, section_end
+from wiki.domain.editing import BlockEdit, InsertBlock, insert_block, replace_section, section_end
 from wiki.domain.model import (
     CannotDeleteMainPage,
     InvalidProperty,
@@ -418,8 +419,31 @@ class SearchEverywhere:
 
 @dataclass(frozen=True)
 class Written:
+    """version : celle de la page écrite ; removed : début des blocs disparus ; unlinked : sous-pages qui étaient
+    liées et ne le sont plus (le wiki les affiche alors en bas de la page)."""
+
     version: str
     links: LinkFix
+    removed: tuple[str, ...] = ()
+    unlinked: tuple[PageSummary, ...] = ()
+
+
+_EXCERPT = 80
+_MAX_REMOVED = 20
+
+
+def _written(before: PageView, after: PageView, links: LinkFix) -> Written:
+    """Ce qu'une réécriture a fait perdre, pour que l'IA vérifie que c'était voulu."""
+    remaining = Counter(after.page.block_sources)
+    removed = []
+    for chunk in before.page.block_sources:
+        if remaining[chunk]:
+            remaining[chunk] -= 1
+        else:
+            removed.append(chunk if len(chunk) <= _EXCERPT else chunk[:_EXCERPT] + "…")
+    linked_before = page_links(before.page.blocks)
+    unlinked = tuple(c for c in after.unlinked_children if c.id in linked_before)
+    return Written(after.page.version, links, tuple(removed[:_MAX_REMOVED]), unlinked)
 
 
 @dataclass(frozen=True)
@@ -435,10 +459,12 @@ class AppendToPage:
         self._edit = EditBlocks(repository)
         self._repository = repository
 
-    def __call__(self, workspace: str, page_id: PageId, markdown: str) -> Written:
+    def __call__(self, workspace: str, page_id: PageId, markdown: str, section: str | None = None) -> Written:
+        """section : titre sous lequel ajouter (à la fin de sa section) ; la fin de la page par défaut."""
         page = self._repository.get_page(workspace, page_id)
+        position = section_end(page.block_sources, section) if section else len(page.block_sources)
         links = self._repository.fix_links(workspace, page_id, markdown)
-        view = self._edit(workspace, page_id, page.version, InsertBlock(len(page.block_sources), links.markdown))
+        view = self._edit(workspace, page_id, page.version, InsertBlock(position, links.markdown))
         return Written(view.page.version, links)
 
 
@@ -447,10 +473,28 @@ class ReplacePage:
 
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
+        self._open = OpenPage(repository)
 
     def __call__(self, workspace: str, page_id: PageId, markdown: str, version: str) -> Written:
+        before = self._open(workspace, page_id)
         links = self._repository.fix_links(workspace, page_id, markdown)
-        return Written(self._repository.write_source(workspace, page_id, links.markdown, version).version, links)
+        self._repository.write_source(workspace, page_id, links.markdown, version)
+        return _written(before, self._open(workspace, page_id), links)
+
+
+class ReplaceSection:
+    """Remplace le contenu d'une section (sous un titre) sur la version du moment, sans toucher au reste de la page."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+        self._open = OpenPage(repository)
+
+    def __call__(self, workspace: str, page_id: PageId, section: str, markdown: str) -> Written:
+        before = self._open(workspace, page_id)
+        links = self._repository.fix_links(workspace, page_id, markdown)
+        chunks = replace_section(before.page.block_sources, section, links.markdown)
+        self._repository.write_blocks(workspace, page_id, chunks, before.page.version)
+        return _written(before, self._open(workspace, page_id), links)
 
 
 class ReadPage:

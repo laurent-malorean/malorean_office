@@ -9,7 +9,15 @@ import pytest
 
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.ports import VersionConflict
-from wiki.application.use_cases import AppendToPage, CreatePageAtEnd, GetPageSource, OpenPage, ReadPage, ReplacePage
+from wiki.application.use_cases import (
+    AppendToPage,
+    CreatePageAtEnd,
+    GetPageSource,
+    OpenPage,
+    ReadPage,
+    ReplacePage,
+    ReplaceSection,
+)
 from wiki.domain.editing import SectionNotFound
 from wiki.domain.model import PageId
 
@@ -95,3 +103,60 @@ def test_reading_a_page_reports_its_links_to_fix_and_its_unlinked_children(repo)
     assert reading.links.broken == ("accueil/absente",)
     assert "TOmy" in [c.title for c in reading.view.unlinked_children]
     assert reading.source.markdown == f"{WRITTEN}\n\n[Glossaire](accueil/glossaire)"  # la lecture ne change rien
+
+
+# --- Modifier une seule section ; ajouter sous un titre ---
+
+SECTIONS = ("Intro.", "## FR", "Ancien texte.", "## EN", "Old text.")
+
+
+def test_only_the_content_of_one_section_is_replaced(repo):
+    repo.set_chunks("doc", "accueil", SECTIONS)
+
+    result = ReplaceSection(repo)("doc", ACCUEIL, "FR", "Voir [le glossaire](/accueil/glossaire).")
+
+    assert OpenPage(repo)("doc", ACCUEIL).page.block_sources == (
+        "Intro.", "## FR", "Voir [le glossaire](accueil/glossaire).", "## EN", "Old text.",
+    )
+    assert result.links.fixed == (("/accueil/glossaire", "accueil/glossaire"),)
+    assert result.removed == ("Ancien texte.",)
+
+
+def test_a_missing_section_changes_nothing(repo):
+    repo.set_chunks("doc", "accueil", SECTIONS)
+
+    with pytest.raises(SectionNotFound):
+        ReplaceSection(repo)("doc", ACCUEIL, "JP", "x")
+    assert OpenPage(repo)("doc", ACCUEIL).page.block_sources == SECTIONS
+
+
+def test_markdown_can_be_appended_under_a_heading(repo):
+    repo.set_chunks("doc", "accueil", SECTIONS)
+
+    AppendToPage(repo)("doc", ACCUEIL, "Suite.", section="FR")
+
+    assert OpenPage(repo)("doc", ACCUEIL).page.block_sources == (
+        "Intro.", "## FR", "Ancien texte.", "Suite.", "## EN", "Old text.",
+    )
+
+
+# --- Ce qu'une réécriture fait perdre : blocs disparus, sous-pages qui ne sont plus liées ---
+
+
+def test_a_rewrite_reports_the_removed_blocks_and_the_sub_pages_it_unlinks(repo):
+    repo.set_chunks("doc", "accueil", ("Intro.", "> [!note] Tommy est un gentil chien.", "[Glossaire](accueil/glossaire)"))
+    version = OpenPage(repo)("doc", ACCUEIL).page.version
+
+    result = ReplacePage(repo)("doc", ACCUEIL, "Intro.\n\nNouveau.", version)
+
+    assert result.removed == ("> [!note] Tommy est un gentil chien.", "[Glossaire](accueil/glossaire)")
+    assert [c.title for c in result.unlinked] == ["Glossaire"]
+
+
+def test_a_long_removed_block_is_shortened(repo):
+    repo.set_chunks("doc", "accueil", ("x" * 200,))
+    version = OpenPage(repo)("doc", ACCUEIL).page.version
+
+    result = ReplacePage(repo)("doc", ACCUEIL, "Nouveau.", version)
+
+    assert result.removed == ("x" * 80 + "…",)
