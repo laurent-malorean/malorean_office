@@ -26,6 +26,7 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 - À l'ouverture du site, on arrive sur la page principale du premier workspace.
 - Dans la barre latérale, le chemin vers la page ouverte est toujours déplié ; les autres dépliages sont mémorisés dans le navigateur.
 - Sur petit écran, la barre latérale s'ouvre par un bouton menu.
+- Un clic sur un élément du fil d'Ariane ouvre un menu : la page elle-même, puis ses pages enfants (celle qui mène à la page courante est cochée). Un élément sans page enfant s'ouvre directement.
 
 ---
 
