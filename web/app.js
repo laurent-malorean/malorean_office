@@ -295,6 +295,7 @@ function renderBreadcrumb(workspace, items, root) {
 function closeMenus() {
   setMenuOpen(false);
   historyList.hidden = true;
+  movePicker.hidden = true;
   if (outlineIsOverlay()) setOutlineOpen(false);
   for (const menu of breadcrumb.querySelectorAll(".crumb-menu")) menu.hidden = true;
   for (const button of breadcrumb.querySelectorAll("button.crumb")) button.setAttribute("aria-expanded", "false");
@@ -302,6 +303,8 @@ function closeMenus() {
 
 const editButton = $("edit-button");
 const historyButton = $("history-button");
+const moveButton = $("move-button");
+const movePicker = $("move-picker");
 const historyList = $("history-list");
 const deleteButton = $("delete-button");
 const trashLink = $("trash-link");
@@ -344,6 +347,12 @@ function renderPage(workspace, page, root) {
   trashLink.classList.remove("current");
   editButton.hidden = false;
   historyButton.hidden = false;
+  moveButton.hidden = page.id === root.id; // la page principale ne se déplace pas
+  moveButton.onclick = (event) => {
+    event.stopPropagation();
+    if (movePicker.hidden) openMovePicker(workspace, page, root);
+    else movePicker.hidden = true;
+  };
   historyButton.onclick = (event) => {
     event.stopPropagation();
     if (historyList.hidden) openHistory(workspace, page, root);
@@ -435,6 +444,54 @@ function showChangedBanner() {
   content.before(banner); // hors du contenu : il reste quand la saisie se ferme et que la page se redessine
 }
 
+// --- Déplacer la page sous une autre page ---
+
+function openMovePicker(workspace, page, root) {
+  const input = movePicker.querySelector("input");
+  const options = movePicker.querySelector(".move-options");
+  const parentId = page.id.split("/").slice(0, -1).join("/");
+  // Ni la page elle-même, ni ses sous-pages, ni sa page parente actuelle (rien ne changerait).
+  const candidates = flattenPages(root).filter((p) => p.id !== page.id && !p.id.startsWith(`${page.id}/`) && p.id !== parentId);
+  const simplify = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const move = async (destination) => {
+    movePicker.hidden = true;
+    try {
+      const moved = await api(`/workspaces/${encodeURIComponent(workspace)}/move/${page.id.split("/").map(encodeURIComponent).join("/")}`, {
+        method: "POST",
+        body: { parent: destination.id },
+      });
+      notify(`« ${moved.title} » est rangée sous « ${destination.title} ».`);
+      location.hash = pageHref(workspace, moved.id);
+    } catch (error) {
+      notify(error.message, "error");
+    }
+  };
+  const show = () => {
+    const words = simplify(input.value).split(/\s+/).filter(Boolean);
+    const found = candidates.filter((p) => words.every((w) => simplify(`${p.title} ${p.path}`).includes(w)));
+    options.replaceChildren(
+      ...(found.length
+        ? found.map((p) =>
+            el("button", { type: "button", role: "option", class: "move-option", onclick: () => move(p) }, [
+              el("span", { class: "move-title" }, [p.title]),
+              ...(p.path ? [el("span", { class: "move-path" }, [p.path])] : []),
+            ]),
+          )
+        : [el("div", { class: "history-empty" }, ["Aucune page."])]),
+    );
+  };
+  input.value = "";
+  input.oninput = show;
+  input.onkeydown = (event) => {
+    if (event.key === "Escape") movePicker.hidden = true;
+    if (event.key === "Enter") options.querySelector(".move-option")?.click();
+  };
+  movePicker.onclick = (event) => event.stopPropagation();
+  show();
+  movePicker.hidden = false;
+  input.focus();
+}
+
 // --- Historique : les versions de la page, en ouvrir une, la restaurer ---
 
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
@@ -463,6 +520,7 @@ async function openHistory(workspace, page, root) {
 
 async function showOldVersion(workspace, page, root, version) {
   historyList.hidden = true;
+  movePicker.hidden = true;
   const path = page.id.split("/").map(encodeURIComponent).join("/");
   let old;
   try {
@@ -625,6 +683,7 @@ function renderError(message) {
   editButton.hidden = true;
   deleteButton.hidden = true;
   historyButton.hidden = true;
+  moveButton.hidden = true;
   content.replaceChildren(el("h1", {}, ["Erreur"]), el("p", { class: "error" }, [message]), el("p", {}, [el("a", { href: "#/" }, ["Retour à l'accueil"])]));
 }
 
@@ -638,6 +697,7 @@ async function renderTrash(workspace) {
   editButton.hidden = true;
   deleteButton.hidden = true;
   historyButton.hidden = true;
+  moveButton.hidden = true;
   outline.hidden = true;
   outlineButton.hidden = true;
   trashLink.classList.add("current");

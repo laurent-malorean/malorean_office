@@ -107,6 +107,13 @@ workspaces/
 - `/api/gpt/openapi.json` est public (ChatGPT l'importe par son adresse) et annonce `WIKI_PUBLIC_URL` comme serveur. Les écritures portent `x-openai-isConsequential: false` (« Toujours autoriser » possible).
 - Exposition : Tailscale Funnel (HTTPS public vers `127.0.0.1:8090`), `WIKI_SECURE_COOKIES=1`.
 
+## Déplacer une page
+
+- `check_move` (domaine) : ni la page principale, ni sous elle-même ou une de ses sous-pages.
+- `MovePage` (cas d'usage) : retire le bloc de la page (`is_page_block` : paragraphe fait du seul lien vers elle) de l'ancienne page parente, déplace, puis ajoute son lien à la fin de la nouvelle ; si le déplacement est refusé (nom pris), le bloc revient.
+- `move_page` (dépôt) : déplace le fichier et le dossier (sous-pages, pièces jointes) ; récrit les liens de la page et de ses sous-pages (`_rebase_links`) et ceux de toutes les autres pages du workspace vers elle (`_rebase_links_to`, via `rebase_links` qui suit aussi les pièces jointes).
+- Routes : `POST /api/workspaces/{ws}/move/{page}` `{parent}` ; GPT `movePage` ; MCP `move_page`. Front : bouton « Déplacer… », choix de la page de destination avec recherche (sans la page, ses sous-pages ni sa page parente actuelle).
+
 ## Historique (git)
 
 - Un dépôt git par workspace, dans son dossier (`.git`, caché : ignoré par le wiki et par Obsidian) ; créé au premier enregistrement, ou repris s'il existe (sauvegarde par cron). Rien d'historisé pour un workspace déjà dans un autre dépôt git (dépôt du code). Fichiers temporaires et `.obsidian/` exclus (`.git/info/exclude`).

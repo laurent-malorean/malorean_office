@@ -35,7 +35,7 @@ Projet
 - Comme dans Notion, une page enfant se crée **depuis un endroit précis de la page d'origine** : le lien vers la nouvelle page apparaît **à cet endroit**. Création et lien sont un seul geste.
 - Deux pages rangées sous la même page ne peuvent pas porter **le même nom** : la création est **refusée**. Des titres qui ne diffèrent que par les majuscules, les accents ou la ponctuation comptent comme le même nom.
 - Si on supprime le lien qui mène à une page enfant, la page enfant **reste rangée** sous sa page d'origine.
-- Une page **ne se déplace pas** dans cette version.
+- Une page **se déplace** sous une autre page (bouton « Déplacer… » ou IA), comme dans Notion : elle part avec ses **sous-pages** et ses **pièces jointes** ; son bloc quitte l'ancienne page parente et apparaît **à la fin de la nouvelle** ; tous les **liens** du workspace qui la concernent sont corrigés. Refusé pour la page principale, sous elle-même ou une de ses sous-pages, ou si une page porte déjà ce nom à la destination.
 
 ### 1.4 Propriétés d'une page
 
@@ -185,7 +185,6 @@ Pas de soulignement.
 - Commentaires
 - Soulignement
 - Sous-page affichée à l'intérieur d'une page
-- Déplacement de page
 - Liens entre workspaces
 - Suppression d'un workspace
 - Suppression définitive (vider la corbeille)

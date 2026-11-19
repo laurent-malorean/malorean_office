@@ -257,3 +257,7 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Bouton « Historique » : liste des versions, lecture d'une ancienne version, restauration (une nouvelle version : rien n'est perdu).
     - Pas d'historique pour un workspace déjà dans un autre dépôt git (workspaces d'exemple du dépôt du code).
     - En attendant, sur malorean : sauvegarde par cron toutes les 5 minutes (même dépôt, repris par le wiki).
+
+37. **Déplacer une page** — *terminée*
+    - Bouton « Déplacer… » (choix de la page de destination avec recherche) ; `move_page` pour MCP, `movePage` pour ChatGPT.
+    - La page part avec ses sous-pages et pièces jointes ; son bloc passe de l'ancienne page parente à la fin de la nouvelle ; les liens du workspace sont corrigés.
