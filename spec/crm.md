@@ -96,7 +96,7 @@ CRM (un ou plusieurs par workspace)
 - La fenêtre d'une action **existante** montre, en bas, un bloc **« Historique »** : une ligne par changement de **statut** ou de **date**, du plus récent au plus ancien, avec le jour et l'heure, **qui** l'a fait (la personne connectée ou la clé d'une IA) et « Statut : TODO → Progress » ou « Date : 2026-10-20 → 2026-10-27 ». La plus ancienne ligne est la création : « Créée (TODO, 2026-10-20) ».
 - Les autres champs (titre, description, canal…) n'y figurent pas. Sans historique enregistré (version jamais prise), le bloc est absent.
 
-### 2.0 Page du CRM : quatre onglets
+### 2.0 Page du CRM : cinq onglets
 
 - **Onglet Kanban** (ouvert d'office) : les actions du CRM, une colonne par statut, TODO, Progress, WaitingFor, Done, Cancel.
   - **Glisser une action** d'une colonne à l'autre change son statut (un seul fichier écrit : celui de l'action).
@@ -110,6 +110,11 @@ CRM (un ou plusieurs par workspace)
   - **Filtre par projet** : entre le titre et les colonnes, un bouton **« Tous les projets »** à gauche (actif d'office), puis **un bouton arrondi par projet**, à sa couleur. Cliquer des projets les **cumule** (le bouton d'un projet coché est plein, à sa couleur) : le Kanban ne montre que les actions de ces projets, et une action sans projet est masquée ; cliquer de nouveau un projet le décoche ; « Tous les projets » les décoche tous. Sans projet dans le CRM, la rangée n'apparaît pas. Le filtre ne change ni les autres onglets ni le total de la bannière.
   - **Le projet sur la carte** : une étiquette à la couleur du projet, avec son nom ; rien pour une action « Sans projet ».
   - **« + Ajouter une action »** en bas de chaque colonne : la fenêtre d'action s'ouvre au statut de la colonne, avec la **personne à choisir** (obligatoire) ; une action IN naît quand même en TODO. Quand **un seul** projet est filtré, la nouvelle action démarre dans ce projet ; sinon, sans projet.
+- **Onglet Ma semaine** (à droite de Kanban) : les actions **en cours** (TODO, Progress, WaitingFor) du CRM rangées par jour. **Huit colonnes** : **« En retard »** à gauche (les actions en cours datées d'**avant le lundi affiché**, la plus ancienne d'abord), puis **lundi → dimanche**, les sept toujours visibles même vides, le jour d'aujourd'hui mis en évidence. Les cartes sont **celles du Kanban** (date, sens, titre, personne, projet, pastilles de retard). Un clic ouvre la fenêtre de l'action.
+  - **Flèches** « ‹ » et « › » : semaine précédente et suivante ; un bouton **« Aujourd'hui »** revient à la semaine en cours. Le titre dit les dates (« Semaine du 26 oct. au 1 nov. »).
+  - **Les filtres du Kanban** (projets, recherche, personne, entreprise) valent aussi pour la semaine.
+  - **Glisser une carte** sur un jour change sa **date** (un seul fichier écrit) ; on ne dépose pas dans « En retard ».
+  - **« + Ajouter une action »** au pied de chaque jour : la date de ce jour est préremplie, le statut est TODO.
 - **Onglet Personnes** : une recherche par nom, « Nouvelle personne », et le tableau des personnes : nom (lien vers sa fiche), fonction et entreprise, **nombre d'actions en cours**.
   - Une personne **se déplie** sur la liste de ses actions (en cours d'abord) ; un clic sur une action ouvre **la même fenêtre** que dans le Kanban. Une personne dépliée le reste quand la page se met à jour.
 - **Onglet Projets** (à droite d'Entreprises) : chaque projet **se déplie** (▸ / ▾) sur ses **actions en cours**, une par ligne, la plus en retard d'abord, avec les mêmes pastilles que sur la fiche d'une personne ; un clic ouvre la fenêtre de l'action. Un projet déplié le reste quand la page se met à jour. « Nouveau projet » (le nom ; la couleur est la première libre, modifiable), puis la liste : pastille de couleur, nom, nombre d'actions en cours et en retard. Un clic sur les compteurs d'un projet (« Voir les actions de … ») ouvre le Kanban filtré sur lui seul. On y renomme, change la couleur (les couleurs prises sont grisées) et supprime un projet.

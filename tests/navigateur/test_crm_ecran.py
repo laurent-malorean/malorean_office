@@ -594,3 +594,72 @@ def test_the_kanban_is_searched_by_word_person_and_company(wiki):
     expect(titles).to_have_text(["Devis Élan", "Appel"])
     page.get_by_label("Rechercher une action").fill("zzz")
     expect(titles).to_have_count(0)
+
+
+# --- Ma semaine ---
+
+
+def monday_of(day):
+    return day - timedelta(days=day.weekday())
+
+
+def open_week(wiki, *actions):
+    open_jean(wiki, *actions)
+    page = wiki.ouvrir("accueil/glossaire-metier/clients", "Clients")
+    page.get_by_role("tab", name="Ma semaine").click()
+    return page
+
+
+def day_column(page, day):
+    return page.locator(f'.crm-week-column[data-day="{day.isoformat()}"]')
+
+
+def test_my_week_has_a_late_column_then_seven_days_with_the_open_actions_of_each(wiki):
+    monday = monday_of(date.today())
+    before = (monday - timedelta(days=3)).isoformat()
+    tuesday = (monday + timedelta(days=1)).isoformat()
+    page = open_week(wiki, ("a-vieille", "Relance", "IN", "TODO", before), ("b-mardi", "Appel", "OUT", "Progress", tuesday),
+                     ("c-finie", "Envoi", "OUT", "Done", tuesday), ("d-apres", "Plus tard", "IN", "TODO", (monday + timedelta(days=9)).isoformat()))
+
+    expect(page.locator(".crm-week-column")).to_have_count(8)
+    expect(page.locator(".crm-week-column .crm-week-title").first).to_have_text("En retard")
+    expect(page.locator(".crm-week-column.late .crm-card-title")).to_have_text(["Relance"])
+    expect(day_column(page, monday + timedelta(days=1)).locator(".crm-card-title")).to_have_text(["Appel"])
+    expect(day_column(page, monday).locator(".crm-week-title")).to_contain_text("lundi")
+    expect(day_column(page, monday + timedelta(days=6)).locator(".crm-week-title")).to_contain_text("dimanche")
+    expect(page.locator(".crm-week-column.today")).to_have_count(1)
+    expect(page.locator(".crm-week-column .crm-card-title")).to_have_text(["Relance", "Appel"])
+
+
+def test_the_arrows_go_to_the_next_and_previous_week_and_today_comes_back(wiki):
+    monday = monday_of(date.today())
+    page = open_week(wiki, ("a-suite", "Plus tard", "IN", "TODO", (monday + timedelta(days=8)).isoformat()))
+    expect(page.locator(".crm-week-column .crm-card-title")).to_have_count(0)
+
+    page.get_by_role("button", name="Semaine suivante").click()
+    expect(day_column(page, monday + timedelta(days=8)).locator(".crm-card-title")).to_have_text(["Plus tard"])
+    expect(page.locator(".crm-week-column.today")).to_have_count(0)
+    page.get_by_role("button", name="Semaine précédente").click()
+    expect(page.locator(".crm-week-column .crm-card-title")).to_have_count(0)
+    page.get_by_role("button", name="Semaine suivante").click()
+    page.get_by_role("button", name="Aujourd'hui").click()
+    expect(page.locator(".crm-week-column.today")).to_have_count(1)
+
+
+def test_dragging_a_card_to_another_day_changes_its_date(wiki):
+    monday = monday_of(date.today())
+    page = open_week(wiki, ("a", "Appel", "OUT", "TODO", (monday + timedelta(days=1)).isoformat()))
+
+    page.locator(".crm-week-column .kanban-card").drag_to(day_column(page, monday + timedelta(days=4)).locator(".kanban-cards"))
+
+    saved(wiki, f"{ACTIONS}/a.md", f"date: '{(monday + timedelta(days=4)).isoformat()}'")
+    expect(day_column(page, monday + timedelta(days=4)).locator(".crm-card-title")).to_have_text(["Appel"])
+
+
+def test_an_action_added_from_a_day_has_that_date_and_is_todo(wiki):
+    monday = monday_of(date.today())
+    page = open_week(wiki)
+
+    day_column(page, monday + timedelta(days=2)).get_by_role("button", name="Ajouter une action").click()
+    expect(page.get_by_label("Date")).to_have_value((monday + timedelta(days=2)).isoformat())
+    expect(page.get_by_label("Statut")).to_have_value("TODO")

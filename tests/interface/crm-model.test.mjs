@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionLine, actionsOf, allOfStatus, boardColumns, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, openLabel,
+  actionLine, actionsOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, openLabel,
   keptProjects, projectForNewAction, splitActions, toggleProject, today, visibleActions,
 } from "../../web/crm-model.js";
 
@@ -231,4 +231,30 @@ test("recherche d'actions : un mot du titre ou de la description, une personne, 
   assert.deepEqual(titles(searchActions(actions, { person: "p/jean" })), ["Devis Élan", "Relance"]);
   assert.deepEqual(titles(searchActions(actions, { company: "NODATA" })), ["Appel"]);
   assert.deepEqual(titles(searchActions(actions, { query: "devis", person: "p/jean" })), ["Devis Élan"]);
+});
+
+test("le lundi de la semaine d'un jour, et les jours qui suivent", () => {
+  assert.equal(weekStart("2026-10-28"), "2026-10-26"); // un mercredi
+  assert.equal(weekStart("2026-10-26"), "2026-10-26"); // le lundi
+  assert.equal(weekStart("2026-11-01"), "2026-10-26"); // le dimanche
+  assert.equal(addDays("2026-10-26", 7), "2026-11-02");
+  assert.equal(addDays("2026-10-26", -1), "2026-10-25");
+  assert.equal(addDays("2026-03-28", 2), "2026-03-30"); // changement d'heure
+});
+
+test("ma semaine : En retard, puis lundi → dimanche, les actions en cours seulement", () => {
+  const actions = [
+    { title: "vieille", status: "TODO", date: "2026-10-20" },
+    { title: "lundi", status: "Progress", date: "2026-10-26" },
+    { title: "dimanche", status: "WaitingFor", date: "2026-11-01" },
+    { title: "finie", status: "Done", date: "2026-10-27" },
+    { title: "après", status: "TODO", date: "2026-11-02" },
+    { title: "lundi 2", status: "TODO", date: "2026-10-26" },
+  ];
+  const columns = weekColumns(actions, "2026-10-26");
+  assert.deepEqual(columns.map((c) => c.key), ["late", "2026-10-26", "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30", "2026-10-31", "2026-11-01"]);
+  assert.deepEqual(columns[0].cards.map((a) => a.title), ["vieille"]);
+  assert.deepEqual(columns[1].cards.map((a) => a.title), ["lundi", "lundi 2"]);
+  assert.deepEqual(columns[2].cards, []);
+  assert.deepEqual(columns[7].cards.map((a) => a.title), ["dimanche"]);
 });

@@ -68,7 +68,7 @@ MOBILE = ("site-mobile", "Site mobile", "corail")
 def test_the_projects_tab_comes_after_companies_and_starts_empty(wiki):
     page = open_crm(wiki)
 
-    expect(page.get_by_role("tab")).to_have_text(["Kanban", "Personnes", "Entreprises", "Projets"])
+    expect(page.get_by_role("tab")).to_have_text(["Kanban", "Ma semaine", "Personnes", "Entreprises", "Projets"])
     expect(page.locator(".crm-projects")).to_contain_text("Aucun projet pour l'instant.")
 
 
@@ -364,14 +364,14 @@ def test_project_and_late_pills_are_readable_in_light_and_dark(wiki):
     actions = [(f"a-{color}", f"Action {color}", "TODO", yesterday, f"p-{color}") for color in COLORS]
     actions.append(("a-jour", "Action du jour", "TODO", TODAY, "p-rouge"))
     page = open_crm(wiki, projects, actions, tab="Kanban")
-    expect(page.locator(".crm-card-project")).to_have_count(21)
+    expect(page.locator(".crm-board .crm-card-project")).to_have_count(21)
     for scheme in ("light", "dark"):
         page.emulate_media(color_scheme=scheme)
         assert (luminance(page.locator("body").evaluate(RGB_OF, "backgroundColor")) < 0.1) == (scheme == "dark")
         elements = [("pastille d'un projet", e) for e in page.locator(".crm-filter-pill").all()]
-        elements += [("étiquette d'une carte", e) for e in page.locator(".crm-card-project").all()]
-        elements += [("retard", e) for e in page.locator(".crm-card-badge.late").all()[:1]]
-        elements += [("à faire aujourd'hui", e) for e in page.locator(".crm-card-badge.today").all()]
+        elements += [("étiquette d'une carte", e) for e in page.locator(".crm-board .crm-card-project").all()]
+        elements += [("retard", e) for e in page.locator(".crm-board .crm-card-badge.late").all()[:1]]
+        elements += [("à faire aujourd'hui", e) for e in page.locator(".crm-board .crm-card-badge.today").all()]
         assert len(elements) == 21 + 21 + 1 + 1  # « Tous les projets » et 20 projets ; 21 étiquettes ; les deux pastilles
         for pill in page.locator(".crm-filter-pill").all()[1:]:  # chaque projet coché : le bouton plein, au texte de sa couleur
             pill.click()

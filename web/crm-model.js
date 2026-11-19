@@ -75,6 +75,25 @@ export function changeLabel({ field, before, after }) {
   return `${field === "status" ? "Statut" : "Date"} : ${before} → ${after}`;
 }
 
+// Ma semaine : une colonne « En retard » (les actions en cours d'avant le lundi affiché, la plus ancienne d'abord), puis les
+// sept jours du lundi au dimanche, chacun avec ses actions en cours. Des jours calendaires : le changement d'heure ne les décale pas.
+export function addDays(day, count) {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + count);
+  return date.toISOString().slice(0, 10);
+}
+
+export const weekStart = (day) => addDays(day, -((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7));
+
+export function weekColumns(actions, monday) {
+  const open = actions.filter((a) => isOpen(a.status));
+  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  return [
+    { key: "late", cards: open.filter((a) => a.date < monday).sort(byDate) },
+    ...days.map((day) => ({ key: day, cards: open.filter((a) => a.date === day) })),
+  ];
+}
+
 // Les actions d'une personne (celles du CRM qui la nomment), dans l'ordre du serveur.
 export const actionsOf = (actions, personId) => actions.filter((a) => a.person?.id === personId);
 

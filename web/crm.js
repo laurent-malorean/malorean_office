@@ -17,10 +17,11 @@ import { actionBody, actionDialog, actionItems, actionOpener, nameInput, openAct
 
 import { PROJECT_COLORS, projectInk } from "./crm-colors.js";
 import { projectsPanel } from "./crm-projects.js";
+import { weekPanel } from "./crm-week.js";
 
 export { attachCrmCompany, attachCrmPerson } from "./crm-sheets.js";
 
-const TABS = [["kanban", "Kanban"], ["people", "Personnes"], ["companies", "Entreprises"], ["projects", "Projets"]];
+const TABS = [["kanban", "Kanban"], ["week", "Ma semaine"], ["people", "Personnes"], ["companies", "Entreprises"], ["projects", "Projets"]];
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 export async function attachCrm({ container, workspace, pageId, api }) {
@@ -55,6 +56,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   const findChanged = () => {
     actionSearch = { query: findQuery.value, person: findPerson.value, company: findCompany.value };
     renderBoard();
+    renderWeek();
     renderStatusPage();
   };
   for (const input of [findQuery, findPerson, findCompany]) input.addEventListener(input === findQuery ? "input" : "change", findChanged);
@@ -68,6 +70,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     create: (title) => api(pageUrl(workspace, "crm-companies", pageId), { method: "POST", body: { title, fields: {} } }),
     created: (title) => `« ${title} » ajoutée au CRM.`,
   });
+  const week = weekPanel({ card: (a) => actionCard(a, today()), accepts: () => dragging !== null, onDrop: (day) => moveToDay(day), onAdd: (day) => newAction("TODO", day) });
   const projects = projectsPanel({ api, workspace, pageId, reload, onShow: (project) => showProject(project.id), openAction });
   const people = el("div", { class: "crm-people" });
   const companies = el("div", { class: "crm-companies" });
@@ -76,13 +79,14 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   const statusPage = el("div", { class: "crm-status-page" }); // toutes les actions d'un statut terminé (« Voir tout »)
   let statusShown = null;
   const panels = {
-    kanban: el("div", { role: "tabpanel", "aria-label": "Kanban" }, [filter, board]),
+    kanban: el("div", { role: "tabpanel", "aria-label": "Kanban" }, [board]),
+    week: el("div", { role: "tabpanel", "aria-label": "Ma semaine" }, [week.el]),
     people: el("div", { role: "tabpanel", "aria-label": "Personnes" }, [el("div", { class: "crm-toolbar" }, [search, newPerson.button]), newPerson.row, people]),
     companies: el("div", { role: "tabpanel", "aria-label": "Entreprises" }, [el("div", { class: "crm-toolbar" }, [searchCompany, newCompany.button]), newCompany.row, companies]),
     status: el("div", { role: "tabpanel", "aria-label": "Actions terminées" }, [statusPage]),
     projects: el("div", { role: "tabpanel", "aria-label": "Projets" }, [el("div", { class: "crm-toolbar" }, [projects.toolbar]), projects.row, projects.rows]),
   };
-  container.replaceChildren(el("div", { class: "crm-tabs", role: "tablist" }, [...Object.values(tabs), count]), ...Object.values(panels), dialog);
+  container.replaceChildren(el("div", { class: "crm-tabs", role: "tablist" }, [...Object.values(tabs), count]), filter, ...Object.values(panels), dialog);
 
   function show(name) {
     tab = name;
@@ -91,6 +95,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
       button.classList.toggle("chosen", key === tab || (tab === "status" && key === "kanban"));
     }
     for (const [key, panel] of Object.entries(panels)) panel.hidden = key !== tab;
+    filter.hidden = !["kanban", "week", "status"].includes(tab); // les filtres valent pour le Kanban et pour la semaine
   }
 
   function render() {
@@ -100,6 +105,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     renderFindOptions();
     renderFilter();
     renderBoard();
+    renderWeek();
     renderStatusPage();
     renderPeople();
     renderCompanies();
@@ -126,7 +132,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     selected = keptProjects(selected, crm.projects);
     const pill = (label, pressed, onclick, style = "") =>
       el("button", { type: "button", class: "crm-filter-pill", "aria-pressed": String(pressed), style, onclick }, [label]);
-    const choose = (next) => ((selected = next), renderFilter(), renderBoard());
+    const choose = (next) => ((selected = next), renderFilter(), renderBoard(), renderWeek());
     filter.replaceChildren(...(crm.projects.length
       ? [el("div", { class: "crm-project-filter", role: "group", "aria-label": "Filtrer les actions par projet" }, [
           pill("Tous les projets", selected.size === 0, () => choose(new Set()), "--project: var(--fg); --ink: var(--bg)"),
@@ -225,8 +231,21 @@ export async function attachCrm({ container, workspace, pageId, api }) {
 
   // Une nouvelle action, depuis une colonne : à son statut (sauf une action IN, qui naît en TODO), pour une personne
   // choisie dans la fenêtre.
-  function newAction(status) {
-    const a = { id: null, person: null, direction: "OUT", status: initialStatus("OUT", status), date: today(), title: "", channel: "", description: "", project_id: projectForNewAction(selected) };
+  // Ma semaine : la carte glissée sur un jour prend sa date.
+  function moveToDay(date) {
+    const a = dragging;
+    dragging = null;
+    if (a.date === date) return;
+    send(() => api(pageUrl(workspace, "crm-action", a.id), { method: "PUT", body: { ...actionBody(a), date, version: a.version } }),
+      `« ${a.title} » : ${date}.`, reload);
+  }
+
+  function renderWeek() {
+    week.render(shownActions(), today());
+  }
+
+  function newAction(status, date = today()) {
+    const a = { id: null, person: null, direction: "OUT", status: initialStatus("OUT", status), date, title: "", channel: "", description: "", project_id: projectForNewAction(selected) };
     openActionDialog(dialog, a, {
       statuses: crm.statuses,
       channels: crm.channels,

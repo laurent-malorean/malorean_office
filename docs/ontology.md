@@ -72,6 +72,7 @@ Code : `Board`, `Column`, `Card`, `Checklist`, `Comment`.
 | **En retard** | Une action **en cours** dont la date est passée, à partir du jour qui suit sa date. Une action terminée (Done) ou annulée (Cancel) n'est jamais en retard. | `isLate` (interface), `late_days` (domaine, pour les IA) |
 | **Arbre des entreprises** | L'onglet Entreprises : trois niveaux qui se déplient, l'**entreprise**, ses **personnes**, puis les **actions en cours** de chaque personne (une par ligne, la plus en retard d'abord). Chaque niveau replié dit combien d'actions sont en retard et à faire aujourd'hui. | `renderCompanies` (interface) |
 | **Ma journée** | Une vue du workspace : les actions **en retard** et **à faire aujourd'hui** de **tous les CRM** du workspace, regroupées par CRM, la plus en retard d'abord. | `OpenDay` (application), `renderDay` (interface) |
+| **Ma semaine** | Un onglet **d'un CRM** : les actions **en cours** de ce CRM rangées par jour, du **lundi au dimanche**, plus une colonne **« En retard »** pour celles d'avant la semaine affichée. Un seul CRM : les CRM sont isolés. | `weekColumns` (interface) |
 | **Historique d'une action** | La liste des changements de **statut** et de **date** d'une action, du plus récent au plus ancien : quand, par qui, de quelle valeur à quelle valeur ; la première ligne dit sa création. Tiré des versions de la page de l'action (l'historique du wiki). | `action_changes` (domaine), `ActionHistory` (application) |
 | **À faire aujourd'hui** | Une action en cours dont la date est aujourd'hui : pas encore en retard, mais c'est le dernier jour. | `isDueToday` (interface), `is_due_today` (domaine, pour les IA) |
 | **Projet** (d'un CRM) | Un regroupement d'actions, propre à un CRM : une action a **un seul** projet, ou aucun. Un nom (unique dans le CRM) et une couleur. Une page du dossier des projets. **Pas** le « Projet » de la section 1, qui réunit des workspaces. | `crm-projet` |
@@ -137,6 +138,7 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 - **Entreprise / NODATA** : NODATA n'est pas une entreprise, c'est l'absence d'entreprise.
 - **Dictée** : saisie à la voix dans un champ **≠** transcription (le texte d'un PDF ou d'une page web importés). Dire « dictée » pour la voix, « transcription » pour un import.
 - **Clé** : la clé d'API d'une IA **≠** la clé secrète de signature des sessions.
+- **Ma journée ≠ Ma semaine** : « Ma journée » est une vue du workspace (tous ses CRM, en retard et du jour) ; « Ma semaine » est un onglet d'un seul CRM (les sept jours).
 
 ## 9. Tenir ce document à jour
 
