@@ -263,6 +263,8 @@ h1 { font-size: 40px; line-height: 1.2; margin: 0 0 24px; overflow-wrap: anywher
 }
 .blocks a { color: var(--fg); text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 2px; }
 .blocks a:hover { text-decoration-color: var(--fg); }
+.link-page::before { content: "📄"; font-size: 0.85em; margin-right: 2px; text-decoration: none; display: inline-block; }
+.link-broken { color: var(--muted); text-decoration: line-through dotted; cursor: not-allowed; }
 .link-external::after { content: "↗"; font-size: 0.75em; margin-left: 1px; color: var(--muted); }
 
 /* Listes */

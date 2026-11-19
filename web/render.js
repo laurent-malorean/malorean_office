@@ -1,6 +1,6 @@
 // Rendu du contenu d'une page : blocs et texte mis en forme.
 
-import { el } from "./dom.js";
+import { el, pageHref } from "./dom.js";
 
 // Mises en forme en ligne : une marque = une balise.
 const markTags = { bold: "strong", italic: "em", strike: "s", code: "code" };
@@ -8,6 +8,11 @@ const markTags = { bold: "strong", italic: "em", strike: "s", code: "code" };
 // Liens : un type de lien = une fonction qui habille le texte.
 const linkRenderers = {
   external: (link, node) => el("a", { class: "link-external", href: link.url, target: "_blank", rel: "noopener noreferrer" }, [node]),
+  // Un lien vers une page absente ne mène nulle part.
+  page: (link, node, ctx) =>
+    link.exists
+      ? el("a", { class: "link-page", href: pageHref(ctx.workspace, link.page) }, [node])
+      : el("span", { class: "link-broken", title: "Cette page n'existe pas ou a été supprimée" }, [node]),
 };
 
 export function renderSpans(spans, ctx = {}) {
