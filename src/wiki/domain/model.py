@@ -255,6 +255,21 @@ class PageSource:
     version: str
 
 
+class CannotDeleteMainPage(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class TrashEntry:
+    """Une page supprimée, avec ses pages enfants, en attente d'une éventuelle restauration."""
+
+    id: str
+    original: PageId
+    title: str
+    deleted_at: str
+    pages: int  # la page et toutes ses pages enfants
+
+
 @dataclass(frozen=True)
 class Workspace:
     name: str

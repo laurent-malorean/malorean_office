@@ -1,0 +1,95 @@
+from pathlib import Path
+
+import pytest
+
+from wiki.application.ports import AlreadyExists, PageNotFound, TrashEntryNotFound
+from wiki.domain.model import PageId
+from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
+
+ARCHI = PageId.parse("accueil/architecture")
+API = PageId.parse("accueil/architecture/api")
+
+
+def write(root: Path, relative: str, content: str = "") -> None:
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
+
+
+@pytest.fixture
+def root(tmp_path: Path) -> Path:
+    write(tmp_path, "doc/accueil.md", "---\ntitle: Accueil\n---\n")
+    write(tmp_path, "doc/accueil/architecture.md", "---\ntitle: Architecture\n---\n")
+    write(tmp_path, "doc/accueil/architecture/api.md", "---\ntitle: API\n---\n")
+    return tmp_path
+
+
+@pytest.fixture
+def repo(root: Path) -> FileSystemWorkspaceRepository:
+    return FileSystemWorkspaceRepository(root)
+
+
+def test_trashed_page_and_children_leave_the_workspace(root, repo):
+    entry = repo.trash_page("doc", ARCHI)
+
+    assert (entry.original, entry.title, entry.pages) == (ARCHI, "Architecture", 2)
+    assert not repo.page_exists("doc", ARCHI)
+    assert not repo.page_exists("doc", API)
+    assert repo.list_children("doc", PageId.parse("accueil")) == []
+    assert not (root / "doc/accueil").exists()  # dossier devenu vide
+
+
+def test_trash_is_listed_most_recent_first(repo):
+    first = repo.trash_page("doc", API)
+    second = repo.trash_page("doc", ARCHI)
+
+    assert [e.id for e in repo.list_trash("doc")] == [second.id, first.id]
+
+
+def test_trash_is_specific_to_each_workspace(root, repo):
+    write(root, "autre/index.md")
+    repo.trash_page("doc", ARCHI)
+
+    assert repo.list_trash("autre") == []
+
+
+def test_trash_does_not_appear_as_a_workspace_or_a_page(repo):
+    repo.trash_page("doc", ARCHI)
+
+    assert [w.name for w in repo.list_workspaces()] == ["doc"]
+
+
+def test_restore_in_place(root, repo):
+    entry = repo.trash_page("doc", ARCHI)
+
+    assert repo.restore_page("doc", entry.id, PageId.parse("accueil")) == ARCHI
+    assert repo.get_page("doc", API).title == "API"
+    assert repo.list_trash("doc") == []
+
+
+def test_restore_under_another_page(repo):
+    entry = repo.trash_page("doc", API)
+
+    assert repo.restore_page("doc", entry.id, PageId.parse("accueil")) == PageId.parse("accueil/api")
+    assert repo.page_exists("doc", PageId.parse("accueil/api"))
+
+
+def test_restore_where_the_name_is_taken_is_refused_and_keeps_the_entry(root, repo):
+    entry = repo.trash_page("doc", ARCHI)
+    write(root, "doc/accueil/Architecture.md", "autre")
+
+    with pytest.raises(AlreadyExists):
+        repo.restore_page("doc", entry.id, PageId.parse("accueil"))
+    assert [e.id for e in repo.list_trash("doc")] == [entry.id]
+
+
+def test_unknown_entry(repo):
+    with pytest.raises(TrashEntryNotFound):
+        repo.restore_page("doc", "inconnue", PageId.parse("accueil"))
+    with pytest.raises(TrashEntryNotFound):
+        repo.restore_page("doc", "../../etc", PageId.parse("accueil"))
+
+
+def test_trashing_an_unknown_page(repo):
+    with pytest.raises(PageNotFound):
+        repo.trash_page("doc", PageId.parse("accueil/absente"))

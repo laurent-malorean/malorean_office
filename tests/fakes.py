@@ -2,8 +2,8 @@
 
 import hashlib
 
-from wiki.application.ports import AlreadyExists, PageNotFound, VersionConflict, WorkspaceNotFound
-from wiki.domain.model import Page, PageId, PageSource, PageSummary, Paragraph, Span, Workspace
+from wiki.application.ports import AlreadyExists, PageNotFound, TrashEntryNotFound, VersionConflict, WorkspaceNotFound
+from wiki.domain.model import Page, PageId, PageSource, PageSummary, Paragraph, Span, TrashEntry, Workspace
 
 
 class InMemoryWorkspaceRepository:
@@ -11,6 +11,7 @@ class InMemoryWorkspaceRepository:
         self._workspaces: dict[str, Workspace] = {}
         self._pages: dict[tuple[str, PageId], Page] = {}
         self._sources: dict[tuple[str, PageId], str] = {}
+        self._trash: dict[tuple[str, str], tuple[TrashEntry, dict[PageId, Page]]] = {}
 
     def add_page(self, workspace: str, page_id: str, title: str, text: str = "") -> None:
         pid = PageId.parse(page_id)
@@ -95,6 +96,37 @@ class InMemoryWorkspaceRepository:
 
     def link_markdown(self, source: PageId, target: PageId, text: str) -> str:
         return f"[{text}]({target})"
+
+    def trash_page(self, workspace: str, page_id: PageId) -> TrashEntry:
+        page = self.get_page(workspace, page_id)
+        moved = {
+            pid: p
+            for (ws, pid), p in self._pages.items()
+            if ws == workspace and pid.segments[: len(page_id.segments)] == page_id.segments
+        }
+        for pid in moved:
+            del self._pages[(workspace, pid)]
+        entry = TrashEntry(f"e{len(self._trash) + 1}", page_id, page.title, "2026-10-12T10:00:00", len(moved))
+        self._trash[(workspace, entry.id)] = (entry, moved)
+        return entry
+
+    def list_trash(self, workspace: str) -> list[TrashEntry]:
+        self.get_workspace(workspace)
+        return [entry for (ws, _), (entry, _) in self._trash.items() if ws == workspace]
+
+    def restore_page(self, workspace: str, entry_id: str, parent_id: PageId) -> PageId:
+        if (workspace, entry_id) not in self._trash:
+            raise TrashEntryNotFound(entry_id)
+        entry, moved = self._trash[(workspace, entry_id)]
+        new_root = parent_id.child(entry.original.segments[-1])
+        if (workspace, new_root) in self._pages:
+            raise AlreadyExists(new_root.segments[-1])
+        depth = len(entry.original.segments)
+        for pid, p in moved.items():
+            new_id = PageId(new_root.segments + pid.segments[depth:])
+            self._pages[(workspace, new_id)] = Page(new_id, p.title, p.blocks)
+        del self._trash[(workspace, entry_id)]
+        return new_root
 
     def create_workspace(self, name: str, title: str) -> Workspace:
         if name in self._workspaces:

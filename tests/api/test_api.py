@@ -337,3 +337,30 @@ def test_create_child_page_with_taken_name_is_409(repo, client):
     )
 
     assert response.status_code == 409
+
+
+def test_delete_list_and_restore(client):
+    deleted = client.delete("/api/workspaces/doc/pages/accueil/architecture")
+
+    assert deleted.status_code == 200
+    entry = deleted.json()
+    assert (entry["title"], entry["original"], entry["pages"]) == ("Architecture", "accueil/architecture", 2)
+    assert client.get("/api/workspaces/doc/pages/accueil/architecture").status_code == 404
+    assert client.get("/api/workspaces/doc/trash").json() == [entry]
+
+    restored = client.post(f"/api/workspaces/doc/trash/{entry['id']}/restore")
+
+    assert restored.status_code == 200
+    assert restored.json() == {"id": "accueil/architecture", "title": "Architecture"}
+    assert client.get("/api/workspaces/doc/trash").json() == []
+
+
+def test_deleting_the_main_page_is_422(client):
+    response = client.delete("/api/workspaces/doc/pages/accueil")
+
+    assert response.status_code == 422
+    assert "principale" in response.json()["detail"]
+
+
+def test_restoring_an_unknown_entry_is_404(client):
+    assert client.post("/api/workspaces/doc/trash/inconnue/restore").status_code == 404

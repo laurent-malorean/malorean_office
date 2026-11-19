@@ -27,6 +27,7 @@ from wiki.domain.model import (
     Quote,
     Span,
     Todo,
+    TrashEntry,
     Workspace,
 )
 
@@ -214,6 +215,20 @@ class TitleIn(BaseModel):
 class TitleOut(BaseModel):
     title: str
     version: str
+
+
+class TrashEntryOut(BaseModel):
+    id: str
+    original: str
+    title: str
+    deleted_at: str
+    pages: int
+
+    @classmethod
+    def of(cls, entry: TrashEntry) -> TrashEntryOut:
+        return cls(
+            id=entry.id, original=str(entry.original), title=entry.title, deleted_at=entry.deleted_at, pages=entry.pages
+        )
 
 
 class ChildPageIn(BaseModel):

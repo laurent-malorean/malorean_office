@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from wiki.application.ports import VersionConflict, WorkspaceRepository
+from wiki.application.ports import TrashEntryNotFound, VersionConflict, WorkspaceRepository
 from wiki.domain.editing import BlockEdit, insert_block
 from wiki.domain.model import (
+    CannotDeleteMainPage,
     Page,
     PageId,
     PageSource,
     PageSummary,
+    TrashEntry,
     Workspace,
     clean_title,
     page_links,
@@ -186,3 +188,39 @@ class CreateChildPage:
             self._repository.discard_page(workspace, child_id)
             raise
         return PageSummary(child_id, title)
+
+
+class DeletePage:
+    """Envoie une page et ses pages enfants dans la corbeille ; les liens vers elles ne mènent plus nulle part."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, page_id: PageId) -> TrashEntry:
+        if page_id == self._repository.get_workspace(workspace).main_page:
+            raise CannotDeleteMainPage("la page principale ne peut pas être supprimée")
+        return self._repository.trash_page(workspace, page_id)
+
+
+class ListTrash:
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str) -> list[TrashEntry]:
+        return self._repository.list_trash(workspace)
+
+
+class RestorePage:
+    """Restaure une page avec ses enfants : à sa place si sa page parente existe, sinon sous la page principale."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, entry_id: str) -> PageId:
+        entry = next((e for e in self._repository.list_trash(workspace) if e.id == entry_id), None)
+        if entry is None:
+            raise TrashEntryNotFound(entry_id)
+        parent = entry.original.parent
+        if parent is None or not self._repository.page_exists(workspace, parent):
+            parent = self._repository.get_workspace(workspace).main_page
+        return self._repository.restore_page(workspace, entry_id, parent)

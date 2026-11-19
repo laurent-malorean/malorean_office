@@ -2,6 +2,7 @@
 
     <racine>/<workspace>/<principale>.md        page principale (seul .md à la racine du workspace)
     <racine>/<workspace>/<principale>/<x>.md    enfants : les enfants de x.md sont dans x/
+    <racine>/<workspace>/.corbeille/<entrée>/   pages supprimées : x.md, x/ et entry.json
 
 Aucun cache : chaque appel relit le disque.
 """
@@ -9,21 +10,32 @@ Aucun cache : chaque appel relit le disque.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import os
 import threading
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
 import yaml
 
-from wiki.application.ports import AlreadyExists, InvalidWorkspace, PageNotFound, VersionConflict, WorkspaceNotFound
-from wiki.domain.model import Page, PageId, PageSource, PageSummary, Workspace
+from wiki.application.ports import (
+    AlreadyExists,
+    InvalidWorkspace,
+    PageNotFound,
+    TrashEntryNotFound,
+    VersionConflict,
+    WorkspaceNotFound,
+)
+from wiki.domain.model import Page, PageId, PageSource, PageSummary, TrashEntry, Workspace
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
 from wiki.infrastructure.markdown_fs.page_links import page_href, resolve_page_href
 
 _EXTENSION = ".md"
+_TRASH = ".corbeille"
+_TRASH_META = "entry.json"
 
 
 class FileSystemWorkspaceRepository:
@@ -101,6 +113,57 @@ class FileSystemWorkspaceRepository:
     def link_markdown(self, source: PageId, target: PageId, text: str) -> str:
         escaped = text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
         return f"[{escaped}]({page_href(source, target)})"
+
+    def trash_page(self, workspace: str, page_id: PageId) -> TrashEntry:
+        path = self._page_file(workspace, page_id)
+        folder = path.with_suffix("")
+        title = _title(_read_meta(path), path)
+        with self._write_lock:
+            deleted_at = datetime.now(UTC)
+            entry_id = f"{deleted_at:%Y%m%dT%H%M%S%f}-{page_id.segments[-1]}"
+            entry_dir = self._workspace_dir(workspace) / _TRASH / entry_id
+            entry_dir.mkdir(parents=True)
+            (entry_dir / _TRASH_META).write_text(
+                json.dumps({"original": str(page_id), "title": title, "deleted_at": deleted_at.isoformat()}),
+                encoding="utf-8",
+            )
+            os.replace(path, entry_dir / path.name)
+            if folder.is_dir():
+                os.replace(folder, entry_dir / folder.name)
+            if not any(path.parent.iterdir()):  # dossier des enfants devenu vide
+                path.parent.rmdir()
+        return self._trash_entry(entry_dir)
+
+    def list_trash(self, workspace: str) -> list[TrashEntry]:
+        trash = self._workspace_dir(workspace) / _TRASH
+        if not trash.is_dir():
+            return []
+        entries = [self._trash_entry(d) for d in trash.iterdir() if (d / _TRASH_META).is_file()]
+        return sorted(entries, key=lambda e: e.id, reverse=True)
+
+    def restore_page(self, workspace: str, entry_id: str, parent_id: PageId) -> PageId:
+        entry_dir = self._workspace_dir(workspace) / _TRASH / entry_id
+        if not entry_id or entry_id.startswith(".") or "/" in entry_id or not (entry_dir / _TRASH_META).is_file():
+            raise TrashEntryNotFound(entry_id)
+        name = self._trash_entry(entry_dir).original.segments[-1]
+        folder = self._page_file(workspace, parent_id).with_suffix("")
+        with self._write_lock:
+            if folder.is_dir() and any(
+                entry.name.lower() in (name.lower(), f"{name}{_EXTENSION}".lower()) for entry in folder.iterdir()
+            ):
+                raise AlreadyExists(name)
+            folder.mkdir(exist_ok=True)
+            os.replace(entry_dir / f"{name}{_EXTENSION}", folder / f"{name}{_EXTENSION}")
+            if (entry_dir / name).is_dir():
+                os.replace(entry_dir / name, folder / name)
+            (entry_dir / _TRASH_META).unlink()
+            entry_dir.rmdir()
+        return parent_id.child(name)
+
+    def _trash_entry(self, entry_dir: Path) -> TrashEntry:
+        meta = json.loads((entry_dir / _TRASH_META).read_text(encoding="utf-8"))
+        pages = sum(1 for f in entry_dir.rglob(f"*{_EXTENSION}") if not f.name.startswith("."))
+        return TrashEntry(entry_dir.name, PageId.parse(meta["original"]), meta["title"], meta["deleted_at"], pages)
 
     def create_workspace(self, name: str, title: str) -> Workspace:
         with self._write_lock:

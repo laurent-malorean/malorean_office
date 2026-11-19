@@ -5,6 +5,9 @@ from wiki.application.ports import AlreadyExists, PageNotFound, VersionConflict,
 from wiki.application.use_cases import (
     CreateChildPage,
     CreateWorkspace,
+    DeletePage,
+    ListTrash,
+    RestorePage,
     EditBlocks,
     GetPageSource,
     GetPageTree,
@@ -16,7 +19,7 @@ from wiki.application.use_cases import (
     SearchPages,
 )
 from wiki.domain.editing import DeleteBlock, InsertBlock
-from wiki.domain.model import InvalidTitle, PageId, PageLink, PageSummary, Paragraph, Span
+from wiki.domain.model import CannotDeleteMainPage, InvalidTitle, PageId, PageLink, PageSummary, Paragraph, Span
 
 
 @pytest.fixture
@@ -225,3 +228,58 @@ def test_create_child_page_rolls_back_if_the_page_changed_while_creating(repo, m
     with pytest.raises(VersionConflict):
         CreateChildPage(repo)("doc", PageId.parse("accueil"), "Nouvelle", 0, version)
     assert not repo.page_exists("doc", PageId.parse("accueil/nouvelle"))
+
+
+API = PageId.parse("accueil/architecture/api")
+ARCHI = PageId.parse("accueil/architecture")
+
+
+def test_deleting_a_page_sends_it_to_the_trash_with_its_children(repo):
+    entry = DeletePage(repo)("doc", ARCHI)
+
+    assert entry.title == "Architecture" and entry.pages == 2
+    assert not repo.page_exists("doc", ARCHI)
+    assert not repo.page_exists("doc", API)
+    assert ListTrash(repo)("doc") == [entry]
+
+
+def test_the_main_page_cannot_be_deleted(repo):
+    with pytest.raises(CannotDeleteMainPage):
+        DeletePage(repo)("doc", PageId.parse("accueil"))
+
+
+def test_links_to_a_page_in_the_trash_lead_nowhere(repo):
+    repo.set_blocks("doc", "accueil", (Paragraph((Span("x", link=PageLink(ARCHI)),)),))
+
+    DeletePage(repo)("doc", ARCHI)
+
+    assert OpenPage(repo)("doc", PageId.parse("accueil")).missing_pages == {ARCHI}
+
+
+def test_restoring_brings_the_page_back_in_place_with_its_children_and_links_work_again(repo):
+    repo.set_blocks("doc", "accueil", (Paragraph((Span("x", link=PageLink(ARCHI)),)),))
+    entry = DeletePage(repo)("doc", ARCHI)
+
+    restored = RestorePage(repo)("doc", entry.id)
+
+    assert restored == ARCHI
+    assert repo.page_exists("doc", API)
+    assert OpenPage(repo)("doc", PageId.parse("accueil")).missing_pages == frozenset()
+    assert ListTrash(repo)("doc") == []
+
+
+def test_a_page_whose_parent_is_still_in_the_trash_is_restored_under_the_main_page(repo):
+    child_entry = DeletePage(repo)("doc", API)
+    DeletePage(repo)("doc", ARCHI)
+
+    restored = RestorePage(repo)("doc", child_entry.id)
+
+    assert restored == PageId.parse("accueil/api")
+
+
+def test_restoring_where_the_name_is_taken_is_refused(repo):
+    entry = DeletePage(repo)("doc", ARCHI)
+    repo.add_page("doc", "accueil/architecture", "Nouvelle architecture")
+
+    with pytest.raises(AlreadyExists):
+        RestorePage(repo)("doc", entry.id)

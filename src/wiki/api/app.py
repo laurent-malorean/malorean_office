@@ -19,6 +19,7 @@ from wiki.api.schemas import (
     SourceOut,
     TitleIn,
     TitleOut,
+    TrashEntryOut,
     WorkspaceIn,
     WorkspaceOut,
 )
@@ -26,6 +27,7 @@ from wiki.application.ports import (
     AlreadyExists,
     InvalidWorkspace,
     PageNotFound,
+    TrashEntryNotFound,
     VersionConflict,
     WorkspaceNotFound,
     WorkspaceRepository,
@@ -33,18 +35,21 @@ from wiki.application.ports import (
 from wiki.application.use_cases import (
     CreateChildPage,
     CreateWorkspace,
+    DeletePage,
     EditBlocks,
     GetPageSource,
     GetPageTree,
     GetWorkspace,
+    ListTrash,
     ListWorkspaces,
     OpenPage,
     RenamePage,
+    RestorePage,
     SavePageSource,
     SearchPages,
 )
 from wiki.domain.editing import InvalidBlockPosition
-from wiki.domain.model import InvalidPageId, InvalidTitle, PageId
+from wiki.domain.model import CannotDeleteMainPage, InvalidPageId, InvalidTitle, PageId
 
 
 def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> FastAPI:
@@ -60,6 +65,9 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     create_workspace = CreateWorkspace(repository)
     edit_blocks = EditBlocks(repository)
     create_child_page = CreateChildPage(repository)
+    delete_page = DeletePage(repository)
+    list_trash = ListTrash(repository)
+    restore_page = RestorePage(repository)
 
     @app.exception_handler(WorkspaceNotFound)
     @app.exception_handler(PageNotFound)
@@ -80,6 +88,14 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     @app.exception_handler(InvalidTitle)
     def invalid_title(_: Request, error: InvalidTitle) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": f"titre invalide : {error}"})
+
+    @app.exception_handler(TrashEntryNotFound)
+    def trash_entry_not_found(_: Request, error: TrashEntryNotFound) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": f"introuvable dans la corbeille : {error}"})
+
+    @app.exception_handler(CannotDeleteMainPage)
+    def cannot_delete_main_page(_: Request, error: CannotDeleteMainPage) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": "La page principale ne peut pas être supprimée."})
 
     @app.exception_handler(InvalidBlockPosition)
     def invalid_block_position(_: Request, error: InvalidBlockPosition) -> JSONResponse:
@@ -129,6 +145,19 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     def new_child_page(workspace: str, page_id: str, body: ChildPageIn) -> PageSummaryOut:
         child = create_child_page(workspace, _page_id(page_id), body.title, body.position, body.version)
         return PageSummaryOut.of(child)
+
+    @app.delete("/api/workspaces/{workspace}/pages/{page_id:path}")
+    def delete(workspace: str, page_id: str) -> TrashEntryOut:
+        return TrashEntryOut.of(delete_page(workspace, _page_id(page_id)))
+
+    @app.get("/api/workspaces/{workspace}/trash")
+    def trash(workspace: str) -> list[TrashEntryOut]:
+        return [TrashEntryOut.of(e) for e in list_trash(workspace)]
+
+    @app.post("/api/workspaces/{workspace}/trash/{entry_id}/restore")
+    def restore(workspace: str, entry_id: str) -> PageSummaryOut:
+        page_id = restore_page(workspace, entry_id)
+        return PageSummaryOut.of(open_page(workspace, page_id).page.summary)
 
     @app.put("/api/workspaces/{workspace}/title/{page_id:path}")
     def rename(workspace: str, page_id: str, body: TitleIn) -> TitleOut:

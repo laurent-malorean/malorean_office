@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from wiki.domain.model import Page, PageId, PageSource, PageSummary, Workspace
+from wiki.domain.model import Page, PageId, PageSource, PageSummary, TrashEntry, Workspace
 
 
 class WorkspaceNotFound(LookupError):
@@ -21,6 +21,10 @@ class InvalidWorkspace(Exception):
 
 class AlreadyExists(Exception):
     """Une page ou un workspace porte déjà ce nom à cet endroit."""
+
+
+class TrashEntryNotFound(LookupError):
+    pass
 
 
 class VersionConflict(Exception):
@@ -62,6 +66,16 @@ class WorkspaceRepository(Protocol):
 
     def link_markdown(self, source: PageId, target: PageId, text: str) -> str:
         """Le Markdown d'un lien vers target, écrit dans la page source."""
+        ...
+
+    def trash_page(self, workspace: str, page_id: PageId) -> TrashEntry:
+        """Envoie la page et ses pages enfants dans la corbeille du workspace."""
+        ...
+
+    def list_trash(self, workspace: str) -> list[TrashEntry]: ...
+
+    def restore_page(self, workspace: str, entry_id: str, parent_id: PageId) -> PageId:
+        """Range la page (et ses enfants) sous parent_id ; AlreadyExists si le nom y est pris."""
         ...
 
     def create_workspace(self, name: str, title: str) -> Workspace:
