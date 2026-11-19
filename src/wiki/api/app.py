@@ -44,7 +44,8 @@ from wiki.api.schemas import (
     WorkspaceIn,
     WorkspaceOut,
 )
-from wiki.application.ports import Accounts, ApiKey, ApiKeys, AttachmentTooLarge, PageChanges, RevokedSessions, WorkspaceRepository
+from wiki.application.history import Authors, VersionRecorder
+from wiki.application.ports import Accounts, ApiKey, ApiKeys, AttachmentTooLarge, History, PageChanges, RevokedSessions, WorkspaceRepository
 from wiki.application.use_cases import (
     CreateChildPage,
     AttachFile,
@@ -74,6 +75,7 @@ from wiki.application.use_cases import (
 
 SESSION_COOKIE = "wiki_session"
 DEFAULT_MAX_ATTACHMENT_BYTES = 200 * 1024 * 1024
+WRITING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 SESSION_DURATION = 12 * 3600
 # Seules routes de l'API accessibles sans être connecté.
 PUBLIC_ROUTES = {"/api/connexion", "/api/deconnexion", "/api/gpt/openapi.json"}
@@ -103,25 +105,38 @@ def create_app(
     pdf_import: ImportPdf | None = None,
     page_import: ImportPage | None = None,
     page_changes: PageChanges | None = None,
+    history: History | None = None,
+    history_calm: float = 3.0,
     clock: Clock = time.time,
 ) -> FastAPI:
     revoked = revoked_sessions or InMemoryRevokedSessions()
     pdf_import_at_end = ImportPdfAtEnd(pdf_import, repository) if pdf_import else None
     page_import_at_end = ImportPageAtEnd(page_import, repository) if page_import else None
     hub = ChangeHub()
+    authors = Authors()
     mcp_routes, mcp_sessions = create_mcp(repository, pdf_import_at_end, page_import_at_end)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        watching = asyncio.create_task(hub.run(page_changes)) if page_changes is not None else None
-        try:
-            async with mcp_sessions.run():
-                yield
-        finally:
-            if watching is not None:
-                watching.cancel()
+        tasks = []
+        with hub.listen() as changes_to_record:
+            if history is not None:
+                tasks.append(asyncio.create_task(VersionRecorder(history, authors, history_calm).run(changes_to_record)))
+            if page_changes is not None:
+                tasks.append(asyncio.create_task(hub.run(page_changes)))
+            try:
+                async with mcp_sessions.run():
+                    yield
+            finally:
+                for task in tasks:
+                    task.cancel()
 
-    app = FastAPI(title="Wiki", dependencies=[Depends(workspace_in_path_allowed)], lifespan=lifespan)
+    def note_author(request: Request) -> None:
+        """Une modification d'un workspace par le wiki : sa prochaine version portera ce nom."""
+        if request.method in WRITING_METHODS and "workspace" in request.path_params:
+            authors.note(request.path_params["workspace"], getattr(request.state, "login", "?"))
+
+    app = FastAPI(title="Wiki", dependencies=[Depends(workspace_in_path_allowed), Depends(note_author)], lifespan=lifespan)
     sessions = SessionSigner(secret_key, SESSION_DURATION, clock)
     throttle = LoginThrottle(clock)
 
@@ -138,6 +153,8 @@ def create_app(
                 return JSONResponse(status_code=401, content={"detail": "Connexion requise."})
             request.state.login = login
             request.state.workspace = workspace  # None : tous les workspaces
+            if workspace is not None and request.method in WRITING_METHODS:
+                authors.note(workspace, login)  # une IA (clé d'API) qui écrit dans son workspace
         return await call_next(request)
 
     def session_login(request: Request) -> str | None:

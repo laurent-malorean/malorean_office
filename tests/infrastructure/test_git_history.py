@@ -78,3 +78,27 @@ def test_temporary_files_are_not_kept(root):
     history.record("doc", "laurent", "a")
 
     assert history.tracked("doc") == ["accueil.md"]
+
+
+def test_a_workspace_inside_another_git_repository_gets_no_history_of_its_own(tmp_path):
+    # Cas du dépôt du code, qui contient des workspaces d'exemple : pas de dépôt imbriqué.
+    import subprocess
+
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "ws/doc").mkdir(parents=True)
+    (tmp_path / "ws/doc/accueil.md").write_text("x", encoding="utf-8")
+
+    history = GitHistory(tmp_path / "ws")
+
+    assert history.record("doc", "laurent", "a") is None
+    assert not (tmp_path / "ws/doc/.git").exists()
+    assert history.versions("doc", ACCUEIL) == []
+
+
+def test_an_existing_repository_of_the_workspace_is_used(root):
+    # Cas du dépôt créé par la sauvegarde automatique (cron).
+    import subprocess
+
+    subprocess.run(["git", "init", "-q", str(root / "doc")], check=True)
+
+    assert GitHistory(root).record("doc", "laurent", "a") is not None

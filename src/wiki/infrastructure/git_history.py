@@ -30,7 +30,8 @@ class GitHistory:
     def record(self, workspace: str, author: str, message: str) -> str | None:
         """Enregistre l'état du workspace comme une version ; None s'il n'a pas changé."""
         with self._lock:
-            self._ensure_repository(workspace)
+            if not self._ensure_repository(workspace):
+                return None
             self._git(workspace, "add", "-A")
             if not self._git(workspace, "status", "--porcelain").strip():
                 return None
@@ -67,13 +68,21 @@ class GitHistory:
     def tracked(self, workspace: str) -> list[str]:
         return sorted(self._git(workspace, "ls-files").splitlines())
 
-    def _ensure_repository(self, workspace: str) -> None:
+    def _ensure_repository(self, workspace: str) -> bool:
+        """Crée le dépôt du workspace s'il manque ; False si le workspace est déjà dans un autre dépôt git
+        (le dépôt du code, avec ses workspaces d'exemple) : pas de dépôt imbriqué, pas d'historique."""
         directory = self._dir(workspace)
         if (directory / ".git").is_dir():
-            return
+            return True
+        inside = subprocess.run(
+            ["git", "-C", str(directory), "rev-parse", "--is-inside-work-tree"], capture_output=True, text=True
+        )
+        if inside.returncode == 0:
+            return False
         self._git(workspace, "init", "-q")
         (directory / ".git/info").mkdir(parents=True, exist_ok=True)
         (directory / ".git/info/exclude").write_text(_EXCLUDED, encoding="utf-8")
+        return True
 
     def _dir(self, workspace: str) -> Path:
         return self._root / workspace

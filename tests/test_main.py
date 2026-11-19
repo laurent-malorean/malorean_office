@@ -207,3 +207,25 @@ def test_the_page_import_is_wired(setup):
 
     assert response.status_code == 422
     assert "réseau local" in response.json()["detail"]
+
+
+def test_a_change_made_in_the_wiki_becomes_a_git_version_signed_by_its_author(setup):
+    import subprocess
+    import time
+
+    with app_for(setup) as client:
+        client.post("/api/connexion", json={"login": "laurent", "password": "s3cret"})
+        time.sleep(0.5)  # la surveillance des fichiers démarre
+        version = client.get("/api/workspaces/doc/source/accueil").json()["version"]
+        client.put("/api/workspaces/doc/source/accueil", json={"markdown": "Version 2.", "version": version})
+
+        log = ""
+        for _ in range(100):
+            if (setup / "ws/doc/.git").is_dir():
+                log = subprocess.run(["git", "-C", str(setup / "ws/doc"), "log", "--format=%an|%s"],
+                                     capture_output=True, text=True).stdout
+                if log:
+                    break
+            time.sleep(0.1)
+
+    assert log.splitlines()[0] == "laurent|Modifié : accueil"
