@@ -1,0 +1,203 @@
+"""Routes des pages : workspaces, recherche, arborescence, lecture, écriture (Markdown, blocs, titre, propriétés),
+création, import, déplacement, liens, mise à jour en direct."""
+
+from __future__ import annotations
+
+from urllib.parse import quote
+
+from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi.responses import StreamingResponse
+
+from wiki.api.errors import parse_page_id
+from wiki.api.events import ChangeHub, page_events
+from wiki.api.scope import key_workspace, key_workspaces
+from wiki.api.schemas import (
+    BlockEditIn,
+    ChildPageIn,
+    FoundPageOut,
+    ImportIn,
+    LinkMarkdownOut,
+    MoveIn,
+    PageOut,
+    PageSummaryOut,
+    PageTreeOut,
+    PropertiesOut,
+    PropertyIn,
+    PropertyOut,
+    SearchResultOut,
+    SourceIn,
+    SourceOut,
+    TitleIn,
+    TitleOut,
+    WebImportOut,
+    WorkspaceIn,
+    WorkspaceOut,
+)
+from wiki.application.ports import WorkspaceRepository
+from wiki.application.use_cases import (
+    CreateChildPage,
+    CreateWorkspace,
+    EditBlocks,
+    FindPages,
+    GetBacklinks,
+    GetPageSource,
+    GetPageTree,
+    GetWorkspace,
+    ImportPage,
+    ImportPdf,
+    LinkToPage,
+    ListWorkspaces,
+    MovePage,
+    OpenPage,
+    RemoveProperty,
+    RenamePage,
+    SavePageSource,
+    SearchPages,
+    SetProperty,
+)
+
+
+def page_routes(
+    repository: WorkspaceRepository, hub: ChangeHub, pdf_import: ImportPdf | None, page_import: ImportPage | None
+) -> APIRouter:
+    router = APIRouter()
+    list_workspaces = ListWorkspaces(repository)
+    get_workspace = GetWorkspace(repository)
+    open_page = OpenPage(repository)
+    get_page_tree = GetPageTree(repository)
+    search_pages = SearchPages(repository)
+    find_pages = FindPages(repository)
+    get_page_source = GetPageSource(repository)
+    save_page_source = SavePageSource(repository)
+    rename_page = RenamePage(repository)
+    set_property = SetProperty(repository)
+    move_page = MovePage(repository)
+    remove_property = RemoveProperty(repository)
+    create_workspace = CreateWorkspace(repository)
+    edit_blocks = EditBlocks(repository)
+    create_child_page = CreateChildPage(repository)
+    get_backlinks = GetBacklinks(repository)
+    link_to_page = LinkToPage(repository)
+
+    @router.get("/api/workspaces")
+    def workspaces(request: Request) -> list[WorkspaceOut]:
+        allowed = key_workspaces(request)
+        return [WorkspaceOut.of(w) for w in list_workspaces() if allowed is None or w.name in allowed]
+
+    @router.post("/api/workspaces", status_code=201)
+    def new_workspace(body: WorkspaceIn, request: Request) -> WorkspaceOut:
+        if key_workspace(request) is not None:
+            raise HTTPException(status_code=403, detail="Une clé d'API ne peut pas créer de workspace.")
+        return WorkspaceOut.of(create_workspace(body.name))
+
+    @router.get("/api/workspaces/{workspace}")
+    def workspace(workspace: str) -> WorkspaceOut:
+        return WorkspaceOut.of(get_workspace(workspace))
+
+    @router.get("/api/workspaces/{workspace}/search")
+    def search(workspace: str, q: str = "") -> list[SearchResultOut]:
+        return [SearchResultOut.of(m) for m in search_pages(workspace, q)]
+
+    @router.get("/api/workspaces/{workspace}/find")
+    def find(workspace: str, q: str = "", limit: int = FindPages.LIMIT, in_path: bool = True) -> list[FoundPageOut]:
+        """Pages par titre (et par celui de leurs pages parentes, sauf in_path=false), pour en choisir une (lien,
+        déplacement) sans charger toute l'arborescence."""
+        found = find_pages(workspace, q, min(limit, 100), in_path)
+        return [FoundPageOut(id=str(p.id), title=p.title, path=p.path) for p in found]
+
+    @router.get("/api/workspaces/{workspace}/tree")
+    def tree(workspace: str, open: list[str] | None = Query(None)) -> PageTreeOut:
+        """Toute l'arborescence ; avec open (répété), seules ces pages montrent leurs sous-pages."""
+        branches = None if open is None else [parse_page_id(page_id) for page_id in open]
+        return PageTreeOut.of(get_page_tree(workspace, branches))
+
+    @router.get("/api/workspaces/{workspace}/pages/{page_id:path}", response_model_exclude_none=True)
+    def page(workspace: str, page_id: str) -> PageOut:
+        return PageOut.of(open_page(workspace, parse_page_id(page_id)))
+
+    @router.get("/api/workspaces/{workspace}/download/{page_id:path}")
+    def download(workspace: str, page_id: str) -> Response:
+        """Le fichier Markdown de la page, à enregistrer (titre et propriétés compris, sans les sous-pages)."""
+        page = parse_page_id(page_id)
+        return Response(
+            repository.read_file(workspace, page),
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": f"attachment; filename*=utf-8''{quote(page.segments[-1])}.md"},
+        )
+
+    @router.get("/api/workspaces/{workspace}/source/{page_id:path}")
+    def source(workspace: str, page_id: str) -> SourceOut:
+        return SourceOut.of(get_page_source(workspace, parse_page_id(page_id)))
+
+    @router.put("/api/workspaces/{workspace}/source/{page_id:path}")
+    def save_source(workspace: str, page_id: str, body: SourceIn, request: Request) -> SourceOut:
+        return SourceOut.of(save_page_source(workspace, parse_page_id(page_id), body.markdown, body.version, request.state.login))
+
+    @router.post("/api/workspaces/{workspace}/blocks/{page_id:path}", response_model_exclude_none=True)
+    def edit_page_blocks(workspace: str, page_id: str, body: BlockEditIn) -> PageOut:
+        return PageOut.of(edit_blocks(workspace, parse_page_id(page_id), body.version, body.command()))
+
+    @router.post("/api/workspaces/{workspace}/children/{page_id:path}", status_code=201)
+    def new_child_page(workspace: str, page_id: str, body: ChildPageIn) -> PageSummaryOut:
+        child = create_child_page(workspace, parse_page_id(page_id), body.title, body.position, body.version)
+        return PageSummaryOut.of(child)
+
+    @router.post("/api/workspaces/{workspace}/imports/{page_id:path}", status_code=201)
+    def import_pdf(workspace: str, page_id: str, body: ImportIn) -> PageSummaryOut:
+        """Page « source, Raw, Transcript » créée depuis l'adresse d'un PDF, à un endroit de la page."""
+        if pdf_import is None:
+            raise HTTPException(status_code=503, detail="L'import de PDF n'est pas disponible.")
+        child = pdf_import(workspace, parse_page_id(page_id), body.url, body.title, body.position, body.version)
+        return PageSummaryOut.of(child)
+
+    @router.post("/api/workspaces/{workspace}/web-imports/{page_id:path}", status_code=201)
+    def import_web_page(workspace: str, page_id: str, body: ImportIn) -> WebImportOut:
+        """Page créée depuis une adresse (page web, ou PDF reconnu), à un endroit de la page ; dit si son contenu
+        a pu être récupéré."""
+        if page_import is None:
+            raise HTTPException(status_code=503, detail="L'import de pages n'est pas disponible.")
+        result = page_import(workspace, parse_page_id(page_id), body.url, body.title, body.position, body.version)
+        return WebImportOut(
+            id=str(result.page.id), title=result.page.title,
+            content_imported=result.content_imported, reason=result.reason, pending=result.pending,
+        )
+
+    @router.get("/api/workspaces/{workspace}/events")
+    def events(workspace: str, request: Request) -> StreamingResponse:
+        """Les pages du workspace qui changent, au fur et à mesure (« server-sent events »)."""
+        return StreamingResponse(
+            page_events(hub, workspace, request),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    @router.post("/api/workspaces/{workspace}/move/{page_id:path}")
+    def move(workspace: str, page_id: str, body: MoveIn) -> PageSummaryOut:
+        """Range la page sous une autre ; son bloc passe à la fin de la nouvelle page parente."""
+        return PageSummaryOut.of(move_page(workspace, parse_page_id(page_id), parse_page_id(body.parent)))
+
+    @router.get("/api/workspaces/{workspace}/backlinks/{page_id:path}")
+    def backlinks(workspace: str, page_id: str) -> list[PageSummaryOut]:
+        return [PageSummaryOut.of(s) for s in get_backlinks(workspace, parse_page_id(page_id))]
+
+    @router.get("/api/workspaces/{workspace}/link/{page_id:path}")
+    def link(workspace: str, page_id: str, target: str) -> LinkMarkdownOut:
+        return LinkMarkdownOut(markdown=link_to_page(workspace, parse_page_id(page_id), parse_page_id(target)))
+
+    @router.put("/api/workspaces/{workspace}/properties/{page_id:path}")
+    def change_property(workspace: str, page_id: str, body: PropertyIn) -> PropertiesOut:
+        """Ajoute ou change une propriété texte ; value à null la retire."""
+        page = parse_page_id(page_id)
+        if body.value is None:
+            source = remove_property(workspace, page, body.name, body.version)
+        else:
+            source = set_property(workspace, page, body.name, body.value, body.version)
+        properties = open_page(workspace, page).page.properties
+        return PropertiesOut(properties=[PropertyOut.of(p) for p in properties], version=source.version)
+
+    @router.put("/api/workspaces/{workspace}/title/{page_id:path}")
+    def rename(workspace: str, page_id: str, body: TitleIn) -> TitleOut:
+        source = rename_page(workspace, parse_page_id(page_id), body.title, body.version)
+        return TitleOut(title=open_page(workspace, parse_page_id(page_id)).page.title, version=source.version)
+
+    return router
