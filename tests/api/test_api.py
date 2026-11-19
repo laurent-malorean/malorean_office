@@ -1,0 +1,91 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.fakes import InMemoryWorkspaceRepository
+from wiki.api.app import create_app
+from wiki.application.ports import InvalidWorkspace
+from wiki.domain.model import Mark, Page, PageId, Paragraph, Span
+
+
+@pytest.fixture
+def repo() -> InMemoryWorkspaceRepository:
+    repo = InMemoryWorkspaceRepository()
+    repo.add_page("doc", "accueil", "Accueil")
+    repo.add_page("doc", "accueil/architecture", "Architecture")
+    repo.add_page("doc", "accueil/architecture/api", "API")
+    return repo
+
+
+@pytest.fixture
+def client(repo) -> TestClient:
+    return TestClient(create_app(repo))
+
+
+def test_list_workspaces(client):
+    response = client.get("/api/workspaces")
+
+    assert response.status_code == 200
+    assert response.json() == [{"name": "doc", "main_page": "accueil"}]
+
+
+def test_get_workspace(client):
+    assert client.get("/api/workspaces/doc").json() == {"name": "doc", "main_page": "accueil"}
+
+
+def test_unknown_workspace_is_404(client):
+    assert client.get("/api/workspaces/inconnu").status_code == 404
+
+
+def test_invalid_workspace_is_reported(repo, client, monkeypatch):
+    def broken(name):
+        raise InvalidWorkspace("double : 2 page(s) principale(s) au lieu d'une")
+
+    monkeypatch.setattr(repo, "get_workspace", broken)
+    response = client.get("/api/workspaces/double")
+
+    assert response.status_code == 422
+    assert "2 page(s) principale(s)" in response.json()["detail"]
+
+
+def test_get_page_with_breadcrumb_and_children(client):
+    response = client.get("/api/workspaces/doc/pages/accueil/architecture")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "id": "accueil/architecture",
+        "title": "Architecture",
+        "blocks": [],
+        "breadcrumb": [
+            {"id": "accueil", "title": "Accueil"},
+            {"id": "accueil/architecture", "title": "Architecture"},
+        ],
+        "children": [{"id": "accueil/architecture/api", "title": "API"}],
+    }
+
+
+def test_paragraph_block_serialization(repo, client):
+    repo._pages[("doc", PageId.parse("accueil"))] = Page(
+        PageId.parse("accueil"),
+        "Accueil",
+        (Paragraph((Span("a "), Span("gras", frozenset({Mark.BOLD, Mark.ITALIC})))),),
+    )
+
+    blocks = client.get("/api/workspaces/doc/pages/accueil").json()["blocks"]
+
+    assert blocks == [
+        {
+            "type": "paragraph",
+            "spans": [
+                {"text": "a ", "marks": []},
+                {"text": "gras", "marks": ["bold", "italic"]},
+            ],
+        }
+    ]
+
+
+def test_unknown_page_is_404(client):
+    assert client.get("/api/workspaces/doc/pages/accueil/inconnue").status_code == 404
+
+
+def test_malformed_page_id_is_404(client):
+    assert client.get("/api/workspaces/doc/pages/accueil/.cache").status_code == 404
