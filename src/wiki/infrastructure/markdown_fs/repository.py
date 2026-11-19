@@ -27,6 +27,7 @@ from typing import Any, BinaryIO
 from wiki.application.ports import (
     AlreadyExists,
     InvalidWorkspace,
+    LinkFix,
     AttachmentNotFound,
     AttachmentTooLarge,
     PageNotFound,
@@ -39,7 +40,7 @@ from wiki.domain.model import check_move
 from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_property, with_title, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
-from wiki.infrastructure.markdown_fs.page_links import file_href, page_href, rebase_links, resolve_href
+from wiki.infrastructure.markdown_fs.page_links import file_href, fix_links, page_href, rebase_links, resolve_href
 from wiki.infrastructure.watched_file import file_stamp
 
 _EXTENSION = ".md"
@@ -269,6 +270,9 @@ class FileSystemWorkspaceRepository:
     def link_markdown(self, source: PageId, target: PageId, text: str) -> str:
         escaped = text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
         return f"[{escaped}]({page_href(source, target)})"
+
+    def fix_links(self, workspace: str, source: PageId, markdown: str) -> LinkFix:
+        return fix_links(markdown, source, lambda page: self.page_exists(workspace, page))
 
     def trash_page(self, workspace: str, page_id: PageId) -> TrashEntry:
         path = self._page_file(workspace, page_id)

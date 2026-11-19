@@ -210,3 +210,13 @@ def test_listing_children_reads_only_their_titles(root, repo, monkeypatch):
 
     assert [c.title for c in children] == ["Architecture", "Glossaire métier"]
     assert parsed == []
+
+
+def test_links_written_with_the_page_path_are_fixed_against_the_pages_of_the_workspace(repo):
+    result = repo.fix_links(
+        "exemple1", PageId.parse("accueil/architecture"),
+        "[API](accueil/architecture/api.md), [Glossaire](accueil/glossaire-metier), [X](architecture/x.md)",
+    )
+
+    assert result.markdown == "[API](architecture/api.md), [Glossaire](glossaire-metier.md), [X](architecture/x.md)"
+    assert result.broken == ("architecture/x.md",)

@@ -120,7 +120,7 @@ def create_mcp(
         name = target(ctx, workspace)
 
         def create() -> PageRef:
-            child = create_at_end(name, parse(parent), title, markdown, properties or {})
+            child = create_at_end(name, parse(parent), title, markdown, properties or {}).page
             return PageRef(workspace=name, page=str(child.id), title=child.title)
 
         return run(create)
@@ -129,7 +129,7 @@ def create_mcp(
                  annotations=WRITE)
     def append_to_page(page: str, markdown: str, ctx: Context, workspace: str | None = None) -> Saved:
         name = target(ctx, workspace)
-        return run(lambda: Saved(workspace=name, page=page, version=append(name, parse(page), markdown).page.version))
+        return run(lambda: Saved(workspace=name, page=page, version=append(name, parse(page), markdown).version))
 
     @server.tool(description="Remplace tout le contenu d'une page (sans le titre). Lire la page d'abord (read_page) "
                  "et donner sa version : si la page a changé entre-temps, c'est refusé et il faut la relire.",

@@ -287,7 +287,7 @@ def create_gpt_app(
     )
     def create_page(request: Request, body: NewPage) -> PageRef:
         workspace = target(request, body.workspace)
-        child = create_at_end(workspace, parse_page_id(body.parent), body.title, body.markdown, body.properties)
+        child = create_at_end(workspace, parse_page_id(body.parent), body.title, body.markdown, body.properties).page
         return PageRef(workspace=workspace, page=str(child.id), title=child.title)
 
     @app.post(
@@ -298,8 +298,8 @@ def create_gpt_app(
     )
     def append_to_page(request: Request, body: Append) -> Saved:
         workspace = target(request, body.workspace)
-        view = append(workspace, parse_page_id(body.page), body.markdown)
-        return Saved(workspace=workspace, page=body.page, version=view.page.version)
+        written = append(workspace, parse_page_id(body.page), body.markdown)
+        return Saved(workspace=workspace, page=body.page, version=written.version)
 
     @app.put(
         "/page",

@@ -391,9 +391,9 @@ def test_search_everywhere_can_be_limited_to_one_workspace(repo):
 def test_append_to_page_adds_blocks_at_the_end_of_the_current_version(repo):
     repo.set_chunks("doc", "accueil", ("a", "b"))
 
-    view = AppendToPage(repo)("doc", PageId.parse("accueil"), "c\n\n- d")
+    AppendToPage(repo)("doc", PageId.parse("accueil"), "c\n\n- d")
 
-    assert view.page.block_sources == ("a", "b", "c\n\n- d")
+    assert OpenPage(repo)("doc", PageId.parse("accueil")).page.block_sources == ("a", "b", "c\n\n- d")
 
 
 def test_read_page_gives_its_view_and_its_markdown_at_the_same_version(repo):
@@ -408,7 +408,7 @@ def test_read_page_gives_its_view_and_its_markdown_at_the_same_version(repo):
 def test_create_page_at_end_links_it_after_the_last_block_of_its_parent(repo):
     repo.set_chunks("doc", "accueil", ("Bienvenue.", "Suite."))
 
-    child = CreatePageAtEnd(repo)("doc", PageId.parse("accueil"), "Notes", "Contenu.")
+    child = CreatePageAtEnd(repo)("doc", PageId.parse("accueil"), "Notes", "Contenu.").page
 
     assert child == summary("accueil/notes", "Notes")
     sources = OpenPage(repo)("doc", PageId.parse("accueil")).page.block_sources

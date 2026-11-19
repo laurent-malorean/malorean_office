@@ -9,6 +9,7 @@ from typing import BinaryIO, Protocol
 
 from wiki.application.ports import (
     AlreadyExists,
+    LinkFix,
     Background,
     Download,
     FetchError,
@@ -411,6 +412,21 @@ class SearchEverywhere:
         return found[: self.LIMIT]
 
 
+# --- Écriture par une IA : ses liens écrits avec le chemin d'une page sont corrigés, les liens cassés signalés ---
+
+
+@dataclass(frozen=True)
+class Written:
+    version: str
+    links: LinkFix
+
+
+@dataclass(frozen=True)
+class Created:
+    page: PageSummary
+    links: LinkFix
+
+
 class AppendToPage:
     """Ajoute du Markdown à la fin d'une page, sur sa version du moment (pour une IA qui ne suit pas les versions)."""
 
@@ -418,9 +434,22 @@ class AppendToPage:
         self._edit = EditBlocks(repository)
         self._repository = repository
 
-    def __call__(self, workspace: str, page_id: PageId, markdown: str) -> PageView:
+    def __call__(self, workspace: str, page_id: PageId, markdown: str) -> Written:
         page = self._repository.get_page(workspace, page_id)
-        return self._edit(workspace, page_id, page.version, InsertBlock(len(page.block_sources), markdown))
+        links = self._repository.fix_links(workspace, page_id, markdown)
+        view = self._edit(workspace, page_id, page.version, InsertBlock(len(page.block_sources), links.markdown))
+        return Written(view.page.version, links)
+
+
+class ReplacePage:
+    """Remplace tout le Markdown d'une page, à condition qu'elle n'ait pas changé entre-temps (pour une IA)."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, page_id: PageId, markdown: str, version: str) -> Written:
+        links = self._repository.fix_links(workspace, page_id, markdown)
+        return Written(self._repository.write_source(workspace, page_id, links.markdown, version).version, links)
 
 
 class ReadPage:
@@ -445,11 +474,13 @@ class CreatePageAtEnd:
 
     def __call__(
         self, workspace: str, parent_id: PageId, title: str, markdown: str = "", properties: Mapping[str, str] = {}
-    ) -> PageSummary:
+    ) -> Created:
         parent = self._repository.get_page(workspace, parent_id)
-        return self._create(
-            workspace, parent_id, title, len(parent.block_sources), parent.version, markdown, properties
+        links = self._repository.fix_links(workspace, parent_id.child(page_name(clean_title(title))), markdown)
+        child = self._create(
+            workspace, parent_id, title, len(parent.block_sources), parent.version, links.markdown, properties
         )
+        return Created(child, links)
 
 
 # --- Importer un PDF depuis son adresse ---

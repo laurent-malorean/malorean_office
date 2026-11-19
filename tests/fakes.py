@@ -1,8 +1,10 @@
 """Stockage en mémoire pour tester les couches au-dessus de la persistance."""
 
 import hashlib
+import re
 from dataclasses import replace
 
+from wiki.application.ports import LinkFix
 from wiki.application.ports import AlreadyExists, AttachmentNotFound, AttachmentTooLarge, PageNotFound, TrashEntryNotFound, VersionConflict, WorkspaceNotFound
 from wiki.domain.model import Page, PageId, PageSource, PageSummary, Paragraph, Property, Span, TrashEntry, Workspace
 
@@ -163,6 +165,23 @@ class InMemoryWorkspaceRepository:
 
     def link_markdown(self, source: PageId, target: PageId, text: str) -> str:
         return f"[{text}]({target})"
+
+    def fix_links(self, workspace: str, source: PageId, markdown: str) -> LinkFix:
+        """Ici, un lien juste est l'identifiant de la page ; « /identifiant » est un lien à corriger."""
+        fixed, broken = [], []
+
+        def check(match: re.Match) -> str:
+            href = match[1]
+            target = href.removeprefix("/")
+            if not self.page_exists(workspace, PageId.parse(target)):
+                broken.append(href)
+                return match[0]
+            if href != target:
+                fixed.append((href, target))
+            return f"]({target})"
+
+        markdown = re.sub(r"\]\(([^)\s]+)\)", check, markdown)
+        return LinkFix(markdown, tuple(fixed), tuple(broken))
 
     def trash_page(self, workspace: str, page_id: PageId) -> TrashEntry:
         page = self.get_page(workspace, page_id)

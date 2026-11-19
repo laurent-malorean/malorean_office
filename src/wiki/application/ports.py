@@ -257,6 +257,11 @@ class WorkspaceRepository(Protocol):
         """Le Markdown d'un lien vers target, écrit dans la page source."""
         ...
 
+    def fix_links(self, workspace: str, source: PageId, markdown: str) -> LinkFix:
+        """Corrige les liens d'un Markdown destiné à la page source, écrits avec le chemin d'une page du workspace
+        au lieu du chemin relatif ; signale ceux qui mènent à des pages absentes."""
+        ...
+
     def trash_page(self, workspace: str, page_id: PageId) -> TrashEntry:
         """Envoie la page et ses pages enfants dans la corbeille du workspace."""
         ...
