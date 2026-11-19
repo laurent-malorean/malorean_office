@@ -107,35 +107,53 @@ Le niveau 5 est le plus fin. Il sert aux remarques et aux précisions de détail
 
 # Écrire une page
 
-Dans cette version, le wiki est en **lecture seule**. Les pages sont écrites directement en Markdown, dans des fichiers.
+Le contenu d'une page est du **Markdown**. On peut l'écrire dans le wiki, ou directement dans les fichiers avec n'importe quel éditeur.
 
 ## Le titre de la page
 
-Le titre affiché en haut de la page est indiqué dans l'en-tête du fichier. S'il manque, le **nom du fichier** sert de titre.
+Un clic sur le titre permet de le modifier sur place : *Entrée* enregistre, *Échap* annule. Le titre ne change pas l'emplacement de la page : les liens vers elle restent valables.
 
-## Le contenu
+Dans le fichier, le titre est indiqué dans l'en-tête. S'il manque, le **nom du fichier** sert de titre.
 
-Le contenu est une suite de blocs. Cette version reconnaît deux types de blocs : le **paragraphe** et le **titre**.
+## Écrire bloc par bloc
 
-### Paragraphes
+Comme dans Notion, une page est une suite de **blocs**. Un clic sur un bloc l'ouvre en Markdown, sur place.
 
-Un paragraphe est un texte séparé des autres par une ligne vide. On peut y mettre du **gras** et de l'*italique*.
+### Les touches utiles
 
-### Titres
+*Entrée* enregistre le bloc et en ouvre un nouveau juste en dessous. *Maj+Entrée* va à la ligne. *Échap* annule. Vider un bloc le supprime.
 
-Un titre commence par un à cinq dièses, selon son niveau. Un titre peut lui aussi contenir du **gras** ou de l'*italique*.
+Dans une liste, *Entrée* continue la liste ; *Entrée* sur un élément vide en sort. Dans un bloc de code, *Entrée* va à la ligne et *Ctrl+Entrée* enregistre.
+
+### La poignée
+
+Au survol d'un bloc, une poignée apparaît à gauche : **+** ajoute un bloc en dessous, **⋮⋮** ouvre un menu pour modifier, insérer au-dessus, créer une page, monter, descendre ou supprimer le bloc.
+
+### Modifier tout le Markdown
+
+Le crayon en haut à droite ouvre le Markdown de toute la page, pour les modifications d'ensemble.
+
+## Les types de blocs
+
+Paragraphe, titre (niveaux 1 à 5), puce, liste numérotée, case à cocher, citation, callout, bloc de code et séparateur. Seules les puces et les listes numérotées peuvent contenir d'autres éléments.
+
+Dans le texte : **gras**, *italique*, ~~barré~~, `code`, liens vers une adresse externe et liens vers une autre page.
 
 #### Titres de niveau 6
 
 Le niveau 6 n'existe pas dans le wiki. Un titre de niveau 6 s'affiche comme du texte brut.
 
-### Ce qui n'est pas encore reconnu
+## Créer une page enfant
 
-Les puces, les listes numérotées, les cases à cocher, les citations, les callouts et les blocs de code ne sont pas encore pris en charge. Ils s'affichent en **texte brut**, sans erreur.
+Une page enfant se crée **à un endroit de la page** : son lien apparaît à cet endroit, et elle s'ouvre aussitôt. Trois façons : la poignée d'un bloc, la commande `/page Titre` dans un nouveau bloc, ou *+ Nouvelle page* en bas de la page.
 
-## Voir ses modifications
+## Quand quelqu'un d'autre a modifié la page
 
-Après avoir modifié un fichier, il suffit de **recharger la page** dans le navigateur : le wiki relit toujours les fichiers.
+Si la page a changé entre-temps (dans le wiki ou dans un éditeur), l'enregistrement est **refusé** pour ne rien écraser. La page est alors rechargée.
+
+## Supprimer et restaurer
+
+Le bouton corbeille, en haut de la page, envoie la page et ses pages enfants dans la **corbeille**. Les liens vers elle ne mènent plus nulle part, jusqu'à sa restauration. La page principale ne peut pas être supprimée.
 
 # Questions fréquentes
 
@@ -151,14 +169,18 @@ Un workspace doit contenir **exactement un** fichier Markdown à sa racine : c'e
 
 C'est probablement un titre de **niveau 6**, qui n'existe pas dans le wiki.
 
+## Pourquoi un lien est-il grisé et barré ?
+
+La page vers laquelle il pointe n'existe pas, ou elle est dans la corbeille.
+
 # Annexe
 
 ## Raccourcis
 
-La touche *Échap* ferme les menus ouverts : sélecteur de workspace, menu du fil d'Ariane, table des matières sur petit écran.
+*⌘K* ou *Ctrl K* place le curseur dans la recherche. La touche *Échap* ferme les menus ouverts et annule la modification en cours.
 
 ## Historique du manuel
 
-Première version, écrite pour tester la table des matières.
+Première version, écrite pour tester la table des matières. Mise à jour avec l'écriture, la recherche et la corbeille.
 
 Fin du manuel.
