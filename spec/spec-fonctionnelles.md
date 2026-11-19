@@ -232,7 +232,17 @@ Pas de soulignement.
 
 ---
 
-## 5. Hors périmètre de cette version
+## 5. Dictée vocale
+
+- Un **bouton micro** en haut à droite des champs où l'on écrit un paragraphe : description d'une action du CRM, notes d'une fiche, description et commentaires d'une carte Kanban, Markdown d'une page. (Le bloc de page vient ensuite.)
+- Appuyer **commence la dictée** : le bouton devient rouge et dit « Arrêter la dictée » ; appuyer de nouveau l'arrête. Une seule dictée à la fois.
+- Le texte apparaît **en direct sous le champ** (en gris, penché : c'est le provisoire), puis entre dans le champ quand il est définitif, **à la position du curseur** ou à la place du texte sélectionné, avec les espaces et la majuscule qu'il faut (majuscule dans un champ vide, après une fin de phrase ou un retour à la ligne).
+- Le navigateur coupe parfois la dictée : elle **repart toute seule**. Un silence l'arrête.
+- Si le navigateur **refuse** (micro refusé, ou wiki ajouté à l'écran d'accueil de l'iPhone ou de l'iPad), un message dit quoi faire (utiliser le micro du clavier). Un navigateur sans reconnaissance vocale n'a pas de bouton.
+- Le son est traité par le navigateur (chez Apple ou Google, selon le cas) ; rien n'est envoyé au wiki. Le français est la langue dictée.
+- Pas de ponctuation dite (« virgule », « à la ligne ») : le texte est inséré tel que le navigateur le donne.
+
+## 6. Hors périmètre de cette version
 
 - Bases de données
 - Commentaires

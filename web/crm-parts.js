@@ -3,6 +3,7 @@
 
 import { pageUrl } from "./api-client.js";
 import { el, pageHref } from "./dom.js";
+import { dictatable } from "./dictation-button.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
@@ -118,7 +119,7 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       el("div", { class: "crm-toggles", role: "group", "aria-label": "Sens" }, [direction("IN"), direction("OUT")]),
       el("div", { class: "crm-row" }, [field("Statut", status), field("Date", date), field("Canal", channel)]),
       field("Titre", title),
-      field("Description", description),
+      field("Description", dictatable(description)),
       ...(isNew ? [] : [el("p", { class: "crm-meta" }, [`Saisie par ${a.author || "inconnu"} · entreprise : ${a.company || "NODATA"}`])]),
       el("div", { class: "crm-dialog-foot" }, [
         ...(isNew ? [] : [el("button", { type: "button", class: "button danger", "aria-label": "Supprimer l'action", onclick: confirmRemove }, ["Supprimer"])]),
@@ -186,7 +187,7 @@ export function notesEditor({ workspace, pageId, sheet, save, redraw }) {
       if (focused || !container.querySelector(".crm-notes-input")) setTimeout(() => input.focus(), 0);
       return el("section", { class: "crm-section" }, [
         title,
-        input,
+        dictatable(input),
         el("div", { class: "crm-buttons" }, [
           el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer les notes", onclick: submit }, ["Enregistrer"]),
           el("button", { type: "button", class: "button", onclick: () => ((editing = false), redraw()) }, ["Annuler"]),

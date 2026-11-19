@@ -1,6 +1,7 @@
 // Modification de tout le Markdown d'une page, dans une zone de texte.
 
 import { pageUrl } from "./api-client.js";
+import { dictatable } from "./dictation-button.js";
 import { el } from "./dom.js";
 
 let current = null; // éditeur ouvert : { dirty() }
@@ -78,7 +79,7 @@ export async function openSourceEditor({ api, workspace, pageId, title, containe
   save.addEventListener("click", submit);
   cancel.addEventListener("click", close);
   textarea.addEventListener("input", resize);
-  const root = el("div", { class: "source-editor" }, [el("h1", {}, [title]), toolbar, textarea, status]);
+  const root = el("div", { class: "source-editor" }, [el("h1", {}, [title]), toolbar, dictatable(textarea), status]);
   // Raccourcis valables partout dans l'éditeur, pas seulement dans la zone de texte.
   root.addEventListener("keydown", (event) => {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {

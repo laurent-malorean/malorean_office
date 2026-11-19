@@ -73,6 +73,12 @@ web/               front statique, modules ES sans build
                    opérations, refaites si la page a changé ailleurs), block-handle.js (poignée : menu du bloc,
                    glisser-déposer), block-create.js (page, carte, tableau, pièce jointe, PDF créés à l'endroit d'un bloc)
   source-editor.js édition de tout le Markdown
+  dictation-model.js, dictation-engines.js, dictation-button.js
+                   dictée vocale : où et comment le texte dicté s'insère (sans écran, testé par node --test) ; le moteur
+                   (reconnaissance du navigateur, relance si le navigateur coupe, messages de refus ; interchangeable) ; le
+                   bouton micro (`dictatable(textarea)` rend le champ avec son bouton, qui ne prend pas le focus, et son
+                   texte provisoire). Accroché à la description d'une action CRM, aux notes, à la description et aux
+                   commentaires d'une carte Kanban, au Markdown d'une page. Tests navigateur : fausse reconnaissance vocale.
   api-client.js    le client du serveur, pour toute l'interface : adresses (workspaceUrl, pageUrl), envoi (JSON ou
                    fichier), erreurs lues même sans JSON, session expirée → écran de connexion
   config.js        les listes du serveur (/api/config)

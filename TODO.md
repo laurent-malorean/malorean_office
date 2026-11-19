@@ -136,7 +136,7 @@ Audit du 28 octobre 2026 ; règles dans `spec/code.md`, vocabulaire dans `docs/o
 Saisir à la voix dans les champs de texte (description d'une action CRM, notes, carte et commentaires Kanban, Markdown d'une page, bloc de page) ; sur Mac, iPhone et iPad, dans Safari comme depuis l'écran d'accueil. Premier moteur : la reconnaissance du navigateur, texte en direct. Essai : `poc/` (non commité).
 
 - [x] 11. Dictée — règles d'insertion, sans écran (`dictation-model.js`, testées avec `node --test`) : position du curseur, sélection remplacée, espaces, majuscule après une fin de phrase
-- [ ] 12. Dictée — moteur du navigateur et bouton micro, accrochés aux champs : description d'une action CRM, notes d'une fiche, description et commentaires d'une carte Kanban, Markdown d'une page ; relance si le navigateur coupe ; message clair quand il refuse (écran d'accueil de l'iPhone) ; faux moteur dans les tests navigateur
+- [x] 12. Dictée — moteur du navigateur et bouton micro, accrochés aux champs : description d'une action CRM, notes d'une fiche, description et commentaires d'une carte Kanban, Markdown d'une page ; relance si le navigateur coupe ; message clair quand il refuse (écran d'accueil de l'iPhone) ; faux moteur dans les tests navigateur
 - [ ] 13. Dictée — dans un bloc de page : le bouton ne doit pas faire perdre le focus au champ, sinon le bloc s'enregistre et se ferme en pleine dictée
 - [ ] 14. Si le moteur du navigateur ne suffit pas sur l'écran d'accueil de l'iPhone : moteur serveur (Whisper sur le Pi), à mesurer d'abord sur le Pi (`poc/serveur_dictee.py`)
 

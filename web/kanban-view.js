@@ -3,6 +3,7 @@
 //
 // ui : { columns, workspace, login, addingCardTo, addingColumn, opened, editing, card }.
 
+import { dictatable } from "./dictation-button.js";
 import { el } from "./dom.js";
 import { colorLabel, config } from "./config.js";
 import { renderBlocks } from "./render.js";
@@ -169,7 +170,7 @@ function descriptionSection(c, ui, act) {
     input.value = c.description;
     return el("section", { class: "kanban-section" }, [
       heading,
-      input,
+      dictatable(input),
       el("div", { class: "kanban-actions" }, [
         el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer la description", onclick: () => act.setDescription(input.value) }, ["Enregistrer"]),
         el("button", { type: "button", class: "button", onclick: () => act.edit(null) }, ["Annuler"]),
@@ -238,7 +239,7 @@ function commentsSection(c, ui, act) {
       const text = el("textarea", { class: "kanban-focus", "aria-label": "Commentaire", rows: 3 });
       text.value = comment.text;
       return el("div", { class: "kanban-comment" }, [
-        text,
+        dictatable(text),
         el("div", { class: "kanban-actions" }, [
           el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer le commentaire", onclick: () => act.editComment(n, text.value) }, ["Enregistrer"]),
           el("button", { type: "button", class: "button", onclick: () => act.edit(null) }, ["Annuler"]),
@@ -261,7 +262,7 @@ function commentsSection(c, ui, act) {
   });
   return el("section", { class: "kanban-section" }, [
     el("h3", { class: "kanban-section-title" }, ["Commentaires"]),
-    input,
+    dictatable(input),
     el("div", { class: "kanban-actions" }, [
       el("button", { type: "button", class: "button primary", "aria-label": "Commenter", onclick: () => act.comment(input.value) }, ["Commenter"]),
     ]),
