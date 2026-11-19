@@ -267,7 +267,7 @@ def create_two_projects(client):
     client.post(PROJECTS, json={"title": "Site mobile"})
 
 
-def test_create_a_project_with_the_first_free_color_then_list_it_with_the_palette(client):
+def test_create_a_project_with_the_least_used_color_then_list_it_with_the_palette(client):
     create_crm(client)
 
     created = client.post(PROJECTS, json={"title": "Refonte du site"})
@@ -279,7 +279,7 @@ def test_create_a_project_with_the_first_free_color_then_list_it_with_the_palett
         ("accueil/clients/projets/refonte-du-site", "Refonte du site", "rouge")
     ]
     assert crm["projects"][0]["version"]
-    assert len(crm["colors"]) == 20 and crm["colors"][:2] == ["rouge", "corail"]
+    assert len(crm["colors"]) == 10 and crm["colors"][:2] == ["rouge", "orange"]
 
 
 def test_a_project_is_renamed_and_recolored_in_one_request(client):
@@ -289,22 +289,17 @@ def test_a_project_is_renamed_and_recolored_in_one_request(client):
     saved = client.put(SITE, json={"version": version, "title": "Refonte 2027", "color": "bleu"})
 
     assert saved.status_code == 200 and saved.json()["version"] != version
-    assert [(p["title"], p["color"]) for p in projects_of(client)] == [("Refonte 2027", "bleu"), ("Site mobile", "corail")]
+    assert [(p["title"], p["color"]) for p in projects_of(client)] == [("Refonte 2027", "bleu"), ("Site mobile", "orange")]
 
 
-def test_a_taken_color_a_twenty_first_project_and_an_unknown_color_are_refused(client):
+def test_two_projects_can_share_a_color_and_an_unknown_color_is_refused(client):
     create_two_projects(client)
     mobile_version = projects_of(client)[1]["version"]
 
-    taken = client.post(PROJECTS, json={"title": "Salon", "color": "rouge"})
-    assert taken.status_code == 409 and "déjà prise par « Refonte du site »" in taken.json()["detail"]
-    assert client.put(MOBILE, json={"version": mobile_version, "color": "rouge"}).status_code == 409
-    unknown = client.post(PROJECTS, json={"title": "Salon", "color": "fuchsiaa"})
+    assert client.post(PROJECTS, json={"title": "Salon", "color": "rouge"}).status_code == 201
+    assert client.put(MOBILE, json={"version": mobile_version, "color": "rouge"}).status_code == 200
+    unknown = client.post(PROJECTS, json={"title": "Autre", "color": "fuchsiaa"})
     assert unknown.status_code == 422 and "couleur" in unknown.json()["detail"]
-    for number in range(3, 21):
-        assert client.post(PROJECTS, json={"title": f"Projet {number}"}).status_code == 201
-    full = client.post(PROJECTS, json={"title": "Projet 21"})
-    assert full.status_code == 409 and "20 projets au plus" in full.json()["detail"]
 
 
 def test_a_project_changed_meanwhile_is_not_overwritten_and_a_person_is_not_a_project(client):

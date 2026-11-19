@@ -13,7 +13,6 @@ from wiki.domain.crm import (
     NODATA,
     PROJECTS_FOLDER,
     Action,
-    ColorTaken,
     InvalidAction,
     NotACompany,
     NotACrm,
@@ -93,13 +92,6 @@ def project_pages(repository: WorkspaceRepository, workspace: str, crm_id: PageI
 def project_lines(repository: WorkspaceRepository, workspace: str, crm_id: PageId) -> tuple[ProjectLine, ...]:
     """Les projets du CRM, avec leur couleur et leur version : pour les choisir, ou les modifier."""
     return tuple(ProjectLine(p.summary, project_color_of(p), p.version) for p in project_pages(repository, workspace, crm_id))
-
-
-def check_color_free(others: list[Page], color: str) -> None:
-    """ColorTaken si l'un de ces projets a déjà cette couleur."""
-    for other in others:
-        if project_color_of(other) == color:
-            raise ColorTaken(f"cette couleur est déjà prise par « {other.title} »")
 
 
 def project_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:

@@ -76,7 +76,7 @@ Code : `Board`, `Column`, `Card`, `Checklist`, `Comment`.
 | **Historique d'une action** | La liste des changements de **statut** et de **date** d'une action, du plus récent au plus ancien : quand, par qui, de quelle valeur à quelle valeur ; la première ligne dit sa création. Tiré des versions de la page de l'action (l'historique du wiki). | `action_changes` (domaine), `ActionHistory` (application) |
 | **À faire aujourd'hui** | Une action en cours dont la date est aujourd'hui : pas encore en retard, mais c'est le dernier jour. | `isDueToday` (interface), `is_due_today` (domaine, pour les IA) |
 | **Projet** (d'un CRM) | Un regroupement d'actions, propre à un CRM : une action a **un seul** projet, ou aucun. Un nom (unique dans le CRM) et une couleur. Une page du dossier des projets. **Pas** le « Projet » de la section 1, qui réunit des workspaces. | `crm-projet` |
-| **Couleur d'un projet** | L'une des 20 couleurs de la palette ; **jamais la même pour deux projets d'un CRM**, donc 20 projets au plus par CRM. | `PROJECT_COLORS` |
+| **Couleur d'un projet** | L'une des 10 couleurs de la palette, bien distinctes les unes des autres. **Plusieurs projets d'un CRM peuvent avoir la même.** Les anciennes couleurs, retirées de la palette, s'affichent comme la couleur la plus proche. | `PROJECT_COLORS` |
 | **Sans projet** | L'absence de projet d'une action. Ce n'est pas une fiche, comme NODATA pour l'entreprise. | — |
 | **En cours** / **terminée** | En cours : TODO, Progress, WaitingFor. Terminée : Done, Cancel. |
 

@@ -1,5 +1,5 @@
 """CRM, projets : un onglet « Projets » à droite d'« Entreprises » ; on y crée des projets (la couleur est la première libre),
-on les renomme, on change leur couleur parmi 20 (jamais deux fois la même dans un CRM) et on les supprime ; chacun montre
+on les renomme, on change leur couleur parmi 10 (plusieurs projets peuvent la partager) et on les supprime ; chacun montre
 ses actions en cours et en retard."""
 
 import re
@@ -65,7 +65,7 @@ def row(page, title):
 
 
 SITE = ("refonte-du-site", "Refonte du site", "rouge")
-MOBILE = ("site-mobile", "Site mobile", "corail")
+MOBILE = ("site-mobile", "Site mobile", "orange")
 
 
 def test_the_projects_tab_comes_after_companies_and_starts_empty(wiki):
@@ -75,7 +75,7 @@ def test_the_projects_tab_comes_after_companies_and_starts_empty(wiki):
     expect(page.locator(".crm-projects")).to_contain_text("Aucun projet pour l'instant.")
 
 
-def test_a_project_is_created_with_the_first_free_color(wiki):
+def test_a_project_is_created_with_the_least_used_color(wiki):
     page = open_crm(wiki)
 
     for title in ("Refonte du site", "Site mobile"):
@@ -85,7 +85,7 @@ def test_a_project_is_created_with_the_first_free_color(wiki):
         expect(row(page, title)).to_be_visible()
 
     saved(wiki, f"{PROJECTS}/refonte-du-site.md", "couleur: rouge")
-    saved(wiki, f"{PROJECTS}/site-mobile.md", "couleur: corail")
+    saved(wiki, f"{PROJECTS}/site-mobile.md", "couleur: orange")
     expect(page.locator(".crm-project-name")).to_have_count(2)
 
 
@@ -100,13 +100,13 @@ def test_a_project_is_renamed_in_its_row(wiki):
     expect(page.get_by_label("Renommer Refonte 2027")).to_be_visible()
 
 
-def test_the_color_is_changed_from_a_palette_where_taken_colors_are_greyed(wiki):
+def test_the_color_is_changed_from_a_palette_where_every_color_can_be_chosen(wiki):
     page = open_crm(wiki, [SITE, MOBILE])
 
     page.get_by_role("button", name="Couleur de Refonte du site : rouge").click()
     palette = page.locator(".crm-palette")
-    expect(palette.get_by_role("button")).to_have_count(20)
-    expect(palette.get_by_role("button", name="corail")).to_be_disabled()  # prise par « Site mobile »
+    expect(palette.get_by_role("button")).to_have_count(10)
+    expect(palette.get_by_role("button", name="orange")).to_be_enabled()  # même prise par « Site mobile »
     expect(palette.get_by_role("button", name="rouge")).to_have_attribute("aria-pressed", "true")  # la sienne
     palette.get_by_role("button", name="bleu").click()
 
@@ -337,8 +337,7 @@ def test_a_project_unfolds_on_its_open_actions_most_late_first(wiki):
 
 # --- Lisibilité dans les deux thèmes (clair, sombre) : le texte sur chaque pastille de projet et de retard, contraste 4,5 au moins ---
 
-COLORS = ("rouge", "corail", "orange", "ambre", "jaune", "citron", "vert", "emeraude", "menthe", "turquoise", "cyan", "ciel",
-          "bleu", "indigo", "violet", "pourpre", "rose", "fuchsia", "marron", "ardoise")
+COLORS = ("rouge", "orange", "jaune", "vert", "turquoise", "bleu", "violet", "rose", "marron", "ardoise")
 
 RGB_OF = """(el, property) => {
   const pixel = document.createElement("canvas").getContext("2d");
@@ -367,7 +366,7 @@ def test_project_and_late_pills_are_readable_in_light_and_dark(wiki):
     actions = [(f"a-{color}", f"Action {color}", "TODO", yesterday, f"p-{color}") for color in COLORS]
     actions.append(("a-jour", "Action du jour", "TODO", TODAY, "p-rouge"))
     page = open_crm(wiki, projects, actions, tab="Kanban")
-    expect(page.locator(".crm-board .crm-card-project")).to_have_count(21)
+    expect(page.locator(".crm-board .crm-card-project")).to_have_count(11)
     for scheme in ("light", "dark"):
         page.emulate_media(color_scheme=scheme)
         assert (luminance(page.locator("body").evaluate(RGB_OF, "backgroundColor")) < 0.1) == (scheme == "dark")
@@ -375,7 +374,7 @@ def test_project_and_late_pills_are_readable_in_light_and_dark(wiki):
         elements += [("étiquette d'une carte", e) for e in page.locator(".crm-board .crm-card-project").all()]
         elements += [("retard", e) for e in page.locator(".crm-board .crm-card-badge.late").all()[:1]]
         elements += [("à faire aujourd'hui", e) for e in page.locator(".crm-board .crm-card-badge.today").all()]
-        assert len(elements) == 21 + 21 + 1 + 1  # « Tous les projets » et 20 projets ; 21 étiquettes ; les deux pastilles
+        assert len(elements) == 11 + 11 + 1 + 1  # « Tous les projets » et 10 projets ; 11 étiquettes ; les deux pastilles
         for pill in page.locator(".crm-filter-pill").all()[1:]:  # chaque projet coché : le bouton plein, au texte de sa couleur
             pill.click()
             elements.append(("bouton plein", pill))

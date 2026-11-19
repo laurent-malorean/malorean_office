@@ -21,15 +21,13 @@ function nameField(project, rename) {
   return name;
 }
 
-// Les 20 couleurs : celles d'un autre projet du CRM sont grisées, et disent qui les a. pick(couleur) : la choisir.
+// Les 10 couleurs, toutes choisissables (un autre projet peut avoir la même). pick(couleur) : la choisir.
 function palette(project, crm, pick) {
-  const taken = new Map(crm.projects.filter((p) => p.id !== project.id).map((p) => [p.color, p.title]));
   return el("div", { class: "crm-palette", role: "group", "aria-label": `Couleurs pour ${project.title}` },
     crm.colors.map((color) =>
       el("button", {
         type: "button", class: "crm-palette-color", style: `background: ${PROJECT_COLORS[color]}`, "aria-label": colorLabel(color),
-        "aria-pressed": String(color === project.color), disabled: taken.has(color),
-        title: taken.has(color) ? `Prise par « ${taken.get(color)} »` : colorLabel(color),
+        "aria-pressed": String(color === project.color), title: colorLabel(color),
         onclick: () => pick(color),
       }),
     ),

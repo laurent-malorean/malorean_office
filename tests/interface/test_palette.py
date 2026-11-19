@@ -1,4 +1,4 @@
-"""Les 20 couleurs des projets : le serveur (la palette du domaine) et l'interface (web/crm-colors.js) disent les mêmes,
+"""Les 10 couleurs des projets : le serveur (la palette du domaine) et l'interface (web/crm-colors.js) disent les mêmes,
 dans le même ordre."""
 
 import re

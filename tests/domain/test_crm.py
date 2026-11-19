@@ -17,7 +17,9 @@ from wiki.domain.crm import (
     is_due_today,
     late_days,
     Project,
-    free_color,
+    LEGACY_COLORS,
+    next_color,
+    palette_color,
     Stint,
     change_company,
     stint_from,
@@ -151,18 +153,26 @@ def test_a_company_joined_without_a_stint_written_by_hand_still_closes_cleanly()
     assert career == Career("globex", (Stint("globex", "2026-03-01"),))
 
 
-# --- Les projets : un nom, une couleur parmi 20, jamais deux fois la même dans un CRM ---
+# --- Les projets : un nom, une couleur parmi 10, que plusieurs projets peuvent partager ---
 
 
-def test_the_palette_has_twenty_distinct_colors():
-    assert len(PROJECT_COLORS) == 20
-    assert len(set(PROJECT_COLORS)) == 20
+def test_the_palette_has_ten_distinct_colors():
+    assert len(PROJECT_COLORS) == 10
+    assert len(set(PROJECT_COLORS)) == 10
 
 
-def test_a_new_project_gets_the_first_color_nobody_uses():
-    assert free_color([]) == PROJECT_COLORS[0]
-    assert free_color([PROJECT_COLORS[0], PROJECT_COLORS[2]]) == PROJECT_COLORS[1]
-    assert free_color(PROJECT_COLORS) is None
+def test_a_new_project_gets_the_least_used_color_the_first_one_on_a_tie():
+    assert next_color([]) == PROJECT_COLORS[0]
+    assert next_color([PROJECT_COLORS[0], PROJECT_COLORS[2]]) == PROJECT_COLORS[1]
+    assert next_color(PROJECT_COLORS) == PROJECT_COLORS[0]  # toutes prises une fois : on recommence
+    assert next_color([*PROJECT_COLORS, PROJECT_COLORS[0]]) == PROJECT_COLORS[1]
+
+
+def test_a_color_removed_from_the_palette_reads_as_the_closest_one():
+    assert palette_color("corail") == "rouge"
+    assert palette_color("bleu") == "bleu"
+    assert palette_color("inconnue") == ""
+    assert all(target in PROJECT_COLORS for target in LEGACY_COLORS.values())
 
 
 def test_a_project_has_a_name_and_a_color_of_the_palette():

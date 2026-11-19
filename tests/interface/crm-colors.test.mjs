@@ -1,4 +1,4 @@
-// Les 20 couleurs des projets du CRM : toutes distinctes, jamais confondues, et un texte lisible dessus.
+// Les 10 couleurs des projets du CRM : toutes distinctes, jamais confondues, et un texte lisible dessus.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PROJECT_COLORS, contrast, projectInk } from "../../web/crm-colors.js";
@@ -17,18 +17,18 @@ function lab(color) {
 }
 const distance = (a, b) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]));
 
-test("la palette a 20 couleurs, toutes distinctes, chacune écrite en #rrggbb", () => {
+test("la palette a 10 couleurs, toutes distinctes, chacune écrite en #rrggbb", () => {
   const colors = Object.values(PROJECT_COLORS);
-  assert.equal(Object.keys(PROJECT_COLORS).length, 20);
-  assert.equal(new Set(colors).size, 20);
+  assert.equal(Object.keys(PROJECT_COLORS).length, 10);
+  assert.equal(new Set(colors).size, 10);
   for (const color of colors) assert.match(color, /^#[0-9a-f]{6}$/);
 });
 
-test("deux couleurs de la palette ne se confondent jamais (écart perceptuel d'au moins 20)", () => {
+test("deux couleurs de la palette ne se confondent jamais (écart perceptuel d'au moins 30)", () => {
   const entries = Object.entries(PROJECT_COLORS);
   for (let i = 0; i < entries.length; i++) {
     for (let j = i + 1; j < entries.length; j++) {
-      assert.ok(distance(entries[i][1], entries[j][1]) >= 20, `${entries[i][0]} et ${entries[j][0]} se ressemblent trop`);
+      assert.ok(distance(entries[i][1], entries[j][1]) >= 30, `${entries[i][0]} et ${entries[j][0]} se ressemblent trop`);
     }
   }
 });

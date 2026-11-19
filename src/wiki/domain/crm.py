@@ -7,6 +7,7 @@ personne (fonction, e-mail…) sont des propriétés de sa page, ses notes son t
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass, replace
 from datetime import date as calendar
 
@@ -22,7 +23,7 @@ ACTION_TYPE = "crm-action"
 PAGE_TYPE = PageType(CRM_TYPE, "un CRM")
 FOLDER_PAGE_TYPE = PageType(FOLDER_TYPE, "un dossier du CRM")
 COMPANY_PAGE_TYPE = PageType(COMPANY_TYPE, "une entreprise du CRM")
-# La couleur d'un projet se change dans le CRM : à la main, une couleur hors palette ou déjà prise le rendrait illisible.
+# La couleur d'un projet se change dans le CRM : à la main, une couleur hors palette le rendrait illisible.
 PROJECT_PAGE_TYPE = PageType(PROJECT_TYPE, "un projet du CRM", {"couleur": "« couleur » se change dans le CRM"})
 # L'entreprise et le parcours d'une personne se changent dans le CRM (« Changer d'entreprise »).
 PERSON_PAGE_TYPE = PageType(PERSON_TYPE, "une personne du CRM", {
@@ -46,12 +47,14 @@ CAREER_PROPERTY = "parcours"
 # La propriété d'une action qui nomme son projet (le nom de sa page, en lien), et celle de la couleur d'un projet.
 PROJECT_PROPERTY = "projet"
 COLOR_PROPERTY = "couleur"
-# Les 20 couleurs des projets, par leur nom : les teintes sont dans l'interface. Deux projets d'un CRM n'ont jamais la
-# même, donc un CRM a 20 projets au plus.
-PROJECT_COLORS = (
-    "rouge", "corail", "orange", "ambre", "jaune", "citron", "vert", "emeraude", "menthe", "turquoise",
-    "cyan", "ciel", "bleu", "indigo", "violet", "pourpre", "rose", "fuchsia", "marron", "ardoise",
-)
+# Les 10 couleurs des projets, par leur nom : les teintes sont dans l'interface. Bien distinctes ; plusieurs projets d'un
+# CRM peuvent avoir la même.
+PROJECT_COLORS = ("rouge", "orange", "jaune", "vert", "turquoise", "bleu", "violet", "rose", "marron", "ardoise")
+# Les anciennes couleurs (palette de 20), lues comme la plus proche de la palette actuelle ; le fichier n'est pas réécrit.
+LEGACY_COLORS = {
+    "corail": "rouge", "ambre": "orange", "citron": "vert", "emeraude": "vert", "menthe": "vert", "cyan": "turquoise",
+    "ciel": "bleu", "indigo": "bleu", "pourpre": "violet", "fuchsia": "rose",
+}
 # Les champs facultatifs d'une personne, dans leur ordre d'affichage : des propriétés de sa page.
 PERSON_FIELDS = ("fonction", "email", "telephone", "linkedin")
 # Les champs facultatifs d'une entreprise, de même.
@@ -97,14 +100,6 @@ class InvalidProject(ValueError):
     pass
 
 
-class ColorTaken(InvalidProject):
-    pass
-
-
-class TooManyProjects(InvalidProject):
-    pass
-
-
 def _is(page: Page, kind: str) -> bool:
     return any(p.name == TYPE_PROPERTY and p.value == kind for p in page.properties)
 
@@ -132,7 +127,13 @@ def is_project(page: Page) -> bool:
 def project_color_of(page: Page) -> str:
     """La couleur d'un projet ; vide si elle n'est pas de la palette (fichier modifié à la main)."""
     color = next((p.value for p in page.properties if p.name == COLOR_PROPERTY), "").strip()
-    return color if color in PROJECT_COLORS else ""
+    return palette_color(color)
+
+
+def palette_color(name: str) -> str:
+    """Une couleur de la palette ; une ancienne couleur donne la plus proche ; vide si elle est inconnue."""
+    name = LEGACY_COLORS.get(name, name)
+    return name if name in PROJECT_COLORS else ""
 
 
 def _unlinked(value: str) -> str:
@@ -289,10 +290,10 @@ class Project:
         object.__setattr__(self, "title", title)
 
 
-def free_color(used) -> str | None:
-    """La première couleur de la palette que personne n'utilise ; None si les 20 sont prises."""
-    taken = set(used)
-    return next((color for color in PROJECT_COLORS if color not in taken), None)
+def next_color(used) -> str:
+    """La couleur d'un nouveau projet : la moins utilisée de la palette, la première en cas d'égalité."""
+    counts = Counter(used)
+    return min(PROJECT_COLORS, key=lambda color: counts[color])
 
 
 def ordered(actions) -> tuple:

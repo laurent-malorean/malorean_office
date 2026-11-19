@@ -35,7 +35,7 @@ from wiki.application.ports import AlreadyExists, Version, VersionConflict
 from wiki.application.reading import OpenPage
 from wiki.application.trash import DeletePage, RestorePage
 from wiki.application.writing import CreateChildPage
-from wiki.domain.crm import Action, ColorTaken, InvalidAction, InvalidProject, NotAProject, TooManyProjects, InvalidCompanyChange, NotACompany, NotACrm, NotAnAction, NotAPerson
+from wiki.domain.crm import PROJECT_COLORS, Action, InvalidAction, InvalidProject, NotAProject, InvalidCompanyChange, NotACompany, NotACrm, NotAnAction, NotAPerson
 from wiki.domain.kanban import Checklist, ChecklistItem
 from wiki.domain.model import PageHasNoSubPages, PageId, Property
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
@@ -563,7 +563,7 @@ def test_a_deleted_company_closes_the_career_of_its_people_the_day_of_the_clock(
     assert [(s.company, s.start, s.end) for s in OpenPerson(repo)("doc", JEAN).career] == [("acme", "2024-01-10", "2026-10-27")]
 
 
-# --- Les projets : un nom, une couleur parmi 20 (jamais deux fois la même dans un CRM) ; une action en a un, ou aucun ---
+# --- Les projets : un nom, une couleur parmi 10 (que plusieurs projets peuvent partager) ; une action en a un, ou aucun ---
 
 SITE = PageId.parse("accueil/clients/projets/refonte-du-site")
 MOBILE = PageId.parse("accueil/clients/projets/site-mobile")
@@ -581,7 +581,7 @@ def project_names(repo):
     return [(p.page.title, p.color) for p in OpenCrm(repo)("doc", CRM).projects]
 
 
-def test_a_project_is_created_in_the_projects_folder_with_the_first_free_color(repo, root):
+def test_a_project_is_created_in_the_projects_folder_with_the_least_used_color(repo, root):
     crm(repo)
 
     summary = CreateProject(repo)("doc", CRM, "Refonte du site")
@@ -589,31 +589,36 @@ def test_a_project_is_created_in_the_projects_folder_with_the_first_free_color(r
     assert summary.id == SITE
     assert (root / SITE_FILE).read_text(encoding="utf-8") == "---\ntitle: Refonte du site\ntype: crm-projet\ncouleur: rouge\n---\n"
     CreateProject(repo)("doc", CRM, "Site mobile")
-    assert project_names(repo) == [("Refonte du site", "rouge"), ("Site mobile", "corail")]
+    assert project_names(repo) == [("Refonte du site", "rouge"), ("Site mobile", "orange")]
     with pytest.raises(AlreadyExists):
         CreateProject(repo)("doc", CRM, "REFONTE DU SITE")
 
 
-def test_a_project_takes_the_color_asked_unless_another_project_has_it(repo):
+def test_projects_can_share_a_color_but_it_must_be_one_of_the_palette(repo):
     crm(repo)
     CreateProject(repo)("doc", CRM, "Refonte du site", "bleu")
-
-    with pytest.raises(ColorTaken, match="Refonte du site"):
-        CreateProject(repo)("doc", CRM, "Site mobile", "bleu")
+    CreateProject(repo)("doc", CRM, "Site mobile", "bleu")
     with pytest.raises(InvalidProject, match="couleur"):
-        CreateProject(repo)("doc", CRM, "Site mobile", "fuchsiaa")
+        CreateProject(repo)("doc", CRM, "Salon", "fuchsiaa")
 
-    assert project_names(repo) == [("Refonte du site", "bleu")]  # rien n'a été créé par les refus
+    assert project_names(repo) == [("Refonte du site", "bleu"), ("Site mobile", "bleu")]  # rien n'a été créé par le refus
 
 
-def test_a_crm_has_twenty_projects_at_most(repo):
+def test_a_crm_has_no_limit_of_projects_and_colors_come_round_again(repo):
     crm(repo)
-    for number in range(1, 21):
+    for number in range(10, 22):
         CreateProject(repo)("doc", CRM, f"Projet {number}")
-    assert len({color for _, color in project_names(repo)}) == 20
 
-    with pytest.raises(TooManyProjects, match="20"):
-        CreateProject(repo)("doc", CRM, "Projet 21")
+    colors = [color for _, color in project_names(repo)]
+    assert colors[:10] == list(PROJECT_COLORS) and colors[10:] == list(PROJECT_COLORS[:2])
+
+
+def test_a_project_with_a_color_removed_from_the_palette_is_listed_with_the_closest(repo, root):
+    projects(repo)
+    path = root / SITE_FILE
+    path.write_text(path.read_text(encoding="utf-8").replace("couleur: rouge", "couleur: corail"), encoding="utf-8")
+
+    assert [(p.page.title, p.color) for p in OpenCrm(repo)("doc", CRM).projects][0] == ("Refonte du site", "rouge")
 
 
 def test_two_crms_have_their_own_colors(repo):
@@ -632,17 +637,15 @@ def test_a_project_is_renamed_and_recolored_in_one_version(repo, root):
 
     assert new_version == version(repo, SITE)
     assert (root / SITE_FILE).read_text(encoding="utf-8") == "---\ntitle: Refonte 2027\ntype: crm-projet\ncouleur: bleu\n---\n"
-    assert project_names(repo) == [("Refonte 2027", "bleu"), ("Site mobile", "corail")]
+    assert project_names(repo) == [("Refonte 2027", "bleu"), ("Site mobile", "orange")]
 
 
-def test_a_project_cannot_take_the_color_of_another_but_keeps_its_own(repo):
+def test_a_project_can_take_the_color_of_another(repo):
     projects(repo)
 
-    with pytest.raises(ColorTaken, match="Refonte du site"):
-        ChangeProject(repo)("doc", MOBILE, version(repo, MOBILE), color="rouge")
-    ChangeProject(repo)("doc", SITE, version(repo, SITE), color="rouge", title="Refonte")  # sa propre couleur : permise
+    ChangeProject(repo)("doc", MOBILE, version(repo, MOBILE), color="rouge")
 
-    assert project_names(repo) == [("Refonte", "rouge"), ("Site mobile", "corail")]
+    assert project_names(repo) == [("Refonte du site", "rouge"), ("Site mobile", "rouge")]
 
 
 def test_a_project_changed_meanwhile_is_not_overwritten_and_only_a_project_changes(repo):
@@ -704,7 +707,7 @@ def test_deleting_a_project_frees_its_actions_and_sends_it_to_the_trash(repo):
     DeleteProject(repo)("doc", SITE)
 
     assert projects_of_actions(repo) == {"A": "", "B": "", "C": "site-mobile"}
-    assert project_names(repo) == [("Site mobile", "corail")]
+    assert project_names(repo) == [("Site mobile", "orange")]
     assert [e.title for e in repo.list_trash("doc")] == ["Refonte du site"]
     assert repo.pending_intents("doc") == []
 
@@ -749,7 +752,7 @@ def test_a_restored_project_does_not_take_back_its_actions(repo):
     RestorePage(repo)("doc", entry.id)
 
     assert projects_of_actions(repo) == {"A": "", "B": "", "C": "site-mobile"}
-    assert project_names(repo) == [("Refonte du site", "rouge"), ("Site mobile", "corail")]
+    assert project_names(repo) == [("Refonte du site", "rouge"), ("Site mobile", "orange")]
 
 
 # --- Ma journée : les actions en retard et à faire aujourd'hui de tous les CRM du workspace ---

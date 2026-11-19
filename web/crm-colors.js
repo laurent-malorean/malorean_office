@@ -1,26 +1,16 @@
-// Les 20 couleurs des projets du CRM : leurs teintes (le serveur ne connaît que leurs noms, dans le même ordre), et le
-// texte, blanc ou presque noir, qu'on y lit. Deux projets d'un CRM n'ont jamais la même couleur. Les teintes sont assez
+// Les 10 couleurs des projets du CRM : leurs teintes (le serveur ne connaît que leurs noms, dans le même ordre), et le
+// texte, blanc ou presque noir, qu'on y lit. Les teintes sont assez
 // éloignées pour ne pas se confondre, et le texte lisible sur chacune : verrouillé par tests/interface/crm-colors.test.mjs.
 
 export const PROJECT_COLORS = {
   rouge: "#dc2626",
-  corail: "#f4776a",
   orange: "#f97316",
-  ambre: "#f5a623",
   jaune: "#e3c400",
-  citron: "#a7c520",
   vert: "#22a447",
-  emeraude: "#0b7a52",
-  menthe: "#6fd3a8",
   turquoise: "#14b8b0",
-  cyan: "#0891b2",
-  ciel: "#7cc4f5",
   bleu: "#2563eb",
-  indigo: "#4338ca",
-  violet: "#a78bfa",
-  pourpre: "#a21caf",
+  violet: "#9333ea",
   rose: "#ec6aa8",
-  fuchsia: "#d946ef",
   marron: "#92643a",
   ardoise: "#64748b",
 };

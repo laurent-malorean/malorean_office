@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from wiki.domain.crm import (
     CAREER_PROPERTY, COLOR_PROPERTY, COMPANY_PROPERTY, NODATA, PROJECT_PROPERTY, PROJECT_TYPE, Action, Career, Project, action_from,
-    action_properties, body_of, stint_from, stint_text,
+    action_properties, body_of, palette_color, stint_from, stint_text,
 )
 from wiki.domain.model import TYPE_PROPERTY
 from wiki.infrastructure.markdown_fs.front_matter import with_property, with_title, with_yaml_property, without_property
@@ -51,7 +51,7 @@ def action_file(file: str, action: Action) -> str:
 
 def read_project(file: str) -> Project:
     meta, _ = split_front_matter(file)
-    return Project(str(meta.get("title") or ""), str(meta.get(COLOR_PROPERTY) or ""))
+    return Project(str(meta.get("title") or ""), palette_color(str(meta.get(COLOR_PROPERTY) or "")))
 
 
 def project_file(file: str, project: Project) -> str:

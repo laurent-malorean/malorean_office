@@ -68,7 +68,7 @@ ONTOLOGY_TOLERATED = {
     "AppendToPage", "AttachFile", "AttachmentNotFound", "AttachmentTooLarge", "Background", "BoardView",
     "BranchView", "Browser", "BulletItem", "Callout", "CannotDeleteMainPage", "CannotMovePage", "CareerStep",
     "ChangeAction", "ChangeCompany", "ChangeMindMap", "ChangeProject", "ChangePropertyNow", "ChecklistItem",
-    "CodeBlock", "ColorTaken", "CompanyPerson", "CompanyView", "CreateBoard", "CreateChildPage", "CreateCompany",
+    "CodeBlock", "CompanyPerson", "CompanyView", "CreateBoard", "CreateChildPage", "CreateCompany",
     "CreateCrm", "CreateMindMap", "CreatePageAtEnd", "CreatePerson", "CreateProject", "CreateWorkspace", "Created",
     "CrmAction", "CrmView", "DayAction", "DayCrm", "DayView", "DeleteAction", "DeleteBlock", "DeleteCompany",
     "DeletePage", "DeleteProject", "Divider", "Download", "EditBlocks", "Extractor", "FetchError", "Fetcher",
@@ -86,7 +86,7 @@ ONTOLOGY_TOLERATED = {
     "PurgeTrash", "Quote", "ReadPage", "RecordedWrites", "RemoveProperty", "RenamePage", "RenamePageNow",
     "ReplaceBlock", "ReplacePage", "ReplaceSection", "RestorePage", "RestoreVersion", "SaveBoard", "SaveMindMap",
     "SaveNotes", "SavePageSource", "SearchMatch", "SearchPages", "SectionNotFound", "SetProperty", "SetTranscript",
-    "Span", "SystemClock", "Todo", "TooManyProjects", "TrashEntry", "TrashEntryNotFound", "TypedPages",
+    "Span", "SystemClock", "Todo", "TrashEntry", "TrashEntryNotFound", "TypedPages",
     "UpdateAction", "Urgency", "VersionNotFound", "VersionRecorder", "WorkspaceNotFound", "WorkspaceRepository",
     "Workspaces", "Written", "_Folding",
 }

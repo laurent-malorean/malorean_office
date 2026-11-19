@@ -61,7 +61,7 @@ CRM (un ou plusieurs par workspace)
 
 - Un regroupement d'actions, **propre à un CRM** (ses projets, ses couleurs). Une action a **un seul** projet, ou **aucun** (« Sans projet »).
 - Champs : **nom** (obligatoire, unique dans le CRM, mêmes règles que les autres noms) et **couleur**.
-- **20 couleurs**, les mêmes pour tous les CRM. **Deux projets d'un CRM ne portent jamais la même couleur** : à la création, le wiki donne la première couleur libre ; en choisir une déjà prise est refusé (« cette couleur est déjà prise par « X » »). Un CRM a donc **20 projets au plus** ; le 21e est refusé.
+- **10 couleurs**, les mêmes pour tous les CRM, **bien distinctes** (rouge, orange, jaune, vert, turquoise, bleu, violet, rose, marron, ardoise). **Plusieurs projets peuvent porter la même couleur**, et un CRM n'a pas de limite de projets. À la création, le wiki donne la couleur **la moins utilisée** du CRM (la première de la liste en cas d'égalité). Un projet qui avait une ancienne couleur (corail, ambre, citron, émeraude, menthe, cyan, ciel, indigo, pourpre, fuchsia) s'affiche avec la plus proche de la nouvelle palette ; son fichier ne change que si on choisit une couleur.
 - On **crée**, **renomme**, **change la couleur** et **supprime** un projet (confirmation pour la suppression), dans l'onglet Projets. Renommer un projet ne change rien pour ses actions.
 - **Supprimer un projet** : ses actions passent à « Sans projet » (jamais supprimées), puis il va à la corbeille ; le restaurer ne lui rend pas ses actions. Un seul geste, une seule version, terminé au lancement suivant s'il est interrompu (comme pour l'entreprise).
 

@@ -27,4 +27,6 @@
 
 - **Projets du CRM** : rien à faire. Le dossier `projets/` d'un CRM naît avec son premier projet, et la propriété `projet` d'une action n'existe que pour une action qui a un projet : les CRM et actions existants restent valables tels quels.
 
+- **Couleurs des projets** : la palette passe de 20 à 10 couleurs. Rien à faire : un projet qui avait une ancienne couleur (corail, ambre, citron, émeraude, menthe, cyan, ciel, indigo, pourpre, fuchsia) s'affiche avec la plus proche ; son fichier ne change que si on lui choisit une couleur.
+
 En cas de problème : remettre la sauvegarde (`tar xzf ~/wiki-sauvegarde-….tgz -C ~/wiki`) et l'ancien code.
