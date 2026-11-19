@@ -81,6 +81,7 @@ CRM (un ou plusieurs par workspace)
   - Done et Cancel ne montrent que les actions des **30 derniers jours** (les plus anciennes restent sur la fiche de la personne).
   - Dans chaque colonne, par date, la plus ancienne d'abord ; une action en cours en retard est marquée.
   - Une carte : date, sens (IN ← / OUT →), titre, personne (entreprise) ; un clic ouvre la fenêtre de l'action.
+  - **« + Ajouter une action »** en bas de chaque colonne : la fenêtre d'action s'ouvre au statut de la colonne, avec la **personne à choisir** (obligatoire) ; une action IN naît quand même en TODO.
 - **Onglet Personnes** : une recherche par nom, « Nouvelle personne », et le tableau des personnes : nom (lien vers sa fiche), fonction et entreprise, **nombre d'actions en cours**.
   - Une personne **se déplie** sur la liste de ses actions (en cours d'abord) ; un clic sur une action ouvre **la même fenêtre** que dans le Kanban. Une personne dépliée le reste quand la page se met à jour.
 - **Au bout de la ligne des onglets**, à droite : « N actions en cours » (TODO, Progress, WaitingFor de tout le CRM), en blanc sur fond rouge ; « Aucune action en cours » en gris.

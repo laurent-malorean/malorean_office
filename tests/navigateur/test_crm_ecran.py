@@ -227,3 +227,40 @@ def test_a_person_shows_its_open_actions_and_unfolds_its_actions(wiki):
     expect(page.locator(".crm-open-count")).to_have_text("Aucune action en cours")
     expect(page.locator(".crm-person-open")).to_have_text(["0 en cours"])
     expect(page.locator(".crm-person-actions .crm-action-line")).to_have_count(2)  # toujours dépliée
+
+
+def test_an_action_is_created_from_a_column_of_the_kanban_with_its_status(wiki):
+    page = open_board(wiki)
+
+    board_column(page, "WaitingFor").get_by_role("button", name="Ajouter une action").click()
+    expect(page.get_by_label("Statut")).to_have_value("WaitingFor")
+    page.get_by_label("Personne", exact=True).select_option(label="Jean Dupont")
+    page.get_by_label("Titre de l'action").fill("Relance par e-mail")
+    page.get_by_label("Titre de l'action").press("Enter")
+
+    saved(wiki, f"{ACTIONS}/{TODAY}-relance-par-e-mail.md", "personne: '[[jean-dupont]]'\nsens: OUT\nstatut: WaitingFor\n")
+    expect(board_column(page, "WaitingFor").locator(".crm-card-title")).to_have_text(["Relance par e-mail"])
+
+
+def test_an_in_action_created_from_a_column_is_born_todo(wiki):
+    page = open_board(wiki)
+
+    board_column(page, "Progress").get_by_role("button", name="Ajouter une action").click()
+    page.get_by_role("button", name="← IN").click()
+    expect(page.get_by_label("Statut")).to_have_value("TODO")
+    page.get_by_label("Personne", exact=True).select_option(label="Jean Dupont")
+    page.get_by_label("Titre de l'action").fill("Appel entrant")
+    page.get_by_role("button", name="Enregistrer l'action").click()
+
+    saved(wiki, f"{ACTIONS}/{TODAY}-appel-entrant.md", "sens: IN\nstatut: TODO\n")
+
+
+def test_without_a_person_chosen_nothing_is_created(wiki):
+    page = open_board(wiki)
+
+    board_column(page, "TODO").get_by_role("button", name="Ajouter une action").click()
+    page.get_by_label("Titre de l'action").fill("Sans personne")
+    page.get_by_role("button", name="Enregistrer l'action").click()
+
+    expect(page.get_by_label("Personne", exact=True)).to_be_focused()
+    assert not (wiki.racine / "exemple1/wiki" / ACTIONS / f"{TODAY}-sans-personne.md").exists()

@@ -95,6 +95,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
             el("span", { class: "kanban-count" }, [String(cards.length)]),
           ]),
           cardList(cards.map((a) => actionCard(a, day)), { accepts: () => dragging !== null, onDrop: () => drop(status) }),
+          el("button", { type: "button", class: "kanban-add-card", "aria-label": "Ajouter une action", onclick: () => newAction(status) }, ["+ Ajouter une action"]),
         ]),
       ),
     );
@@ -120,6 +121,20 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     if (a.status === status) return;
     send(() => api(pageUrl(workspace, "crm-action", a.id), { method: "PUT", body: { ...actionBody(a), status, version: a.version } }),
       `« ${a.title} » : ${status}.`, reload);
+  }
+
+  // Une nouvelle action, depuis une colonne : à son statut (sauf une action IN, qui naît en TODO), pour une personne
+  // choisie dans la fenêtre.
+  function newAction(status) {
+    const a = { id: null, person: null, direction: "OUT", status: initialStatus("OUT", status), date: today(), title: "", channel: "", description: "" };
+    openActionDialog(dialog, a, {
+      statuses: crm.statuses,
+      channels: crm.channels,
+      workspace,
+      people: crm.people,
+      columnStatus: status,
+      save: (body) => send(() => api(pageUrl(workspace, "crm-actions", a.personId), { method: "POST", body }), "Action ajoutée.", reload),
+    });
   }
 
   function openAction(a) {
@@ -346,8 +361,9 @@ function actionDialog() {
 }
 
 // a : l'action saisie (id null : nouvelle). save(corps) et remove() l'envoient et rendent true si c'est fait. Une
-// action existante a des liens vers sa page (pièces jointes…) et, dans le Kanban, vers sa personne.
-function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace }) {
+// action existante a des liens vers sa page (pièces jointes…) et, dans le Kanban, vers sa personne. people : pour une
+// nouvelle action du Kanban, la personne à choisir (a.personId) ; columnStatus : le statut de sa colonne.
+function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, people = null, columnStatus }) {
   const isNew = !a.id;
   const close = () => dialog.open && dialog.close();
 
@@ -361,19 +377,25 @@ function openActionDialog(dialog, a, { statuses, channels, save, remove, workspa
     const title = el("input", { class: "crm-input crm-action-title", value: a.title, "aria-label": "Titre de l'action", placeholder: "Ex. : appel pour proposer une démo" });
     const description = el("textarea", { class: "crm-textarea", rows: 5, "aria-label": "Description" });
     description.value = a.description;
-    const read = () => Object.assign(a, { status: status.value, date: date.value, channel: channel.value, title: title.value, description: description.value });
+    const person = people && el("select", { class: "crm-input", "aria-label": "Personne" }, [
+      el("option", { value: "" }, [people.length ? "— Choisir —" : "Aucune personne : créez-en une d'abord"]),
+      ...people.map((p) => el("option", { value: p.id, selected: p.id === a.personId }, [p.title])),
+    ]);
+    const read = () => Object.assign(a, { status: status.value, date: date.value, channel: channel.value, title: title.value, description: description.value },
+      person ? { personId: person.value } : {});
     const direction = (d) =>
       el("button", {
         type: "button", class: `crm-toggle ${d.toLowerCase()}${a.direction === d ? " chosen" : ""}`, "aria-pressed": String(a.direction === d),
         onclick: () => {
           read();
           a.direction = d;
-          if (isNew) a.status = initialStatus(d);
+          if (isNew) a.status = initialStatus(d, columnStatus);
           render();
         },
       }, [d === "IN" ? "← IN" : "OUT →"]);
     const submit = async () => {
       read();
+      if (person && !a.personId) return person.focus();
       if (!a.title.trim()) return title.focus();
       if (await save(actionBody(a))) close();
     };
@@ -391,6 +413,7 @@ function openActionDialog(dialog, a, { statuses, channels, save, remove, workspa
         el("a", { href: pageHref(workspace, a.id), onclick: close }, ["Ouvrir la page de l'action"]),
         ...(a.person ? [" · ", el("a", { href: pageHref(workspace, a.person.id), onclick: close }, [a.person.title])] : []),
       ])]),
+      ...(person ? [field("Personne", person)] : []),
       el("div", { class: "crm-toggles", role: "group", "aria-label": "Sens" }, [direction("IN"), direction("OUT")]),
       el("div", { class: "crm-row" }, [field("Statut", status), field("Date", date), field("Canal", channel)]),
       field("Titre", title),
