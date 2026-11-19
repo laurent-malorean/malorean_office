@@ -578,6 +578,8 @@ def test_the_action_window_shows_the_history_of_its_status_and_date(wiki):
     expect(lines.first).to_contain_text("clé chatgpt")
     expect(lines.last).to_contain_text("Créée (TODO · 2026-10-20)")
     expect(lines.last).to_contain_text("laurent")
+    save = page.get_by_role("button", name="Enregistrer l'action").bounding_box()
+    assert save["y"] < page.locator(".crm-history").bounding_box()["y"]  # les boutons sous le formulaire, l'historique en dessous
 
 
 def test_the_kanban_is_searched_by_word_person_and_company(wiki):

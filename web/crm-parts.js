@@ -145,11 +145,11 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       field("Titre", title),
       field("Description", dictatable(description)),
       ...(isNew ? [] : [el("p", { class: "crm-meta" }, [`Saisie par ${a.author || "inconnu"} · entreprise : ${a.company || "NODATA"}`])]),
-      ...(isNew || !history ? [] : [historyBlock]),
       el("div", { class: "crm-dialog-foot" }, [
         ...(isNew ? [] : [el("button", { type: "button", class: "button danger", "aria-label": "Supprimer l'action", onclick: confirmRemove }, ["Supprimer"])]),
         el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer l'action", onclick: submit }, ["Enregistrer"]),
       ]),
+      ...(isNew || !history ? [] : [historyBlock]), // sous les boutons : le formulaire et ses boutons restent ensemble
     );
   }
 
