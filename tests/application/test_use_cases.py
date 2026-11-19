@@ -4,6 +4,7 @@ from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.ports import AlreadyExists, PageNotFound, VersionConflict, WorkspaceNotFound
 from wiki.application.use_cases import (
     CreateWorkspace,
+    EditBlocks,
     GetPageSource,
     GetPageTree,
     ListWorkspaces,
@@ -13,6 +14,7 @@ from wiki.application.use_cases import (
     SavePageSource,
     SearchPages,
 )
+from wiki.domain.editing import DeleteBlock, InsertBlock
 from wiki.domain.model import InvalidTitle, PageId, PageLink, PageSummary, Paragraph, Span
 
 
@@ -160,3 +162,19 @@ def test_create_workspace_with_the_same_name_is_refused(repo):
 def test_create_workspace_without_a_usable_name_is_refused(repo):
     with pytest.raises(InvalidTitle):
         CreateWorkspace(repo)("???")
+
+
+def test_edit_blocks_applies_the_command_on_the_current_version(repo):
+    repo.set_chunks("doc", "accueil", ("a", "b"))
+    version = OpenPage(repo)("doc", PageId.parse("accueil")).page.version
+
+    view = EditBlocks(repo)("doc", PageId.parse("accueil"), version, InsertBlock(1, "x"))
+
+    assert view.page.block_sources == ("a", "x", "b")
+
+
+def test_edit_blocks_on_an_outdated_version_is_refused(repo):
+    repo.set_chunks("doc", "accueil", ("a", "b"))
+
+    with pytest.raises(VersionConflict):
+        EditBlocks(repo)("doc", PageId.parse("accueil"), "perimee", DeleteBlock(0))

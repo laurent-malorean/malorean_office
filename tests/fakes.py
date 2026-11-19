@@ -70,6 +70,19 @@ class InMemoryWorkspaceRepository:
         self._sources[(workspace, page_id)] = self._sources.get((workspace, page_id), "") + " "
         return self.read_source(workspace, page_id)
 
+    def set_chunks(self, workspace: str, page_id: str, chunks: tuple[str, ...]) -> None:
+        pid = PageId.parse(page_id)
+        page = self._pages[(workspace, pid)]
+        blocks = tuple(Paragraph((Span(c),)) for c in chunks)
+        self._sources[(workspace, pid)] = "\n\n".join(chunks)
+        self._pages[(workspace, pid)] = Page(pid, page.title, blocks, _version(self._sources[(workspace, pid)]), chunks)
+
+    def write_blocks(self, workspace: str, page_id: PageId, chunks: tuple[str, ...], expected_version: str) -> PageSource:
+        if self.read_source(workspace, page_id).version != expected_version:
+            raise VersionConflict(str(page_id))
+        self.set_chunks(workspace, str(page_id), chunks)
+        return self.read_source(workspace, page_id)
+
     def create_workspace(self, name: str, title: str) -> Workspace:
         if name in self._workspaces:
             raise AlreadyExists(name)

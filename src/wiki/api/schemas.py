@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from wiki.application.use_cases import PageTree, PageView
+from wiki.domain.editing import BlockEdit, DeleteBlock, InsertBlock, MoveBlock, ReplaceBlock
 from wiki.domain.search import SearchMatch
 from wiki.domain.model import (
     Block,
@@ -215,11 +216,32 @@ class TitleOut(BaseModel):
     version: str
 
 
+class BlockEditIn(BaseModel):
+    action: Literal["insert", "replace", "delete", "move"]
+    position: int
+    markdown: str = ""
+    offset: int = 0
+    version: str
+
+    def command(self) -> BlockEdit:
+        match self.action:
+            case "insert":
+                return InsertBlock(self.position, self.markdown)
+            case "replace":
+                return ReplaceBlock(self.position, self.markdown)
+            case "delete":
+                return DeleteBlock(self.position)
+            case "move":
+                return MoveBlock(self.position, self.offset)
+
+
 class PageOut(BaseModel):
     id: str
     title: str
     version: str
     blocks: list[BlockOut]
+    # Markdown de chaque bloc de premier niveau, pour l'éditer.
+    sources: list[str]
     breadcrumb: list[PageSummaryOut]
     children: list[PageSummaryOut]
 
@@ -230,6 +252,7 @@ class PageOut(BaseModel):
             title=view.page.title,
             version=view.page.version,
             blocks=[block_out(b, view.missing_pages) for b in view.page.blocks],
+            sources=list(view.page.block_sources),
             breadcrumb=[PageSummaryOut.of(s) for s in view.breadcrumb],
             children=[PageSummaryOut.of(s) for s in view.children],
         )

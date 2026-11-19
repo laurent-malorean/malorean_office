@@ -46,6 +46,12 @@ class WorkspaceRepository(Protocol):
         """Remplace le Markdown de la page ; VersionConflict si elle a changé depuis expected_version."""
         ...
 
+    def write_blocks(
+        self, workspace: str, page_id: PageId, chunks: tuple[str, ...], expected_version: str
+    ) -> PageSource:
+        """Remplace le contenu par ces blocs (Markdown de chacun) ; VersionConflict comme write_source."""
+        ...
+
     def create_workspace(self, name: str, title: str) -> Workspace:
         """Crée le workspace et sa page principale ; AlreadyExists si le nom est pris."""
         ...

@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from wiki.api.schemas import (
+    BlockEditIn,
     PageOut,
     PageTreeOut,
     SearchResultOut,
@@ -29,6 +30,7 @@ from wiki.application.ports import (
 )
 from wiki.application.use_cases import (
     CreateWorkspace,
+    EditBlocks,
     GetPageSource,
     GetPageTree,
     GetWorkspace,
@@ -38,6 +40,7 @@ from wiki.application.use_cases import (
     SavePageSource,
     SearchPages,
 )
+from wiki.domain.editing import InvalidBlockPosition
 from wiki.domain.model import InvalidPageId, InvalidTitle, PageId
 
 
@@ -52,6 +55,7 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     save_page_source = SavePageSource(repository)
     rename_page = RenamePage(repository)
     create_workspace = CreateWorkspace(repository)
+    edit_blocks = EditBlocks(repository)
 
     @app.exception_handler(WorkspaceNotFound)
     @app.exception_handler(PageNotFound)
@@ -72,6 +76,10 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     @app.exception_handler(InvalidTitle)
     def invalid_title(_: Request, error: InvalidTitle) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": f"titre invalide : {error}"})
+
+    @app.exception_handler(InvalidBlockPosition)
+    def invalid_block_position(_: Request, error: InvalidBlockPosition) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": str(error)})
 
     @app.exception_handler(InvalidWorkspace)
     def invalid_workspace(_: Request, error: InvalidWorkspace) -> JSONResponse:
@@ -108,6 +116,10 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     @app.put("/api/workspaces/{workspace}/source/{page_id:path}")
     def save_source(workspace: str, page_id: str, body: SourceIn) -> SourceOut:
         return SourceOut.of(save_page_source(workspace, _page_id(page_id), body.markdown, body.version))
+
+    @app.post("/api/workspaces/{workspace}/blocks/{page_id:path}", response_model_exclude_none=True)
+    def edit_page_blocks(workspace: str, page_id: str, body: BlockEditIn) -> PageOut:
+        return PageOut.of(edit_blocks(workspace, _page_id(page_id), body.version, body.command()))
 
     @app.put("/api/workspaces/{workspace}/title/{page_id:path}")
     def rename(workspace: str, page_id: str, body: TitleIn) -> TitleOut:

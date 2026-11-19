@@ -83,8 +83,16 @@ def split_front_matter(source: str) -> tuple[dict[str, Any], str]:
     return (meta if isinstance(meta, dict) else {}), body
 
 
+def parse_document(
+    source: str, resolve_link: LinkResolver | None = None
+) -> tuple[tuple[Block, ...], tuple[str, ...]]:
+    """Blocs de premier niveau et, pour chacun, le morceau de Markdown dont il est tiré."""
+    pairs = _Parser(source, resolve_link).parse()
+    return tuple(block for block, _ in pairs), tuple(chunk for _, chunk in pairs)
+
+
 def parse_blocks(source: str, resolve_link: LinkResolver | None = None) -> tuple[Block, ...]:
-    return _Parser(source, resolve_link).parse()
+    return parse_document(source, resolve_link)[0]
 
 
 class _Parser:
@@ -93,35 +101,66 @@ class _Parser:
         self._lines = source.split("\n")
         self._resolve_link = resolve_link
 
-    def parse(self) -> tuple[Block, ...]:
+    def parse(self) -> list[tuple[Block, str]]:
         tokens = _md.parse(self._source)
-        blocks: list[Block] = []
+        pairs: list[tuple[Block, str]] = []
         i = 0
         while i < len(tokens):
             end = _skip_block(tokens, i)
-            blocks.extend(self._block(tokens[i:end]))
+            pairs.extend(self._block(tokens[i:end]))
             i = end
-        return tuple(blocks)
+        return pairs
 
-    def _block(self, tokens: list[Token]) -> list[Block]:
+    def _block(self, tokens: list[Token]) -> list[tuple[Block, str]]:
         """tokens : un bloc de premier niveau complet, de son ouverture à sa fermeture."""
         token = tokens[0]
+        chunk = self._chunk(token)
         match token.type:
             case "paragraph_open":
-                return [Paragraph(self._inline(tokens[1]))]
+                return [(Paragraph(self._inline(tokens[1])), chunk)]
             case "heading_open" if _heading_level(token) in HEADING_LEVELS:
-                return [Heading(_heading_level(token), self._inline(tokens[1]))]
+                return [(Heading(_heading_level(token), self._inline(tokens[1])), chunk)]
             case "bullet_list_open" | "ordered_list_open":
-                return [block for item in self._list(tokens) for block in _checkbox_or_item(item)]
+                return self._list_blocks(tokens)
             case "blockquote_open":
-                return [self._callout_or_quote(tokens[1:-1])]
+                return [(self._callout_or_quote(tokens[1:-1]), chunk)]
             case "hr":
-                return [Divider()]
+                return [(Divider(), chunk)]
             case "fence" | "code_block":
-                return [CodeBlock(token.content.removesuffix("\n"))]
+                return [(CodeBlock(token.content.removesuffix("\n")), chunk)]
         # Bloc non pris en charge : on garde sa source telle quelle.
         raw = self._raw_source(token)
-        return [Paragraph((Span(raw),))] if raw else []
+        return [(Paragraph((Span(raw),)), chunk)] if raw else []
+
+    def _list_blocks(self, tokens: list[Token]) -> list[tuple[Block, str]]:
+        """Chaque élément d'une liste de premier niveau est un bloc, avec ses sous-éléments."""
+        item_type = _LIST_ITEM_TYPES[tokens[0].type]
+        pairs: list[tuple[Block, str]] = []
+        i = 1
+        while i < len(tokens) - 1:
+            end = _skip_block(tokens, i)  # tokens[i] est un list_item_open
+            opening = tokens[i]
+            spans, children = self._container(tokens[i + 1 : end - 1], allow_lists=True)
+            blocks = _checkbox_or_item(item_type(spans, tuple(children)))
+            if len(blocks) == 1:
+                pairs.append((blocks[0], self._chunk(opening)))
+            else:
+                # Case à cocher : ses sous-éléments deviennent des blocs à part, qui la suivent.
+                nested = [t for t in tokens[i:end] if t.type == "list_item_open" and t.level == opening.level + 2]
+                start, _ = opening.map or (0, 0)
+                pairs.append((blocks[0], self._lines_between(start, nested[0].map[0])))
+                for child, child_token in zip(blocks[1:], nested, strict=True):
+                    promoted = _checkbox_or_item(child)
+                    pairs.append((promoted[0] if len(promoted) == 1 else child, textwrap.dedent(self._chunk(child_token))))
+            i = end
+        return pairs
+
+    def _chunk(self, token: Token) -> str:
+        start, end = token.map or (0, 0)
+        return self._lines_between(start, end)
+
+    def _lines_between(self, start: int, end: int) -> str:
+        return "\n".join(self._lines[start:end]).rstrip()
 
     def _list(self, tokens: list[Token]) -> list[ListItem]:
         """tokens : une liste complète, de son ouverture à sa fermeture."""

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from wiki.application.ports import WorkspaceRepository
+from wiki.application.ports import VersionConflict, WorkspaceRepository
+from wiki.domain.editing import BlockEdit
 from wiki.domain.model import (
     Page,
     PageId,
@@ -146,3 +147,18 @@ class CreateWorkspace:
     def __call__(self, title: str) -> Workspace:
         title = clean_title(title)
         return self._repository.create_workspace(page_name(title), title)
+
+
+class EditBlocks:
+    """Applique une opération sur les blocs d'une page, à condition qu'elle n'ait pas changé entre-temps."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+        self._open_page = OpenPage(repository)
+
+    def __call__(self, workspace: str, page_id: PageId, version: str, edit: BlockEdit) -> PageView:
+        page = self._repository.get_page(workspace, page_id)
+        if page.version != version:
+            raise VersionConflict(str(page_id))
+        self._repository.write_blocks(workspace, page_id, edit.apply(page.block_sources), version)
+        return self._open_page(workspace, page_id)

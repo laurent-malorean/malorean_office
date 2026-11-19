@@ -1,0 +1,77 @@
+import pytest
+
+from wiki.domain.editing import (
+    DeleteBlock,
+    InsertBlock,
+    InvalidBlockPosition,
+    MoveBlock,
+    ReplaceBlock,
+    delete_block,
+    insert_block,
+    move_block,
+    replace_block,
+)
+
+CHUNKS = ("a", "b", "c")
+
+
+def test_insert_between_two_blocks():
+    assert insert_block(CHUNKS, 1, "x") == ("a", "x", "b", "c")
+
+
+def test_insert_at_the_start_and_at_the_end():
+    assert insert_block(CHUNKS, 0, "x") == ("x", "a", "b", "c")
+    assert insert_block(CHUNKS, 3, "x") == ("a", "b", "c", "x")
+
+
+def test_insert_into_an_empty_page():
+    assert insert_block((), 0, "x") == ("x",)
+
+
+def test_inserting_nothing_changes_nothing():
+    assert insert_block(CHUNKS, 1, "  \n ") == CHUNKS
+
+
+def test_replace_a_block():
+    assert replace_block(CHUNKS, 1, "x") == ("a", "x", "c")
+
+
+def test_replacing_with_nothing_deletes_the_block():
+    assert replace_block(CHUNKS, 1, "\n") == ("a", "c")
+
+
+def test_delete_a_block():
+    assert delete_block(CHUNKS, 0) == ("b", "c")
+
+
+def test_move_up_and_down():
+    assert move_block(CHUNKS, 1, -1) == ("b", "a", "c")
+    assert move_block(CHUNKS, 1, +1) == ("a", "c", "b")
+
+
+def test_moving_beyond_the_edges_changes_nothing():
+    assert move_block(CHUNKS, 0, -1) == CHUNKS
+    assert move_block(CHUNKS, 2, +1) == CHUNKS
+
+
+@pytest.mark.parametrize(
+    "operation",
+    [
+        lambda: insert_block(CHUNKS, 4, "x"),
+        lambda: insert_block(CHUNKS, -1, "x"),
+        lambda: replace_block(CHUNKS, 3, "x"),
+        lambda: delete_block(CHUNKS, 3),
+        lambda: move_block(CHUNKS, 5, 1),
+        lambda: move_block(CHUNKS, 0, 2),
+    ],
+)
+def test_invalid_positions_are_refused(operation):
+    with pytest.raises(InvalidBlockPosition):
+        operation()
+
+
+def test_commands_apply_the_operations():
+    assert InsertBlock(1, "x").apply(CHUNKS) == ("a", "x", "b", "c")
+    assert ReplaceBlock(0, "x").apply(CHUNKS) == ("x", "b", "c")
+    assert DeleteBlock(2).apply(CHUNKS) == ("a", "b")
+    assert MoveBlock(0, 1).apply(CHUNKS) == ("b", "a", "c")

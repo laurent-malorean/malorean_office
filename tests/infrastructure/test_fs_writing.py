@@ -128,3 +128,22 @@ def test_create_workspace_with_an_existing_name_is_refused(root, repo):
 
     with pytest.raises(AlreadyExists):
         repo.create_workspace("mon-projet", "Mon projet")
+
+
+def test_page_exposes_the_markdown_of_each_block(root, repo):
+    (root / "doc/accueil.md").write_text("---\ntitle: A\n---\n# T\n\n- a\n- b\n", encoding="utf-8")
+
+    assert repo.get_page("doc", ACCUEIL).block_sources == ("# T", "- a", "- b")
+
+
+def test_write_blocks_reassembles_the_body_and_keeps_the_header(root, repo):
+    version = repo.read_source("doc", ACCUEIL).version
+
+    repo.write_blocks("doc", ACCUEIL, ("# T", "- a", "- b", "fin"), version)
+
+    assert read(root) == "---\ntitle: Accueil\ntags: [a]\n---\n# T\n\n- a\n- b\n\nfin\n"
+
+
+def test_write_blocks_on_an_outdated_version_is_refused(repo):
+    with pytest.raises(VersionConflict):
+        repo.write_blocks("doc", ACCUEIL, ("x",), "perimee")

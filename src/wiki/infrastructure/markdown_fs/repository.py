@@ -19,7 +19,8 @@ import yaml
 
 from wiki.application.ports import AlreadyExists, InvalidWorkspace, PageNotFound, VersionConflict, WorkspaceNotFound
 from wiki.domain.model import Page, PageId, PageSource, PageSummary, Workspace
-from wiki.infrastructure.markdown_fs.markdown_parser import parse_blocks, split_front_matter, split_header
+from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
+from wiki.infrastructure.markdown_fs.markdown_writer import assemble
 from wiki.infrastructure.markdown_fs.page_links import resolve_page_href
 
 _EXTENSION = ".md"
@@ -49,8 +50,8 @@ class FileSystemWorkspaceRepository:
         path = self._page_file(workspace, page_id)
         raw = path.read_bytes()
         meta, body = split_front_matter(raw.decode("utf-8"))
-        blocks = parse_blocks(body, resolve_link=lambda href: resolve_page_href(page_id, href))
-        return Page(page_id, _title(meta, path), blocks, _version(raw))
+        blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_page_href(page_id, href))
+        return Page(page_id, _title(meta, path), blocks, _version(raw), chunks)
 
     def read_source(self, workspace: str, page_id: PageId) -> PageSource:
         raw = self._page_file(workspace, page_id).read_bytes()
@@ -64,6 +65,11 @@ class FileSystemWorkspaceRepository:
             return header + (body + "\n" if body else "")
 
         return self._rewrite(workspace, page_id, expected_version, replace_body)
+
+    def write_blocks(
+        self, workspace: str, page_id: PageId, chunks: tuple[str, ...], expected_version: str
+    ) -> PageSource:
+        return self.write_source(workspace, page_id, assemble(chunks), expected_version)
 
     def write_title(self, workspace: str, page_id: PageId, title: str, expected_version: str) -> PageSource:
         def replace_title(text: str) -> str:

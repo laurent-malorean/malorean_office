@@ -56,6 +56,7 @@ def test_get_page_with_breadcrumb_and_children(client):
         "title": "Architecture",
         "version": "",
         "blocks": [],
+        "sources": [],
         "breadcrumb": [
             {"id": "accueil", "title": "Accueil"},
             {"id": "accueil/architecture", "title": "Architecture"},
@@ -277,3 +278,39 @@ def test_create_existing_workspace_is_409(client):
 
     assert response.status_code == 409
     assert "existe déjà" in response.json()["detail"]
+
+
+def edit(client, action: dict):
+    version = client.get("/api/workspaces/doc/pages/accueil").json()["version"]
+    return client.post("/api/workspaces/doc/blocks/accueil", json={**action, "version": version})
+
+
+@pytest.mark.parametrize(
+    ("action", "expected"),
+    [
+        ({"action": "insert", "position": 1, "markdown": "x"}, ["a", "x", "b"]),
+        ({"action": "replace", "position": 0, "markdown": "x"}, ["x", "b"]),
+        ({"action": "delete", "position": 0}, ["b"]),
+        ({"action": "move", "position": 0, "offset": 1}, ["b", "a"]),
+    ],
+)
+def test_block_editing(repo, client, action, expected):
+    repo.set_chunks("doc", "accueil", ("a", "b"))
+
+    response = edit(client, action)
+
+    assert response.status_code == 200
+    assert response.json()["sources"] == expected
+
+
+def test_block_editing_at_an_invalid_position_is_422(repo, client):
+    repo.set_chunks("doc", "accueil", ("a",))
+
+    assert edit(client, {"action": "delete", "position": 5}).status_code == 422
+
+
+def test_block_editing_on_an_outdated_version_is_409(repo, client):
+    repo.set_chunks("doc", "accueil", ("a",))
+    response = client.post("/api/workspaces/doc/blocks/accueil", json={"action": "delete", "position": 0, "version": "x"})
+
+    assert response.status_code == 409

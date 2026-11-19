@@ -239,6 +239,8 @@ class Page:
     blocks: tuple[Block, ...]
     # Empreinte de l'état enregistré : sert à refuser une modification faite sur un état périmé.
     version: str = ""
+    # Markdown de chaque bloc, dans le même ordre que blocks.
+    block_sources: tuple[str, ...] = ()
 
     @property
     def summary(self) -> PageSummary:
