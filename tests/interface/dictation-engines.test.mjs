@@ -79,11 +79,29 @@ test("arrêter la dictée la termine, une seule fois, sans la relancer", () => {
   assert.deepEqual(events.filter(([kind]) => kind === "end"), [["end"]]);
 });
 
-test("un silence arrête la dictée sans message", () => {
+test("une session où rien n'a été entendu arrête la dictée et le dit", () => {
   const { Fake, sessions } = fakeRecognition();
   const events = listen(webSpeechEngine(Fake));
   sessions[0].fail("no-speech");
   assert.equal(sessions.length, 1);
+  const [, message] = events.find(([kind]) => kind === "error");
+  assert.match(message, /Aucune voix entendue/);
+  assert.match(message, /micro/);
+  assert.deepEqual(events.at(-1), ["end"]);
+});
+
+test("Safari dit « aborted : no speech detected » : c'est la même chose qu'un silence", () => {
+  const { Fake, sessions } = fakeRecognition();
+  const events = listen(webSpeechEngine(Fake));
+  sessions[0].fail("aborted", "no speech detected");
+  assert.match(events.find(([kind]) => kind === "error")[1], /Aucune voix entendue/);
+});
+
+test("un silence après avoir été entendu arrête la dictée sans message", () => {
+  const { Fake, sessions } = fakeRecognition();
+  const events = listen(webSpeechEngine(Fake));
+  sessions[0].say("j'ai parlé", true);
+  sessions[0].fail("no-speech");
   assert.equal(events.some(([kind]) => kind === "error"), false);
   assert.deepEqual(events.at(-1), ["end"]);
 });
