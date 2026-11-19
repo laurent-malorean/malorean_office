@@ -311,6 +311,16 @@ class ChildPageIn(BaseModel):
     version: str
 
 
+class WebImportOut(BaseModel):
+    id: str
+    title: str
+    # Le contenu de la page a-t-il été récupéré ? Sinon, reason dit pourquoi.
+    content_imported: bool
+    reason: str | None
+    # PDF : la transcription arrive en arrière-plan.
+    pending: bool
+
+
 class ImportIn(BaseModel):
     url: str
     title: str

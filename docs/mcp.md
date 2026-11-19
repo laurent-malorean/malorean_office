@@ -22,7 +22,7 @@ Sans clé valable : refus (« Connexion requise »).
 ## Règles
 
 - **Un workspace par clé** : la clé ne voit que son workspace ; les autres sont « introuvables ». Le paramètre `workspace` des outils est donc facultatif : par défaut, celui de la clé.
-- Les **consignes d'utilisation** sont envoyées par le serveur à la connexion : chercher puis lire avant de répondre, citer les pages, ne remplacer une page que sur demande, indiquer la **source** d'un contenu venu d'internet, et pour un PDF dont on a l'adresse, toujours `import_pdf` (jamais `create_page` avec un lien).
+- Les **consignes d'utilisation** sont envoyées par le serveur à la connexion : chercher puis lire avant de répondre, citer les pages, ne remplacer une page que sur demande, indiquer la **source** d'un contenu venu d'internet, et pour une adresse (page web ou PDF), toujours `import_page` (jamais `create_page` avec un lien), puis `set_transcript` si le wiki n'a pas pu récupérer le contenu.
 - Une erreur métier (page introuvable, titre déjà pris, page modifiée entre-temps…) revient à l'IA sous forme de message lisible.
 
 ## Outils
@@ -36,11 +36,39 @@ Sans clé valable : refus (« Connexion requise »).
 | `append_to_page` | Ajoute du Markdown à la fin d'une page, sans toucher au reste. | `page`, `markdown` |
 | `replace_page` | Remplace tout le contenu d'une page (sans le titre ni les propriétés). Refusé si la page a changé depuis sa lecture. | `page`, `markdown`, `version` (donnée par `read_page`) |
 | `set_page_property` | Ajoute ou change une propriété texte d'une page (ex. `source`), ou la retire avec `value` à `null`. | `page`, `name`, `value` |
+| `import_page` | Crée une page à partir d'une adresse : la source en propriété, et le contenu principal de la page (sans menus ni publicités) sous « Transcript ». Une adresse de PDF est importée comme un PDF. Si le wiki ne peut pas récupérer le contenu, la page est quand même créée et la réponse dit pourquoi (voir ci-dessous). Refusé (rien n'est créé) si une page voisine porte déjà ce titre, si l'adresse est invalide ou mène au réseau local, ou si ce n'est pas une page (image…). | `url`, `title`, `parent` (facultatif : la page principale par défaut) |
+| `set_transcript` | Quand le wiki n'a pas pu récupérer le contenu : le texte lu par l'IA remplace la section « Transcript » de la page (ajoutée si absente), et la page reçoit la propriété `transcript: ia`. | `page`, `markdown` |
 | `import_pdf` | Crée une page à partir de l'adresse d'un PDF : la source en propriété, le PDF joint sous « Raw », sa transcription en Markdown sous « Transcript ». La page est créée tout de suite ; la transcription arrive quelques instants plus tard (en arrière-plan) : relire la page pour l'obtenir. Seulement les PDF ; refusé si une page voisine porte déjà ce titre, ou si l'adresse mène au réseau local. | `url`, `title`, `parent` (facultatif : la page principale par défaut) |
 
 Tous les outils acceptent aussi `workspace`, facultatif avec une clé d'API. Les outils de lecture sont marqués « lecture seule » ; `replace_page` est marqué « destructif ».
 
 **Pages** : une page se désigne par son chemin dans le workspace, par exemple `accueil/architecture` (donné par `search_pages`, `get_page_tree` ou `read_page`).
+
+**Réponse de `import_page`** :
+
+| Champ | Sens |
+|---|---|
+| `page`, `title` | la page créée |
+| `content_imported` | `true` si le wiki a récupéré le contenu ; `false` sinon |
+| `reason` | pourquoi, quand `content_imported` est `false` : page construite en JavaScript ou sans texte, connexion requise (401), site qui refuse les robots (403, 429, 503), page introuvable (404, 410), site injoignable |
+| `pending` | `true` pour un PDF : sa transcription arrive quelques instants plus tard |
+
+Quand `content_imported` est `false`, l'IA lit la page elle-même et donne son texte avec `set_transcript`.
+
+**Origine du texte** : la propriété `transcript` vaut `wiki` quand le wiki a récupéré le texte lui-même (complet), `ia` quand une IA l'a fourni (souvent incomplet).
+
+**Import d'une page web** : la page créée a cette forme :
+
+```markdown
+---
+title: <titre>
+source: <adresse>
+transcript: wiki
+---
+## Transcript
+
+<contenu principal de la page, en Markdown>
+```
 
 **Import de PDF** : la page créée a cette forme :
 
@@ -48,6 +76,7 @@ Tous les outils acceptent aussi `workspace`, facultatif avec une clé d'API. Les
 ---
 title: <titre>
 source: <adresse du PDF>
+transcript: wiki
 ---
 ## Raw
 

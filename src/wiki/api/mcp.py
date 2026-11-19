@@ -21,6 +21,7 @@ from starlette.routing import BaseRoute
 from wiki.api.errors import error_message
 from wiki.api.gpt import (
     DESCRIPTION,
+    ImportedPage,
     PageContent,
     PageRef,
     Saved,
@@ -35,11 +36,13 @@ from wiki.application.use_cases import (
     AppendToPage,
     ChangePropertyNow,
     CreatePageAtEnd,
+    ImportPageAtEnd,
     ImportPdfAtEnd,
     GetPageTree,
     ReadPage,
     SavePageSource,
     SearchEverywhere,
+    SetTranscript,
 )
 from wiki.domain.model import InvalidPageId, PageId
 
@@ -59,13 +62,16 @@ ou compléter une page (append_to_page) ; ne remplacer une page entière (replac
 après l'avoir relue. Quand le contenu vient d'internet, indiquer son adresse dans la propriété « source »
 (paramètre properties de create_page, ou set_page_property).
 
-Ajouter un PDF à partir de son adresse (« ajoute une page avec ce PDF », lien finissant par .pdf…) : toujours
-import_pdf, jamais create_page avec un lien. import_pdf joint le PDF et écrit sa transcription complète dans la
-page ; elle arrive en arrière-plan quelques instants après (relire la page pour la voir)."""
+Ajouter une page à partir d'une adresse (page web ou PDF : « ajoute une page avec ce lien / ce PDF ») : toujours
+import_page, jamais create_page avec un lien. import_page récupère le contenu complet de la page (ou du PDF, joint
+et transcrit en arrière-plan). Si sa réponse indique content_imported à false, lire la page soi-même et donner
+son texte, le plus complet possible, avec set_transcript (sur la page créée)."""
 )
 
 def create_mcp(
-    repository: WorkspaceRepository, import_pdf: ImportPdfAtEnd | None = None
+    repository: WorkspaceRepository,
+    import_pdf: ImportPdfAtEnd | None = None,
+    import_page: ImportPageAtEnd | None = None,
 ) -> tuple[list[BaseRoute], StreamableHTTPSessionManager]:
     """Les routes du serveur MCP, et le gestionnaire de sessions à faire tourner pendant la vie de l'application."""
     server = MCPServer(name="Wiki", instructions=INSTRUCTIONS)
@@ -100,7 +106,7 @@ def create_mcp(
 
     @server.tool(description="Crée une page sous une page existante (un lien vers elle est ajouté à la fin de la "
                  "page parente), avec éventuellement son contenu Markdown et ses propriétés (dont « source »). Refusé si une page voisine porte déjà "
-                 "ce titre. Pour une page faite d'un PDF dont on a l'adresse, utiliser import_pdf à la place.",
+                 "ce titre. Pour une page faite d'une adresse (page web ou PDF), utiliser import_page à la place.",
                  annotations=WRITE)
     def create_page(
         parent: str,
@@ -145,6 +151,39 @@ def create_mcp(
             page=page,
             version=change_property(target_workspace, parse(page), name, value).version,
         ))
+
+    set_transcript_now = SetTranscript(repository)
+
+    @server.tool(name="set_transcript", description="Quand le wiki n'a pas pu récupérer le contenu d'une page "
+                 "importée (content_imported à false) : donner son texte, lu par soi-même, le plus complet possible. "
+                 "Il remplace la section « Transcript » de la page, marquée comme transcrite par une IA.",
+                 annotations=WRITE)
+    def set_transcript_tool(page: str, markdown: str, ctx: Context, workspace: str | None = None) -> Saved:
+        name = target(ctx, workspace)
+        return run(lambda: Saved(workspace=name, page=page, version=set_transcript_now(name, parse(page), markdown).version))
+
+    if import_page is not None:
+
+        @server.tool(name="import_page", description="Crée une page à partir d'une adresse : la source en propriété "
+                     "et le contenu principal de la page (sans menus ni publicités) sous « Transcript ». Une adresse de "
+                     "PDF est importée comme un PDF (transcription quelques instants plus tard). Si le wiki ne peut pas "
+                     "récupérer le contenu (page en JavaScript, connexion requise, robots refusés…), la page est quand "
+                     "même créée : content_imported est false et reason dit pourquoi ; donner alors son transcript avec "
+                     "set_transcript. Refusé si une page voisine porte déjà ce titre. parent : page sous laquelle la "
+                     "ranger (la page principale par défaut).", annotations=WRITE)
+        def import_page_tool(
+            url: str, title: str, ctx: Context, parent: str | None = None, workspace: str | None = None
+        ) -> ImportedPage:
+            name = target(ctx, workspace)
+
+            def run_import() -> ImportedPage:
+                result = import_page(name, url, title, parse(parent) if parent else None)
+                return ImportedPage(
+                    workspace=name, page=str(result.page.id), title=result.page.title,
+                    content_imported=result.content_imported, reason=result.reason, pending=result.pending,
+                )
+
+            return run(run_import)
 
     if import_pdf is not None:
 

@@ -60,7 +60,8 @@ def test_initialize_announces_the_wiki(client):
 def test_lists_the_tools_with_read_and_write_hints(client):
     tools = {t["name"]: t for t in rpc(client, "tools/list").json()["result"]["tools"]}
     assert set(tools) == {
-        "search_pages", "get_page_tree", "read_page", "create_page", "append_to_page", "replace_page", "set_page_property"
+        "search_pages", "get_page_tree", "read_page", "create_page", "append_to_page", "replace_page", "set_page_property",
+        "set_transcript",
     }
     assert tools["read_page"]["annotations"]["readOnlyHint"] is True
     assert tools["replace_page"]["annotations"]["destructiveHint"] is True
@@ -132,10 +133,10 @@ def test_create_with_a_source_and_change_a_property(client, repo):
     assert read["properties"] == {"source": "https://docs.python.org"}
 
 
-def test_the_ai_is_told_to_import_a_pdf_rather_than_link_it(client):
+def test_the_ai_is_told_to_import_an_address_rather_than_link_it(client):
     params = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}
     instructions = rpc(client, "initialize", params).json()["result"]["instructions"]
     tools = {t["name"]: t for t in rpc(client, "tools/list").json()["result"]["tools"]}
 
-    assert "import_pdf" in instructions
-    assert "import_pdf" in tools["create_page"]["description"]
+    assert "import_page" in instructions
+    assert "import_page" in tools["create_page"]["description"]

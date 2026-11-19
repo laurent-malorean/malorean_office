@@ -240,3 +240,9 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Seulement les PDF ; adresses du réseau local refusées ; titre vérifié avant le téléchargement.
     - pymupdf4llm : mode léger par défaut (mesuré ~200 Mo), modèle de mise en page en option (~500 Mo, risqué sur un Pi 3 : à mesurer sur la machine). Pas d'OCR.
     - Prochaine étape : la page web (trafilatura).
+
+34. **Importer une page web depuis son adresse** — *terminée*
+    - `import_page` (API, ChatGPT, MCP) : page créée avec sa source ; contenu principal sous « Transcript » s'il est récupérable ; réponse `content_imported` + `reason`.
+    - `set_transcript` : transcript fourni par l'IA en dernier recours ; propriété `transcript: ia` (ou `wiki`).
+    - Une adresse de PDF est importée comme un PDF.
+    - Mesures : Raspberry Pi 3 ~0,4 s par page et ~80 Mo (10 pages de malorean.net) ; navigateur sans écran sur le Pi 3 : abandon après 3 min (Mac : 2,4 s). Les pages en JavaScript sont donc signalées, pas rendues.

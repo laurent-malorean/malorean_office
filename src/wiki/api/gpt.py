@@ -16,6 +16,7 @@ from wiki.application.use_cases import (
     AppendToPage,
     ChangePropertyNow,
     CreatePageAtEnd,
+    ImportPageAtEnd,
     ImportPdfAtEnd,
     GetPageTree,
     ListWorkspaces,
@@ -25,6 +26,7 @@ from wiki.application.use_cases import (
     ReadPage,
     SavePageSource,
     SearchEverywhere,
+    SetTranscript,
 )
 
 DESCRIPTION = """Wiki de documentation organisé en workspaces. Chaque workspace a une page principale ;
@@ -120,6 +122,28 @@ class PdfImport(BaseModel):
     parent: str | None = Field(None, description="Page sous laquelle ranger la nouvelle page ; par défaut la page principale.")
 
 
+class PageImport(BaseModel):
+    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    url: str = Field(description="Adresse (http ou https) de la page web ou du PDF.")
+    title: str = Field(description="Titre de la page à créer.")
+    parent: str | None = Field(None, description="Page sous laquelle ranger la nouvelle page ; par défaut la page principale.")
+
+
+class ImportedPage(BaseModel):
+    workspace: str
+    page: str
+    title: str
+    content_imported: bool = Field(description="Le contenu a-t-il été récupéré par le wiki ?")
+    reason: str | None = Field(description="Pourquoi il ne l'a pas été (alors, fournir son transcript avec setTranscript).")
+    pending: bool = Field(description="PDF : la transcription arrive quelques instants plus tard.")
+
+
+class TranscriptIn(BaseModel):
+    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    page: str
+    markdown: str = Field(description="Le texte de la page, en Markdown, le plus complet possible.")
+
+
 class PropertyChange(BaseModel):
     workspace: str | None = Field(None, description=WORKSPACE_FIELD)
     page: str
@@ -159,7 +183,10 @@ def page_content(workspace: str, page: str, reading: PageReading) -> PageContent
 
 
 def create_gpt_app(
-    repository: WorkspaceRepository, public_url: str | None, import_pdf: ImportPdfAtEnd | None = None
+    repository: WorkspaceRepository,
+    public_url: str | None,
+    import_pdf: ImportPdfAtEnd | None = None,
+    import_page: ImportPageAtEnd | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title="Wiki",
@@ -179,6 +206,7 @@ def create_gpt_app(
     save_source = SavePageSource(repository)
     create_at_end = CreatePageAtEnd(repository)
     change_property = ChangePropertyNow(repository)
+    set_transcript = SetTranscript(repository)
     append = AppendToPage(repository)
 
     def target(request: Request, workspace: str | None) -> str:
@@ -246,7 +274,7 @@ def create_gpt_app(
         operation_id="createPage",
         description="Crée une page sous une page existante (un lien vers elle est ajouté à la fin de la page "
         "parente), avec éventuellement son contenu Markdown et ses propriétés (dont « source »). Refusé si une page voisine porte déjà ce titre. "
-        "Pour une page faite d'un PDF dont on a l'adresse, utiliser importPdf à la place.",
+        "Pour une page faite d'une adresse (page web ou PDF), utiliser importPage à la place.",
         openapi_extra=WRITE,
     )
     def create_page(request: Request, body: NewPage) -> PageRef:
@@ -275,6 +303,40 @@ def create_gpt_app(
     def replace_page(request: Request, body: Replace) -> Saved:
         workspace = target(request, body.workspace)
         source = save_source(workspace, parse_page_id(body.page), body.markdown, body.version)
+        return Saved(workspace=workspace, page=body.page, version=source.version)
+
+    @app.post(
+        "/import-page",
+        status_code=201,
+        operation_id="importPage",
+        description="Crée une page à partir d'une adresse : la source en propriété et le contenu principal de la page "
+        "(sans menus ni publicités) sous « Transcript ». Une adresse de PDF est importée comme un PDF. Si le wiki ne peut "
+        "pas récupérer le contenu (page en JavaScript, connexion requise, site qui refuse les robots…), la page est "
+        "quand même créée : content_imported vaut false et reason dit pourquoi ; fournir alors son propre transcript "
+        "avec setTranscript. Refusé si une page voisine porte déjà ce titre.",
+        openapi_extra=WRITE,
+    )
+    def import_page_route(request: Request, body: PageImport) -> ImportedPage:
+        if import_page is None:
+            raise HTTPException(status_code=503, detail="L'import de pages n'est pas disponible.")
+        workspace = target(request, body.workspace)
+        parent = parse_page_id(body.parent) if body.parent else None
+        result = import_page(workspace, body.url, body.title, parent)
+        return ImportedPage(
+            workspace=workspace, page=str(result.page.id), title=result.page.title,
+            content_imported=result.content_imported, reason=result.reason, pending=result.pending,
+        )
+
+    @app.post(
+        "/transcript",
+        operation_id="setTranscript",
+        description="Quand le wiki n'a pas pu récupérer le contenu d'une page importée : donne son texte, lu par "
+        "l'IA. Il remplace la section « Transcript » de la page, qui est marquée comme transcrite par une IA.",
+        openapi_extra=WRITE,
+    )
+    def set_transcript_route(request: Request, body: TranscriptIn) -> Saved:
+        workspace = target(request, body.workspace)
+        source = set_transcript(workspace, parse_page_id(body.page), body.markdown)
         return Saved(workspace=workspace, page=body.page, version=source.version)
 
     @app.post(

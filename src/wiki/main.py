@@ -30,10 +30,11 @@ from fastapi import FastAPI
 from wiki.api.app import create_app
 from wiki.infrastructure.accounts import FileAccounts
 from wiki.infrastructure.api_keys import FileApiKeys
-from wiki.application.use_cases import ImportPdf
+from wiki.application.use_cases import ImportPage, ImportPdf
 from wiki.infrastructure.background import ThreadBackground
 from wiki.infrastructure.pdf_transcript import PdfTranscriber
 from wiki.infrastructure.revoked_sessions import FileRevokedSessions
+from wiki.infrastructure.web_extract import WebExtractor
 from wiki.infrastructure.web_fetch import HttpFetcher
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
@@ -108,13 +109,15 @@ def build_app(
         print("Aucun compte : créez-en un avec « uv run wiki-compte ajouter <login> ».")
     repository = FileSystemWorkspaceRepository(root)
     max_attachment_bytes = int(os.environ.get("WIKI_MAX_ATTACHMENT_MB", "200")) * 1024 * 1024
+    fetcher = HttpFetcher()
     pdf_import = ImportPdf(
         repository,
-        HttpFetcher(),
+        fetcher,
         PdfTranscriber(layout_model=os.environ.get("WIKI_PDF_LAYOUT") == "1"),
         ThreadBackground(),
         max_attachment_bytes,
     )
+    page_import = ImportPage(repository, fetcher, WebExtractor(), pdf_import, max_attachment_bytes)
     return create_app(
         repository,
         web_dir=Path(os.environ.get("WIKI_WEB", WEB_DIR)),
@@ -127,6 +130,7 @@ def build_app(
         revoked_sessions=FileRevokedSessions(accounts_path.parent / "sessions-revoquees.txt"),
         max_attachment_bytes=max_attachment_bytes,
         pdf_import=pdf_import,
+        page_import=page_import,
     )
 
 

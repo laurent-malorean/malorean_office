@@ -119,7 +119,18 @@ Pas de soulignement.
 - Mêmes limites que les pièces jointes (taille).
 - Un **PDF scanné** (des images sans texte) donne « Aucun texte trouvé » : pas de reconnaissance de caractères dans cette version.
 
-### 2.7 Pièce jointe
+### 2.7 Importer une page web depuis son adresse
+
+- En une action (API, ChatGPT, MCP), on donne **l'adresse** et le **titre** (obligatoire) de la page à créer.
+- La page est créée avec sa **source** en propriété ; le **contenu principal** de la page web (sans menus, publicités ni pied de page), converti en Markdown, va sous **« Transcript »**.
+- La réponse dit si le contenu a été **récupéré** (oui ou non) et, sinon, **pourquoi** : page construite en JavaScript, connexion requise, site qui refuse les robots, page introuvable, site injoignable. La page est quand même créée.
+- Une IA peut alors fournir **son propre transcript**, qui remplace la section « Transcript » : en dernier recours, car une IA ne restitue pas toujours tout le texte.
+- La propriété **`transcript`** dit d'où vient le texte : `wiki` (récupéré par le wiki, complet) ou `ia` (fourni par une IA).
+- Une adresse de **PDF** est importée comme un PDF (voir 2.6).
+- Rien n'est créé si l'adresse est invalide, mène au réseau local, si ce n'est pas une page (image…), ou si le titre est déjà pris.
+- Sur un Raspberry Pi 3, seules les pages dont le texte est envoyé directement par le site sont récupérables (mesuré : ~0,4 s par page) ; les pages construites en JavaScript demanderaient un navigateur, trop lourd pour cette machine (essai abandonné après 3 minutes).
+
+### 2.8 Pièce jointe
 
 - On joint **un fichier de tout type** (PDF, image, tableur…) à une page, depuis le menu « / » ou le « + » : choix « Pièce jointe », puis le fichier.
 - Un **bloc** apparaît à cet endroit, avec le nom du fichier. **Cliquer dessus ouvre le fichier** (ou le télécharge, selon son type). Pas d'aperçu dans la page pour l'instant.

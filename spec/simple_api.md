@@ -80,3 +80,7 @@ Une clé d'API ne donne accès qu'à un workspace : le préciser est alors inuti
   - Ajouter, modifier ou retirer une propriété texte d'une page, par exemple sa source.
 - Importer un PDF
   - Créer une page « source, Raw, Transcript » à partir de l'adresse d'un PDF.
+- Importer une page
+  - Créer une page à partir d'une adresse (page web ou PDF), avec son contenu s'il est récupérable ; dire sinon pourquoi.
+- Donner un transcript
+  - Quand le wiki n'a pas pu récupérer une page : y mettre le texte lu par l'IA (marqué comme tel).

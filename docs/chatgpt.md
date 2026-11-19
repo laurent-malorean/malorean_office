@@ -94,7 +94,7 @@ Si l'option n'existe pas, le compte ne permet pas de brancher un serveur MCP per
 2. **Nom** : Mon wiki. **Description** : « Mon wiki de documentation : chercher, lire et écrire des pages. »
 3. **Adresse du serveur MCP** : `https://<machine>.<tailnet>.ts.net/api/mcp/<clé>`, avec la clé de l'étape 1 à la place de `<clé>`.
 4. **Authentification** : *Aucune* (la clé est dans l'adresse). Si ChatGPT propose une authentification par clé d'API / *Bearer*, on peut aussi donner l'adresse sans la clé (`…/api/mcp`) et coller la clé dans ce champ.
-5. Créer : ChatGPT interroge le serveur et affiche les sept outils trouvés : `search_pages`, `get_page_tree`, `read_page`, `create_page`, `append_to_page`, `replace_page`, `set_page_property` (détail dans [mcp.md](mcp.md)). Installer le plugin.
+5. Créer : ChatGPT interroge le serveur et affiche les outils trouvés : `search_pages`, `get_page_tree`, `read_page`, `create_page`, `append_to_page`, `replace_page`, `set_page_property`, `import_page`, `set_transcript`, `import_pdf` (détail dans [mcp.md](mcp.md)). Installer le plugin.
 
 Les consignes d'utilisation (chercher puis lire avant de répondre, ne remplacer une page que sur demande…) sont envoyées par le wiki lui-même : rien à coller.
 

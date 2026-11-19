@@ -43,7 +43,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 31. Propriétés des pages, comme dans Obsidian (texte ; la source d'une page)
 - [x] 32. Pièces jointes (bloc qui ouvre le fichier, sans aperçu)
 - [x] 33. Importer un PDF depuis son adresse (« /pdf », API, ChatGPT, MCP)
-- [ ] 34. Importer une page web depuis son adresse
+- [x] 34. Importer une page web depuis son adresse (import_page, set_transcript)
 
 ## Finitions
 

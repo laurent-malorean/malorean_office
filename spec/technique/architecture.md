@@ -107,6 +107,14 @@ workspaces/
 - `/api/gpt/openapi.json` est public (ChatGPT l'importe par son adresse) et annonce `WIKI_PUBLIC_URL` comme serveur. Les écritures portent `x-openai-isConsequential: false` (« Toujours autoriser » possible).
 - Exposition : Tailscale Funnel (HTTPS public vers `127.0.0.1:8090`), `WIKI_SECURE_COOKIES=1`.
 
+## Import de page web depuis une adresse
+
+- `ImportPage` (interface : position, version) et `ImportPageAtEnd` (IA). Titre et version vérifiés avant le téléchargement. Adresse invalide (`InvalidAddress`) ou locale (`ForbiddenAddress`) : erreur, rien n'est créé. Autre échec de téléchargement : page créée sans contenu, raison tirée du code de réponse (`FetchError.status`). PDF reconnu à sa signature : `ImportPdf.from_download`. `text/plain`, `text/markdown` : repris tel quel ; HTML : `WebExtractor` ; autre type : `NotAWebPage`.
+- `WebExtractor` (`infrastructure/web_extract.py`, trafilatura, chargé au premier import) : contenu principal en Markdown, titres descendus de deux niveaux ; moins de 15 mots = pas de contenu (page en JavaScript dont il ne reste que l'en-tête : 6 mots mesurés ; plus courte page réelle essayée : 29).
+- Réponse : `ImportResult(page, content_imported, reason, pending)`. Propriété `transcript: wiki` (texte récupéré par le wiki, pages web et PDF) ou `ia`.
+- `SetTranscript` : remplace la section `## Transcript` (jusqu'au titre de niveau 2 suivant), ou l'ajoute ; puis `transcript: ia`.
+- Routes : `POST /api/workspaces/{ws}/web-imports/{page}` ; GPT `importPage`, `setTranscript` ; MCP `import_page`, `set_transcript`.
+
 ## Import de PDF depuis une adresse
 
 - `ImportPdf` (position, version : interface) et `ImportPdfAtEnd` (IA : fin de la page indiquée ou de la page principale). Titre et version vérifiés **avant** le téléchargement ; un PDF se reconnaît à sa signature `%PDF-` (pas au type annoncé par le site).

@@ -189,7 +189,21 @@ def test_starting_the_wiki_does_not_load_the_pdf_library():
     import subprocess
     import sys
 
-    code = "import sys, wiki.main; print(any(m in sys.modules for m in ('pymupdf4llm', 'onnxruntime', 'pymupdf')))"
+    code = "import sys, wiki.main; print(any(m in sys.modules for m in ('pymupdf4llm', 'onnxruntime', 'pymupdf', 'trafilatura')))"
     loaded = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.strip()
 
     assert loaded == "False"
+
+
+def test_the_page_import_is_wired(setup):
+    client = app_for(setup)
+    client.post("/api/connexion", json={"login": "laurent", "password": "s3cret"})
+    page = client.get("/api/workspaces/doc/pages/accueil").json()
+
+    response = client.post(
+        "/api/workspaces/doc/web-imports/accueil",
+        json={"url": "http://192.168.1.1/admin", "title": "X", "position": 0, "version": page["version"]},
+    )
+
+    assert response.status_code == 422
+    assert "réseau local" in response.json()["detail"]
