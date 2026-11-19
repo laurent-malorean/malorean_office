@@ -48,6 +48,12 @@ def with_property(header: str, name: str, value: str) -> str:
     return _with_line(header, name, _line(name, value), first=False)
 
 
+def with_yaml_property(header: str, name: str, value: Any) -> str:
+    """En-tête avec cette propriété d'un autre genre (liste, objet…), écrite sur une ligne (« nom: [a, b] »)."""
+    flow = yaml.safe_dump(value, default_flow_style=True, allow_unicode=True, width=10**9).strip()
+    return _with_line(header, name, f"{_scalar(name)}: {flow}", first=False)
+
+
 def without_property(header: str, name: str) -> str:
     return _with_line(header, name, None, first=False) if header else header
 
