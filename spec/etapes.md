@@ -246,3 +246,8 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - `set_transcript` : transcript fourni par l'IA en dernier recours ; propriété `transcript: ia` (ou `wiki`).
     - Une adresse de PDF est importée comme un PDF.
     - Mesures : Raspberry Pi 3 ~0,4 s par page et ~80 Mo (10 pages de malorean.net) ; navigateur sans écran sur le Pi 3 : abandon après 3 min (Mac : 2,4 s). Les pages en JavaScript sont donc signalées, pas rendues.
+
+35. **Mise à jour en direct** — *terminée*
+    - Une page ouverte se met à jour quand elle change ailleurs (IA, Obsidian, à la main, autre onglet) ; pendant une saisie, un bandeau propose de recharger.
+    - Le serveur prévient les navigateurs (server-sent events) ; les changements de fichiers sont signalés par le système (watchfiles), sans relecture en boucle.
+    - Connexion ouverte seulement quand l'onglet est visible (limite de 6 connexions par site en http).

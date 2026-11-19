@@ -702,3 +702,7 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 /* « /pdf » : adresse et titre côte à côte */
 .pdf-import { display: flex; gap: 8px; align-items: center; }
 .pdf-import .page-create-input { flex: 1; min-width: 0; }
+
+/* Page modifiée ailleurs pendant une saisie */
+.page-changed { position: sticky; top: 0; z-index: 5; margin-bottom: 12px; padding: 8px 12px; border-radius: 6px; background: var(--menu-bg); box-shadow: var(--shadow); font-size: 14px; }
+.page-changed button { margin-left: 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--fg); font: inherit; cursor: pointer; padding: 2px 8px; }

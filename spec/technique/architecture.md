@@ -107,6 +107,12 @@ workspaces/
 - `/api/gpt/openapi.json` est public (ChatGPT l'importe par son adresse) et annonce `WIKI_PUBLIC_URL` comme serveur. Les écritures portent `x-openai-isConsequential: false` (« Toujours autoriser » possible).
 - Exposition : Tailscale Funnel (HTTPS public vers `127.0.0.1:8090`), `WIKI_SECURE_COOKIES=1`.
 
+## Mise à jour en direct (server-sent events)
+
+- `FilePageChanges` (`infrastructure/page_changes.py`, watchfiles : inotify sous Linux, pas de relecture en boucle) signale chaque fichier de page (.md visible) créé, modifié ou supprimé, quelle qu'en soit l'origine.
+- `ChangeHub` (`api/events.py`) : une tâche lit ces changements (lancée avec l'application) et les distribue aux navigateurs connectés à `GET /api/workspaces/{ws}/events` (`text/event-stream`, un message par page changée de ce workspace, commentaire toutes les 25 s pour garder la connexion à travers le tunnel).
+- Front (`web/live.js`) : connexion ouverte seulement quand l'onglet est visible (un navigateur limite à 6 les connexions simultanées vers un même site en http). À un message pour la page affichée, ou au retour sur l'onglet : la page est relue ; même version que celle affichée (nos propres enregistrements) → rien ; sinon rechargement, ou bandeau pendant une saisie.
+
 ## Import de page web depuis une adresse
 
 - `ImportPage` (interface : position, version) et `ImportPageAtEnd` (IA). Titre et version vérifiés avant le téléchargement. Adresse invalide (`InvalidAddress`) ou locale (`ForbiddenAddress`) : erreur, rien n'est créé. Autre échec de téléchargement : page créée sans contenu, raison tirée du code de réponse (`FetchError.status`). PDF reconnu à sa signature : `ImportPdf.from_download`. `text/plain`, `text/markdown` : repris tel quel ; HTML : `WebExtractor` ; autre type : `NotAWebPage`.

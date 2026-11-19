@@ -32,6 +32,7 @@ from wiki.infrastructure.accounts import FileAccounts
 from wiki.infrastructure.api_keys import FileApiKeys
 from wiki.application.use_cases import ImportPage, ImportPdf
 from wiki.infrastructure.background import ThreadBackground
+from wiki.infrastructure.page_changes import FilePageChanges
 from wiki.infrastructure.pdf_transcript import PdfTranscriber
 from wiki.infrastructure.revoked_sessions import FileRevokedSessions
 from wiki.infrastructure.web_extract import WebExtractor
@@ -131,6 +132,7 @@ def build_app(
         max_attachment_bytes=max_attachment_bytes,
         pdf_import=pdf_import,
         page_import=page_import,
+        page_changes=FilePageChanges(root),
     )
 
 

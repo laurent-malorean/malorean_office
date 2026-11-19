@@ -48,7 +48,14 @@ Projet
 - Les propriétés s'affichent dans un bloc **« Propriétés »** sous le titre, repliable. On y **ajoute** une propriété, on **modifie** une valeur en cliquant dessus, on **supprime** une propriété. Une valeur qui est une adresse internet est un **lien**.
 - Les IA (ChatGPT, MCP) lisent et écrivent les propriétés. En créant une page à partir de recherches sur internet, elles indiquent la **source**.
 
-### 1.5 Fil d'Ariane
+### 1.5 Mise à jour en direct
+
+- Une page ouverte dans le navigateur **se met à jour d'elle-même** quand elle est modifiée ailleurs : par une IA (API, MCP), dans Obsidian, à la main ou dans un autre onglet.
+- **Pendant une saisie**, elle ne se recharge pas (rien n'est perdu) : un bandeau « Cette page a été modifiée ailleurs » propose de recharger.
+- Ses propres enregistrements ne déclenchent pas ce bandeau.
+- Un onglet caché ne reçoit rien ; il se met à jour quand on y revient.
+
+### 1.6 Fil d'Ariane
 
 - Au-dessus de chaque page s'affiche un fil d'Ariane : le chemin de la page principale jusqu'à la page courante, en suivant le rangement.
 

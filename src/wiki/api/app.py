@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import tempfile
 import time
 from collections.abc import AsyncIterator
@@ -9,13 +10,14 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
 from wiki.api.gpt import create_gpt_app
 from wiki.api.mcp import MCP_PATH, create_mcp
 from wiki.api.errors import install_error_handlers, parse_page_id
+from wiki.api.events import ChangeHub, page_events
 from wiki.api.scope import key_workspace, workspace_in_path_allowed
 from wiki.api.security import Clock, InMemoryRevokedSessions, LoginThrottle, SessionSigner
 from wiki.api.schemas import (
@@ -42,7 +44,7 @@ from wiki.api.schemas import (
     WorkspaceIn,
     WorkspaceOut,
 )
-from wiki.application.ports import Accounts, ApiKey, ApiKeys, AttachmentTooLarge, RevokedSessions, WorkspaceRepository
+from wiki.application.ports import Accounts, ApiKey, ApiKeys, AttachmentTooLarge, PageChanges, RevokedSessions, WorkspaceRepository
 from wiki.application.use_cases import (
     CreateChildPage,
     AttachFile,
@@ -100,17 +102,24 @@ def create_app(
     max_attachment_bytes: int = DEFAULT_MAX_ATTACHMENT_BYTES,
     pdf_import: ImportPdf | None = None,
     page_import: ImportPage | None = None,
+    page_changes: PageChanges | None = None,
     clock: Clock = time.time,
 ) -> FastAPI:
     revoked = revoked_sessions or InMemoryRevokedSessions()
     pdf_import_at_end = ImportPdfAtEnd(pdf_import, repository) if pdf_import else None
     page_import_at_end = ImportPageAtEnd(page_import, repository) if page_import else None
+    hub = ChangeHub()
     mcp_routes, mcp_sessions = create_mcp(repository, pdf_import_at_end, page_import_at_end)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        async with mcp_sessions.run():
-            yield
+        watching = asyncio.create_task(hub.run(page_changes)) if page_changes is not None else None
+        try:
+            async with mcp_sessions.run():
+                yield
+        finally:
+            if watching is not None:
+                watching.cancel()
 
     app = FastAPI(title="Wiki", dependencies=[Depends(workspace_in_path_allowed)], lifespan=lifespan)
     sessions = SessionSigner(secret_key, SESSION_DURATION, clock)
@@ -267,6 +276,15 @@ def create_app(
         return WebImportOut(
             id=str(result.page.id), title=result.page.title,
             content_imported=result.content_imported, reason=result.reason, pending=result.pending,
+        )
+
+    @app.get("/api/workspaces/{workspace}/events")
+    def events(workspace: str, request: Request) -> StreamingResponse:
+        """Les pages du workspace qui changent, au fur et à mesure (« server-sent events »)."""
+        return StreamingResponse(
+            page_events(hub, workspace, request),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
     @app.delete("/api/workspaces/{workspace}/pages/{page_id:path}")

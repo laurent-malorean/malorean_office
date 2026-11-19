@@ -44,6 +44,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 32. Pièces jointes (bloc qui ouvre le fichier, sans aperçu)
 - [x] 33. Importer un PDF depuis son adresse (« /pdf », API, ChatGPT, MCP)
 - [x] 34. Importer une page web depuis son adresse (import_page, set_transcript)
+- [x] 35. Mise à jour en direct des pages ouvertes (server-sent events)
 
 ## Finitions
 

@@ -7,6 +7,7 @@ import { clearSearch, initSearch, setSearchWorkspace } from "./search.js";
 import { attachBlockEditor, hasUnsavedBlock } from "./block-editor.js";
 import { notify } from "./notify.js";
 import { renderProperties } from "./properties.js";
+import { watchWorkspace } from "./live.js";
 import { closeSourceEditor, hasUnsavedChanges, openSourceEditor } from "./source-editor.js";
 
 const content = $("content");
@@ -335,6 +336,7 @@ async function renderBacklinks(workspace, page, after) {
 }
 
 function renderPage(workspace, page, root) {
+  shownVersion = page.version;
   document.title = page.title;
   trashLink.classList.remove("current");
   editButton.hidden = false;
@@ -388,6 +390,40 @@ function renderPage(workspace, page, root) {
   renderBacklinks(workspace, page, children);
   renderOutline();
   watchPendingTranscript(workspace, page);
+  // Changée ailleurs (API, IA, Obsidian…) : la page se met à jour, ou un bandeau le signale pendant une saisie.
+  const check = () => checkForNewVersion(workspace, page);
+  watchWorkspace(workspace, (changed) => changed === page.id && check(), check);
+}
+
+async function checkForNewVersion(workspace, page) {
+  if (!content.isConnected || location.hash !== pageHref(workspace, page.id)) return;
+  let latest;
+  try {
+    latest = await api(`/workspaces/${encodeURIComponent(workspace)}/pages/${page.id.split("/").map(encodeURIComponent).join("/")}`);
+  } catch {
+    return; // page supprimée, connexion perdue… : la prochaine navigation le dira
+  }
+  if (latest.version === currentVersion(page)) return; // c'est notre propre enregistrement, déjà affiché
+  if (hasUnsavedChanges() || hasUnsavedBlock() || document.querySelector(".block-editing")) {
+    showChangedBanner();
+  } else {
+    route();
+  }
+}
+
+// Version affichée : celle de la dernière page dessinée (elle avance avec nos propres enregistrements).
+let shownVersion = null;
+function currentVersion(page) {
+  return shownVersion ?? page.version;
+}
+
+function showChangedBanner() {
+  if (document.querySelector(".page-changed")) return;
+  const banner = el("div", { class: "page-changed", role: "status" }, [
+    "Cette page a été modifiée ailleurs. ",
+    el("button", { type: "button", onclick: () => route() }, ["Recharger"]),
+  ]);
+  content.before(banner); // hors du contenu : il reste quand la saisie se ferme et que la page se redessine
 }
 
 // Page importée d'un PDF : tant que la transcription n'est pas prête, la page se relit d'elle-même
@@ -595,6 +631,7 @@ window.addEventListener("beforeunload", (event) => {
 
 async function route() {
   currentHash = location.hash;
+  document.querySelector(".page-changed")?.remove(); // la page affichée sera la dernière version
   closeMenus();
   setSidebarOpen(false);
   const [workspace, ...rest] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
