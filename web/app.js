@@ -89,6 +89,8 @@ async function showSessionLogin() {
 // --- Pages dépliées dans l'arborescence (mémorisées dans ce navigateur seulement) ---
 
 const expanded = new Set(load("expanded", []));
+// Dernière arborescence reçue de chaque workspace.
+const trees = new Map();
 
 function load(key, fallback) {
   try {
@@ -791,10 +793,22 @@ async function route() {
       return await renderTrash(workspace);
     }
     const pageId = rest.join("/");
-    const [root, page] = await Promise.all([
-      api(`/workspaces/${encodeURIComponent(workspace)}/tree`),
+    // L'arborescence, la plus lourde des réponses, n'est pas attendue quand on en a déjà une : la page s'affiche
+    // avec celle-ci, puis la barre latérale se met à jour quand la nouvelle arrive.
+    const shown = currentHash;
+    const known = trees.get(workspace);
+    const fresh = api(`/workspaces/${encodeURIComponent(workspace)}/tree`).then((root) => {
+      const changed = JSON.stringify(root) !== JSON.stringify(trees.get(workspace));
+      trees.set(workspace, root);
+      if (known && changed && currentHash === shown) renderTree(workspace, root, pageId);
+      return root;
+    });
+    if (known) fresh.catch(() => {}); // ancienne arborescence gardée ; la prochaine navigation réessaiera
+    const [, page] = await Promise.all([
+      known ?? fresh,
       api(`/workspaces/${encodeURIComponent(workspace)}/pages/${rest.map(encodeURIComponent).join("/")}`),
     ]);
+    const root = trees.get(workspace); // la plus récente, si la nouvelle est arrivée avant la page
     setSearchWorkspace(workspace);
     clearSearch();
     renderSwitcher(workspaces, workspace);

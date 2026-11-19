@@ -37,6 +37,18 @@ def test_sidebar_tree_shows_the_path_to_the_current_page(wiki):
     expect(page.locator(".tree-link", has_text="Persistance")).to_be_visible()
 
 
+def test_going_to_another_page_does_not_wait_for_the_whole_tree(wiki):
+    """Sur un gros wiki, l'arborescence est la plus lourde des réponses : la page s'affiche sans l'attendre."""
+    page = wiki.ouvrir("accueil", "Accueil")
+    expect(page.locator(".tree-link", has_text="Architecture")).to_be_visible()
+    page.route("**/tree", lambda route: None)  # l'arborescence ne répond plus
+
+    page.locator(".tree-link", has_text="Architecture").click()
+
+    expect(page.locator("h1")).to_have_text("Architecture")
+    expect(page.locator(".tree-row.current")).to_contain_text("Architecture")
+
+
 def test_workspace_switcher(wiki):
     page = wiki.ouvrir("accueil", "Accueil")
 
