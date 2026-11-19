@@ -271,3 +271,11 @@ def test_relative_links_go_through_the_resolver():
         Paragraph((Span("page", link=ExternalLink("resolu")),)),
     )
     assert found == ["autre.md"]
+
+
+def test_a_non_breaking_space_alone_is_an_empty_line():
+    assert parse_blocks("Avant.\n\n&nbsp;\n\nAprès.") == (
+        Paragraph((Span("Avant."),)),
+        Paragraph((Span(" "),)),
+        Paragraph((Span("Après."),)),
+    )

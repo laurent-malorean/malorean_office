@@ -8,6 +8,8 @@ import { currentLine, indent, indentAll, isListLine, makeLink, markerWidth, outd
 const LIST_MARKER = /^(\s*)([-*+] \[[ xX]\] |[-*+] |\d+[.)] )/;
 const ONLY_MARKER = /^\s*([-*+] \[[ xX]\]|[-*+]|\d+[.)])\s*$/;
 const PAGE_COMMAND = /^\/page\s+(.+)$/s;
+// Une ligne vide est un bloc qui ne contient qu'un espace insécable (le Markdown ignore les lignes blanches).
+const EMPTY_LINE = "&nbsp;";
 const SLASH = /^\/([^\n]*)$/;
 
 // Menu « / » : ce qu'on peut insérer au début d'un bloc, comme dans Notion.
@@ -137,6 +139,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, p
 
   function edit(position, { insert = false, initial = null } = {}) {
     const original = insert ? "" : page.sources[position];
+    const shown = original === EMPTY_LINE ? "" : original; // une ligne vide s'ouvre vide
     const target = insert ? null : blockElement(position);
     const textarea = el("textarea", {
       class: "block-textarea",
@@ -145,7 +148,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, p
       placeholder: "Écrivez, ou tapez « / » pour insérer un bloc ou une page",
       "aria-label": "Markdown du bloc",
     });
-    textarea.value = initial ?? original;
+    textarea.value = initial ?? shown;
     const isListItem = target?.tagName === "LI" || (insert && LIST_MARKER.test(textarea.value));
     const wrapper = el(isListItem && target ? "li" : "div", { class: "block-editing" }, [textarea]);
 
@@ -153,7 +156,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, p
     else insertEditorAt(position, wrapper);
 
     let finished = false;
-    const editor = { dirty: () => !finished && textarea.value !== original };
+    const editor = { dirty: () => !finished && textarea.value !== shown };
     openEditor = editor;
 
     const resize = () => {
@@ -167,7 +170,8 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, p
       // Un « / » seul (menu ouvert puis abandonné) ne crée pas de bloc.
       const value = textarea.value.trim() === "/" ? "" : textarea.value;
       let next = position + 1;
-      if (save && value !== original && !(insert && !value.trim())) {
+      const changed = value !== shown && value !== original;
+      if (save && changed && !(insert && !value.trim())) {
         const updated = insert
           ? value.trim()
             ? await send({ action: "insert", position, markdown: value })
@@ -402,15 +406,15 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, p
           resize();
           return;
         }
+        // Entrée sur un bloc vide : il devient une ligne vide, comme dans Notion.
+        if (!textarea.value.trim()) textarea.value = EMPTY_LINE;
         finish({ save: true, thenNew: true });
       } else if (event.key === "Backspace" && textarea.value === "") {
+        // Effacer un bloc vide (ligne vide comprise) le supprime.
         event.preventDefault();
-        if (insert) {
-          finished = true;
-          cancel();
-        } else {
-          finish({ save: true });
-        }
+        finished = true;
+        if (insert) cancel();
+        else send({ action: "delete", position });
       }
     });
     textarea.addEventListener("blur", () => setTimeout(() => finish({ save: true }), 0));

@@ -201,3 +201,48 @@ def test_abandoned_plus_adds_nothing(wiki):
 
     expect(page.locator(".block-textarea")).to_have_count(0)
     assert wiki.fichier("accueil/glossaire-metier.md") == before
+
+
+def test_enter_on_an_empty_block_makes_an_empty_line(wiki):
+    wiki.ecrire("accueil/glossaire-metier.md", "---\ntitle: Glossaire métier\n---\nAvant.\n")
+    page = wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
+
+    wiki.bloc(0).click()
+    page.keyboard.press("Enter")
+    expect(page.locator(".block-textarea")).to_have_value("")
+    page.keyboard.press("Enter")  # bloc vide : une ligne vide
+    expect(wiki.bloc(1)).to_be_attached()
+    expect(page.locator(".block-textarea")).to_have_value("")
+    page.keyboard.type("Après.")
+    page.keyboard.press("Enter")
+    expect(page.locator(".block-textarea")).to_have_value("")
+    page.keyboard.press("Escape")
+
+    expect(page.locator(".blocks [data-block]")).to_have_count(3)
+    assert wiki.corps("accueil/glossaire-metier.md") == "Avant.\n\n&nbsp;\n\nAprès.\n"
+
+
+def test_an_empty_line_opens_empty_and_backspace_removes_it(wiki):
+    wiki.ecrire("accueil/glossaire-metier.md", "---\ntitle: Glossaire métier\n---\nAvant.\n\n&nbsp;\n\nAprès.\n")
+    page = wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
+    assert wiki.bloc(1).bounding_box()["height"] > 10  # la ligne vide occupe une ligne
+
+    wiki.bloc(1).click()
+    expect(page.locator(".block-textarea")).to_have_value("")
+    page.keyboard.press("Backspace")
+
+    expect(page.locator(".blocks [data-block]")).to_have_count(2)
+    assert wiki.corps("accueil/glossaire-metier.md") == "Avant.\n\nAprès.\n"
+
+
+def test_leaving_an_empty_line_unchanged_keeps_it(wiki):
+    wiki.ecrire("accueil/glossaire-metier.md", "---\ntitle: Glossaire métier\n---\nAvant.\n\n&nbsp;\n\nAprès.\n")
+    page = wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
+
+    wiki.bloc(1).click()
+    page.keyboard.press("Escape")
+    wiki.bloc(1).click()
+    page.mouse.click(1150, 880)
+
+    expect(page.locator(".blocks [data-block]")).to_have_count(3)
+    assert wiki.corps("accueil/glossaire-metier.md") == "Avant.\n\n&nbsp;\n\nAprès.\n"
