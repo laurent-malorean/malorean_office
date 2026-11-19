@@ -5,6 +5,7 @@
 // ui : { roots, selected, editing, workspace }.
 
 import { el } from "./dom.js";
+import { colorLabel, config } from "./config.js";
 import { renderBlocks } from "./render.js";
 import { countNodes, samePath } from "./mindmap-tree.js";
 import { layout, levelWidths } from "./mindmap-layout.js";
@@ -13,14 +14,8 @@ import { layout, levelWidths } from "./mindmap-layout.js";
 // tant que ça le rend moins haut et sans dépasser 800 px.
 const MIN_RATIO = 2.5;
 const MAX_WIDTH = 800;
-const COLORS = [
-  ["rouge", "Rouge"],
-  ["orange", "Orange"],
-  ["jaune", "Jaune"],
-  ["vert", "Vert"],
-  ["cyan", "Cyan"],
-  ["violet", "Violet"],
-];
+// Les couleurs des canevas Obsidian, données par le serveur (config.js).
+const colors = () => config.colors.map((color) => [color, colorLabel(color)]);
 
 export const shown = (node) => (node.folded ? [] : node.children);
 
@@ -195,7 +190,7 @@ export function createMenu(surface, act) {
       el("button", { type: "button", role: "menuitem", class: "mindmap-menu-item", ...extra, onclick: () => (close(), surface.focus(), run()) }, label);
     menu = el("div", { class: "mindmap-menu", role: "menu", "aria-label": "Nœud" }, [
       el("div", { class: "mindmap-colors" }, [
-        ...COLORS.map(([color, label]) =>
+        ...colors().map(([color, label]) =>
           action([el("span", { class: `swatch color-${color}`, "aria-hidden": "true" }), label], () => act.setColor(path, color), {
             "aria-checked": String(current === color),
           }),

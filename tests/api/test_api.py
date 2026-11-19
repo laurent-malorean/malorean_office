@@ -116,6 +116,7 @@ def test_get_page_with_breadcrumb_and_children(client):
         "properties": [],
         "mindmap": False,
         "kanban": False,
+        "transcript_pending": False,
     }
 
 
@@ -300,7 +301,10 @@ def test_search(repo, client):
     response = client.get("/api/workspaces/doc/search", params={"q": "archi"})
 
     assert response.status_code == 200
-    assert response.json() == [{"id": "accueil/architecture", "title": "Architecture", "snippet": ""}]
+    assert response.json() == [{
+        "id": "accueil/architecture", "title": "Architecture", "snippet": "",
+        "title_parts": [{"text": "Archi", "mark": True}, {"text": "tecture", "mark": False}], "snippet_parts": [],
+    }]
 
 
 def test_search_in_unknown_workspace_is_404(client):
@@ -535,3 +539,29 @@ def test_a_branch_of_the_sidebar_tree(client):
     }
     assert client.get("/api/workspaces/doc/branch/accueil/architecture").json()["children"] == []
     assert client.get("/api/workspaces/doc/branch/accueil/inconnue").status_code == 404
+
+
+def test_the_rules_shared_with_the_interface(client):
+    """L'interface lit ces listes au lieu de les recopier."""
+    from wiki.domain.model import CALLOUT_KINDS, CANVAS_COLORS
+
+    assert client.get("/api/config").json() == {"colors": list(CANVAS_COLORS), "callout_kinds": list(CALLOUT_KINDS)}
+
+
+def test_search_results_come_with_the_words_found_marked(client, repo):
+    repo.add_page("doc", "accueil/ete", "Été", "Un été brûlant.")
+
+    found = next(r for r in client.get("/api/workspaces/doc/search", params={"q": "ete"}).json() if r["id"] == "accueil/ete")
+
+    assert found["title_parts"] == [{"text": "Été", "mark": True}]
+    assert {"text": "été", "mark": True} in found["snippet_parts"]
+
+
+def test_a_page_says_when_its_transcript_is_still_coming(client, repo):
+    from wiki.application.imports import TRANSCRIPT_PENDING
+
+    repo.add_page("doc", "accueil/rapport", "Rapport")
+    repo.set_chunks("doc", "accueil/rapport", ("## Transcript", TRANSCRIPT_PENDING))
+
+    assert client.get("/api/workspaces/doc/pages/accueil/rapport").json()["transcript_pending"] is True
+    assert client.get("/api/workspaces/doc/pages/accueil").json()["transcript_pending"] is False

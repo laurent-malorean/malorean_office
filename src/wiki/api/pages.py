@@ -12,6 +12,7 @@ from wiki.api.errors import parse_page_id
 from wiki.api.events import ChangeHub, page_events
 from wiki.api.scope import key_workspace, key_workspaces
 from wiki.api.schemas import (
+    ConfigOut,
     BlockEditIn,
     BranchOut,
     ChildPageIn,
@@ -35,6 +36,8 @@ from wiki.api.schemas import (
     WorkspaceOut,
 )
 from wiki.application.ports import WorkspaceRepository
+from wiki.domain.model import CALLOUT_KINDS, CANVAS_COLORS
+from wiki.domain.search import query_words
 from wiki.application.imports import ImportPage, ImportPdf
 from wiki.application.reading import (
     GetBranch,
@@ -100,7 +103,12 @@ def page_routes(
 
     @router.get("/api/workspaces/{workspace}/search")
     def search(workspace: str, q: str = "") -> list[SearchResultOut]:
-        return [SearchResultOut.of(m) for m in search_pages(workspace, q)]
+        return [SearchResultOut.of(m, query_words(q)) for m in search_pages(workspace, q)]
+
+    @router.get("/api/config")
+    def config() -> ConfigOut:
+        """Les listes du wiki que l'interface lit au lieu de les recopier : couleurs des canevas, types de callout."""
+        return ConfigOut(colors=list(CANVAS_COLORS), callout_kinds=list(CALLOUT_KINDS))
 
     @router.get("/api/workspaces/{workspace}/find")
     def find(workspace: str, q: str = "", limit: int = FindPages.LIMIT, in_path: bool = True) -> list[FoundPageOut]:

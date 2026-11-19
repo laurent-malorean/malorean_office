@@ -2,6 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as blocks from "../../web/block-model.js";
+import { config } from "../../web/config.js";
+
+// Les types de callout, comme les donne le serveur (/api/config).
+config.calloutKinds = ["note", "abstract", "info", "todo", "tip", "success", "question", "warning", "failure", "danger", "bug", "example", "quote"];
 
 test("le menu « / » trouve les commandes par leur nom ou leurs mots-clés, sans accents ni majuscules", () => {
   assert.deepEqual(blocks.slashQuery("/tit"), "tit");
@@ -57,4 +61,11 @@ test("après un enregistrement, le bloc suivant d'après le nombre de blocs que 
   assert.equal(blocks.nextPosition(2, false, 5, 6), 4); // un bloc devenu deux
   assert.equal(blocks.nextPosition(2, true, 5, 6), 3); // un bloc inséré
   assert.equal(blocks.nextPosition(2, false, 5, 4), 2); // un bloc supprimé
+});
+
+test("les types de callout du menu sont ceux du serveur ; un type sans libellé ici garde son nom", () => {
+  const saved = config.calloutKinds;
+  config.calloutKinds = ["note", "nouveau"];
+  assert.deepEqual(blocks.slashCommands().filter((c) => c.label.startsWith("Callout")).map((c) => c.label), ["Callout Note", "Callout nouveau"]);
+  config.calloutKinds = saved;
 });

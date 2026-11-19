@@ -56,6 +56,25 @@ def match_text(page: PageText, words: list[str]) -> SearchMatch | None:
     return SearchMatch(page.page, score, _snippet(text, body, words))
 
 
+def marked(text: str, words: list[str]) -> list[tuple[str, bool]]:
+    """Le texte découpé en morceaux, marqués quand ils sont un des mots cherchés (sans majuscules ni accents) :
+    l'interface les met en évidence sans refaire la règle de recherche."""
+    folded = normalize(text)
+    marks = [False] * len(text)
+    for word in words:
+        start = folded.find(word)
+        while word and start != -1:
+            marks[start : start + len(word)] = [True] * len(word)
+            start = folded.find(word, start + 1)
+    parts: list[tuple[str, bool]] = []
+    for char, mark in zip(text, marks):
+        if parts and parts[-1][1] == mark:
+            parts[-1] = (parts[-1][0] + char, mark)
+        else:
+            parts.append((char, mark))
+    return parts
+
+
 def _snippet(text: str, normalized: str, words: list[str]) -> str:
     positions = [normalized.find(word) for word in words if word in normalized]
     if not positions:

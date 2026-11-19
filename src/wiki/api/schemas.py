@@ -7,9 +7,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from wiki.application.imports import TRANSCRIPT_PENDING
 from wiki.application.reading import BranchView, PageTree, PageView
 from wiki.domain.editing import BlockEdit, DeleteBlock, InsertBlock, MoveBlock, ReplaceBlock
-from wiki.domain.search import SearchMatch
+from wiki.domain.search import SearchMatch, marked
 from wiki.domain.kanban import is_kanban
 from wiki.domain.mindmap import is_mindmap
 from wiki.domain.model import (
@@ -141,14 +142,30 @@ def link_out(link: Link, missing: frozenset[PageId | str]) -> LinkOut:
     raise TypeError(f"lien non exposé : {type(link).__name__}")
 
 
+class ConfigOut(BaseModel):
+    colors: list[str]
+    callout_kinds: list[str]
+
+
+class MarkedPartOut(BaseModel):
+    text: str
+    mark: bool  # un des mots cherchés
+
+
 class SearchResultOut(BaseModel):
     id: str
     title: str
     snippet: str
+    title_parts: list[MarkedPartOut]  # le titre, les mots cherchés marqués (la règle de recherche reste au serveur)
+    snippet_parts: list[MarkedPartOut]
 
     @classmethod
-    def of(cls, match: SearchMatch) -> SearchResultOut:
-        return cls(id=str(match.page.id), title=match.page.title, snippet=match.snippet)
+    def of(cls, match: SearchMatch, words: list[str]) -> SearchResultOut:
+        parts = lambda text: [MarkedPartOut(text=t, mark=m) for t, m in marked(text, words)]  # noqa: E731
+        return cls(
+            id=str(match.page.id), title=match.page.title, snippet=match.snippet,
+            title_parts=parts(match.page.title), snippet_parts=parts(match.snippet),
+        )
 
 
 class SpanOut(BaseModel):
@@ -427,6 +444,7 @@ class PageOut(BaseModel):
     properties: list[PropertyOut]
     mindmap: bool = False  # une carte mentale : elle s'ouvre dans l'éditeur de carte
     kanban: bool = False  # un tableau Kanban : il s'ouvre dans le tableau
+    transcript_pending: bool = False  # page importée d'un PDF : sa transcription arrive (la page se relit seule)
 
     @classmethod
     def of(cls, view: PageView) -> PageOut:
@@ -442,4 +460,5 @@ class PageOut(BaseModel):
             properties=[PropertyOut.of(p) for p in view.page.properties],
             mindmap=is_mindmap(view.page),
             kanban=is_kanban(view.page),
+            transcript_pending=any(TRANSCRIPT_PENDING in source for source in view.page.block_sources),
         )

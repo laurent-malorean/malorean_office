@@ -10,34 +10,10 @@ let api = null;
 let timer = null;
 let sequence = 0;
 
-// Même règle que le serveur : minuscules sans accents, caractère par caractère.
-// La longueur est conservée (emoji compris) pour que les positions trouvées tombent juste dans le texte d'origine.
-function normalize(text) {
-  return [...text]
-    .map((c) => {
-      const plain = [...c.normalize("NFD")][0].toLowerCase();
-      return plain.length === c.length ? plain : c;
-    })
-    .join("");
-}
-
-// Met en évidence les mots cherchés dans un texte.
-function highlight(text, words) {
-  const normalized = normalize(text);
-  const marks = new Array(text.length).fill(false);
-  for (const word of words) {
-    for (let i = normalized.indexOf(word); i !== -1; i = normalized.indexOf(word, i + 1)) marks.fill(true, i, i + word.length);
-  }
-  const nodes = [];
-  let start = 0;
-  for (let i = 1; i <= text.length; i++) {
-    if (i === text.length || marks[i] !== marks[start]) {
-      const part = text.slice(start, i);
-      nodes.push(marks[start] ? el("mark", {}, [part]) : document.createTextNode(part));
-      start = i;
-    }
-  }
-  return nodes;
+// Le texte d'un résultat, les mots cherchés mis en évidence : le serveur l'a découpé (la règle de recherche, sans
+// majuscules ni accents, reste la sienne).
+function highlight(parts) {
+  return parts.map((part) => (part.mark ? el("mark", {}, [part.text]) : document.createTextNode(part.text)));
 }
 
 function show(open) {
@@ -52,9 +28,8 @@ export function clearSearch() {
 }
 
 async function run(query) {
-  const words = normalize(query).split(/\s+/).filter(Boolean);
   const current = ++sequence; // une réponse encore attendue ne s'affichera pas
-  if (!words.length || !workspace) return show(false);
+  if (!query.trim() || !workspace) return show(false);
   let found;
   try {
     found = await api(`/workspaces/${encodeURIComponent(workspace)}/search?q=${encodeURIComponent(query)}`);
@@ -67,8 +42,8 @@ async function run(query) {
     ...(found.length
       ? found.map((r) =>
           el("a", { class: "search-result", role: "option", href: pageHref(workspace, r.id) }, [
-            el("span", { class: "search-title" }, highlight(r.title, words)),
-            ...(r.snippet ? [el("span", { class: "search-snippet" }, highlight(r.snippet, words))] : []),
+            el("span", { class: "search-title" }, highlight(r.title_parts)),
+            ...(r.snippet ? [el("span", { class: "search-snippet" }, highlight(r.snippet_parts))] : []),
           ]),
         )
       : [el("p", { class: "search-empty" }, ["Aucun résultat."])]),

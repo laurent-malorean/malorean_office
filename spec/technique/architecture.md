@@ -219,8 +219,9 @@ workspaces/
 | POST | `/api/workspaces` | créer un workspace `{name}` |
 | GET | `/api/workspaces/{ws}` | workspace et page principale |
 | GET | `/api/workspaces/{ws}/tree` | arborescence des pages (`open=` : seules ces pages montrent leurs sous-pages) |
+| GET | `/api/config` | les listes que l'interface lit au lieu de les recopier : `colors` (canevas Obsidian), `callout_kinds` (`web/config.js`, lu une fois) ; libellés et icônes restent à l'interface |
 | GET | `/api/workspaces/{ws}/branch/{page}` | une branche de la barre latérale : les sous-pages de la page qui ont elles-mêmes des sous-pages, chacune avec `has_children` (se déplie) — `GetBranch` ; dossiers regardés, aucun fichier lu (`has_branches`) |
-| GET | `/api/workspaces/{ws}/search?q=` | recherche |
+| GET | `/api/workspaces/{ws}/search?q=` | recherche ; `title_parts` et `snippet_parts` : le titre et l'extrait découpés, les mots cherchés marqués (`domain/search.py` `marked` : l'interface n'a pas à refaire la règle sans majuscules ni accents) |
 | GET | `/api/workspaces/{ws}/pages/{page}` | page : titre, version, blocs, Markdown des blocs, fil d'Ariane, enfants, liens (existants ou non) |
 | DELETE | `/api/workspaces/{ws}/pages/{page}` | envoyer dans la corbeille |
 | GET / PUT | `/api/workspaces/{ws}/source/{page}` | lire / enregistrer tout le Markdown `{markdown, version}` |

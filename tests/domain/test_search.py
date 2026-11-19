@@ -70,3 +70,11 @@ def test_a_text_already_folded_is_not_folded_again():
     match = match_text(page, ["brulant"])
 
     assert match is not None and match.snippet == "Brûlant"
+
+
+def test_the_words_found_are_marked_in_the_text_without_case_or_accents():
+    from wiki.domain.search import marked
+
+    assert marked("Été brûlant, été", ["ete"]) == [("Été", True), (" brûlant, ", False), ("été", True)]
+    assert marked("Rien", ["x"]) == [("Rien", False)]
+    assert marked("", ["x"]) == []

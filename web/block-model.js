@@ -1,6 +1,7 @@
 // Éditeur de blocs : les règles de la saisie, sans écran (testées sans navigateur). Le menu « / », le choix d'une
 // page à lier, la suite d'une liste, une puce rangée sous la précédente, les cases à cocher, le glisser-déposer.
 
+import { config } from "./config.js";
 import { indentAll, isListLine, markerWidth } from "./text-editing.js";
 
 const LIST_MARKER = /^(\s*)([-*+] \[[ xX]\] |[-*+] |\d+[.)] )/;
@@ -14,7 +15,7 @@ export const EMPTY_LINE = "&nbsp;";
 
 // Menu « / » : ce qu'on peut insérer au début d'un bloc, comme dans Notion.
 // template : Markdown mis dans le bloc ; caret : position du curseur (fin par défaut).
-export const SLASH_COMMANDS = [
+const BLOCK_COMMANDS = [
   { icon: "¶", label: "Texte", keys: "paragraphe", template: "" },
   { icon: "📄", label: "Page", keys: "sous-page enfant nouvelle", page: "page" },
   { icon: "🧠", label: "MindMapping", keys: "carte mentale mind map mindmap", page: "mindmap" },
@@ -30,23 +31,38 @@ export const SLASH_COMMANDS = [
   { icon: "❝", label: "Citation", keys: "quote", template: "> " },
   { icon: "</>", label: "Bloc de code", keys: "code", template: "```\n\n```", caret: 4 },
   { icon: "—", label: "Séparateur", keys: "ligne divider hr", template: "---", immediate: true },
-  // Un choix par type de callout (couleur et icône d'Obsidian).
-  ...[
-    ["note", "Note", "✎"],
-    ["tip", "Astuce", "✦"],
-    ["info", "Info", "ℹ"],
-    ["success", "Succès", "✓"],
-    ["question", "Question", "?"],
-    ["warning", "Avertissement", "⚠"],
-    ["danger", "Danger", "⚡"],
-    ["failure", "Échec", "✕"],
-    ["bug", "Bug", "🐞"],
-    ["example", "Exemple", "☷"],
-    ["quote", "Citation", "❝"],
-    ["abstract", "Résumé", "☰"],
-    ["todo", "À faire", "☑"],
-  ].map(([kind, label, icon]) => ({ icon, label: `Callout ${label}`, keys: `encadre ${kind}`, template: `> [!${kind}]\n> ` })),
 ];
+
+// Les types de callout viennent du serveur (config.js) ; leur libellé et leur icône (ceux d'Obsidian) sont ici, dans
+// l'ordre du menu. Un type inconnu de cette liste garde son nom.
+const CALLOUT_LOOKS = {
+  note: ["Note", "✎"],
+  tip: ["Astuce", "✦"],
+  info: ["Info", "ℹ"],
+  success: ["Succès", "✓"],
+  question: ["Question", "?"],
+  warning: ["Avertissement", "⚠"],
+  danger: ["Danger", "⚡"],
+  failure: ["Échec", "✕"],
+  bug: ["Bug", "🐞"],
+  example: ["Exemple", "☷"],
+  quote: ["Citation", "❝"],
+  abstract: ["Résumé", "☰"],
+  todo: ["À faire", "☑"],
+};
+
+// Les commandes du menu « / » : les blocs, puis un choix par type de callout (couleur et icône d'Obsidian).
+export function slashCommands() {
+  const kinds = config.calloutKinds;
+  const ordered = [...Object.keys(CALLOUT_LOOKS).filter((kind) => kinds.includes(kind)), ...kinds.filter((kind) => !(kind in CALLOUT_LOOKS))];
+  return [
+    ...BLOCK_COMMANDS,
+    ...ordered.map((kind) => {
+      const [label, icon] = CALLOUT_LOOKS[kind] ?? [kind, "•"];
+      return { icon, label: `Callout ${label}`, keys: `encadre ${kind}`, template: `> [!${kind}]\n> ` };
+    }),
+  ];
+}
 
 function simplify(text) {
   return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -59,7 +75,7 @@ export function slashQuery(value) {
 
 export function matchingCommands(query) {
   const words = simplify(query).split(/\s+/).filter(Boolean);
-  return SLASH_COMMANDS.filter((c) => words.every((w) => simplify(`${c.label} ${c.keys}`).includes(w)));
+  return slashCommands().filter((c) => words.every((w) => simplify(`${c.label} ${c.keys}`).includes(w)));
 }
 
 // Le texte avant le curseur finit par « [[début » ou « @début » : { start, text, query }, ou null.

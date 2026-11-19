@@ -11,6 +11,7 @@ import { attachMindMap } from "./mindmap.js";
 import { attachKanban } from "./kanban.js";
 import { renderProperties } from "./properties.js";
 import { onSessionExpired, watchWorkspace } from "./live.js";
+import { loadConfig } from "./config.js";
 import { closeSourceEditor, hasUnsavedChanges, isSourceEditorOpen, openSourceEditor } from "./source-editor.js";
 
 const content = $("content");
@@ -621,14 +622,13 @@ async function showOldVersion(workspace, page, root, version) {
   );
 }
 
-// Page importée d'un PDF : tant que la transcription n'est pas prête, la page se relit d'elle-même
+// Page importée d'un PDF : tant que la transcription n'est pas prête (le serveur le dit), la page se relit d'elle-même
 // (jamais pendant une modification).
-const TRANSCRIPT_PENDING = "_Transcription en cours…_";
 let transcriptTimer = null;
 
 function watchPendingTranscript(workspace, page) {
   clearTimeout(transcriptTimer);
-  if (!page.sources.some((source) => source.includes(TRANSCRIPT_PENDING))) return;
+  if (!page.transcript_pending) return;
   const hash = location.hash;
   transcriptTimer = setTimeout(async () => {
     if (location.hash !== hash || hasUnsavedChanges() || hasUnsavedBlock() || document.querySelector(".block-editing")) {
@@ -900,6 +900,7 @@ async function route() {
   const [workspace, ...rest] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   try {
     const workspaces = await api("/workspaces");
+    await loadConfig(api); // couleurs, types de callout : donnés par le serveur
     if (!workspace) {
       if (!workspaces.length) return renderError("Aucun workspace.");
       return location.replace(pageHref(workspaces[0].name, workspaces[0].main_page));

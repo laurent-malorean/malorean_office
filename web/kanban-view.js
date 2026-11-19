@@ -4,17 +4,12 @@
 // ui : { columns, workspace, login, addingCardTo, addingColumn, opened, editing, card }.
 
 import { el } from "./dom.js";
+import { colorLabel, config } from "./config.js";
 import { renderBlocks } from "./render.js";
 import { cardProgress, progress } from "./kanban-board.js";
 
-const COLORS = [
-  ["rouge", "Rouge"],
-  ["orange", "Orange"],
-  ["jaune", "Jaune"],
-  ["vert", "Vert"],
-  ["cyan", "Cyan"],
-  ["violet", "Violet"],
-];
+// Les couleurs des canevas Obsidian, données par le serveur (config.js).
+const colors = () => config.colors.map((color) => [color, colorLabel(color)]);
 
 // --- Le tableau ---
 
@@ -169,7 +164,7 @@ export function renderCardDialog(dialog, ui, act) {
       el("button", { type: "button", class: "kanban-icon-button", "aria-label": "Fermer", onclick: act.closeCard }, ["×"]),
     ]),
     el("div", { class: "kanban-colors", role: "group", "aria-label": "Couleur" }, [
-      ...COLORS.map(([color, label]) =>
+      ...colors().map(([color, label]) =>
         el("button", { type: "button", class: `kanban-color${c.color === color ? " chosen" : ""}`, "aria-label": label, title: label, onclick: () => act.setColor(color) }, [
           el("span", { class: `swatch color-${color}`, "aria-hidden": "true" }),
         ]),
