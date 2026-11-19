@@ -17,6 +17,7 @@ import re
 import os
 import shutil
 import threading
+from collections import OrderedDict
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -40,7 +41,7 @@ from wiki.infrastructure.watched_file import file_stamp
 _EXTENSION = ".md"
 _TRASH = ".corbeille"
 _TRASH_META = "entry.json"
-# Au-delà, la mémoire des pages lues est vidée (pages supprimées ou déplacées hors du wiki, très gros wiki).
+# Au-delà, les pages lues le moins récemment sont oubliées.
 _MAX_CACHED_PAGES = 5000
 
 
@@ -50,7 +51,8 @@ class FileSystemWorkspaceRepository:
         # Vérifier la version puis écrire doit être indivisible entre deux requêtes simultanées.
         self._write_lock = threading.Lock()
         # Page lue et son Markdown (sans l'en-tête), avec l'empreinte du fichier lu.
-        self._pages: dict[tuple[Path, PageId], tuple[tuple[int, int, int], Page, str]] = {}
+        self._pages: OrderedDict[tuple[Path, PageId], tuple[tuple[int, int, int], Page, str]] = OrderedDict()
+        self._pages_lock = threading.Lock()  # les lectures, hors verrou d'écriture, se font en parallèle
 
     def list_workspaces(self) -> list[Workspace]:
         workspaces = []
@@ -75,27 +77,31 @@ class FileSystemWorkspaceRepository:
     def _read(self, path: Path, page_id: PageId) -> tuple[Page, str]:
         """La page et son Markdown, tirés d'une même lecture du fichier."""
         stamp = file_stamp(path.stat())
-        cached = self._pages.get((path, page_id))
-        if stamp is not None and cached is not None and cached[0] == stamp:
-            return cached[1], cached[2]
+        with self._pages_lock:
+            cached = self._pages.get((path, page_id))
+            if stamp is not None and cached is not None and cached[0] == stamp:
+                self._pages.move_to_end((path, page_id))
+                return cached[1], cached[2]
         raw = path.read_bytes()
         meta, body = split_front_matter(raw.decode("utf-8"))
         blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_page_href(page_id, href))
         page = Page(page_id, _title(meta, path), blocks, _version(raw), chunks)
-        if stamp is None:
-            self._pages.pop((path, page_id), None)
-        else:
-            if len(self._pages) >= _MAX_CACHED_PAGES:
-                self._pages.clear()
-            self._pages[(path, page_id)] = (stamp, page, body)
+        with self._pages_lock:
+            if stamp is None:
+                self._pages.pop((path, page_id), None)
+            else:
+                self._pages[(path, page_id)] = (stamp, page, body)
+                self._pages.move_to_end((path, page_id))
+                while len(self._pages) > _MAX_CACHED_PAGES:
+                    self._pages.popitem(last=False)
         return page, body
 
     def _forget(self, path: Path) -> None:
         """Oublie la page de ce fichier et celles de ses enfants (envoyées à la corbeille, supprimées)."""
         folder = path.with_suffix("")
-        # list() : instantané, les lectures (hors verrou) peuvent ajouter des pages en même temps.
-        for key in [key for key in list(self._pages) if key[0] == path or folder in key[0].parents]:
-            self._pages.pop(key, None)
+        with self._pages_lock:
+            for key in [key for key in self._pages if key[0] == path or folder in key[0].parents]:
+                del self._pages[key]
 
     def read_source(self, workspace: str, page_id: PageId) -> PageSource:
         page, body = self._read(self._page_file(workspace, page_id), page_id)
