@@ -62,7 +62,10 @@ Historique et plan des versions successives. Référence fonctionnelle complète
    - Une case à cocher ne contient pas d'autres blocs : si le fichier en imbrique sous elle, ils s'affichent juste après elle.
    - Une citation sur plusieurs paragraphes garde un paragraphe par ligne.
    - Le langage indiqué sur un bloc de code est ignoré.
-5. **Callouts** au format Obsidian : type, couleur, icône, titre facultatif.
+5. **Callouts** au format Obsidian : type, couleur, icône, titre facultatif. — *terminée*
+   - Les 13 types d'Obsidian et leurs alias sont reconnus, sans distinction de majuscules ; un type inconnu s'affiche comme une note.
+   - Sans titre, le callout affiche le nom de son type en français (Note, Astuce, Avertissement…).
+   - Le marqueur de repli d'Obsidian est ignoré : un callout n'est jamais replié.
 6. **Mises en forme en ligne** : barré, code dans la ligne, liens externes.
 7. **Liens vers une page du workspace** ; un lien vers une page absente s'affiche comme cassé.
 8. **Recherche** dans un workspace.
