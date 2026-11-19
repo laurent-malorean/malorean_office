@@ -169,7 +169,9 @@ LOCAL_PROXIES = "127.0.0.1,::1,::ffff:127.0.0.1"
 
 def server_config(app, host: str) -> uvicorn.Config:
     proxies = os.environ.get("FORWARDED_ALLOW_IPS", LOCAL_PROXIES)  # le réglage habituel d'uvicorn l'emporte
-    return uvicorn.Config(app, host=host, port=PORT, forwarded_allow_ips=proxies)
+    # Un navigateur ouvert garde sa connexion de mise à jour en direct : à l'arrêt, elle est coupée au bout de
+    # 3 s, puis le wiki s'arrête proprement (résumés des pages enregistrés) au lieu d'attendre indéfiniment.
+    return uvicorn.Config(app, host=host, port=PORT, forwarded_allow_ips=proxies, timeout_graceful_shutdown=3)
 
 
 def run() -> None:

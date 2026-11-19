@@ -154,6 +154,13 @@ def test_the_usual_proxy_setting_wins_over_the_default(monkeypatch):
     assert server_config(lambda *_: None, "::").forwarded_allow_ips == "10.0.0.1"
 
 
+def test_stopping_does_not_wait_forever_for_open_browsers():
+    """Un navigateur ouvert garde sa connexion de mise à jour en direct : sans limite, l'arrêt attendrait toujours."""
+    from wiki.main import server_config
+
+    assert server_config(lambda *_: None, "::").timeout_graceful_shutdown == 3
+
+
 def test_the_attachment_size_limit_comes_from_the_settings(setup, monkeypatch):
     monkeypatch.setenv("WIKI_MAX_ATTACHMENT_MB", "1")
     client = app_for(setup)
