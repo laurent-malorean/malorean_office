@@ -224,3 +224,13 @@ def test_a_child_page_without_link_shows_as_a_page_block_at_the_end(wiki):
     expect(page.locator(".children a.link-page")).to_have_text(["Persistance"])
     page.click(".children a.link-page")
     expect(page.locator("h1")).to_have_text("Persistance")
+
+
+def test_on_a_phone_the_workspace_switcher_is_visible_in_the_open_panel(wiki):
+    page = wiki.page
+    page.set_viewport_size({"width": 390, "height": 664})
+    wiki.ouvrir("accueil", "Accueil")
+
+    page.click(".menu-button")
+
+    expect(page.locator("#workspace-button")).to_be_in_viewport(ratio=1)
