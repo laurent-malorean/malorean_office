@@ -1099,3 +1099,5 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-quick-add { display: flex; flex-direction: column; gap: 6px; }
 .crm-quick-add-line { display: flex; align-items: center; gap: 8px; }
 .crm-quick-add-line select { flex: 1; min-width: 0; }
+.crm-board .kanban-add-column { flex: 0 0 170px; align-self: flex-start; }
+.crm-step-add { flex: 0 0 240px; align-self: flex-start; }

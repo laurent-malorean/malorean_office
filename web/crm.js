@@ -78,7 +78,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   }
 
   function render() {
-    ui.count.replaceChildren(...countChips(crm.actions, today()).map((chip) => el("span", { class: `crm-open-count ${chip.kind}${chip.empty ? " none" : ""}` }, [chip.text])));
+    ui.count.replaceChildren(...countChips(crm.actions, today(), crm.statuses).map((chip) => el("span", { class: `crm-open-count ${chip.kind}${chip.empty ? " none" : ""}` }, [chip.text])));
     filters.render(crm);
     board.render();
     week.render(filters.shown(), today());

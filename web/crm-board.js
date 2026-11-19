@@ -11,6 +11,7 @@ import { actionBody, actionItems, openActionDialog, send } from "./crm-parts.js"
 import { el } from "./dom.js";
 import { cardDrops } from "./crm-drops.js";
 import { quickAdd } from "./crm-quick-add.js";
+import { stepControls } from "./crm-steps.js";
 
 // La page d'un statut terminé : toutes ses actions (celles des filtres), la plus récente d'abord, et « ← Kanban » pour revenir.
 function statusPage({ filters, openAction, show }) {
@@ -43,24 +44,22 @@ const quickCreate = ({ api, workspace, filters, reload, crm }) => (status, title
 export function boardPanel({ workspace, api, reload, openAction, dialog, filters, crm, show }) {
   const board = el("div", { class: "kanban crm-board", role: "region", "aria-label": "Kanban des actions" });
   const statuses = statusPage({ filters, openAction, show });
+  const steps = stepControls({ api, workspace, board, crm, reload, redraw: () => renderBoard() });
   const drops = cardDrops({ api, workspace, reload, filters, crm });
   const card = (a, day = today()) => actionCard(a, day, { projects: crm().projects, open: openAction, onDragStart: drops.start });
   const quick = quickAdd({ people: () => crm().people, redraw: () => renderBoard(), create: quickCreate({ api, workspace, filters, reload, crm }),
     details: (status, preset) => newAction(status, today(), preset) });
 
   function column({ status, cards, total }, day) {
-    const header = el("div", { class: "kanban-column-header" }, [
-      el("h2", { class: "kanban-column-title" }, [status]),
-      el("span", { class: "kanban-count" }, [String(total)]),
-      ...lateInColumn(cards, day),
-    ]);
+    const header = steps.header(status, total, lateInColumn(cards, day));
     const more = total > cards.length ? [el("button", { type: "button", class: "kanban-more", onclick: () => statuses.open(status) }, [`Voir tout (${total})`])] : [];
-    return boardColumn({ header, tiles: cards.map((a) => card(a, day)), footer: [...more, quick.footer(status)], accepts: drops.isDragging, onDrop: (place) => drops.drop("status", status, status, place) });
+    const section = boardColumn({ header, tiles: cards.map((a) => card(a, day)), footer: [...more, quick.footer(status)], accepts: drops.isDragging, onDrop: (place) => drops.drop("status", status, status, place) });
+    return steps.receive(section, status);
   }
 
   function renderBoard() {
     const day = today();
-    board.replaceChildren(...boardColumns(filters.shown()).map((c) => column(c, day)));
+    board.replaceChildren(...steps.withAdd(boardColumns(filters.shown(), crm().statuses).map((c) => column(c, day))));
   }
 
   // Une nouvelle action, depuis une colonne (à son statut, sauf une action IN qui naît en TODO) ou un jour (date donnée,

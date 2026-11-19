@@ -5,9 +5,10 @@ import { daysPast } from "./due.js";
 import { toggled } from "./selection.js";
 import { plain } from "./text-search.js";
 
-export const OPEN_STATUSES = ["TODO", "Progress", "WaitingFor"];
+// Seules Done et Cancel terminent une action ; TODO et les étapes du CRM sont « en cours ».
+export const CLOSED_STATUSES = ["Done", "Cancel"];
 
-export const isOpen = (status) => OPEN_STATUSES.includes(status);
+export const isOpen = (status) => !CLOSED_STATUSES.includes(status);
 
 // Une action IN naît en TODO ; une action OUT au statut choisi, Done par défaut (un appel déjà passé).
 export const initialStatus = (direction, chosen) => (direction === "IN" ? "TODO" : chosen || "Done");
@@ -49,8 +50,7 @@ export const filterCompanies = filterPeople;
 // Le Kanban des actions : une colonne par statut, dans l'ordre des statuts. Une colonne en cours va de la plus ancienne
 // à la plus récente ; Done et Cancel ne montrent que leurs 10 plus récentes, la plus récente d'abord (le reste : la page
 // du statut). `total` : le nombre d'actions du statut, montrées ou non.
-export const STATUSES = ["TODO", "Progress", "WaitingFor", "Done", "Cancel"];
-export const FIRST_OPEN_STATUS = STATUSES[0]; // où naît une action ajoutée depuis un jour de « Ma semaine »
+export const FIRST_OPEN_STATUS = "TODO"; // où naît une action ajoutée depuis un jour de « Ma semaine »
 const CLOSED_SHOWN = 10;
 const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
 
@@ -67,12 +67,36 @@ export function orderedWith(ids, movedId, place) {
   return others;
 }
 
-export function boardColumns(actions) {
-  return STATUSES.map((status) => {
-    const total = actions.filter((a) => a.status === status).length;
-    const cards = isOpen(status) ? actions.filter((a) => a.status === status).sort(byRankThenDate) : allOfStatus(actions, status).slice(0, CLOSED_SHOWN);
-    return { status, cards, total };
+// Les colonnes du Kanban : une par statut du CRM (statuses : ceux que le serveur donne, dans l'ordre). Une action dont le statut
+// n'est plus une colonne du CRM (page écrite à la main) est rangée dans la première : elle ne disparaît pas.
+export function boardColumns(actions, statuses) {
+  const columnOf = (a) => (statuses.includes(a.status) ? a.status : statuses[0]);
+  return statuses.map((status) => {
+    const mine = actions.filter((a) => columnOf(a) === status);
+    const cards = isOpen(status) ? mine.sort(byRankThenDate) : mine.sort((a, b) => byDate(b, a)).slice(0, CLOSED_SHOWN);
+    return { status, cards, total: mine.length };
   });
+}
+
+// --- Les étapes d'un CRM : les colonnes d'entre TODO et Done, à lui ---
+
+// Les étapes : les statuts d'entre TODO (le premier) et Done, Cancel (les deux derniers).
+export const stepsOf = (statuses) => statuses.slice(1, -2);
+
+// Ce qu'on envoie au serveur : les étapes voulues, dans l'ordre, chacune avec le nom qu'elle portait (was) ; une neuve n'en a pas.
+const keep = (names) => names.map((name) => ({ name, was: name }));
+export const addStep = (statuses, name) => [...keep(stepsOf(statuses)), { name }];
+export const renameStep = (statuses, from, name) => keep(stepsOf(statuses)).map((step) => (step.name === from ? { name, was: from } : step));
+export const removeStep = (statuses, name) => keep(stepsOf(statuses).filter((step) => step !== name));
+
+// Déplace l'étape `from` (sa place parmi les étapes) avant l'étape `to`, comme une colonne de Kanban ; null si rien ne change.
+export function moveStep(statuses, from, to) {
+  const names = [...stepsOf(statuses)];
+  const target = to > from ? to - 1 : to;
+  if (target === from) return null;
+  const [name] = names.splice(from, 1);
+  names.splice(target, 0, name);
+  return keep(names);
 }
 
 // Une ligne de l'historique d'une action.
@@ -105,13 +129,13 @@ export const actionsOf = (actions, personId) => actions.filter((a) => a.person?.
 
 export const openCount = (actions) => actions.filter((a) => isOpen(a.status)).length;
 
-// La bannière du CRM : deux pastilles, les actions à faire (TODO) et les actions en cours (Progress), chacune suivie de
-// « · M en retard » s'il y en a. Une action en attente (WaitingFor) n'est dans aucune des deux.
-const BANNER_CHIPS = [["todo", "TODO", "à faire"], ["progress", "Progress", "en cours"]];
-
-export function countChips(actions, day) {
-  return BANNER_CHIPS.map(([kind, status, label]) => {
-    const mine = actions.filter((a) => a.status === status);
+// La bannière du CRM : deux pastilles, les actions à faire (TODO, avec celles dont le statut a disparu : elles sont dans sa colonne) et
+// les actions en cours (toutes les étapes d'entre TODO et Done), chacune suivie de « · M en retard » s'il y en a.
+export function countChips(actions, day, statuses) {
+  const steps = stepsOf(statuses);
+  const chips = [["todo", "à faire", (a) => a.status === "TODO" || !statuses.includes(a.status)], ["progress", "en cours", (a) => steps.includes(a.status)]];
+  return chips.map(([kind, label, wanted]) => {
+    const mine = actions.filter(wanted);
     const late = lateCount(mine, day);
     return { kind, text: `${mine.length} action${mine.length > 1 ? "s" : ""} ${label}${late > 0 ? ` · ${late} en retard` : ""}`, empty: mine.length === 0 };
   });

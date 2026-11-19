@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionLine, actionsOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, openCount, countChips, orderedWith,
+  actionLine, actionsOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, openCount, countChips, orderedWith, stepsOf, addStep, renameStep, removeStep, moveStep,
   keptProjects, projectForNewAction, splitActions, toggleProject, visibleActions,
 } from "../../web/crm-model.js";
 
@@ -44,7 +44,7 @@ test("le Kanban des actions : une colonne par statut, chacune de la plus ancienn
     { title: "a", status: "TODO", date: "2026-10-02" },
     { title: "c", status: "WaitingFor", date: "2026-10-25" },
   ];
-  const columns = boardColumns(actions, "2026-10-26");
+  const columns = boardColumns(actions, STATUSES);
   assert.deepEqual(columns.map((c) => [c.status, c.cards.map((a) => a.title)]), [
     ["TODO", ["a", "b"]], ["Progress", []], ["WaitingFor", ["c"]], ["Done", []], ["Cancel", []],
   ]);
@@ -53,7 +53,7 @@ test("le Kanban des actions : une colonne par statut, chacune de la plus ancienn
 test("Done et Cancel ne montrent que les 10 plus récentes, la plus récente d'abord, avec leur total ; une action en cours, toujours", () => {
   const closed = Array.from({ length: 12 }, (_, i) => ({ title: `d${i}`, status: "Done", date: `2026-10-${String(i + 1).padStart(2, "0")}` }));
   const actions = [...closed, { title: "annulée", status: "Cancel", date: "2020-01-01" }, { title: "oubliée", status: "TODO", date: "2025-01-01" }];
-  const columns = Object.fromEntries(boardColumns(actions, "2026-10-26").map((c) => [c.status, c]));
+  const columns = Object.fromEntries(boardColumns(actions, STATUSES).map((c) => [c.status, c]));
   assert.deepEqual(columns.Done.cards.map((a) => a.title), ["d11", "d10", "d9", "d8", "d7", "d6", "d5", "d4", "d3", "d2"]);
   assert.equal(columns.Done.total, 12);
   assert.deepEqual(columns.Cancel.cards.map((a) => a.title), ["annulée"]);
@@ -129,21 +129,27 @@ test("le nombre d'actions en retard dans une liste", () => {
   assert.equal(lateCount([], "2026-10-27"), 0);
 });
 
-test("la bannière a deux pastilles : les actions à faire (TODO) et les actions en cours (Progress)", () => {
+test("la bannière a deux pastilles : les actions à faire (TODO) et les actions en cours (toutes les étapes d'entre TODO et Done)", () => {
   const actions = [
     { status: "TODO", date: "2026-11-02" }, { status: "TODO", date: "2026-11-05" },
     { status: "WaitingFor", date: "2026-11-02" }, { status: "Done", date: "2026-11-01" },
   ];
-  assert.deepEqual(countChips(actions, "2026-11-02"), [
+  assert.deepEqual(countChips(actions, "2026-11-02", STATUSES), [
     { kind: "todo", text: "2 actions à faire", empty: false },
-    { kind: "progress", text: "0 action en cours", empty: true },
+    { kind: "progress", text: "1 action en cours", empty: false },
   ]);
-  assert.deepEqual(countChips([{ status: "Progress", date: "2026-11-02" }], "2026-11-02").map((c) => c.text), ["0 action à faire", "1 action en cours"]);
+  assert.deepEqual(countChips([{ status: "Progress", date: "2026-11-02" }], "2026-11-02", STATUSES).map((c) => c.text), ["0 action à faire", "1 action en cours"]);
+});
+
+test("avec les étapes du CRM : une étape à soi compte « en cours », et une action au statut disparu compte « à faire » (sa colonne)", () => {
+  const custom = ["TODO", "À chiffrer", "Devis envoyé", "Done", "Cancel"];
+  const actions = [{ status: "À chiffrer", date: "2026-11-05" }, { status: "Devis envoyé", date: "2026-11-05" }, { status: "Étape disparue", date: "2026-11-05" }, { status: "Cancel", date: "2026-11-05" }];
+  assert.deepEqual(countChips(actions, "2026-11-02", custom).map((c) => c.text), ["1 action à faire", "2 actions en cours"]);
 });
 
 test("chaque pastille dit combien de ses actions sont en retard", () => {
   const actions = [{ status: "TODO", date: "2026-10-20" }, { status: "TODO", date: "2026-11-02" }, { status: "Progress", date: "2026-10-30" }, { status: "Progress", date: "2026-11-02" }];
-  assert.deepEqual(countChips(actions, "2026-11-02").map((c) => c.text), ["2 actions à faire · 1 en retard", "2 actions en cours · 1 en retard"]);
+  assert.deepEqual(countChips(actions, "2026-11-02", STATUSES).map((c) => c.text), ["2 actions à faire · 1 en retard", "2 actions en cours · 1 en retard"]);
 });
 
 // --- Le filtre du Kanban par projets : des projets cochés, cumulables ; aucun coché : tous ---
@@ -282,9 +288,41 @@ test("colonne en cours : les actions classées à la main d'abord (par rang), pu
     { id: "e", status: "Done", date: "2026-10-01", rank: 1 },
     { id: "f", status: "Done", date: "2026-10-09" },
   ];
-  const [todo, , , done] = boardColumns(actions);
+  const [todo, , , done] = boardColumns(actions, STATUSES);
   assert.deepEqual(todo.cards.map((a) => a.id), ["c", "b", "a", "d"]);
   assert.deepEqual(done.cards.map((a) => a.id), ["f", "e"]); // une colonne terminée reste par date : la plus récente d'abord
+});
+
+const STATUSES = ["TODO", "Progress", "WaitingFor", "Done", "Cancel"];
+
+test("les colonnes suivent les statuts du CRM ; une action au statut disparu est rangée dans la première colonne", () => {
+  const custom = ["TODO", "À chiffrer", "Devis envoyé", "Done", "Cancel"];
+  const actions = [
+    { id: "a", status: "À chiffrer", date: "2026-10-03" }, { id: "b", status: "Étape disparue", date: "2026-10-01" },
+    { id: "c", status: "TODO", date: "2026-10-02" }, { id: "d", status: "Done", date: "2026-10-01" },
+  ];
+  const columns = boardColumns(actions, custom);
+  assert.deepEqual(columns.map((c) => [c.status, c.cards.map((a) => a.id), c.total]), [
+    ["TODO", ["b", "c"], 2], ["À chiffrer", ["a"], 1], ["Devis envoyé", [], 0], ["Done", ["d"], 1], ["Cancel", [], 0],
+  ]);
+});
+
+test("les étapes d'un CRM sont les statuts d'entre TODO et Done, et chaque changement donne la liste à envoyer au serveur", () => {
+  const custom = ["TODO", "À chiffrer", "Devis envoyé", "Done", "Cancel"];
+  assert.deepEqual(stepsOf(custom), ["À chiffrer", "Devis envoyé"]);
+  assert.deepEqual(stepsOf(["TODO", "Done", "Cancel"]), []);
+  assert.deepEqual(addStep(custom, "Signé"), [{ name: "À chiffrer", was: "À chiffrer" }, { name: "Devis envoyé", was: "Devis envoyé" }, { name: "Signé" }]);
+  assert.deepEqual(renameStep(custom, "Devis envoyé", "Devis parti"), [{ name: "À chiffrer", was: "À chiffrer" }, { name: "Devis parti", was: "Devis envoyé" }]);
+  assert.deepEqual(removeStep(custom, "À chiffrer"), [{ name: "Devis envoyé", was: "Devis envoyé" }]);
+});
+
+test("déplacer une étape : comme une colonne du Kanban, avant l'étape visée ; rien si elle ne bouge pas", () => {
+  const custom = ["TODO", "A", "B", "C", "Done", "Cancel"];
+  assert.deepEqual(moveStep(custom, 2, 0).map((s) => s.name), ["C", "A", "B"]);
+  assert.deepEqual(moveStep(custom, 0, 3).map((s) => s.name), ["B", "C", "A"]);
+  assert.deepEqual(moveStep(custom, 0, 2).map((s) => s.name), ["B", "A", "C"]);
+  assert.equal(moveStep(custom, 1, 1), null);
+  assert.equal(moveStep(custom, 1, 2), null);
 });
 
 test("la place d'une carte lâchée compte parmi les autres cartes de la colonne : la sienne est retirée, puis remise à cette place", () => {

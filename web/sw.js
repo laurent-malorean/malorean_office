@@ -35,6 +35,7 @@ const SHELL = [
   "crm-drops.js",
   "crm-parts.js",
   "crm-quick-add.js",
+  "crm-steps.js",
   "crm-projects.js",
   "crm-board.js",
   "crm-cards.js",

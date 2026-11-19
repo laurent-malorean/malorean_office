@@ -77,7 +77,7 @@ function renderCardTile(card, i, j, ui, act) {
 }
 
 // Un titre remplacé sur place par sa saisie : Entrée ou sortie du champ valide, Échap annule.
-function renameInPlace(title, value, onRename, onCancel) {
+export function renameInPlace(title, value, onRename, onCancel) {
   const input = el("input", { class: "kanban-inline kanban-column-input", "aria-label": "Titre de la colonne", value });
   settleOnce(input, (keep) => (keep ? onRename(input.value) : onCancel()));
   title.replaceWith(input);

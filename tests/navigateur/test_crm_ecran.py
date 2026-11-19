@@ -515,7 +515,7 @@ def test_kanban_columns_grow_up_to_twice_their_width_on_a_wide_screen_without_ov
     assert page.evaluate("document.documentElement.scrollWidth") <= 2100
 
     page.set_viewport_size({"width": 3000, "height": 700})
-    assert all(500 <= w <= 544 for w in _column_widths(page))  # jamais plus du double
+    assert all(480 <= w <= 544 for w in _column_widths(page))  # jamais plus du double (« + Ajouter une étape » prend un peu de place)
 
 
 def _spy_on_the_clipboard(page):

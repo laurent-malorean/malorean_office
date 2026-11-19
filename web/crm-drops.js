@@ -8,9 +8,9 @@ import { actionBody, send } from "./crm-parts.js";
 // Les actions de la colonne `status`, dans l'ordre voulu une fois `a` lâchée à `place` ; null s'il n'y a rien à classer : une
 // colonne terminée n'a pas d'ordre à la main, un filtre cache des cartes (la place où la lâcher serait fausse), ou la carte
 // est lâchée là où elle est déjà.
-function columnOrder(a, status, place, filters) {
+function columnOrder(a, status, place, filters, crm) {
   if (!isOpen(status) || filters.active()) return null;
-  const ids = boardColumns(filters.shown()).find((column) => column.status === status).cards.map((card) => card.id);
+  const ids = boardColumns(filters.shown(), crm().statuses).find((column) => column.status === status).cards.map((card) => card.id);
   const ordered = orderedWith(ids, a.id, place);
   return ordered.join() === ids.join() ? null : ordered;
 }
@@ -26,7 +26,7 @@ export function cardDrops({ api, workspace, reload, filters, crm }) {
   function drop(field, value, label, place) {
     const a = dragging;
     dragging = null;
-    const ids = field === "status" ? columnOrder(a, value, place, filters) : null;
+    const ids = field === "status" ? columnOrder(a, value, place, filters, crm) : null;
     const moved = a[field] !== value;
     if (!moved && !ids) return;
     send(async () => {
