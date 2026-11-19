@@ -222,7 +222,7 @@ workspaceButton.addEventListener("click", (event) => {
   setMenuOpen(workspaceMenu.hidden);
 });
 document.addEventListener("click", (event) => {
-  if (!event.target.closest(".workspace-menu, .crumb-menu, .outline")) closeMenus();
+  if (!event.target.closest(".workspace-menu, .outline")) closeMenus();
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
@@ -235,58 +235,14 @@ backdrop.addEventListener("click", () => setSidebarOpen(false));
 
 // --- Contenu ---
 
-function findNode(node, id) {
-  if (node.id === id) return node;
-  for (const child of node.children) {
-    const found = findNode(child, id);
-    if (found) return found;
-  }
-  return null;
-}
-
-// Fil d'Ariane : un clic sur un élément propose d'aller sur cette page ou sur l'une de ses pages enfants.
-function renderBreadcrumb(workspace, items, root) {
+// Fil d'Ariane : un clic sur un élément mène directement à sa page.
+function renderBreadcrumb(workspace, items) {
   breadcrumb.replaceChildren(
     ...items.flatMap((item, i) => {
-      const last = i === items.length - 1;
-      const children = findNode(root, item.id)?.children ?? [];
-      const nextId = items[i + 1]?.id;
-      const label = el("span", { class: last ? "crumb current" : "crumb" }, [item.title]);
-      let node;
-      if (!children.length) {
-        node = last ? label : el("a", { class: "crumb", href: pageHref(workspace, item.id) }, [item.title]);
-      } else {
-        const menu = el("ul", { class: "crumb-menu", role: "menu", hidden: "" }, [
-          el("li", { role: "none" }, [el("a", { role: "menuitem", class: "crumb-self", href: pageHref(workspace, item.id) }, [item.title])]),
-          el("li", { role: "separator", class: "crumb-sep" }),
-          ...children.map((child) =>
-            el("li", { role: "none" }, [
-              el("a", { role: "menuitem", href: pageHref(workspace, child.id) }, [
-                el("span", { class: "crumb-child-title" }, [child.title]),
-                ...(child.id === nextId ? [el("span", { class: "check" }, ["✓"])] : []),
-              ]),
-            ]),
-          ),
-        ]);
-        const button = el(
-          "button",
-          {
-            type: "button",
-            class: last ? "crumb current" : "crumb",
-            "aria-haspopup": "menu",
-            "aria-expanded": "false",
-            onclick: (event) => {
-              event.stopPropagation();
-              const open = menu.hidden;
-              closeMenus();
-              menu.hidden = !open;
-              button.setAttribute("aria-expanded", String(open));
-            },
-          },
-          [item.title],
-        );
-        node = el("span", { class: "crumb-wrap" }, [button, menu]);
-      }
+      const node =
+        i === items.length - 1
+          ? el("span", { class: "crumb current" }, [item.title])
+          : el("a", { class: "crumb", href: pageHref(workspace, item.id) }, [item.title]);
       return i === 0 ? [node] : [el("span", { class: "sep" }, ["/"]), node];
     }),
   );
@@ -297,8 +253,6 @@ function closeMenus() {
   historyList.hidden = true;
   movePicker.hidden = true;
   if (outlineIsOverlay()) setOutlineOpen(false);
-  for (const menu of breadcrumb.querySelectorAll(".crumb-menu")) menu.hidden = true;
-  for (const button of breadcrumb.querySelectorAll("button.crumb")) button.setAttribute("aria-expanded", "false");
 }
 
 const editButton = $("edit-button");
@@ -386,7 +340,7 @@ function renderPage(workspace, page, root) {
         outlineButton.hidden = true;
       })
       .catch((error) => renderError(error.message));
-  renderBreadcrumb(workspace, page.breadcrumb, root);
+  renderBreadcrumb(workspace, page.breadcrumb);
   const blocks = el("div", { class: "blocks" }, renderBlocks(page.blocks, { workspace, page }));
   // Une page enfant est un bloc comme un autre, à l'endroit de son lien. Celles qui n'ont pas de lien
   // (fichiers ajoutés à la main) s'affichent de la même façon, à la fin de la page.

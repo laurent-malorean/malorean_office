@@ -47,14 +47,15 @@ def test_workspace_switcher(wiki):
     expect(page.locator("#workspace-name")).to_have_text("exemple2")
 
 
-def test_breadcrumb_item_offers_the_page_and_its_children(wiki):
+def test_a_breadcrumb_item_leads_straight_to_its_page(wiki):
     page = wiki.ouvrir("accueil/architecture/api", "API")
 
-    page.locator(".breadcrumb button.crumb", has_text="Architecture").click()
+    page.locator(".breadcrumb .crumb", has_text="Architecture").click()
 
-    expect(page.locator(".crumb-menu:not([hidden]) a")).to_have_text(["Architecture", "API✓", "Persistance"])
-    page.locator(".crumb-menu:not([hidden]) a", has_text="Persistance").click()
-    expect(page.locator("h1")).to_have_text("Persistance")
+    expect(page.locator("h1")).to_have_text("Architecture")
+    expect(page.locator(".crumb-menu")).to_have_count(0)
+    page.locator(".breadcrumb .crumb", has_text="Accueil").click()
+    expect(page.locator("h1")).to_have_text("Accueil")
 
 
 def test_page_links_lead_to_pages_and_broken_links_are_marked(wiki):

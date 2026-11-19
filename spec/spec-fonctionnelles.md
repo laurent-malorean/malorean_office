@@ -66,6 +66,7 @@ Projet
 ### 1.7 Fil d'Ariane
 
 - Au-dessus de chaque page s'affiche un fil d'Ariane : le chemin de la page principale jusqu'à la page courante, en suivant le rangement.
+- Un clic sur un élément du fil d'Ariane mène **directement** à cette page.
 
 ---
 
