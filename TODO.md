@@ -9,7 +9,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 5. Callouts au format Obsidian
 - [x] 6. Barré, code dans la ligne, liens externes
 - [x] 7. Liens vers une page du workspace (lien cassé si la page n'existe pas)
-- [ ] 8. Recherche dans un workspace
+- [x] 8. Recherche dans un workspace
 
 ## Écriture
 

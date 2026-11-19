@@ -74,7 +74,11 @@ Historique et plan des versions successives. Référence fonctionnelle complète
    - Un lien vers une page est un lien Markdown ordinaire vers son fichier, écrit depuis l'emplacement de la page qui le contient (comme dans tout éditeur Markdown) ; une ancre éventuelle est ignorée.
    - Un lien qui sort du workspace n'est pas un lien.
    - Un lien cassé reste visible, grisé et barré, avec une explication au survol.
-8. **Recherche** dans un workspace.
+8. **Recherche** dans un workspace. — *terminée*
+   - Sans distinction de majuscules ni d'accents ; une page n'est trouvée que si elle contient tous les mots cherchés (titre et contenu confondus).
+   - Classement : les pages dont le titre contient tous les mots d'abord, puis par nombre d'occurrences ; 20 résultats au plus.
+   - Chaque résultat montre un extrait autour du premier mot trouvé ; les mots sont surlignés.
+   - Champ en haut de la barre latérale, accessible par ⌘K / Ctrl K ; Entrée ouvre le premier résultat, Échap efface.
 
 ### Écriture : ouvrir par le plus simple
 
