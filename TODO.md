@@ -159,6 +159,7 @@ Ordre voulu : du plus simple au plus gros. Chaque tâche : ontologie, test, code
 - [x] 58. Fenêtre de l'action — 30 % plus large, description une fois et demie plus haute
 - [x] 59. Onglet Entreprises en arbre dépliable : niveau 1 l'entreprise, niveau 2 ses personnes, niveau 3 les actions en cours de chaque personne (une par ligne), avec les actions en retard et à faire aujourd'hui mises en avant
 - [x] 68. Kanban du CRM — sur un grand écran, les colonnes s'élargissent jusqu'à deux fois leur largeur de laptop (272 px → 544 px au plus), sans jamais dépasser la largeur de l'écran ; sur un laptop, rien ne change
+- [x] 69. Fenêtre de l'action — à côté du nom de la personne, un lien « Copier l'e-mail » (seulement si la personne a un e-mail) qui le copie dans le presse-papiers
 
 ## CRM — améliorations
 

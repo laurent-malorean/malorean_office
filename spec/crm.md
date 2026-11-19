@@ -92,6 +92,7 @@ CRM (un ou plusieurs par workspace)
 - Les actions terminées ou annulées n'y sont jamais.
 
 - **La fenêtre d'une action** est un **panneau à droite**, sur toute la hauteur de l'écran (600 px au plus), qui défile quand il est long ; un clic à côté, ou Échap, le ferme.
+  - À côté du **nom de la personne** (dans la ligne des liens), un lien **« Copier l'e-mail »** copie son e-mail dans le presse-papiers et le dit (« E-mail copié. »). Il n'apparaît que si la personne a un e-mail.
 
 ### 2.01 Historique d'une action
 

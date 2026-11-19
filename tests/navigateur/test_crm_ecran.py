@@ -517,6 +517,32 @@ def test_kanban_columns_grow_up_to_twice_their_width_on_a_wide_screen_without_ov
     assert all(500 <= w <= 544 for w in _column_widths(page))  # jamais plus du double
 
 
+def _spy_on_the_clipboard(page):
+    page.evaluate("Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => (window.copied = text) } })")
+
+
+def test_the_action_panel_copies_the_email_of_its_person(wiki):
+    page = open_board(wiki)
+    wiki.ecrire(JEAN, "---\ntitle: Jean Dupont\ntype: crm-personne\nemail: jean@acme.fr\n---\n")
+    page.reload()
+    _spy_on_the_clipboard(page)
+
+    page.locator(".kanban-card").first.click()
+    page.get_by_role("button", name="Copier l'e-mail").click()
+
+    assert page.evaluate("window.copied") == "jean@acme.fr"
+    expect(page.get_by_text("E-mail copié.")).to_be_visible()
+
+
+def test_the_action_panel_has_no_copy_link_for_a_person_without_email(wiki):
+    page = open_board(wiki)
+
+    page.locator(".kanban-card").first.click()
+
+    expect(page.get_by_role("link", name="Jean Dupont")).to_be_visible()
+    expect(page.get_by_role("button", name="Copier l'e-mail")).to_have_count(0)
+
+
 def test_the_companies_tab_is_a_tree_company_then_people_then_open_actions(wiki):
     yesterday = (DAY - timedelta(days=1)).isoformat()
     open_jean(wiki, ("a-vieille", "Relance", "IN", "TODO", "2020-01-01"), ("b-hier", "Rappel", "OUT", "Progress", yesterday),

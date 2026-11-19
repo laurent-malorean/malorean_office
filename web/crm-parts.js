@@ -66,6 +66,7 @@ export function actionOpener({ dialog, api, workspace, reload, lists }) {
       ...lists(),
       workspace,
       history: () => api(workspaceUrl(workspace, `crm-action-history/${a.id}`)),
+      email: a.person && (async () => (await api(workspaceUrl(workspace, `crm-person/${a.person.id}`))).fields.email),
       save: (body) => send(() => api(url, { method: "PUT", body: { ...body, version: a.version } }), "Action enregistrée.", reload),
       remove: () => send(() => api(url, { method: "DELETE" }), "Action envoyée à la corbeille.", reload),
     });
@@ -119,14 +120,26 @@ function historyBlock(history) {
   return block;
 }
 
+// Le lien « Copier l'e-mail » de la personne de l'action : caché tant que son e-mail n'est pas lu, et s'il n'y en a pas.
+function copyEmail(email) {
+  const link = el("button", { type: "button", class: "crm-copy-email", hidden: true }, ["Copier l'e-mail"]);
+  email?.().then((address) => {
+    if (!address) return;
+    link.onclick = () => navigator.clipboard.writeText(address).then(() => notify("E-mail copié."), () => notify("Copie impossible.", "error"));
+    link.hidden = false;
+  }).catch(() => {}); // sans e-mail lisible, pas de lien : le reste de la fenêtre n'en dépend pas
+  return link;
+}
+
 const field = (label, control) => el("label", { class: "crm-label" }, [el("span", {}, [label]), control]);
 
 // a : l'action saisie (id null : nouvelle). save(corps) et remove() l'envoient et rendent true si c'est fait. Une
 // action existante a des liens vers sa page (pièces jointes…) et, dans le Kanban, vers sa personne. people : pour une
 // nouvelle action du Kanban, la personne à choisir (a.personId) ; columnStatus : le statut de sa colonne.
-export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, history = null, people = null, columnStatus, projects = [] }) {
+export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, history = null, email = null, people = null, columnStatus, projects = [] }) {
   const isNew = !a.id;
   const close = () => dialog.open && dialog.close();
+  const copy = copyEmail(email);
   const historyPart = !isNew && history ? [historyBlock(history)] : []; // sous les boutons : le formulaire et ses boutons restent ensemble
 
   function draw() {
@@ -159,7 +172,7 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       ]),
       ...(isNew ? [] : [el("p", { class: "crm-meta crm-links" }, [
         el("a", { href: pageHref(workspace, a.id), onclick: close }, ["Ouvrir la page de l'action"]),
-        ...(a.person ? [" · ", el("a", { href: pageHref(workspace, a.person.id), onclick: close }, [a.person.title])] : []),
+        ...(a.person ? [" · ", el("a", { href: pageHref(workspace, a.person.id), onclick: close }, [a.person.title]), " ", copy] : []),
       ])]),
       ...(c.person ? [field("Personne", c.person)] : []),
       el("div", { class: "crm-toggles", role: "group", "aria-label": "Sens" }, [direction("IN"), direction("OUT")]),

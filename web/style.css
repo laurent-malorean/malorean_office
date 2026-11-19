@@ -1068,3 +1068,5 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-week-column.today { background: color-mix(in srgb, var(--due) 10%, var(--bg)); }
 .crm-week-column.late .crm-week-title { color: var(--late); }
 .crm-week-title { text-transform: capitalize; }
+.crm-copy-email { border: 0; background: none; padding: 0; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; }
+.crm-copy-email:hover { color: var(--fg); }
