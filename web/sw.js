@@ -1,0 +1,68 @@
+// Le wiki s'ouvre sans réseau : le navigateur garde ici les fichiers de l'interface (pas les données : les pages
+// hors connexion sont gardées par l'interface elle-même, offline-pages.js).
+// Avec réseau, chaque fichier est pris sur le serveur (la nouvelle interface après une mise à jour du wiki) et sa copie
+// est renouvelée ; sans réseau, la copie sert. L'API n'est jamais servie d'ici.
+
+const CACHE = "wiki-interface";
+// Tous les fichiers de web/ (sauf celui-ci) : vérifié par tests/interface/test_offline_shell.py.
+const SHELL = [
+  "./",
+  "api-client.js",
+  "app.js",
+  "block-create.js",
+  "block-editor.js",
+  "block-edits.js",
+  "block-handle.js",
+  "block-model.js",
+  "callout-icons.js",
+  "config.js",
+  "confirm.js",
+  "dom.js",
+  "index.html",
+  "kanban-board.js",
+  "kanban-view.js",
+  "kanban.js",
+  "live.js",
+  "merge-board.js",
+  "mindmap-export.js",
+  "mindmap-layout.js",
+  "mindmap-tree.js",
+  "mindmap-view.js",
+  "mindmap.js",
+  "notify.js",
+  "offline-db.js",
+  "offline-pages.js",
+  "offline-view.js",
+  "properties.js",
+  "rebase-edit.js",
+  "render.js",
+  "save-queue.js",
+  "search.js",
+  "source-editor.js",
+  "style.css",
+  "synced-document.js",
+  "text-editing.js",
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
+  event.respondWith(
+    fetch(request)
+      .then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(request.mode === "navigate" ? "./" : request, copy));
+        }
+        return response;
+      })
+      .catch(async () => (await caches.match(request.mode === "navigate" ? "./" : request, { ignoreSearch: true })) ?? Response.error()),
+  );
+});

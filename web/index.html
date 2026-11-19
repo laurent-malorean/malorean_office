@@ -20,6 +20,13 @@
       </div>
       <div id="search-results" class="search-results" role="listbox" aria-label="Résultats de recherche" hidden></div>
       <nav id="tree" class="tree" aria-label="Pages du workspace"></nav>
+      <section id="offline-section" class="offline-section" aria-label="Pages hors connexion">
+        <div class="offline-head">
+          <span class="offline-title">Hors connexion</span>
+          <button id="offline-update" class="offline-update" type="button" aria-label="Mettre à jour les pages hors connexion" title="Mettre à jour les pages hors connexion">↻</button>
+        </div>
+        <ul id="offline-list" class="offline-list"></ul>
+      </section>
       <a id="trash-link" class="trash-link" href="#">
         <span aria-hidden="true">🗑</span> Corbeille
       </a>
@@ -41,6 +48,11 @@
         <button id="menu-button" class="menu-button" type="button" aria-label="Afficher la navigation">☰</button>
         <nav id="breadcrumb" class="breadcrumb" aria-label="Fil d'Ariane"></nav>
         <div class="topbar-actions">
+        <button id="offline-button" class="icon-button" type="button" aria-label="Mettre hors connexion" title="Mettre hors connexion" hidden>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4.5 12.5h-.5a3 3 0 0 1-.4-6 4.5 4.5 0 0 1 8.7.9 2.6 2.6 0 0 1-.3 5.1h-.5M8 7.5v6M5.8 11.3 8 13.5l2.2-2.2"/>
+          </svg>
+        </button>
         <div class="history-anchor">
           <button id="move-button" class="icon-button" type="button" aria-label="Déplacer la page sous une autre page" title="Déplacer la page sous une autre page" aria-haspopup="true" hidden>
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

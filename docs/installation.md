@@ -70,6 +70,8 @@ WIKI_HOST=::
 
 Une fois `WIKI_SECURE_COOKIES=1` ajouté pour Tailscale Funnel, la connexion ne marche plus qu'en HTTPS, donc par l'adresse en `.ts.net` : le navigateur refuse le cookie de session sur une adresse en `http://`.
 
+Les pages hors connexion ne marchent aussi que par l'adresse en `.ts.net` : ouvrir le wiki par une autre adresse (nom de la machine, adresse en chiffres) ne permet pas d'en garder, et sans réseau il faut retaper cette même adresse pour les retrouver.
+
 ## 6. Le lancer au démarrage (service systemd)
 
 Pour que le wiki tourne en permanence et redémarre tout seul (après une coupure de courant, un plantage…), créer le fichier `/etc/systemd/system/wiki.service`. Remplacer `pi` par le nom de l'utilisateur, et `/home/pi/wiki` par le dossier du projet :

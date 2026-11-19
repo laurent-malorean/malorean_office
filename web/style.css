@@ -899,3 +899,26 @@ dialog.kanban-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .kanban-comment-text { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .kanban-link-button { padding: 0 2px; font-size: 13px; text-decoration: underline; }
 .kanban-dialog-foot { display: flex; justify-content: flex-end; margin-top: 18px; }
+
+/* Hors connexion : sous l'arbre, les pages gardées sur l'appareil ; une copie se lit en lecture seule. */
+.offline-section { flex: 0 1 auto; max-height: 35%; overflow-y: auto; margin: 0 6px 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+.offline-head { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.offline-update { padding: 0 6px; border: 0; border-radius: 4px; background: none; color: var(--muted); font-size: 14px; cursor: pointer; }
+.offline-update:hover { background: var(--hover); color: var(--fg); }
+.offline-list { list-style: none; margin: 0; padding: 0; }
+.offline-item { display: flex; align-items: center; border-radius: 4px; }
+.offline-item:hover { background: var(--hover); }
+.offline-link { flex: 1; min-width: 0; padding: 4px 8px; overflow: hidden; color: var(--fg); text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.offline-item.missing .offline-link { color: var(--muted); }
+.offline-remove { opacity: 0; padding: 0 6px; border: 0; border-radius: 4px; background: none; color: var(--muted); font-size: 15px; cursor: pointer; }
+.offline-item:hover .offline-remove, .offline-remove:focus { opacity: 1; }
+@media (hover: none) { .offline-remove { opacity: 1; } }
+.offline-remove:hover { background: var(--selected); color: var(--fg); }
+.offline-empty { padding: 4px 8px; color: var(--muted); font-size: 13px; }
+.offline-banner { margin-bottom: 12px; padding: 8px 12px; border-radius: 6px; background: var(--code-bg); color: var(--muted); font-size: 14px; }
+.offline-banner a { margin-left: 4px; }
+.link-offline-missing { color: var(--muted); text-decoration: underline dotted; cursor: not-allowed; }
+#offline-button.active { color: var(--fg); background: var(--selected); }
+/* Sans réseau : ni arbre, ni recherche, ni corbeille, ni déconnexion, ni création de workspace. */
+.offline .tree, .offline .search, .offline .search-results, .offline .trash-link, .offline .menu-new, .offline .menu-sep { display: none !important; }
+.offline .offline-section { flex: 1; max-height: none; border-top: 0; }

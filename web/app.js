@@ -14,6 +14,9 @@ import { renderProperties } from "./properties.js";
 import { onSessionExpired, watchWorkspace } from "./live.js";
 import { loadConfig } from "./config.js";
 import { closeSourceEditor, hasUnsavedChanges, isSourceEditorOpen, openSourceEditor } from "./source-editor.js";
+import { offlinePages } from "./offline-pages.js";
+import { deviceStore } from "./offline-db.js";
+import { OFFLINE, renderCopy, renderNotAvailable, renderOfflineList } from "./offline-view.js";
 
 const content = $("content");
 const breadcrumb = $("breadcrumb");
@@ -26,6 +29,9 @@ const workspaceMenu = $("workspace-menu");
 // Le client du serveur (api-client.js) ; une session absente ou expirée : on demande de se connecter, puis on
 // reprend où on en était.
 const api = createApi({ onUnauthorized: () => showLogin() });
+
+// Les pages gardées sur l'appareil pour les lire sans réseau (offline-pages.js).
+const offline = offlinePages(deviceStore);
 
 // --- Connexion ---
 
@@ -60,7 +66,9 @@ loginForm.addEventListener("submit", async (event) => {
 $("logout-button").addEventListener("click", async () => {
   if ((hasUnsavedChanges() || hasUnsavedBlock()) && !confirm("Abandonner les modifications non enregistrées ?")) return;
   await api("/deconnexion", { method: "POST" });
+  await offline.clear().catch(() => {}); // les pages gardées ne restent pas lisibles sur l'appareil
   content.replaceChildren();
+  offlineList.replaceChildren();
   showLogin();
 });
 
@@ -222,7 +230,7 @@ function renderSwitcher(workspaces, current) {
 
 // Création d'un workspace depuis le sélecteur : le nom saisi devient le titre de sa page principale.
 function newWorkspaceItem() {
-  const item = el("li", { role: "none" });
+  const item = el("li", { role: "none", class: "menu-new" });
   const showButton = () =>
     item.replaceChildren(
       el("a", { role: "menuitem", href: "#", class: "menu-action", onclick: (event) => (event.preventDefault(), event.stopPropagation(), showForm()) }, [
@@ -329,6 +337,13 @@ const movePicker = $("move-picker");
 const historyList = $("history-list");
 const deleteButton = $("delete-button");
 const trashLink = $("trash-link");
+const offlineButton = $("offline-button");
+const offlineList = $("offline-list");
+
+// Les boutons d'une page qu'on peut modifier : cachés sur une copie hors connexion, une erreur, la corbeille.
+function hidePageButtons() {
+  for (const button of [editButton, deleteButton, historyButton, moveButton, downloadLink, offlineButton]) button.hidden = true;
+}
 
 // En bas de page : les pages qui contiennent un lien vers celle-ci. Les trouver parcourt tout le wiki :
 // seulement quand on les demande.
@@ -402,6 +417,7 @@ function renderPage(workspace, page, root) {
       })
       .catch((error) => renderError(error.message));
   renderBreadcrumb(workspace, page.breadcrumb);
+  showOfflineButton(workspace, page, root);
   if (page.mindmap) return renderMindMapPage(workspace, page);
   if (page.kanban) return renderKanbanPage(workspace, page);
   const blocks = el("div", { class: "blocks" }, renderBlocks(page.blocks, { workspace, page }));
@@ -739,11 +755,7 @@ function editableTitle(workspace, page) {
 
 function renderError(message) {
   breadcrumb.replaceChildren();
-  editButton.hidden = true;
-  deleteButton.hidden = true;
-  historyButton.hidden = true;
-  moveButton.hidden = true;
-  downloadLink.hidden = true;
+  hidePageButtons();
   content.replaceChildren(el("h1", {}, ["Erreur"]), el("p", { class: "error" }, [message]), el("p", {}, [el("a", { href: "#/" }, ["Retour à l'accueil"])]));
 }
 
@@ -754,11 +766,7 @@ const TRASH = ":corbeille";
 async function renderTrash(workspace) {
   const entries = await api(workspaceUrl(workspace, `trash`));
   document.title = "Corbeille";
-  editButton.hidden = true;
-  deleteButton.hidden = true;
-  historyButton.hidden = true;
-  moveButton.hidden = true;
-  downloadLink.hidden = true;
+  hidePageButtons();
   outline.hidden = true;
   outlineButton.hidden = true;
   trashLink.classList.add("current");
@@ -851,6 +859,116 @@ async function renderTrash(workspace) {
   );
 }
 
+// --- Hors connexion : pages gardées sur l'appareil, lues sans réseau en lecture seule ---
+
+let listedWorkspace = null; // le workspace dont la liste des pages gardées est affichée
+
+async function showOfflineList(workspace) {
+  listedWorkspace = workspace;
+  const copies = await offline.list(workspace).catch(() => []);
+  if (listedWorkspace !== workspace) return;
+  renderOfflineList(offlineList, copies, {
+    onRemove: async (copy) => {
+      await offline.remove(copy.workspace, copy.id);
+      notify(`« ${copy.title} » n'est plus gardée hors connexion.`);
+      showOfflineList(workspace);
+      if (!offlineButton.hidden) setOfflineButton(await offline.isKept(workspace, currentPageId()));
+    },
+  });
+}
+
+// La page affichée (d'après l'adresse), pour le bouton « Mettre hors connexion ».
+function currentPageId() {
+  return location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent).slice(1).join("/");
+}
+
+function setOfflineButton(kept) {
+  const label = kept ? "Retirer du hors connexion" : "Mettre hors connexion";
+  offlineButton.setAttribute("aria-label", label);
+  offlineButton.title = label;
+  offlineButton.classList.toggle("active", kept);
+}
+
+// Une page de texte (ni la page principale, gardée d'office, ni une carte, ni un tableau) se met hors connexion ;
+// une page déjà gardée a sa copie renouvelée à chaque affichage, la page principale aussi.
+async function showOfflineButton(workspace, page, root) {
+  const isMain = page.id === root.id;
+  offlineButton.hidden = isMain || Boolean(page.mindmap || page.kanban);
+  try {
+    if (isMain) await offline.keepMain(workspace, page);
+    const kept = await offline.isKept(workspace, page.id);
+    if (kept) await offline.keep(workspace, page);
+    setOfflineButton(kept);
+  } catch {
+    /* stockage de l'appareil indisponible : le bouton reste, l'action le dira */
+  }
+  offlineButton.onclick = async () => {
+    try {
+      if (await offline.isKept(workspace, page.id)) {
+        await offline.remove(workspace, page.id);
+        setOfflineButton(false);
+        notify(`« ${page.title} » n'est plus gardée hors connexion.`);
+      } else {
+        await offline.keep(workspace, page);
+        setOfflineButton(true);
+        notify(`« ${page.title} » est gardée hors connexion.`);
+      }
+    } catch {
+      notify("Ce navigateur ne peut pas garder de pages hors connexion.", "error");
+    }
+    showOfflineList(workspace);
+  };
+}
+
+async function updateOfflinePages({ quiet = false } = {}) {
+  try {
+    const { updated, missing } = await offline.update(api);
+    if (!quiet) {
+      notify(`Pages hors connexion mises à jour (${updated}).`);
+      if (missing.length) notify(`Introuvables : ${missing.join(", ")}.`, "error");
+    }
+  } catch (error) {
+    if (!quiet && error.status !== 401) notify("Pas de réseau : les pages hors connexion n'ont pas été mises à jour.", "error");
+  }
+  if (listedWorkspace) showOfflineList(listedWorkspace);
+}
+
+$("offline-update").addEventListener("click", () => updateOfflinePages());
+
+// La copie d'une page, avec ou sans réseau.
+async function showCopy(workspace, pageId, online) {
+  hidePageButtons();
+  outline.hidden = true;
+  outlineButton.hidden = true;
+  const copy = await offline.copy(workspace, pageId);
+  if (!copy) {
+    document.title = "Page non disponible";
+    breadcrumb.replaceChildren();
+    return renderNotAvailable(content);
+  }
+  document.title = copy.title;
+  renderBreadcrumb(workspace, copy.page.breadcrumb ?? [copy]);
+  renderCopy(content, copy, { available: await offline.available(workspace), online });
+  renderOutline();
+}
+
+// Sans réseau : les workspaces et les pages gardés sur l'appareil.
+async function routeOffline(workspace, rest) {
+  document.body.classList.add("offline");
+  const workspaces = await offline.workspaces();
+  if (!workspaces.length) return renderError("Pas de réseau, et aucune page n'est gardée hors connexion sur cet appareil.");
+  const known = workspaces.find((w) => w.name === workspace);
+  const ws = known ?? workspaces[0];
+  const path = known ? (rest[0] === OFFLINE ? rest.slice(1) : rest) : [];
+  renderSwitcher(workspaces, ws.name);
+  tree.replaceChildren();
+  showOfflineList(ws.name);
+  await showCopy(ws.name, path.length ? path.join("/") : ws.main_page, false);
+}
+
+// Sans réseau, fetch échoue sans réponse du serveur (pas de code HTTP).
+const isNetworkError = (error) => error?.status === undefined;
+
 // --- Navigation ---
 
 // Quitter une page en cours de modification demande confirmation.
@@ -880,6 +998,8 @@ async function route() {
   const [workspace, ...rest] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   try {
     const workspaces = await api("/workspaces");
+    document.body.classList.remove("offline");
+    offline.saveWorkspaces(workspaces).catch(() => {}); // pour en changer sans réseau
     await loadConfig(api); // couleurs, types de callout : donnés par le serveur
     if (!workspace) {
       if (!workspaces.length) return renderError("Aucun workspace.");
@@ -890,6 +1010,14 @@ async function route() {
       return location.replace(pageHref(ws.name, ws.main_page));
     }
     trashLink.href = `#/${encodeURIComponent(workspace)}/${TRASH}`;
+    showOfflineList(workspace);
+    if (rest[0] === OFFLINE) {
+      const main = workspaces.find((w) => w.name === workspace)?.main_page ?? "";
+      setSearchWorkspace(workspace);
+      renderSwitcher(workspaces, workspace);
+      renderTree(workspace, main, rest.slice(1).join("/"));
+      return await showCopy(workspace, rest.slice(1).join("/"), true);
+    }
     if (rest.length === 1 && rest[0] === TRASH) {
       const main = workspaces.find((w) => w.name === workspace)?.main_page ?? "";
       setSearchWorkspace(workspace);
@@ -910,6 +1038,7 @@ async function route() {
     renderSwitcher(workspaces, workspace);
     renderPage(workspace, page, { id: main });
   } catch (error) {
+    if (isNetworkError(error)) return routeOffline(workspace, rest);
     if (error.status !== 401) renderError(error.message);
   }
 }
@@ -918,4 +1047,8 @@ initSearch(api);
 onSessionExpired(showLogin);
 showSessionLogin();
 window.addEventListener("hashchange", () => guardNavigation() && route());
-route();
+// À l'ouverture du wiki, avec réseau : les pages hors connexion sont mises à jour, sans rien dire.
+route().then(() => document.body.classList.contains("offline") || updateOfflinePages({ quiet: true }));
+
+// Le wiki s'ouvre sans réseau (sw.js garde l'interface). Les navigateurs ne le permettent qu'en HTTPS.
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
