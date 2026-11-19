@@ -13,6 +13,7 @@ from wiki.api.errors import install_error_handlers, parse_page_id
 from wiki.api.scope import check_workspace, key_workspace
 from wiki.application.ports import LinkFix, WorkspaceRepository
 from wiki.application.use_cases import (
+    Written,
     AppendToPage,
     ChangePropertyNow,
     CreatePageAtEnd,
@@ -203,6 +204,32 @@ class Saved(LinkReport):
     workspace: str
     page: str
     version: str
+    removed_blocks: list[str] = Field(
+        [], description="Début des blocs qui ont disparu de la page : vérifier que c'était voulu."
+    )
+    unlinked_children: list[ChildPage] = Field(
+        [], description="Sous-pages qui étaient liées et ne le sont plus (affichées en bas de la page) : remettre "
+        "leur lien si ce n'était pas voulu."
+    )
+
+
+def saved(workspace: str, page: str, written: Written) -> Saved:
+    return Saved(
+        workspace=workspace,
+        page=page,
+        version=written.version,
+        removed_blocks=list(written.removed),
+        unlinked_children=[ChildPage(page=str(c.id), title=c.title) for c in written.unlinked],
+        **LinkReport.of(written.links),
+    )
+
+
+class Trashed(BaseModel):
+    workspace: str
+    page: str
+    title: str
+    pages: int = Field(description="Nombre de pages mises à la corbeille : la page et ses sous-pages.")
+    trash_id: str = Field(description="À donner pour restaurer la page.")
 
 
 class CreatedPage(PageRef, LinkReport):

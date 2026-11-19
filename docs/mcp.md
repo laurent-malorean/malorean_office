@@ -22,7 +22,7 @@ Sans clé valable : refus (« Connexion requise »).
 ## Règles
 
 - **Un workspace par clé** : la clé ne voit que son workspace ; les autres sont « introuvables ». Le paramètre `workspace` des outils est donc facultatif : par défaut, celui de la clé.
-- Les **consignes d'utilisation** sont envoyées par le serveur à la connexion : chercher puis lire avant de répondre, citer les pages, ne remplacer une page que sur demande, indiquer la **source** d'un contenu venu d'internet, et pour une adresse (page web ou PDF), toujours `import_page` (jamais `create_page` avec un lien), puis `set_transcript` si le wiki n'a pas pu récupérer le contenu.
+- Les **consignes d'utilisation** sont envoyées par le serveur à la connexion : chercher puis lire avant de répondre, citer les pages, modifier une section plutôt que la page entière, ne remplacer une page que sur demande, ne mettre une page à la corbeille que sur demande explicite, indiquer la **source** d'un contenu venu d'internet, et pour une adresse (page web ou PDF), toujours `import_page` (jamais `create_page` avec un lien), puis `set_transcript` si le wiki n'a pas pu récupérer le contenu.
 - Une erreur métier (page introuvable, titre déjà pris, page modifiée entre-temps…) revient à l'IA sous forme de message lisible.
 - **Liens entre pages** : le chemin d'une page dans les outils (`accueil/livre/texte`) n'est pas son lien Markdown. Un lien s'écrit relativement au dossier de la page qui le contient : depuis `accueil/livre`, la sous-page `accueil/livre/texte` s'écrit `[Texte](livre/texte.md)`. `create_page`, `append_to_page` et `replace_page` corrigent un lien écrit avec le chemin complet, et signalent les liens vers des pages absentes (voir « Liens vérifiés » ci-dessous).
 
@@ -34,15 +34,19 @@ Sans clé valable : refus (« Connexion requise »).
 | `get_page_tree` | Toutes les pages du workspace, dans l'ordre, avec leur profondeur. | — |
 | `read_page` | Lit une page : titre, Markdown, version, chemin depuis la page principale, pages enfants, **propriétés** ; et ce qui est à réparer (voir « Diagnostic de lecture » ci-dessous). | `page` |
 | `create_page` | Crée une page sous une page existante ; son lien s'ajoute à la fin de la page parente, ou à la fin d'une de ses sections. Contenu et propriétés sont écrits en même temps que la page. Refusé si une page voisine porte déjà ce titre, ou si la section est absente ou en double (rien n'est créé). | `parent`, `title`, `markdown` (facultatif), `properties` (facultatif, ex. `{"source": "https://…"}`), `section` (facultatif : un titre de la page parente, ex. `FR` ; le lien va à la fin de cette section, avant le titre suivant de même niveau ou de niveau supérieur) |
-| `append_to_page` | Ajoute du Markdown à la fin d'une page, sans toucher au reste. | `page`, `markdown` |
-| `replace_page` | Remplace tout le contenu d'une page (sans le titre ni les propriétés). Refusé si la page a changé depuis sa lecture. | `page`, `markdown`, `version` (donnée par `read_page`) |
+| `append_to_page` | Ajoute du Markdown à la fin d'une page, ou à la fin d'une de ses sections, sans toucher au reste. Refusé si la section est absente ou en double. | `page`, `markdown`, `section` (facultatif : un titre de la page, ex. `FR`) |
+| `replace_section` | Remplace le contenu d'une seule section : les blocs sous un titre, jusqu'au titre suivant de même niveau ou de niveau supérieur. Le titre et le reste de la page ne changent pas ; un texte vide vide la section. Refusé si le titre est absent ou en double. | `page`, `section`, `markdown` |
+| `replace_page` | Remplace tout le contenu d'une page (sans le titre ni les propriétés). Refusé si la page a changé depuis sa lecture. La réponse dit ce qui a disparu (voir « Ce qu'une réécriture fait perdre »). | `page`, `markdown`, `version` (donnée par `read_page`) |
+| `rename_page` | Change le titre d'une page ; elle garde sa place et son chemin, les liens restent valables. | `page`, `title` |
+| `delete_page` | Met une page à la corbeille, avec ses sous-pages et ses pièces jointes. Les liens vers elle ne mènent plus nulle part tant qu'elle y est. Refusé pour la page principale. Réponse : `title`, `pages` (nombre de pages mises à la corbeille), `trash_id`. | `page` |
+| `restore_page` | Restaure une page mise à la corbeille, avec ses sous-pages : à sa place, ou sous la page principale si sa page parente n'existe plus. | `trash_id` (donné par `delete_page`) |
 | `set_page_property` | Ajoute ou change une propriété texte d'une page (ex. `source`), ou la retire avec `value` à `null`. | `page`, `name`, `value` |
 | `import_page` | Crée une page à partir d'une adresse : la source en propriété, et le contenu principal de la page (sans menus ni publicités) sous « Transcript ». Une adresse de PDF est importée comme un PDF. Si le wiki ne peut pas récupérer le contenu, la page est quand même créée et la réponse dit pourquoi (voir ci-dessous). Refusé (rien n'est créé) si une page voisine porte déjà ce titre, si l'adresse est invalide ou mène au réseau local, ou si ce n'est pas une page (image…). | `url`, `title`, `parent` (facultatif : la page principale par défaut) |
 | `set_transcript` | Quand le wiki n'a pas pu récupérer le contenu : le texte lu par l'IA remplace la section « Transcript » de la page (ajoutée si absente), et la page reçoit la propriété `transcript: ia`. | `page`, `markdown` |
 | `move_page` | Range une page sous une autre page, avec ses sous-pages et ses pièces jointes ; son lien passe de l'ancienne page parente à la fin de la nouvelle, et tous les liens du workspace qui la concernent sont corrigés. Refusé pour la page principale, sous elle-même ou une de ses sous-pages, ou si le nom est déjà pris à la destination. | `page`, `parent` |
 | `import_pdf` | Crée une page à partir de l'adresse d'un PDF : la source en propriété, le PDF joint sous « Raw », sa transcription en Markdown sous « Transcript ». La page est créée tout de suite ; la transcription arrive quelques instants plus tard (en arrière-plan) : relire la page pour l'obtenir. Seulement les PDF ; refusé si une page voisine porte déjà ce titre, ou si l'adresse mène au réseau local. | `url`, `title`, `parent` (facultatif : la page principale par défaut) |
 
-Tous les outils acceptent aussi `workspace`, facultatif avec une clé d'API. Les outils de lecture sont marqués « lecture seule » ; `replace_page` est marqué « destructif ».
+Tous les outils acceptent aussi `workspace`, facultatif avec une clé d'API. Les outils de lecture sont marqués « lecture seule » ; `replace_page`, `replace_section` et `delete_page` sont marqués « destructifs ».
 
 **Pages** : une page se désigne par son chemin dans le workspace, par exemple `accueil/architecture` (donné par `search_pages`, `get_page_tree` ou `read_page`).
 
@@ -52,6 +56,13 @@ Tous les outils acceptent aussi `workspace`, facultatif avec une clé d'API. Les
 |---|---|
 | `fixed_links` | liens écrits avec le chemin de la page dans le workspace, corrigés par le wiki : `written` (écrit), `fixed` (enregistré) |
 | `broken_links` | liens vers des pages qui n'existent pas, enregistrés tels quels : à corriger |
+
+**Ce qu'une réécriture fait perdre** : la réponse de `replace_page` et `replace_section` contient aussi :
+
+| Champ | Sens |
+|---|---|
+| `removed_blocks` | début (80 caractères) des blocs qui ont disparu de la page, 20 au plus : vérifier que c'était voulu |
+| `unlinked_children` | sous-pages qui étaient liées et ne le sont plus : le wiki les affiche en bas de la page ; remettre leur lien si ce n'était pas voulu |
 
 **Diagnostic de lecture** : la réponse de `read_page` contient aussi :
 

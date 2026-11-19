@@ -28,8 +28,10 @@ from wiki.api.gpt import (
     PageRef,
     Saved,
     SearchResult,
+    Trashed,
     Tree,
     page_content,
+    saved,
     tree_out,
 )
 from wiki.api.scope import check_workspace
@@ -46,7 +48,10 @@ from wiki.application.use_cases import (
     ReplacePage,
     SearchEverywhere,
     SetTranscript,
-    Written,
+    DeletePage,
+    RenamePageNow,
+    ReplaceSection,
+    RestorePage,
 )
 from wiki.domain.model import InvalidPageId, PageId
 
@@ -62,8 +67,10 @@ INSTRUCTIONS = (
 
 Avant de répondre sur le contenu du wiki : chercher (search_pages) puis lire les pages utiles (read_page),
 et citer les pages utilisées. Pour écrire : créer une page (create_page) sous la page la plus pertinente,
-ou compléter une page (append_to_page) ; ne remplacer une page entière (replace_page) que sur demande,
-après l'avoir relue. Quand le contenu vient d'internet, indiquer son adresse dans la propriété « source »
+compléter une page (append_to_page, éventuellement sous un titre), ou modifier une seule section
+(replace_section) ; ne remplacer une page entière (replace_page) que sur demande, après l'avoir relue,
+et vérifier dans la réponse les blocs disparus (removed_blocks) et les sous-pages qui ne sont plus liées
+(unlinked_children). Ne mettre une page à la corbeille (delete_page) que sur demande explicite. Quand le contenu vient d'internet, indiquer son adresse dans la propriété « source »
 (paramètre properties de create_page, ou set_page_property).
 
 Ajouter une page à partir d'une adresse (page web ou PDF : « ajoute une page avec ce lien / ce PDF ») : toujours
@@ -135,11 +142,23 @@ def create_mcp(
 
         return run(create)
 
-    @server.tool(description="Ajoute du Markdown à la fin d'une page existante, sans toucher au reste.",
-                 annotations=WRITE)
-    def append_to_page(page: str, markdown: str, ctx: Context, workspace: str | None = None) -> Saved:
+    @server.tool(description="Ajoute du Markdown à la fin d'une page existante, ou à la fin d'une de ses sections "
+                 "(section : un titre de la page, ex. « FR »), sans toucher au reste.", annotations=WRITE)
+    def append_to_page(
+        page: str, markdown: str, ctx: Context, section: str | None = None, workspace: str | None = None
+    ) -> Saved:
         name = target(ctx, workspace)
-        return run(lambda: saved(name, page, append(name, parse(page), markdown)))
+        return run(lambda: saved(name, page, append(name, parse(page), markdown, section)))
+
+    replace_in_section = ReplaceSection(repository)
+
+    @server.tool(description="Remplace le contenu d'une seule section d'une page (les blocs sous un titre, jusqu'au "
+                 "titre suivant de même niveau ou de niveau supérieur) ; le titre et le reste de la page ne changent pas. "
+                 "À préférer à replace_page pour modifier une partie de page. Un texte vide vide la section. Refusé si "
+                 "le titre est absent ou en double.", annotations=OVERWRITE)
+    def replace_section(page: str, section: str, markdown: str, ctx: Context, workspace: str | None = None) -> Saved:
+        name = target(ctx, workspace)
+        return run(lambda: saved(name, page, replace_in_section(name, parse(page), section, markdown)))
 
     @server.tool(description="Remplace tout le contenu d'une page (sans le titre). Lire la page d'abord (read_page) "
                  "et donner sa version : si la page a changé entre-temps, c'est refusé et il faut la relire.",
@@ -163,6 +182,45 @@ def create_mcp(
 
     set_transcript_now = SetTranscript(repository)
     move = MovePage(repository)
+    rename = RenamePageNow(repository)
+    delete = DeletePage(repository)
+    restore = RestorePage(repository)
+
+    @server.tool(name="rename_page", description="Change le titre d'une page ; elle garde sa place et son chemin, ses "
+                 "liens restent valables.", annotations=WRITE)
+    def rename_page_tool(page: str, title: str, ctx: Context, workspace: str | None = None) -> PageRef:
+        name = target(ctx, workspace)
+
+        def run_rename() -> PageRef:
+            rename(name, parse(page), title)
+            return PageRef(workspace=name, page=page, title=read(name, parse(page)).view.page.title)
+
+        return run(run_rename)
+
+    @server.tool(name="delete_page", description="Met une page à la corbeille, avec ses sous-pages et ses pièces "
+                 "jointes ; restaurable avec restore_page (trash_id de la réponse) ou depuis la corbeille du wiki. Les "
+                 "liens vers elle ne mènent plus nulle part tant qu'elle y est. Seulement sur demande explicite. "
+                 "La page principale ne peut pas être supprimée.", annotations=OVERWRITE)
+    def delete_page_tool(page: str, ctx: Context, workspace: str | None = None) -> Trashed:
+        name = target(ctx, workspace)
+
+        def run_delete() -> Trashed:
+            entry = delete(name, parse(page))
+            return Trashed(workspace=name, page=page, title=entry.title, pages=entry.pages, trash_id=entry.id)
+
+        return run(run_delete)
+
+    @server.tool(name="restore_page", description="Restaure une page mise à la corbeille (trash_id donné par "
+                 "delete_page), avec ses sous-pages : à sa place, ou sous la page principale si sa page parente n'existe "
+                 "plus.", annotations=WRITE)
+    def restore_page_tool(trash_id: str, ctx: Context, workspace: str | None = None) -> PageRef:
+        name = target(ctx, workspace)
+
+        def run_restore() -> PageRef:
+            page_id = restore(name, trash_id)
+            return PageRef(workspace=name, page=str(page_id), title=read(name, page_id).view.page.title)
+
+        return run(run_restore)
 
     @server.tool(name="move_page", description="Range une page sous une autre page (avec ses sous-pages et ses pièces "
                  "jointes) ; son lien passe de l'ancienne page parente à la fin de la nouvelle, et tous les liens du wiki "
@@ -251,10 +309,6 @@ def target(ctx: Context, workspace: str | None) -> str:
     except WorkspaceNotFound as error:
         raise ToolError(error_message(error) or str(error)) from None
     return workspace
-
-
-def saved(workspace: str, page: str, written: Written) -> Saved:
-    return Saved(workspace=workspace, page=page, version=written.version, **LinkReport.of(written.links))
 
 
 def parse(raw: str) -> PageId:

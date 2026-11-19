@@ -61,10 +61,11 @@ def test_lists_the_tools_with_read_and_write_hints(client):
     tools = {t["name"]: t for t in rpc(client, "tools/list").json()["result"]["tools"]}
     assert set(tools) == {
         "search_pages", "get_page_tree", "read_page", "create_page", "append_to_page", "replace_page", "set_page_property",
-        "set_transcript", "move_page",
+        "set_transcript", "move_page", "replace_section", "rename_page", "delete_page", "restore_page",
     }
     assert tools["read_page"]["annotations"]["readOnlyHint"] is True
     assert tools["replace_page"]["annotations"]["destructiveHint"] is True
+    assert tools["delete_page"]["annotations"]["destructiveHint"] is True
     assert "ctx" not in tools["read_page"]["inputSchema"]["properties"]
 
 
@@ -181,3 +182,56 @@ def test_reading_a_page_reports_links_to_fix_and_unlinked_sub_pages(client, repo
     assert page["links_to_fix"] == [{"written": "/accueil/architecture", "fixed": "accueil/architecture"}]
     assert page["broken_links"] == ["accueil/absente"]
     assert {"page": "accueil/tomy", "title": "TOmy"} in page["unlinked_children"]
+
+
+# --- Modifier une section, ajouter sous un titre, ce qu'une réécriture fait perdre ---
+
+
+def test_replace_one_section_and_append_under_a_heading(client, repo):
+    repo.set_chunks("doc", "accueil", ("Intro.", "## FR", "Ancien.", "## EN", "Old."))
+
+    replaced = call(client, "replace_section", page="accueil", section="FR", markdown="Nouveau.")["structuredContent"]
+    call(client, "append_to_page", page="accueil", section="EN", markdown="More.")
+    missing = call(client, "replace_section", page="accueil", section="JP", markdown="x")
+
+    assert repo.get_page("doc", PageId.parse("accueil")).block_sources == (
+        "Intro.", "## FR", "Nouveau.", "## EN", "Old.", "More.",
+    )
+    assert replaced["removed_blocks"] == ["Ancien."]
+    assert missing["isError"] is True and "JP" in missing["content"][0]["text"]
+
+
+def test_a_rewrite_says_what_it_removed_and_which_sub_pages_it_unlinked(client, repo):
+    repo.set_chunks("doc", "accueil", ("Intro.", "[Archi](accueil/architecture)"))
+    version = call(client, "read_page", page="accueil")["structuredContent"]["version"]
+
+    result = call(client, "replace_page", page="accueil", markdown="Intro.", version=version)["structuredContent"]
+
+    assert result["removed_blocks"] == ["[Archi](accueil/architecture)"]
+    assert result["unlinked_children"] == [{"page": "accueil/architecture", "title": "Architecture"}]
+
+
+# --- Renommer, mettre à la corbeille, restaurer ---
+
+
+def test_rename_a_page(client, repo):
+    renamed = call(client, "rename_page", page="accueil/architecture", title="Les couches")["structuredContent"]
+
+    assert renamed == {"workspace": "doc", "page": "accueil/architecture", "title": "Les couches"}
+    assert repo.get_page("doc", PageId.parse("accueil/architecture")).title == "Les couches"
+
+
+def test_trash_then_restore_a_page(client, repo):
+    trashed = call(client, "delete_page", page="accueil/architecture")["structuredContent"]
+
+    assert not repo.page_exists("doc", PageId.parse("accueil/architecture"))
+    assert trashed["title"] == "Architecture" and trashed["pages"] == 1
+    restored = call(client, "restore_page", trash_id=trashed["trash_id"])["structuredContent"]
+    assert restored["page"] == "accueil/architecture"
+    assert repo.page_exists("doc", PageId.parse("accueil/architecture"))
+
+
+def test_the_main_page_cannot_be_trashed(client):
+    result = call(client, "delete_page", page="accueil")
+
+    assert result["isError"] is True and "principale" in result["content"][0]["text"]
