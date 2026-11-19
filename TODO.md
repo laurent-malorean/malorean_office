@@ -127,7 +127,7 @@ Audit du 28 octobre 2026 ; règles dans `spec/code.md`, vocabulaire dans `docs/o
 - [x] 6. Découper les assemblages géants : `create_mcp` (outils rangés par sujet), `create_app` (connexion, en-têtes de sécurité, vie de l'application à part), `page_routes` et `crm_routes` ; plus aucune fonction de plus de 60 lignes, vérifié par le test d'architecture
 - [x] 7. Complexité : les 4 fonctions au-dessus de 10 sont simplifiées (`block_out`, `read_board`, `rebase_links`, `restore_page`) ; C901, PLR0912 et PLR0913 sont contrôlés au pré-commit (limites dans `pyproject.toml`)
 - [x] 8. `web/app.js` (1 083 lignes) : découpé par sujet en 8 modules (405 lignes pour l'assemblage) ; le test d'architecture limite les fichiers source à 600 lignes
-- [ ] 9. Refaire `docs/rapport_archi.md` : il parle de `use_cases.py` et des routes GPT, qui n'existent plus
+- [x] 9. Refaire `docs/rapport_archi.md` : refait le 28 octobre sur des mesures (tests, charge à 10 000 et 100 000 pages, couverture), chaque constat du 23 octobre revérifié ; reste ouvert : un seul verrou d'écriture pour tous les workspaces, déplacement à 2,45 s à 100 000 pages
 
 ## Plus tard
 
