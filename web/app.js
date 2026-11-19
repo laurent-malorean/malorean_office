@@ -4,6 +4,7 @@
 import { $, el, pageHref } from "./dom.js";
 import { renderBlocks } from "./render.js";
 import { clearSearch, initSearch, setSearchWorkspace } from "./search.js";
+import { attachBlockEditor, hasUnsavedBlock } from "./block-editor.js";
 import { notify } from "./notify.js";
 import { closeSourceEditor, hasUnsavedChanges, openSourceEditor } from "./source-editor.js";
 
@@ -272,7 +273,9 @@ function renderPage(workspace, page, root) {
         ]),
       ]
     : [];
-  content.replaceChildren(editableTitle(workspace, page), el("div", { class: "blocks" }, renderBlocks(page.blocks, { workspace, page })), ...children);
+  const blocks = el("div", { class: "blocks" }, renderBlocks(page.blocks, { workspace, page }));
+  content.replaceChildren(editableTitle(workspace, page), blocks, ...children);
+  attachBlockEditor({ container: blocks, page, workspace, api, onChange: (updated) => renderPage(workspace, updated, root) });
   renderOutline();
 }
 
@@ -400,7 +403,7 @@ let currentHash = location.hash;
 
 function guardNavigation() {
   if (location.hash === currentHash) return true;
-  if (hasUnsavedChanges() && !confirm("Abandonner les modifications non enregistrées ?")) {
+  if ((hasUnsavedChanges() || hasUnsavedBlock()) && !confirm("Abandonner les modifications non enregistrées ?")) {
     history.pushState(null, "", currentHash);
     return false;
   }
@@ -410,7 +413,7 @@ function guardNavigation() {
 }
 
 window.addEventListener("beforeunload", (event) => {
-  if (hasUnsavedChanges()) event.preventDefault();
+  if (hasUnsavedChanges() || hasUnsavedBlock()) event.preventDefault();
 });
 
 async function route() {

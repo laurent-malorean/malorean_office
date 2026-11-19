@@ -477,6 +477,65 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 .editor-status.error { color: var(--error); }
 .editor-status .button { margin-left: 8px; }
 
+/* Édition par blocs */
+
+.blocks { position: relative; }
+.blocks [data-block] { border-radius: 4px; cursor: text; }
+.blocks [data-block]:hover { background: var(--hover); }
+.blocks .block-list > [data-block]:hover { background: var(--hover); }
+.block-editing { margin: 0 0 8px; list-style: none; }
+.block-textarea {
+  display: block;
+  width: 100%;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--fg);
+  font: 15px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  resize: none;
+  overflow: hidden;
+  outline: 2px solid var(--selected);
+}
+.block-handle { position: absolute; left: -58px; display: flex; gap: 2px; padding-top: 2px; }
+.block-handle[hidden] { display: none; }
+.handle-button {
+  width: 26px;
+  height: 24px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0;
+}
+.handle-button:hover { background: var(--hover); color: var(--fg); }
+.block-menu {
+  position: absolute;
+  left: -30px;
+  margin-top: 28px;
+  min-width: 180px;
+  padding: 4px;
+  background: var(--menu-bg);
+  border-radius: 6px;
+  box-shadow: var(--shadow);
+  z-index: 10;
+}
+.block-menu[hidden] { display: none; }
+.block-menu-item { display: block; width: 100%; padding: 6px 10px; border: 0; border-radius: 4px; background: none; color: var(--fg); text-align: left; cursor: pointer; font-size: 14px; }
+.block-menu-item:hover:not(:disabled) { background: var(--hover); }
+.block-menu-item:disabled { color: var(--muted); cursor: default; }
+.block-menu-sep { height: 1px; margin: 4px 2px; background: var(--border); }
+.blocks-end { min-height: 48px; color: var(--muted); cursor: text; padding: 4px 6px; }
+.blocks-end:hover { background: linear-gradient(var(--hover), transparent); border-radius: 4px; }
+
+@media (max-width: 760px) {
+  .block-handle { left: auto; right: 0; }
+  .block-menu { left: auto; right: 0; }
+}
+
 /* Petit écran : la barre latérale devient un panneau qu'on ouvre */
 
 @media (max-width: 760px) {
