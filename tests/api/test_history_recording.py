@@ -14,7 +14,7 @@ from wiki.domain.model import PageId
 
 class Keys:
     def identify(self, key):
-        return ApiKey("chatgpt", "doc") if key == "wiki_cle" else None
+        return ApiKey("chatgpt", ("doc", "notes")) if key == "wiki_cle" else None
 
 
 @pytest.fixture
@@ -23,6 +23,7 @@ def setup():
 
     repo = InMemoryWorkspaceRepository()
     repo.add_page("doc", "accueil", "Accueil")
+    repo.add_page("notes", "index", "Notes")
     changes, history = Changes(), History()
     app = create_app(repo, accounts=InMemoryAccounts({"laurent": "x"}), api_keys=Keys(), secret_key="k",
                      page_changes=changes, history=history, history_calm=0.1)
@@ -56,6 +57,16 @@ def test_a_change_made_by_an_ai_is_signed_by_its_key(setup):
     changes.pending.put(PageChange("doc", PageId.parse("accueil")))
 
     assert wait_for(history) == [("doc", "clé chatgpt", "Modifié : accueil")]
+
+
+def test_a_change_made_by_an_ai_in_another_workspace_of_its_key_is_signed_by_it(setup):
+    client, changes, history = setup
+    client.post("/api/gpt/append", json={"workspace": "notes", "page": "index", "markdown": "Ajout."},
+                headers={"Authorization": "Bearer wiki_cle"})
+
+    changes.pending.put(PageChange("notes", PageId.parse("index")))
+
+    assert wait_for(history) == [("notes", "clé chatgpt", "Modifié : index")]
 
 
 def test_a_change_from_elsewhere_is_signed_outside_the_wiki(setup):

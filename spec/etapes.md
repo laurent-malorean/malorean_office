@@ -278,3 +278,8 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - `replace_section` : modifier une seule section ; `append_to_page` sous un titre.
     - `replace_page` et `replace_section` disent les blocs disparus et les sous-pages qui ne sont plus liées.
     - `rename_page`, `delete_page` (corbeille ; confirmation demandée dans ChatGPT pour le GPT), `restore_page`.
+
+41. **Une clé d'API, plusieurs workspaces** — *terminée*
+    - Une clé donne accès à une liste de workspaces ; le premier sert par défaut ; les autres workspaces restent introuvables.
+    - `wiki-cle creer <nom> --workspace a --workspace b` ; `wiki-cle workspaces <nom> a b c` change la liste sans changer la clé.
+    - MCP `list_workspaces` ; recherche sans workspace dans tous ceux de la clé.

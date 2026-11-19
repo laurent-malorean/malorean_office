@@ -50,6 +50,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 38. Pages en JavaScript : import par un navigateur, en option (WIKI_IMPORT_NAVIGATEUR)
 - [x] 39. Liens écrits par ChatGPT : corrigés à l'écriture, sous-page rangée sous un titre, diagnostic à la lecture
 - [x] 40. ChatGPT : modifier une section, ajouter sous un titre, pertes signalées, renommer, corbeille, restaurer
+- [x] 41. Une clé d'API pour plusieurs workspaces (wiki-cle workspaces, list_workspaces)
 - [ ] Sauvegarde hors du Pi (envoi du dépôt git ailleurs)
 
 ## Finitions

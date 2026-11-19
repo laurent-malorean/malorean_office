@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass
 from typing import BinaryIO, Protocol
 
@@ -418,8 +418,13 @@ class SearchEverywhere:
         self._repository = repository
         self._search = SearchPages(repository)
 
-    def __call__(self, query: str, workspace: str | None = None) -> list[tuple[str, SearchMatch]]:
-        names = [workspace] if workspace else [w.name for w in self._repository.list_workspaces()]
+    def __call__(
+        self, query: str, workspace: str | None = None, among: Collection[str] | None = None
+    ) -> list[tuple[str, SearchMatch]]:
+        """workspace : un seul ; sinon tous, ou seulement ceux de among."""
+        names = [workspace] if workspace else [
+            w.name for w in self._repository.list_workspaces() if among is None or w.name in among
+        ]
         found = [(name, match) for name in names for match in self._search(name, query)]
         found.sort(key=lambda item: (-item[1].score, item[1].page.title.casefold()))
         return found[: self.LIMIT]

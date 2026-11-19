@@ -15,6 +15,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
+from pydantic import BaseModel, Field
 from starlette.requests import Request
 from starlette.routing import BaseRoute
 
@@ -30,11 +31,12 @@ from wiki.api.gpt import (
     SearchResult,
     Trashed,
     Tree,
+    WorkspaceItem,
     page_content,
     saved,
     tree_out,
 )
-from wiki.api.scope import check_workspace
+from wiki.api.scope import check_workspace, key_workspace, key_workspaces
 from wiki.application.ports import WorkspaceNotFound, WorkspaceRepository
 from wiki.application.use_cases import (
     AppendToPage,
@@ -43,6 +45,8 @@ from wiki.application.use_cases import (
     ImportPageAtEnd,
     ImportPdfAtEnd,
     GetPageTree,
+    ListWorkspaces,
+    OpenPage,
     MovePage,
     ReadPage,
     ReplacePage,
@@ -56,6 +60,14 @@ from wiki.application.use_cases import (
 from wiki.domain.model import InvalidPageId, PageId
 
 MCP_PATH = "/api/mcp"
+
+
+class KeyWorkspace(WorkspaceItem):
+    default: bool = Field(description="Workspace utilisé quand le paramètre workspace est omis.")
+
+
+class WorkspaceList(BaseModel):
+    workspaces: list[KeyWorkspace]
 
 READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
@@ -95,13 +107,34 @@ def create_mcp(
     change_property = ChangePropertyNow(repository)
 
     @server.tool(description="Cherche les pages contenant tous les mots donnés (sans tenir compte des majuscules "
-                 "ni des accents). Meilleurs résultats d'abord, avec un extrait.", annotations=READ)
+                 "ni des accents), dans un workspace, ou à défaut dans tous les workspaces accessibles. Meilleurs "
+                 "résultats d'abord, avec un extrait et le workspace de chaque page.", annotations=READ)
     def search_pages(query: str, ctx: Context, workspace: str | None = None) -> list[SearchResult]:
-        name = target(ctx, workspace)
+        name = target(ctx, workspace) if workspace else None
+        allowed = allowed_workspaces(ctx)
+        if name is None and allowed is None:
+            raise ToolError("Préciser le workspace.")
         return run(lambda: [
             SearchResult(workspace=w, page=str(m.page.id), title=m.page.title, snippet=m.snippet)
-            for w, m in search(query, name)
+            for w, m in search(query, name, allowed)
         ])
+
+    list_all = ListWorkspaces(repository)
+    open_page = OpenPage(repository)
+
+    @server.tool(description="Les workspaces accessibles, avec leur page principale ; default : celui utilisé quand "
+                 "le paramètre workspace des autres outils est omis.", annotations=READ)
+    def list_workspaces(ctx: Context) -> WorkspaceList:
+        allowed = allowed_workspaces(ctx)
+        default = allowed[0] if allowed else None
+        return run(lambda: WorkspaceList(workspaces=[
+            KeyWorkspace(
+                workspace=w.name, main_page=str(w.main_page),
+                title=open_page(w.name, w.main_page).page.title, default=w.name == default,
+            )
+            for w in list_all()
+            if allowed is None or w.name in allowed
+        ]))
 
     @server.tool(description="Toutes les pages du workspace, dans l'ordre, avec leur profondeur dans le rangement.",
                  annotations=READ)
@@ -296,14 +329,18 @@ def create_mcp(
     return [handler, key_in_path], server.session_manager
 
 
+def allowed_workspaces(ctx: Context) -> tuple[str, ...] | None:
+    """Les workspaces de la clé d'API, ou None pour une personne connectée (tous)."""
+    return key_workspaces(ctx.request_context.request)  # type: ignore[arg-type]
+
+
 def target(ctx: Context, workspace: str | None) -> str:
-    """Le workspace visé : celui de la clé d'API s'il n'est pas précisé."""
+    """Le workspace visé : par défaut, le premier de la clé d'API."""
     request: Request = ctx.request_context.request  # type: ignore[assignment]
-    allowed: str | None = getattr(request.state, "workspace", None)
     if not workspace:
-        if allowed is None:
+        workspace = key_workspace(request)
+        if workspace is None:
             raise ToolError("Préciser le workspace.")
-        workspace = allowed
     try:
         check_workspace(request, workspace)
     except WorkspaceNotFound as error:

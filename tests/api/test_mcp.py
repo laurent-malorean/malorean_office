@@ -61,7 +61,7 @@ def test_lists_the_tools_with_read_and_write_hints(client):
     tools = {t["name"]: t for t in rpc(client, "tools/list").json()["result"]["tools"]}
     assert set(tools) == {
         "search_pages", "get_page_tree", "read_page", "create_page", "append_to_page", "replace_page", "set_page_property",
-        "set_transcript", "move_page", "replace_section", "rename_page", "delete_page", "restore_page",
+        "set_transcript", "move_page", "replace_section", "rename_page", "delete_page", "restore_page", "list_workspaces",
     }
     assert tools["read_page"]["annotations"]["readOnlyHint"] is True
     assert tools["replace_page"]["annotations"]["destructiveHint"] is True

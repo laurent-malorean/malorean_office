@@ -18,7 +18,7 @@ from wiki.api.gpt import create_gpt_app
 from wiki.api.mcp import MCP_PATH, create_mcp
 from wiki.api.errors import install_error_handlers, parse_page_id
 from wiki.api.events import ChangeHub, page_events
-from wiki.api.scope import key_workspace, workspace_in_path_allowed
+from wiki.api.scope import key_workspace, key_workspaces, workspace_in_path_allowed
 from wiki.api.security import Clock, InMemoryRevokedSessions, LoginThrottle, SessionSigner
 from wiki.api.schemas import (
     BlockEditIn,
@@ -152,15 +152,18 @@ def create_app(
     async def require_login(request: Request, call_next):
         if request.url.path.startswith("/api/") and request.url.path not in PUBLIC_ROUTES:
             login = session_login(request)
-            workspace = None
+            workspaces = None
             if login is None and (key := api_key(request)) is not None:
-                login, workspace = f"clé {key.name}", key.workspace
+                login, workspaces = f"clé {key.name}", key.workspaces
             if login is None:
                 return JSONResponse(status_code=401, content={"detail": "Connexion requise."})
             request.state.login = login
-            request.state.workspace = workspace  # None : tous les workspaces
-            if workspace is not None and request.method in WRITING_METHODS:
-                authors.note(workspace, login)  # une IA (clé d'API) qui écrit dans son workspace
+            request.state.workspaces = workspaces  # None : tous les workspaces
+            if workspaces is not None and request.method in WRITING_METHODS:
+                # Une IA (clé d'API) qui écrit : le workspace visé est dans le corps de la requête ; ses workspaces
+                # sont tous notés (une modification hors du wiki dans la minute lui serait attribuée).
+                for workspace in workspaces:
+                    authors.note(workspace, login)
         return await call_next(request)
 
     def session_login(request: Request) -> str | None:
@@ -240,8 +243,8 @@ def create_app(
 
     @app.get("/api/workspaces")
     def workspaces(request: Request) -> list[WorkspaceOut]:
-        allowed = key_workspace(request)
-        return [WorkspaceOut.of(w) for w in list_workspaces() if allowed in (None, w.name)]
+        allowed = key_workspaces(request)
+        return [WorkspaceOut.of(w) for w in list_workspaces() if allowed is None or w.name in allowed]
 
     @app.post("/api/workspaces", status_code=201)
     def new_workspace(body: WorkspaceIn, request: Request) -> WorkspaceOut:

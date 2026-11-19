@@ -3,7 +3,7 @@
 > [!warning] Les GPT personnalisés disparaissent le 11 décembre 2026
 > OpenAI les remplace par des **plugins**, et les actions d'un GPT ne passent pas dans le plugin. Le wiki se branche donc sur ChatGPT par un **plugin relié à son serveur MCP** (étapes 3 à 5). L'ancien GPT avec Actions est décrit en annexe, il ne marche que jusqu'au 11 décembre.
 
-Un plugin ChatGPT appelle le **serveur MCP** du wiki : il peut chercher, lire, créer des pages et y écrire, **dans un seul workspace** : celui de sa clé. Pour brancher deux workspaces, créer deux clés et deux plugins. Il faut trois choses : une **clé d'API**, un **tunnel** qui rend le wiki joignable depuis internet en HTTPS, et le **plugin** lui-même.
+Un plugin ChatGPT appelle le **serveur MCP** du wiki : il peut chercher, lire, créer des pages et y écrire, **dans les workspaces de sa clé** (un ou plusieurs). Il faut trois choses : une **clé d'API**, un **tunnel** qui rend le wiki joignable depuis internet en HTTPS, et le **plugin** lui-même.
 
 Prérequis : le wiki installé, avec son environnement virtuel rempli (voir [installation.md](installation.md)), un compte ChatGPT qui autorise le *mode développeur* (créer un plugin relié à son propre serveur MCP ; selon les sources, réservé aux offres Business / Entreprise ou ouvert aussi à Plus / Pro : vérifier dans les réglages, étape 3 ; d'après les informations relevées lors de la conception, l'offre Plus limiterait le plugin à la lecture), et Tailscale installé et connecté sur la machine du wiki, avec un compte administrateur du tailnet.
 
@@ -12,15 +12,16 @@ Prérequis : le wiki installé, avec son environnement virtuel rempli (voir [ins
 À la racine du projet :
 
 ```sh
-uv run wiki-cle creer chatgpt --workspace exemple1
+uv run wiki-cle creer chatgpt --workspace exemple1 --workspace LDE-CONTEXT
 ```
 
-Remplacer `exemple1` par le nom du workspace (le nom de son dossier dans `workspaces/`). La clé ne donne accès qu'à ce workspace : les autres n'existent pas pour elle, et elle ne peut pas en créer.
+Remplacer `exemple1`, `LDE-CONTEXT` par les noms des workspaces (le nom de leur dossier dans `workspaces/`) ; un seul suffit. Le **premier** sert quand ChatGPT ne précise pas le workspace. La clé ne donne accès qu'à ces workspaces : les autres n'existent pas pour elle, et elle ne peut pas en créer.
 
-La clé (`wiki_…`) s'affiche **une seule fois** : copiez-la, elle servira à l'étape 4. Seuls le nom, le workspace et l'empreinte de la clé sont gardés, dans `_SECRET/cles-api.txt` (hors de git). Relancer la commande crée une nouvelle clé (éventuellement pour un autre workspace) et rend l'ancienne inutilisable.
+La clé (`wiki_…`) s'affiche **une seule fois** : copiez-la, elle servira à l'étape 4. Seuls le nom, les workspaces et l'empreinte de la clé sont gardés, dans `_SECRET/cles-api.txt` (hors de git). Relancer `creer` crée une nouvelle clé et rend l'ancienne inutilisable ; pour seulement changer les workspaces, utiliser `workspaces` (la clé ne change pas, le plugin n'est pas à reconfigurer).
 
 ```sh
-uv run wiki-cle lister              # liste les clés et leur workspace
+uv run wiki-cle lister              # liste les clés et leurs workspaces
+uv run wiki-cle workspaces chatgpt exemple1 LDE-CONTEXT flamenco   # change les workspaces, même clé
 uv run wiki-cle supprimer chatgpt   # coupe l'accès de ChatGPT immédiatement
 ```
 
@@ -80,7 +81,7 @@ curl -s -X POST $U -H 'Content-Type: application/json' -H 'Accept: application/j
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_page_tree","arguments":{}}}'
 ```
 
-La réponse doit lister les pages du workspace de la clé. « Connexion requise » : clé fausse ou supprimée, ou wiki pas encore mis à jour (le serveur MCP est arrivé avec l'étape 27 ; voir *Mettre à jour* dans [installation.md](installation.md)).
+La réponse doit lister les pages du workspace par défaut de la clé (le premier). « Connexion requise » : clé fausse ou supprimée, ou wiki pas encore mis à jour (le serveur MCP est arrivé avec l'étape 27 ; voir *Mettre à jour* dans [installation.md](installation.md)).
 
 ## 3. Activer le mode développeur dans ChatGPT
 
@@ -121,7 +122,7 @@ Le même serveur MCP fonctionne avec d'autres IA (Claude, par exemple) : leur do
 | ChatGPT ne trouve pas le serveur ou aucun outil | tunnel arrêté (`tailscale funnel status`), wiki arrêté, ou adresse sans `/api/mcp/<clé>` |
 | « Connexion requise » / erreur 401 | clé mal collée, supprimée, créée sans workspace (ancienne clé), ou wiki pas mis à jour (pas de serveur MCP) |
 | Pas d'option *Mode développeur* | l'offre ChatGPT ne permet pas les serveurs MCP personnels |
-| « introuvable » sur un workspace | la clé donne accès à un autre workspace (`uv run wiki-cle lister`) |
+| « introuvable » sur un workspace | la clé ne donne pas accès à ce workspace (`uv run wiki-cle lister`, puis `wiki-cle workspaces` pour l'ajouter) |
 | Outils anciens ou manquants après une mise à jour | *Actualiser* le plugin dans chatgpt.com/plugins |
 | « existe déjà à cet endroit » | une page voisine porte déjà ce titre |
 | « modifiée entre-temps » | la page a changé depuis sa lecture : la relire avant de la remplacer |

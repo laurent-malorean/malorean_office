@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from wiki.api.errors import install_error_handlers, parse_page_id
-from wiki.api.scope import check_workspace, key_workspace
+from wiki.api.scope import check_workspace, key_workspace, key_workspaces
 from wiki.application.ports import LinkFix, WorkspaceRepository
 from wiki.application.use_cases import (
     Written,
@@ -341,7 +341,7 @@ def create_gpt_app(
         description="Liste les workspaces du wiki, avec leur page principale.",
     )
     def workspaces(request: Request) -> list[WorkspaceItem]:
-        allowed = key_workspace(request)
+        allowed = key_workspaces(request)
         return [
             WorkspaceItem(
                 workspace=w.name,
@@ -349,21 +349,21 @@ def create_gpt_app(
                 title=open_page(w.name, w.main_page).page.title,
             )
             for w in list_workspaces()
-            if allowed in (None, w.name)
+            if allowed is None or w.name in allowed
         ]
 
     @app.get(
         "/search",
         operation_id="searchPages",
         description="Cherche des pages contenant tous les mots donnés (sans tenir compte des majuscules ni des "
-        "accents), dans le workspace de la clé d'API (ou, sans clé, dans tous ou dans un seul). Meilleurs résultats d'abord.",
+        "accents), dans un workspace, ou à défaut dans tous ceux de la clé d'API. Meilleurs résultats d'abord.",
     )
     def search_pages(request: Request, q: str, workspace: str | None = None) -> list[SearchResult]:
-        if workspace or key_workspace(request) is not None:
+        if workspace:
             workspace = target(request, workspace)
         return [
             SearchResult(workspace=name, page=str(m.page.id), title=m.page.title, snippet=m.snippet)
-            for name, m in search(q, workspace)
+            for name, m in search(q, workspace, key_workspaces(request))
         ]
 
     @app.get(

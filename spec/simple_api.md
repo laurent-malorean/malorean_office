@@ -60,12 +60,12 @@ Les mêmes opérations que pour le GPT ci-dessous, sauf la liste des workspaces 
 
 ## Pour ChatGPT (GPT personnalisé, jusqu'au 11 décembre 2026)
 
-Une clé d'API ne donne accès qu'à un workspace : le préciser est alors inutile.
+Une clé d'API donne accès à un ou plusieurs workspaces ; sans précision, le premier est utilisé.
 
 - Lister les workspaces
-  - Connaître le workspace de la clé et le titre de sa page principale.
+  - Connaître les workspaces de la clé et le titre de leur page principale.
 - Chercher
-  - Trouver des pages du workspace de la clé, avec un extrait.
+  - Trouver des pages dans un workspace, ou dans tous ceux de la clé, avec un extrait.
 - Arborescence
   - Voir toutes les pages d'un workspace et leur niveau.
 - Lire une page
