@@ -98,7 +98,18 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Le nom saisi devient le titre de la page principale ; le nom du workspace et celui de sa page principale en sont tirés (minuscules, sans accents, mots séparés par des tirets).
     - Refus si un workspace porte déjà ce nom, majuscules, accents et ponctuation ignorés ; refus si le nom ne contient ni lettre ni chiffre.
     - À la première visite d'un workspace, sa page principale est dépliée dans la barre latérale.
-12. **Édition par blocs**, comme dans Notion : modifier un bloc, insérer un bloc entre deux blocs, supprimer, monter, descendre. Coexiste avec la modification du Markdown entier. Le choix d'un front sans build y sera réexaminé.
+12. **Édition par blocs**, comme dans Notion : modifier un bloc, insérer un bloc entre deux blocs, supprimer, monter, descendre. Coexiste avec la modification du Markdown entier. Le choix d'un front sans build y sera réexaminé. — *terminée*
+    - Un clic sur un bloc l'ouvre sur place, en Markdown. Entrée enregistre et ouvre un nouveau bloc juste en dessous ; Maj+Entrée va à la ligne ; Échap annule ; quitter le bloc enregistre.
+    - Dans une liste, Entrée continue la liste (même type de puce, case décochée) ; Entrée sur un élément vide sort de la liste.
+    - Dans un bloc de code, Entrée va à la ligne ; Ctrl/⌘+Entrée enregistre.
+    - Vider un bloc le supprime. Un bloc peut devenir plusieurs blocs si on y écrit plusieurs paragraphes.
+    - Au survol, une poignée à gauche : « + » ajoute un bloc en dessous ; « ⋮⋮ » ouvre un menu (modifier, insérer au-dessus, monter, descendre, supprimer).
+    - Un élément de liste se déplace et se supprime avec ses sous-éléments. Les sous-éléments d'une case à cocher sont des blocs à part.
+    - Les cases à cocher se cochent d'un clic.
+    - Cliquer sous le dernier bloc ajoute un bloc ; une page vide invite à écrire.
+    - Le fichier est recomposé à chaque modification : les éléments d'une même liste restent collés, les listes numérotées sont renumérotées dans l'ordre.
+    - Chaque modification est refusée si la page a changé entre-temps ; la page est alors rechargée.
+    - Front sans build conservé : l'édition par blocs n'en a pas eu besoin.
 13. **Créer une page enfant depuis un endroit de la page** : le lien vers la nouvelle page apparaît à cet endroit ; nom de fichier dérivé du titre ; refus si le nom existe déjà sous la même page.
 
 ### Suppression
