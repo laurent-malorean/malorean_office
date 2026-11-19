@@ -10,7 +10,7 @@ import { confirmDialog } from "./confirm.js";
 import { attachMindMap } from "./mindmap.js";
 import { attachKanban } from "./kanban.js";
 import { renderProperties } from "./properties.js";
-import { watchWorkspace } from "./live.js";
+import { onSessionExpired, watchWorkspace } from "./live.js";
 import { closeSourceEditor, hasUnsavedChanges, isSourceEditorOpen, openSourceEditor } from "./source-editor.js";
 
 const content = $("content");
@@ -934,6 +934,7 @@ async function route() {
 }
 
 initSearch(api);
+onSessionExpired(showLogin);
 showSessionLogin();
 window.addEventListener("hashchange", () => guardNavigation() && route());
 route();

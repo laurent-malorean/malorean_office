@@ -68,3 +68,23 @@ def test_my_own_saves_do_not_show_the_banner(wiki):
 
     expect(page.locator(".page-changed")).to_have_count(0)
     assert "Ma propre saisie." in wiki.fichier(PAGE)
+
+
+def test_after_a_refused_connection_the_updates_come_back(wiki):
+    """Le wiki redémarre, ou refuse un instant la connexion : la mise à jour en direct se rebranche d'elle-même."""
+    refused = []
+
+    def first_refused(route):
+        if not refused:
+            refused.append(1)
+            route.fulfill(status=503, body="")
+        else:
+            route.continue_()
+
+    wiki.page.route("**/events", first_refused)
+    page = wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
+    page.wait_for_timeout(2500)  # refusée, puis rebranchée
+
+    wiki.ecrire(PAGE, ENTETE + "Écrit après la coupure.\n")
+
+    expect(page.locator(".blocks")).to_contain_text("Écrit après la coupure.", timeout=8000)

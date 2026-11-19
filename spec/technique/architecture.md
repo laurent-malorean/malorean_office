@@ -160,7 +160,7 @@ workspaces/
 
 - `FilePageChanges` (`infrastructure/page_changes.py`, watchfiles : inotify sous Linux, pas de relecture en boucle) signale chaque fichier de page (.md visible) créé, modifié ou supprimé, quelle qu'en soit l'origine.
 - `ChangeHub` (`api/events.py`) : une tâche lit ces changements (lancée avec l'application) et les distribue aux navigateurs connectés à `GET /api/workspaces/{ws}/events` (`text/event-stream`, un message par page changée de ce workspace, commentaire toutes les 25 s pour garder la connexion à travers le tunnel).
-- Front (`web/live.js`) : connexion ouverte seulement quand l'onglet est visible (un navigateur limite à 6 les connexions simultanées vers un même site en http). À un message pour la page affichée, ou au retour sur l'onglet : la page est relue ; même version que celle affichée (nos propres enregistrements) → rien ; sinon rechargement, ou bandeau pendant une saisie.
+- Front (`web/live.js`) : connexion refusée par le serveur (le navigateur ne réessaie plus) : la session est vérifiée — expirée, écran de connexion ; sinon reconnexion 3 s plus tard, puis relecture de ce qui a changé entre-temps. Connexion ouverte seulement quand l'onglet est visible (un navigateur limite à 6 les connexions simultanées vers un même site en http). À un message pour la page affichée, ou au retour sur l'onglet : la page est relue ; même version que celle affichée (nos propres enregistrements) → rien ; sinon rechargement, ou bandeau pendant une saisie.
 
 ## Import de page web depuis une adresse
 
