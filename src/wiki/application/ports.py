@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from collections.abc import Mapping
 from typing import Protocol
 
 from wiki.domain.model import Page, PageId, PageSource, PageSummary, TrashEntry, Workspace
@@ -25,6 +26,10 @@ class AlreadyExists(Exception):
 
 
 class TrashEntryNotFound(LookupError):
+    pass
+
+
+class PropertyNotFound(LookupError):
     pass
 
 
@@ -90,8 +95,17 @@ class WorkspaceRepository(Protocol):
         """Remplace le contenu par ces blocs (Markdown de chacun) ; VersionConflict comme write_source."""
         ...
 
-    def create_page(self, workspace: str, page_id: PageId, title: str, markdown: str = "") -> None:
-        """Crée une page vide sous sa page parente ; AlreadyExists si une page voisine porte ce nom."""
+    def create_page(
+        self, workspace: str, page_id: PageId, title: str, markdown: str = "", properties: Mapping[str, str] = {}
+    ) -> None:
+        """Crée une page sous sa page parente, avec son contenu et ses propriétés, en une fois ;
+        AlreadyExists si une page voisine porte ce nom."""
+        ...
+
+    def write_property(
+        self, workspace: str, page_id: PageId, name: str, value: str | None, expected_version: str
+    ) -> PageSource:
+        """Ajoute ou change une propriété texte, ou la retire (value None) ; VersionConflict comme write_source."""
         ...
 
     def discard_page(self, workspace: str, page_id: PageId) -> None:

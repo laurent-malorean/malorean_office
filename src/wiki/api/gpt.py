@@ -14,6 +14,7 @@ from wiki.api.scope import check_workspace, key_workspace
 from wiki.application.ports import WorkspaceRepository
 from wiki.application.use_cases import (
     AppendToPage,
+    ChangePropertyNow,
     CreatePageAtEnd,
     GetPageTree,
     ListWorkspaces,
@@ -30,9 +31,15 @@ les autres pages sont rangées les unes sous les autres. Une page est identifié
 et son chemin (ex. workspace « doc », page « accueil/architecture »). Avec une clé d'API, seul le
 workspace de la clé est accessible et il peut être omis dans les requêtes. Le contenu est du Markdown :
 titres (# à #####), puces, listes numérotées, cases à cocher (- [ ]), citations, callouts Obsidian
-(> [!note] Titre), blocs de code, séparateurs, gras, italique, barré, code, liens."""
+(> [!note] Titre), blocs de code, séparateurs, gras, italique, barré, code, liens. Une page peut aussi
+porter des propriétés texte (nom → valeur), comme dans Obsidian ; quand le contenu vient d'internet,
+indiquer son adresse dans la propriété « source »."""
 
 WORKSPACE_FIELD = "Workspace ; facultatif : par défaut, celui de la clé d'API."
+PROPERTIES_FIELD = (
+    "Propriétés texte de la page (nom → valeur), facultatives. Quand le contenu vient d'internet, "
+    'donner son adresse : {"source": "https://…"}.'
+)
 
 # Les écritures peuvent être « toujours autorisées » dans ChatGPT (sinon confirmation à chaque fois).
 WRITE = {"x-openai-isConsequential": False}
@@ -75,6 +82,7 @@ class PageContent(BaseModel):
     markdown: str
     path: list[str] = Field(description="Titres de la page principale jusqu'à cette page.")
     children: list[ChildPage]
+    properties: dict[str, str] = Field(description="Propriétés de la page (nom → valeur), par exemple sa source.")
 
 
 class NewPage(BaseModel):
@@ -82,6 +90,7 @@ class NewPage(BaseModel):
     parent: str = Field(description="Chemin de la page sous laquelle ranger la nouvelle page.")
     title: str
     markdown: str = Field("", description="Contenu Markdown de la page (facultatif).")
+    properties: dict[str, str] = Field({}, description=PROPERTIES_FIELD)
 
 
 class PageRef(BaseModel):
@@ -101,6 +110,13 @@ class Replace(BaseModel):
     page: str
     markdown: str = Field(description="Nouveau contenu complet de la page (sans le titre).")
     version: str = Field(description="Version obtenue par readPage juste avant.")
+
+
+class PropertyChange(BaseModel):
+    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    page: str
+    name: str = Field(description="Nom de la propriété, par exemple « source ».")
+    value: str | None = Field(description="Nouvelle valeur (texte sur une ligne) ; null pour retirer la propriété.")
 
 
 class Saved(BaseModel):
@@ -130,6 +146,7 @@ def page_content(workspace: str, page: str, reading: PageReading) -> PageContent
         markdown=source.markdown,
         path=[s.title for s in view.breadcrumb],
         children=[ChildPage(page=str(c.id), title=c.title) for c in view.children],
+        properties={p.name: p.value for p in view.page.properties},
     )
 
 
@@ -151,6 +168,7 @@ def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> F
     read = ReadPage(repository)
     save_source = SavePageSource(repository)
     create_at_end = CreatePageAtEnd(repository)
+    change_property = ChangePropertyNow(repository)
     append = AppendToPage(repository)
 
     def target(request: Request, workspace: str | None) -> str:
@@ -217,12 +235,12 @@ def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> F
         status_code=201,
         operation_id="createPage",
         description="Crée une page sous une page existante (un lien vers elle est ajouté à la fin de la page "
-        "parente), avec éventuellement son contenu Markdown. Refusé si une page voisine porte déjà ce titre.",
+        "parente), avec éventuellement son contenu Markdown et ses propriétés (dont « source »). Refusé si une page voisine porte déjà ce titre.",
         openapi_extra=WRITE,
     )
     def create_page(request: Request, body: NewPage) -> PageRef:
         workspace = target(request, body.workspace)
-        child = create_at_end(workspace, parse_page_id(body.parent), body.title, body.markdown)
+        child = create_at_end(workspace, parse_page_id(body.parent), body.title, body.markdown, body.properties)
         return PageRef(workspace=workspace, page=str(child.id), title=child.title)
 
     @app.post(
@@ -246,6 +264,18 @@ def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> F
     def replace_page(request: Request, body: Replace) -> Saved:
         workspace = target(request, body.workspace)
         source = save_source(workspace, parse_page_id(body.page), body.markdown, body.version)
+        return Saved(workspace=workspace, page=body.page, version=source.version)
+
+    @app.post(
+        "/property",
+        operation_id="setPageProperty",
+        description="Ajoute ou change une propriété texte d'une page (par exemple « source » : l'adresse d'où vient "
+        "le contenu), ou la retire avec une valeur null. Le reste de la page ne change pas.",
+        openapi_extra=WRITE,
+    )
+    def set_page_property(request: Request, body: PropertyChange) -> Saved:
+        workspace = target(request, body.workspace)
+        source = change_property(workspace, parse_page_id(body.page), body.name, body.value)
         return Saved(workspace=workspace, page=body.page, version=source.version)
 
     return app

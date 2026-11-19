@@ -37,7 +37,18 @@ Projet
 - Si on supprime le lien qui mène à une page enfant, la page enfant **reste rangée** sous sa page d'origine.
 - Une page **ne se déplace pas** dans cette version.
 
-### 1.4 Fil d'Ariane
+### 1.4 Propriétés d'une page
+
+- Une page peut porter des **propriétés** : un **nom** et une **valeur**, par exemple « source » et l'adresse d'où vient le contenu de la page.
+- Mêmes règles et même enregistrement que les **propriétés d'Obsidian** : une page ouverte dans Obsidian montre les mêmes propriétés, et inversement.
+- Dans cette version, une propriété se crée et se modifie **en texte**, sur une ligne. Une valeur vide est permise.
+- Les propriétés d'un autre genre (liste, date, nombre, case à cocher…), écrites par exemple dans Obsidian, **s'affichent telles quelles**, sans pouvoir être modifiées ni supprimées, et sont **toujours conservées**.
+- Deux propriétés d'une même page ne portent pas le même nom.
+- Le **titre** de la page n'apparaît pas parmi les propriétés : il se modifie comme titre.
+- Les propriétés s'affichent dans un bloc **« Propriétés »** sous le titre, repliable. On y **ajoute** une propriété, on **modifie** une valeur en cliquant dessus, on **supprime** une propriété. Une valeur qui est une adresse internet est un **lien**.
+- Les IA (ChatGPT, MCP) lisent et écrivent les propriétés. En créant une page à partir de recherches sur internet, elles indiquent la **source**.
+
+### 1.5 Fil d'Ariane
 
 - Au-dessus de chaque page s'affiche un fil d'Ariane : le chemin de la page principale jusqu'à la page courante, en suivant le rangement.
 
@@ -68,16 +79,16 @@ Projet
 | Liste numérotée | peut contenir des puces ou des listes numérotées |
 | Case à cocher | cochée ou non ; ne contient pas d'autres blocs |
 | Citation | |
-| Callout | selon le modèle d'Obsidian (voir 2.3) |
+| Callout | selon le modèle d'Obsidian (voir 2.3) ; peut contenir tous les blocs |
 | Bloc de code | sans précision de langage |
 | Séparateur horizontal | |
 
-**Imbrication** : seules les puces et les listes numérotées peuvent contenir d'autres éléments. Tous les autres blocs sont à plat.
+**Imbrication** : les puces et les listes numérotées peuvent contenir d'autres éléments ; un callout peut contenir tous les blocs, y compris d'autres callouts. Tous les autres blocs sont à plat.
 
 ### 2.3 Callout
 
-- Même forme que dans Obsidian : un **type** (note, astuce, avertissement, danger…) qui détermine sa couleur et son icône, et un **titre facultatif**.
-- **Non repliable** dans cette version.
+- **Identique à Obsidian** : mêmes types et synonymes, même titre par défaut (le type écrit), mêmes icônes, mêmes couleurs, même forme.
+- **Repliable** comme dans Obsidian : déplié ou replié au départ.
 
 ### 2.4 Mise en forme dans le texte
 

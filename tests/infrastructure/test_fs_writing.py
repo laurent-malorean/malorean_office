@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from wiki.application.ports import AlreadyExists, PageNotFound, VersionConflict
-from wiki.domain.model import PageId, Workspace
+from wiki.domain.model import PageId, Property, Workspace
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
 ACCUEIL = PageId.parse("accueil")
@@ -187,3 +187,43 @@ def test_discard_page_removes_a_page_just_created(root, repo):
 
 def test_link_markdown_is_relative_to_the_linking_page(repo):
     assert repo.link_markdown(ACCUEIL, PageId.parse("accueil/fille"), "Ma [fille]") == "[Ma \\[fille\\]](accueil/fille.md)"
+
+
+# --- Propriétés ---
+
+
+def test_a_page_carries_its_properties(repo):
+    assert repo.get_page("doc", ACCUEIL).properties == (Property("tags", "a", editable=False),)
+
+
+def test_writing_a_property_changes_only_its_line(root, repo):
+    version = repo.read_source("doc", ACCUEIL).version
+
+    source = repo.write_property("doc", ACCUEIL, "source", "https://exemple.org", version)
+
+    assert (root / "doc/accueil.md").read_text(encoding="utf-8") == (
+        "---\ntitle: Accueil\ntags: [a]\nsource: https://exemple.org\n---\nBonjour.\n"
+    )
+    assert source.version != version
+    assert repo.get_page("doc", ACCUEIL).properties[-1] == Property("source", "https://exemple.org")
+
+
+def test_removing_a_property(root, repo):
+    version = repo.read_source("doc", ACCUEIL).version
+
+    repo.write_property("doc", ACCUEIL, "tags", None, version)
+
+    assert (root / "doc/accueil.md").read_text(encoding="utf-8") == "---\ntitle: Accueil\n---\nBonjour.\n"
+
+
+def test_writing_a_property_on_an_outdated_version_is_refused(repo):
+    with pytest.raises(VersionConflict):
+        repo.write_property("doc", ACCUEIL, "source", "x", "perimee")
+
+
+def test_create_page_with_its_properties(root, repo):
+    repo.create_page("doc", PageId.parse("accueil/nouvelle"), "Nouvelle", "Texte.", {"source": "https://x.y"})
+
+    assert (root / "doc/accueil/nouvelle.md").read_text(encoding="utf-8") == (
+        "---\ntitle: Nouvelle\nsource: https://x.y\n---\nTexte.\n"
+    )

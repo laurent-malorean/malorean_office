@@ -670,3 +670,25 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
   .menu-button { display: block; }
   h1 { font-size: 32px; }
 }
+
+/* Propriétés de la page (comme dans Obsidian) */
+
+.properties { margin: -4px 0 20px; font-size: 14px; }
+.properties-toggle { border: 0; background: none; padding: 2px 0; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.properties-toggle::before { content: "▾"; display: inline-block; width: 1em; transition: transform 100ms; }
+.properties.collapsed .properties-toggle::before { transform: rotate(-90deg); }
+.properties.collapsed .property-list, .properties.collapsed .property-add { display: none; }
+.properties.empty .properties-toggle { display: none; }
+.properties.empty .property-add { display: block; }
+.property-list { margin-top: 4px; }
+.property { display: grid; grid-template-columns: minmax(80px, 160px) 1fr 24px; align-items: center; gap: 8px; min-height: 30px; border-radius: 4px; }
+.property:hover { background: var(--hover); }
+.property-key { color: var(--muted); padding: 4px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.property-value { padding: 4px 6px; min-width: 0; overflow-wrap: anywhere; cursor: text; }
+.property.read-only .property-value { cursor: default; color: var(--muted); }
+.property-empty { color: var(--muted); }
+.property-input { width: 100%; box-sizing: border-box; padding: 3px 6px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--fg); font: inherit; }
+.property-remove { border: 0; background: none; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; visibility: hidden; }
+.property:hover button.property-remove { visibility: visible; }
+.property-add { border: 0; background: none; padding: 4px 6px; color: var(--muted); font: inherit; cursor: pointer; border-radius: 4px; }
+.property-add:hover { background: var(--hover); color: var(--fg); }

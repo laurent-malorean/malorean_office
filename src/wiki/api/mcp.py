@@ -33,6 +33,7 @@ from wiki.api.scope import check_workspace
 from wiki.application.ports import WorkspaceNotFound, WorkspaceRepository
 from wiki.application.use_cases import (
     AppendToPage,
+    ChangePropertyNow,
     CreatePageAtEnd,
     GetPageTree,
     ReadPage,
@@ -54,7 +55,8 @@ INSTRUCTIONS = (
 Avant de répondre sur le contenu du wiki : chercher (search_pages) puis lire les pages utiles (read_page),
 et citer les pages utilisées. Pour écrire : créer une page (create_page) sous la page la plus pertinente,
 ou compléter une page (append_to_page) ; ne remplacer une page entière (replace_page) que sur demande,
-après l'avoir relue."""
+après l'avoir relue. Quand le contenu vient d'internet, indiquer son adresse dans la propriété « source »
+(paramètre properties de create_page, ou set_page_property)."""
 )
 
 def create_mcp(repository: WorkspaceRepository) -> tuple[list[BaseRoute], StreamableHTTPSessionManager]:
@@ -66,6 +68,7 @@ def create_mcp(repository: WorkspaceRepository) -> tuple[list[BaseRoute], Stream
     save_source = SavePageSource(repository)
     create_at_end = CreatePageAtEnd(repository)
     append = AppendToPage(repository)
+    change_property = ChangePropertyNow(repository)
 
     @server.tool(description="Cherche les pages contenant tous les mots donnés (sans tenir compte des majuscules "
                  "ni des accents). Meilleurs résultats d'abord, avec un extrait.", annotations=READ)
@@ -89,13 +92,20 @@ def create_mcp(repository: WorkspaceRepository) -> tuple[list[BaseRoute], Stream
         return run(lambda: page_content(name, page, read(name, parse(page))))
 
     @server.tool(description="Crée une page sous une page existante (un lien vers elle est ajouté à la fin de la "
-                 "page parente), avec éventuellement son contenu Markdown. Refusé si une page voisine porte déjà "
+                 "page parente), avec éventuellement son contenu Markdown et ses propriétés (dont « source »). Refusé si une page voisine porte déjà "
                  "ce titre.", annotations=WRITE)
-    def create_page(parent: str, title: str, ctx: Context, markdown: str = "", workspace: str | None = None) -> PageRef:
+    def create_page(
+        parent: str,
+        title: str,
+        ctx: Context,
+        markdown: str = "",
+        properties: dict[str, str] | None = None,
+        workspace: str | None = None,
+    ) -> PageRef:
         name = target(ctx, workspace)
 
         def create() -> PageRef:
-            child = create_at_end(name, parse(parent), title, markdown)
+            child = create_at_end(name, parse(parent), title, markdown, properties or {})
             return PageRef(workspace=name, page=str(child.id), title=child.title)
 
         return run(create)
@@ -113,6 +123,19 @@ def create_mcp(repository: WorkspaceRepository) -> tuple[list[BaseRoute], Stream
         name = target(ctx, workspace)
         return run(lambda: Saved(
             workspace=name, page=page, version=save_source(name, parse(page), markdown, version).version
+        ))
+
+    @server.tool(description="Ajoute ou change une propriété texte d'une page (par exemple « source » : l'adresse "
+                 "d'où vient le contenu), ou la retire avec value à null. Le reste de la page ne change pas.",
+                 annotations=WRITE)
+    def set_page_property(
+        page: str, name: str, value: str | None, ctx: Context, workspace: str | None = None
+    ) -> Saved:
+        target_workspace = target(ctx, workspace)
+        return run(lambda: Saved(
+            workspace=target_workspace,
+            page=page,
+            version=change_property(target_workspace, parse(page), name, value).version,
         ))
 
     app = server.streamable_http_app(

@@ -9,7 +9,7 @@ from wiki.application.ports import ApiKey
 from wiki.domain.model import PageId
 
 KEY = {"Authorization": "Bearer wiki_cle"}
-WRITES = {"createPage", "appendToPage", "replacePage"}
+WRITES = {"createPage", "appendToPage", "replacePage", "setPageProperty"}
 
 
 class Keys:
@@ -161,3 +161,28 @@ def test_errors_are_explained(client):
 
     assert response.status_code == 404
     assert "introuvable" in response.json()["detail"]
+
+
+def test_create_a_page_with_its_source_then_read_it(client):
+    body = {"parent": "accueil", "title": "Python 3.14", "markdown": "Résumé.", "properties": {"source": "https://python.org"}}
+    page = client.post("/api/gpt/pages", json=body, headers=KEY).json()["page"]
+
+    read = client.get("/api/gpt/page", params={"page": page}, headers=KEY).json()
+
+    assert read["properties"] == {"source": "https://python.org"}
+
+
+def test_set_then_remove_a_page_property(client):
+    body = {"page": "accueil", "name": "source", "value": "https://a.b"}
+    assert client.post("/api/gpt/property", json=body, headers=KEY).status_code == 200
+    assert client.get("/api/gpt/page", params={"page": "accueil"}, headers=KEY).json()["properties"] == {
+        "source": "https://a.b"
+    }
+
+    client.post("/api/gpt/property", json={**body, "value": None}, headers=KEY)
+    assert client.get("/api/gpt/page", params={"page": "accueil"}, headers=KEY).json()["properties"] == {}
+
+
+def test_property_of_another_workspace_does_not_exist(client):
+    body = {"workspace": "notes", "page": "index", "name": "source", "value": "x"}
+    assert client.post("/api/gpt/property", json=body, headers=KEY).status_code == 404

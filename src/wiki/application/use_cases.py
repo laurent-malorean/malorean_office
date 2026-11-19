@@ -2,19 +2,22 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 
-from wiki.application.ports import TrashEntryNotFound, VersionConflict, WorkspaceRepository
+from wiki.application.ports import PropertyNotFound, TrashEntryNotFound, VersionConflict, WorkspaceRepository
 from wiki.domain.editing import BlockEdit, InsertBlock, insert_block
 from wiki.domain.model import (
     CannotDeleteMainPage,
+    InvalidProperty,
     Page,
     PageId,
     PageSource,
     PageSummary,
+    Property,
     TrashEntry,
     Workspace,
+    clean_property,
     clean_title,
     order_children,
     page_links,
@@ -200,17 +203,26 @@ class CreateChildPage:
         self._repository = repository
 
     def __call__(
-        self, workspace: str, parent_id: PageId, title: str, position: int, version: str, markdown: str = ""
+        self,
+        workspace: str,
+        parent_id: PageId,
+        title: str,
+        position: int,
+        version: str,
+        markdown: str = "",
+        properties: Mapping[str, str] = {},
     ) -> PageSummary:
-        """markdown : contenu de la nouvelle page, écrit en même temps qu'elle (jamais de page vide à moitié créée)."""
+        """markdown, properties : contenu et propriétés de la nouvelle page, écrits en même temps qu'elle
+        (jamais de page à moitié créée)."""
         title = clean_title(title)
+        cleaned = dict(clean_property(name, value) for name, value in properties.items())
         child_id = parent_id.child(page_name(title))
         parent = self._repository.get_page(workspace, parent_id)
         if parent.version != version:
             raise VersionConflict(str(parent_id))
         link = self._repository.link_markdown(parent_id, child_id, title)
         chunks = insert_block(parent.block_sources, position, link)
-        self._repository.create_page(workspace, child_id, title, markdown)
+        self._repository.create_page(workspace, child_id, title, markdown, cleaned)
         try:
             self._repository.write_blocks(workspace, parent_id, chunks, version)
         except Exception:
@@ -218,6 +230,55 @@ class CreateChildPage:
             self._repository.discard_page(workspace, child_id)
             raise
         return PageSummary(child_id, title)
+
+
+class SetProperty:
+    """Ajoute une propriété texte à une page, ou change sa valeur."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, page_id: PageId, name: str, value: str, version: str) -> PageSource:
+        name, value = clean_property(name, value)
+        existing = _property(self._repository.get_page(workspace, page_id), name)
+        if existing is not None and not existing.editable:
+            raise InvalidProperty(f"« {name} » n'est pas un texte : elle ne se modifie pas ici")
+        return self._repository.write_property(workspace, page_id, name, value, version)
+
+
+class RemoveProperty:
+    """Retire une propriété texte d'une page ; les autres (liste, date…) sont conservées."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, page_id: PageId, name: str, version: str) -> PageSource:
+        existing = _property(self._repository.get_page(workspace, page_id), name)
+        if existing is None:
+            raise PropertyNotFound(name)
+        if not existing.editable:
+            raise InvalidProperty(f"« {name} » n'est pas un texte : elle ne se supprime pas ici")
+        return self._repository.write_property(workspace, page_id, name, None, version)
+
+
+class ChangePropertyNow:
+    """Ajoute, change ou retire (value None) une propriété texte sur la version du moment de la page
+    (pour une IA qui ne suit pas les versions)."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+        self._set = SetProperty(repository)
+        self._remove = RemoveProperty(repository)
+
+    def __call__(self, workspace: str, page_id: PageId, name: str, value: str | None) -> PageSource:
+        version = self._repository.get_page(workspace, page_id).version
+        if value is None:
+            return self._remove(workspace, page_id, name, version)
+        return self._set(workspace, page_id, name, value, version)
+
+
+def _property(page: Page, name: str) -> Property | None:
+    return next((p for p in page.properties if p.name == name), None)
 
 
 class DeletePage:
@@ -335,6 +396,10 @@ class CreatePageAtEnd:
         self._create = CreateChildPage(repository)
         self._repository = repository
 
-    def __call__(self, workspace: str, parent_id: PageId, title: str, markdown: str = "") -> PageSummary:
+    def __call__(
+        self, workspace: str, parent_id: PageId, title: str, markdown: str = "", properties: Mapping[str, str] = {}
+    ) -> PageSummary:
         parent = self._repository.get_page(workspace, parent_id)
-        return self._create(workspace, parent_id, title, len(parent.block_sources), parent.version, markdown)
+        return self._create(
+            workspace, parent_id, title, len(parent.block_sources), parent.version, markdown, properties
+        )

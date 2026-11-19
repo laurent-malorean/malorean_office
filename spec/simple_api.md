@@ -32,6 +32,8 @@
   - Insérer un bloc entre deux blocs, remplacer, supprimer, monter ou descendre un bloc.
 - Renommer une page
   - Changer le titre d'une page sans changer sa place.
+- Changer une propriété
+  - Ajouter, modifier ou retirer une propriété texte d'une page (comme dans Obsidian), refusé si la page a changé entre-temps.
 - Créer une page enfant
   - Créer une page à un endroit d'une page ; son lien y apparaît.
 - Créer un workspace
@@ -48,7 +50,7 @@
 
 ## Pour une IA, par MCP (plugin ChatGPT, Claude…)
 
-Les mêmes opérations que pour le GPT ci-dessous, sauf la liste des workspaces : chercher, arborescence, lire une page, créer une page, ajouter à une page, remplacer une page. Une clé d'API ne donne accès qu'à un workspace. La clé se donne dans l'en-tête ou dans l'adresse du serveur.
+Les mêmes opérations que pour le GPT ci-dessous, sauf la liste des workspaces : chercher, arborescence, lire une page, créer une page, ajouter à une page, remplacer une page, changer une propriété. Détail : `docs/mcp.md`. Une clé d'API ne donne accès qu'à un workspace. La clé se donne dans l'en-tête ou dans l'adresse du serveur.
 
 ## Pour ChatGPT (GPT personnalisé, jusqu'au 11 décembre 2026)
 
@@ -61,10 +63,12 @@ Une clé d'API ne donne accès qu'à un workspace : le préciser est alors inuti
 - Arborescence
   - Voir toutes les pages d'un workspace et leur niveau.
 - Lire une page
-  - Obtenir son Markdown, son chemin et ses pages enfants.
+  - Obtenir son Markdown, son chemin, ses pages enfants et ses propriétés.
 - Créer une page
-  - Créer une page sous une autre, avec son contenu ; le lien s'ajoute à la fin de la page parente.
+  - Créer une page sous une autre, avec son contenu et ses propriétés (dont sa source) ; le lien s'ajoute à la fin de la page parente.
 - Ajouter à une page
   - Ajouter du contenu à la fin d'une page.
 - Remplacer une page
   - Réécrire tout le contenu, refusé si la page a changé depuis sa lecture.
+- Changer une propriété
+  - Ajouter, modifier ou retirer une propriété texte d'une page, par exemple sa source.

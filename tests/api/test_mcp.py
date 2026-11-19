@@ -59,7 +59,9 @@ def test_initialize_announces_the_wiki(client):
 
 def test_lists_the_tools_with_read_and_write_hints(client):
     tools = {t["name"]: t for t in rpc(client, "tools/list").json()["result"]["tools"]}
-    assert set(tools) == {"search_pages", "get_page_tree", "read_page", "create_page", "append_to_page", "replace_page"}
+    assert set(tools) == {
+        "search_pages", "get_page_tree", "read_page", "create_page", "append_to_page", "replace_page", "set_page_property"
+    }
     assert tools["read_page"]["annotations"]["readOnlyHint"] is True
     assert tools["replace_page"]["annotations"]["destructiveHint"] is True
     assert "ctx" not in tools["read_page"]["inputSchema"]["properties"]
@@ -117,3 +119,14 @@ def test_logged_in_person_must_name_the_workspace(client):
     assert "Préciser le workspace" in result["content"][0]["text"]
     tree = call(client, "get_page_tree", headers={}, workspace="notes")["structuredContent"]
     assert tree["workspace"] == "notes"
+
+
+def test_create_with_a_source_and_change_a_property(client, repo):
+    created = call(client, "create_page", parent="accueil", title="Python", markdown="x",
+                   properties={"source": "https://python.org"})["structuredContent"]
+    read = call(client, "read_page", page=created["page"])["structuredContent"]
+    assert read["properties"] == {"source": "https://python.org"}
+
+    call(client, "set_page_property", page=created["page"], name="source", value="https://docs.python.org")
+    read = call(client, "read_page", page=created["page"])["structuredContent"]
+    assert read["properties"] == {"source": "https://docs.python.org"}

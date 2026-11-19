@@ -231,6 +231,36 @@ class InvalidTitle(ValueError):
     pass
 
 
+class InvalidProperty(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class Property:
+    """Propriété d'une page, comme dans Obsidian (en-tête YAML du fichier). Seules les propriétés texte
+    se modifient ; les autres (liste, date, nombre…) s'affichent telles quelles et sont conservées."""
+
+    name: str
+    value: str
+    editable: bool = True
+
+
+# Le titre est aussi dans l'en-tête, mais il se modifie comme titre, pas comme propriété.
+TITLE_PROPERTY = "title"
+
+
+def clean_property(name: str, value: str) -> tuple[str, str]:
+    """Une propriété texte : un nom sur une ligne, non vide, autre que le titre ; une valeur sur une ligne."""
+    if "\n" in name or "\r" in name:
+        raise InvalidProperty("le nom tient sur une ligne")
+    name = name.strip()
+    if not name:
+        raise InvalidProperty("le nom ne peut pas être vide")
+    if name.lower() == TITLE_PROPERTY:
+        raise InvalidProperty("le titre se modifie comme titre de la page")
+    return name, " ".join(value.split())
+
+
 def clean_title(title: str) -> str:
     """Un titre tient sur une ligne et n'est pas vide."""
     cleaned = " ".join(title.split())
@@ -269,6 +299,8 @@ class Page:
     block_sources: tuple[str, ...] = ()
     # Markdown de la page (sans l'en-tête), tiré de la même lecture que le reste.
     markdown: str = ""
+    # Propriétés de l'en-tête, dans leur ordre, sans le titre.
+    properties: tuple[Property, ...] = ()
 
     @property
     def summary(self) -> PageSummary:

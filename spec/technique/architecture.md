@@ -107,6 +107,13 @@ workspaces/
 - `/api/gpt/openapi.json` est public (ChatGPT l'importe par son adresse) et annonce `WIKI_PUBLIC_URL` comme serveur. Les écritures portent `x-openai-isConsequential: false` (« Toujours autoriser » possible).
 - Exposition : Tailscale Funnel (HTTPS public vers `127.0.0.1:8090`), `WIKI_SECURE_COOKIES=1`.
 
+## Propriétés (en-tête YAML, comme Obsidian)
+
+- `Page.properties` : propriétés de l'en-tête dans leur ordre, sans `title` (`Property(name, value, editable)`). Texte ou vide : modifiable ; liste, date, nombre, booléen… : affiché (`a, b`, `2026-10-14`, `true`), non modifiable, conservé.
+- `infrastructure/markdown_fs/front_matter.py` : lecture (`read_properties`) et écriture ligne à ligne (`with_title`, `with_property`, `without_property`) ; le reste de l'en-tête est conservé octet pour octet. Valeur écrite en YAML, entre guillemets seulement si nécessaire ; valeur vide écrite `nom:` comme Obsidian.
+- Cas d'usage : `SetProperty`, `RemoveProperty` (avec version), `ChangePropertyNow` (IA, version du moment) ; `CreateChildPage` et `CreatePageAtEnd` acceptent des propriétés, écrites avec la page.
+- Front : `web/properties.js`, bloc repliable sous le titre (état retenu dans le navigateur).
+
 ## API
 
 | Méthode | Route | Rôle |
@@ -124,6 +131,7 @@ workspaces/
 | GET / PUT | `/api/workspaces/{ws}/source/{page}` | lire / enregistrer tout le Markdown `{markdown, version}` |
 | POST | `/api/workspaces/{ws}/blocks/{page}` | éditer un bloc `{action: insert/replace/delete/move, position, markdown, offset, version}` |
 | PUT | `/api/workspaces/{ws}/title/{page}` | renommer `{title, version}` |
+| PUT | `/api/workspaces/{ws}/properties/{page}` | ajouter / changer une propriété texte `{name, value, version}`, `value: null` la retire → `{properties, version}` |
 | POST | `/api/workspaces/{ws}/children/{page}` | créer une page enfant `{title, position, version}` |
 | GET | `/api/workspaces/{ws}/trash` | corbeille |
 | GET | `/api/workspaces/{ws}/backlinks/{page}` | pages qui pointent vers la page |

@@ -24,6 +24,9 @@ from wiki.api.schemas import (
     PageOut,
     PageSummaryOut,
     PageTreeOut,
+    PropertiesOut,
+    PropertyIn,
+    PropertyOut,
     SearchResultOut,
     SessionOut,
     SourceIn,
@@ -48,10 +51,12 @@ from wiki.application.use_cases import (
     LinkToPage,
     ListWorkspaces,
     OpenPage,
+    RemoveProperty,
     RenamePage,
     RestorePage,
     SavePageSource,
     SearchPages,
+    SetProperty,
 )
 
 
@@ -161,6 +166,8 @@ def create_app(
     get_page_source = GetPageSource(repository)
     save_page_source = SavePageSource(repository)
     rename_page = RenamePage(repository)
+    set_property = SetProperty(repository)
+    remove_property = RemoveProperty(repository)
     create_workspace = CreateWorkspace(repository)
     edit_blocks = EditBlocks(repository)
     create_child_page = CreateChildPage(repository)
@@ -236,6 +243,17 @@ def create_app(
     @app.get("/api/workspaces/{workspace}/link/{page_id:path}")
     def link(workspace: str, page_id: str, target: str) -> LinkMarkdownOut:
         return LinkMarkdownOut(markdown=link_to_page(workspace, parse_page_id(page_id), parse_page_id(target)))
+
+    @app.put("/api/workspaces/{workspace}/properties/{page_id:path}")
+    def change_property(workspace: str, page_id: str, body: PropertyIn) -> PropertiesOut:
+        """Ajoute ou change une propriété texte ; value à null la retire."""
+        page = parse_page_id(page_id)
+        if body.value is None:
+            source = remove_property(workspace, page, body.name, body.version)
+        else:
+            source = set_property(workspace, page, body.name, body.value, body.version)
+        properties = open_page(workspace, page).page.properties
+        return PropertiesOut(properties=[PropertyOut.of(p) for p in properties], version=source.version)
 
     @app.put("/api/workspaces/{workspace}/title/{page_id:path}")
     def rename(workspace: str, page_id: str, body: TitleIn) -> TitleOut:

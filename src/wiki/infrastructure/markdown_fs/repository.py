@@ -13,17 +13,15 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import os
 import shutil
 import threading
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import yaml
 
 from wiki.application.ports import (
     AlreadyExists,
@@ -34,6 +32,7 @@ from wiki.application.ports import (
     WorkspaceNotFound,
 )
 from wiki.domain.model import Page, PageId, PageSource, PageSummary, TrashEntry, Workspace
+from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_property, with_title, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
 from wiki.infrastructure.markdown_fs.page_links import page_href, rebase_links, resolve_page_href
@@ -116,7 +115,7 @@ class FileSystemWorkspaceRepository:
             raw = path.read_bytes()
             meta, body = split_front_matter(raw.decode("utf-8"))
             blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_page_href(page_id, href))
-            page = Page(page_id, _title(meta, path), blocks, _version(raw), chunks, body)
+            page = Page(page_id, _title(meta, path), blocks, _version(raw), chunks, body, read_properties(meta))
             self._pages.put((path, page_id), stamp, page)
         return page
 
@@ -161,7 +160,18 @@ class FileSystemWorkspaceRepository:
 
         return self._rewrite(workspace, page_id, expected_version, replace_title)
 
-    def create_page(self, workspace: str, page_id: PageId, title: str, markdown: str = "") -> None:
+    def write_property(
+        self, workspace: str, page_id: PageId, name: str, value: str | None, expected_version: str
+    ) -> PageSource:
+        def replace_property(text: str) -> str:
+            header, body = split_header(text)
+            return (without_property(header, name) if value is None else with_property(header, name, value)) + body
+
+        return self._rewrite(workspace, page_id, expected_version, replace_property)
+
+    def create_page(
+        self, workspace: str, page_id: PageId, title: str, markdown: str = "", properties: Mapping[str, str] = {}
+    ) -> None:
         """Crée le fichier de la page, avec son titre et son contenu, en une seule écriture."""
         if page_id.parent is None:
             raise InvalidWorkspace("un workspace n'a qu'une page principale")
@@ -173,7 +183,10 @@ class FileSystemWorkspaceRepository:
                 raise AlreadyExists(name)
             folder.mkdir(exist_ok=True)
             body = markdown.strip("\n")
-            _write_atomically(folder / f"{name}{_EXTENSION}", with_title("", title) + (body + "\n" if body else ""))
+            header = with_title("", title)
+            for key, value in properties.items():
+                header = with_property(header, key, value)
+            _write_atomically(folder / f"{name}{_EXTENSION}", header + (body + "\n" if body else ""))
 
     def discard_page(self, workspace: str, page_id: PageId) -> None:
         path = self._page_file(workspace, page_id)
@@ -365,28 +378,6 @@ class FileSystemWorkspaceRepository:
 
     def _is_inside_root(self, path: Path) -> bool:
         return path.resolve().is_relative_to(self._root)
-
-
-_TITLE_LINE = re.compile(r"^title\s*:")
-
-
-def with_title(header: str, title: str) -> str:
-    """En-tête avec ce titre : la ligne « title » est remplacée sur place, le reste est conservé tel quel."""
-    title_line = yaml.safe_dump({"title": title}, allow_unicode=True, width=10**9).strip()
-    if not header:
-        return f"---\n{title_line}\n---\n"
-    lines = header.rstrip("\n").split("\n")
-    inner = lines[1:-1]
-    for i, line in enumerate(inner):
-        if _TITLE_LINE.match(line):
-            end = i + 1
-            while end < len(inner) and inner[end][:1] in (" ", "\t"):  # suite d'une valeur sur plusieurs lignes
-                end += 1
-            inner[i:end] = [title_line]
-            break
-    else:
-        inner.insert(0, title_line)
-    return "\n".join([lines[0], *inner, lines[-1]]) + "\n"
 
 
 def _version(raw: bytes) -> str:

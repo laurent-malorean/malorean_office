@@ -1,7 +1,7 @@
 import pytest
 
 from tests.fakes import InMemoryWorkspaceRepository
-from wiki.application.ports import AlreadyExists, PageNotFound, VersionConflict, WorkspaceNotFound
+from wiki.application.ports import AlreadyExists, PageNotFound, PropertyNotFound, VersionConflict, WorkspaceNotFound
 from wiki.application.use_cases import (
     CreateChildPage,
     CreatePageAtEnd,
@@ -23,9 +23,11 @@ from wiki.application.use_cases import (
     RenamePage,
     SavePageSource,
     SearchPages,
+    SetProperty,
+    RemoveProperty,
 )
 from wiki.domain.editing import DeleteBlock, InsertBlock
-from wiki.domain.model import CannotDeleteMainPage, InvalidTitle, PageId, PageLink, PageSummary, Paragraph, Span
+from wiki.domain.model import CannotDeleteMainPage, InvalidProperty, InvalidTitle, Property, PageId, PageLink, PageSummary, Paragraph, Span
 
 
 @pytest.fixture
@@ -424,3 +426,52 @@ def test_read_page_takes_view_and_markdown_from_one_single_read(repo, monkeypatc
 
     assert reading.source.markdown == "Avant."
     assert reading.view.page.version == reading.source.version
+
+
+# --- Propriétés ---
+
+
+def page_version(repo, page="accueil"):
+    return OpenPage(repo)("doc", PageId.parse(page)).page.version
+
+
+def test_set_a_text_property_then_change_it(repo):
+    SetProperty(repo)("doc", PageId.parse("accueil"), " source ", "https://a.b", page_version(repo))
+    SetProperty(repo)("doc", PageId.parse("accueil"), "source", "https://c.d", page_version(repo))
+
+    assert OpenPage(repo)("doc", PageId.parse("accueil")).page.properties == (Property("source", "https://c.d"),)
+
+
+def test_a_property_that_is_not_text_cannot_be_changed_nor_removed(repo):
+    repo.set_properties("doc", "accueil", (Property("tags", "a, b", editable=False),))
+
+    with pytest.raises(InvalidProperty):
+        SetProperty(repo)("doc", PageId.parse("accueil"), "tags", "c", page_version(repo))
+    with pytest.raises(InvalidProperty):
+        RemoveProperty(repo)("doc", PageId.parse("accueil"), "tags", page_version(repo))
+
+
+def test_remove_a_property(repo):
+    SetProperty(repo)("doc", PageId.parse("accueil"), "source", "x", page_version(repo))
+
+    RemoveProperty(repo)("doc", PageId.parse("accueil"), "source", page_version(repo))
+
+    assert OpenPage(repo)("doc", PageId.parse("accueil")).page.properties == ()
+
+
+def test_removing_a_missing_property_is_refused(repo):
+    with pytest.raises(PropertyNotFound):
+        RemoveProperty(repo)("doc", PageId.parse("accueil"), "absente", page_version(repo))
+
+
+def test_the_title_is_not_a_property(repo):
+    with pytest.raises(InvalidProperty):
+        SetProperty(repo)("doc", PageId.parse("accueil"), "title", "x", page_version(repo))
+
+
+def test_create_child_page_with_properties(repo):
+    child = CreateChildPage(repo)(
+        "doc", PageId.parse("accueil"), "Nouvelle", 0, page_version(repo), "Texte.", {" source ": "https://a.b"}
+    )
+
+    assert OpenPage(repo)("doc", child.id).page.properties == (Property("source", "https://a.b"),)

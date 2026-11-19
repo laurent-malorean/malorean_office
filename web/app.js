@@ -6,6 +6,7 @@ import { renderBlocks } from "./render.js";
 import { clearSearch, initSearch, setSearchWorkspace } from "./search.js";
 import { attachBlockEditor, hasUnsavedBlock } from "./block-editor.js";
 import { notify } from "./notify.js";
+import { renderProperties } from "./properties.js";
 import { closeSourceEditor, hasUnsavedChanges, openSourceEditor } from "./source-editor.js";
 
 const content = $("content");
@@ -374,7 +375,8 @@ function renderPage(workspace, page, root) {
       el("p", { class: "block-paragraph" }, [el("a", { class: "link-page", href: pageHref(workspace, p.id) }, [p.title])]),
     ),
   ]);
-  content.replaceChildren(editableTitle(workspace, page), blocks, children);
+  const properties = renderProperties({ workspace, page, api, onSaved: () => (notify("Propriété enregistrée."), route()) });
+  content.replaceChildren(editableTitle(workspace, page), properties, blocks, children);
   attachBlockEditor({
     container: blocks,
     page,

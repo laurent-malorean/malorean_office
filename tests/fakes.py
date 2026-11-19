@@ -4,7 +4,7 @@ import hashlib
 from dataclasses import replace
 
 from wiki.application.ports import AlreadyExists, PageNotFound, TrashEntryNotFound, VersionConflict, WorkspaceNotFound
-from wiki.domain.model import Page, PageId, PageSource, PageSummary, Paragraph, Span, TrashEntry, Workspace
+from wiki.domain.model import Page, PageId, PageSource, PageSummary, Paragraph, Property, Span, TrashEntry, Workspace
 
 
 class InMemoryWorkspaceRepository:
@@ -77,6 +77,22 @@ class InMemoryWorkspaceRepository:
         self._sources[(workspace, page_id)] = self._sources.get((workspace, page_id), "") + " "
         return self.read_source(workspace, page_id)
 
+    def set_properties(self, workspace: str, page_id: str, properties: tuple) -> None:
+        pid = PageId.parse(page_id)
+        self._pages[(workspace, pid)] = replace(self._pages[(workspace, pid)], properties=properties)
+
+    def write_property(self, workspace: str, page_id: PageId, name: str, value, expected_version: str) -> PageSource:
+        if self.read_source(workspace, page_id).version != expected_version:
+            raise VersionConflict(str(page_id))
+        page = self._pages[(workspace, page_id)]
+        kept = [p for p in page.properties if p.name != name]
+        if value is not None:
+            existing = [i for i, p in enumerate(page.properties) if p.name == name]
+            kept.insert(existing[0] if existing else len(kept), Property(name, value))
+        self._pages[(workspace, page_id)] = replace(page, properties=tuple(kept))
+        self._sources[(workspace, page_id)] = self._sources.get((workspace, page_id), "") + " "
+        return self.read_source(workspace, page_id)
+
     def set_chunks(self, workspace: str, page_id: str, chunks: tuple[str, ...]) -> None:
         pid = PageId.parse(page_id)
         page = self._pages[(workspace, pid)]
@@ -90,12 +106,13 @@ class InMemoryWorkspaceRepository:
         self.set_chunks(workspace, str(page_id), chunks)
         return self.read_source(workspace, page_id)
 
-    def create_page(self, workspace: str, page_id: PageId, title: str, markdown: str = "") -> None:
+    def create_page(self, workspace: str, page_id: PageId, title: str, markdown: str = "", properties=None) -> None:
         if page_id.parent is not None:
             self.get_page(workspace, page_id.parent)
         if (workspace, page_id) in self._pages:
             raise AlreadyExists(page_id.segments[-1])
-        self._pages[(workspace, page_id)] = Page(page_id, title, ())
+        props = tuple(Property(k, v) for k, v in (properties or {}).items())
+        self._pages[(workspace, page_id)] = Page(page_id, title, (), properties=props)
         if markdown:
             self._sources[(workspace, page_id)] = markdown
 

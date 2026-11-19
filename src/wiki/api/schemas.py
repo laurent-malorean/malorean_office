@@ -25,6 +25,7 @@ from wiki.domain.model import (
     PageSource,
     PageSummary,
     Paragraph,
+    Property,
     Quote,
     Span,
     Todo,
@@ -250,6 +251,29 @@ class TitleOut(BaseModel):
     version: str
 
 
+class PropertyOut(BaseModel):
+    name: str
+    value: str
+    # False : propriété qui n'est pas du texte (liste, date…), affichée sans pouvoir être modifiée.
+    editable: bool
+
+    @classmethod
+    def of(cls, prop: Property) -> PropertyOut:
+        return cls(name=prop.name, value=prop.value, editable=prop.editable)
+
+
+class PropertyIn(BaseModel):
+    name: str
+    # None : retirer la propriété.
+    value: str | None
+    version: str
+
+
+class PropertiesOut(BaseModel):
+    properties: list[PropertyOut]
+    version: str
+
+
 class TrashEntryOut(BaseModel):
     id: str
     original: str
@@ -305,6 +329,7 @@ class PageOut(BaseModel):
     children: list[PageSummaryOut]
     # Pages enfants sans lien dans le contenu : listées à part, sous les blocs.
     unlinked_children: list[PageSummaryOut]
+    properties: list[PropertyOut]
 
     @classmethod
     def of(cls, view: PageView) -> PageOut:
@@ -317,4 +342,5 @@ class PageOut(BaseModel):
             breadcrumb=[PageSummaryOut.of(s) for s in view.breadcrumb],
             children=[PageSummaryOut.of(s) for s in view.children],
             unlinked_children=[PageSummaryOut.of(s) for s in view.unlinked_children],
+            properties=[PropertyOut.of(p) for p in view.page.properties],
         )

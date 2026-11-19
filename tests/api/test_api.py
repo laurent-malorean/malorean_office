@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from tests.fakes import InMemoryAccounts, InMemoryWorkspaceRepository
 from wiki.api.app import create_app
 from wiki.application.ports import InvalidWorkspace
-from wiki.domain.model import BulletItem, Callout, CodeBlock, ExternalLink, PageLink, Divider, Heading, Mark, NumberedItem, Page, PageId, Paragraph, Quote, Span, Todo
+from wiki.domain.model import BulletItem, Callout, CodeBlock, ExternalLink, PageLink, Divider, Heading, Mark, NumberedItem, Page, PageId, Paragraph, Property, Quote, Span, Todo
 
 
 @pytest.fixture
@@ -66,6 +66,7 @@ def test_get_page_with_breadcrumb_and_children(client):
         ],
         "children": [{"id": "accueil/architecture/api", "title": "API"}],
         "unlinked_children": [{"id": "accueil/architecture/api", "title": "API"}],
+        "properties": [],
     }
 
 
@@ -407,3 +408,40 @@ def test_link_markdown(client):
 
 def test_link_markdown_to_unknown_page_is_404(client):
     assert client.get("/api/workspaces/doc/link/accueil", params={"target": "accueil/absente"}).status_code == 404
+
+
+# --- Propriétés ---
+
+
+def page_json(client, page="accueil"):
+    return client.get(f"/api/workspaces/doc/pages/{page}").json()
+
+
+def test_page_carries_its_properties(repo, client):
+    repo.set_properties("doc", "accueil", (Property("source", "https://a.b"), Property("tags", "x", editable=False)))
+
+    assert page_json(client)["properties"] == [
+        {"name": "source", "value": "https://a.b", "editable": True},
+        {"name": "tags", "value": "x", "editable": False},
+    ]
+
+
+def test_set_change_and_remove_a_property(client):
+    url = "/api/workspaces/doc/properties/accueil"
+
+    response = client.put(url, json={"name": "source", "value": "https://a.b", "version": page_json(client)["version"]})
+    assert response.status_code == 200
+    assert response.json()["properties"] == [{"name": "source", "value": "https://a.b", "editable": True}]
+    assert response.json()["version"] == page_json(client)["version"]
+
+    client.put(url, json={"name": "source", "value": None, "version": page_json(client)["version"]})
+    assert page_json(client)["properties"] == []
+
+
+def test_property_errors_are_explained(repo, client):
+    url = "/api/workspaces/doc/properties/accueil"
+    version = page_json(client)["version"]
+
+    assert client.put(url, json={"name": "title", "value": "x", "version": version}).status_code == 422
+    assert client.put(url, json={"name": "absente", "value": None, "version": version}).status_code == 404
+    assert client.put(url, json={"name": "source", "value": "x", "version": "perimee"}).status_code == 409

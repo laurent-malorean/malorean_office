@@ -218,3 +218,11 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 
 30. **Avant la mise en ligne : clé MCP masquée dans les journaux** — *terminée*
     - La clé d'API donnée dans l'adresse du serveur MCP est remplacée par `•••` dans le journal des requêtes du wiki.
+
+31. **Propriétés des pages, comme dans Obsidian** — *terminée*
+    - Une page porte des propriétés (nom → valeur), enregistrées dans l'en-tête du fichier avec la syntaxe d'Obsidian.
+    - Dans cette version, seules les propriétés texte se créent, se modifient et se suppriment ; les autres (listes, dates…) s'affichent et sont conservées.
+    - Le titre n'est pas une propriété : il se modifie comme titre.
+    - Bloc « Propriétés » repliable sous le titre ; une adresse internet est un lien.
+    - ChatGPT et MCP lisent et écrivent les propriétés ; ils indiquent la source d'un contenu venu d'internet.
+    - Documentation MCP à part (`docs/mcp.md`), à tenir à jour à chaque évolution (`directive.md`).
