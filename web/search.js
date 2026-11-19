@@ -11,8 +11,14 @@ let timer = null;
 let sequence = 0;
 
 // Même règle que le serveur : minuscules sans accents, caractère par caractère.
+// La longueur est conservée (emoji compris) pour que les positions trouvées tombent juste dans le texte d'origine.
 function normalize(text) {
-  return [...text].map((c) => c.normalize("NFD")[0].toLowerCase()).join("");
+  return [...text]
+    .map((c) => {
+      const plain = [...c.normalize("NFD")][0].toLowerCase();
+      return plain.length === c.length ? plain : c;
+    })
+    .join("");
 }
 
 // Met en évidence les mots cherchés dans un texte.

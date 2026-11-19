@@ -107,6 +107,15 @@ def test_clearing_the_search_before_the_answer_arrives_keeps_the_tree(wiki):
     expect(page.locator("#search-results")).to_be_hidden()
 
 
+def test_search_highlights_the_right_word_after_an_emoji(wiki):
+    wiki.ecrire("accueil/zephyr.md", "---\ntitle: 📄 Le zéphyr\n---\n")
+    page = wiki.ouvrir("accueil", "Accueil")
+
+    page.fill("#search", "zephyr")
+
+    expect(page.locator(".search-results mark")).to_have_text(["zéphyr"])
+
+
 def test_table_of_contents_is_closed_by_default_and_lists_every_heading(wiki):
     page = wiki.ouvrir("accueil/guide-utilisateur/manuel-complet", "Manuel complet")
     expect(page.locator("#outline")).to_be_hidden()
