@@ -299,6 +299,10 @@ Saisir à la voix dans les champs de texte (description d'une action CRM, notes,
 
 - [x] Une adresse internet collée dans un bloc devient un lien cliquable (`<adresse>`, ou `[texte](adresse)` sur un texte sélectionné) ; pas dans du code ni là où un lien s'écrit déjà
 
+## Liens Obsidian
+
+- [x] Les liens écrits à la manière d'Obsidian (`[[Nom]]`, avec texte affiché, avec section, `![[fichier]]`) s'affichent comme les autres liens, vers la page la plus proche de ce nom (barrés s'il n'y en a pas) ; comptés dans les pages qui pointent ici ; un lien par nom suit un déplacement, un lien écrit avec le chemin complet est récrit
+
 ## Plus tard
 
 - [x] Mise en ligne : Tailscale Funnel + `.env` (WIKI_SECURE_COOKIES) — voir docs/chatgpt.md

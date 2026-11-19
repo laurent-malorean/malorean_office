@@ -24,9 +24,12 @@ class LinkFiles(IndexFiles):
     def _rebase_links_to(self, workspace: str, original: PageId, moved: PageId) -> None:
         """Les autres pages du workspace : leurs liens vers la page déplacée (ou ses sous-pages, ses pièces
         jointes) sont récrits ; leur propre place ne change pas. Seules les pages qui en ont sont relues, trouvées
-        d'après l'index des liens : leurs liens n'ont pas encore changé, ils mènent toujours à l'ancienne place."""
+        d'après l'index des liens : leurs liens n'ont pas encore changé, ils mènent toujours à l'ancienne place ; et
+        celles qui ont des liens Obsidian."""
         directory = self._workspace_dir(workspace)
-        for page_id in self._links(workspace).citing(original):
+        index = self._links(workspace)
+        # Un lien Obsidian vers l'ancienne place ne la désigne plus : seul son texte dit s'il la concernait.
+        for page_id in sorted({*index.citing(original), *index.obsidian_pages()}, key=str):
             if page_id == moved or moved in page_id.lineage:
                 continue  # la page déplacée et ses sous-pages : déjà récrites
             file = directory.joinpath(*page_id.segments).with_suffix(_EXTENSION)

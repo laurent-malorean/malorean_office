@@ -133,6 +133,8 @@ Pas de soulignement.
 
 - Un lien vers une page est un **lien ordinaire placé dans le texte** (paragraphe, puce…), pas un type de bloc à part.
 - Il s'écrit **par rapport au dossier de la page qui le contient**, comme dans Obsidian : depuis la page Livre, sa sous-page Texte s'écrit `livre/texte.md`.
+- Un **lien Obsidian** (`[[Nom]]`, `[[Nom#Section]]`, avec après une barre verticale le texte affiché, ou `![[photo.png]]` pour une image) s'affiche comme les autres liens : il mène à la **page la plus proche** de ce nom, sans tenir compte des majuscules (sous la page, sinon à côté d'elle, sinon à côté d'une page parente, sinon ailleurs : le chemin le plus court). Une image incluse s'affiche dans la page. Un nom qui ne désigne aucune page est un lien **barré**. Le lien compte dans les **pages qui pointent ici**. Le wiki ne le récrit pas, et écrit toujours ses propres liens en Markdown.
+- Une page déplacée : un lien Obsidian par nom la suit sans changer ; un lien Obsidian écrit avec son **chemin complet** est récrit. Une page supprimée définitivement : ses liens Obsidian restent, barrés, comme dans Obsidian.
 - Quand une IA écrit un lien avec le **chemin complet** de la page (`accueil/livre/texte.md`), le wiki le **corrige** à l'enregistrement et le dit dans sa réponse ; un lien vers une page qui n'existe pas est **signalé**.
 - Une IA peut ranger le lien d'une nouvelle sous-page **sous un titre** de la page parente (par exemple « FR »), à la fin de cette section ; refusé si le titre est absent ou en double.
 - À la lecture, une IA voit ce qui est à réparer : liens à corriger, liens cassés, sous-pages sans lien (affichées en bas de la page).

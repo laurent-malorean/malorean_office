@@ -34,11 +34,15 @@ from wiki.domain.model import (
     callout_kind,
     callout_title,
 )
+from wiki.infrastructure.markdown_fs.obsidian_links import TOKEN as OBSIDIAN_TOKEN, obsidian_links
 
 # Traduit un lien relatif (sans schéma) ; None : le lien n'est pas pris en charge.
 LinkResolver = Callable[[str], Link | None]
+# Traduit le nom d'un lien Obsidian (vrai : un fichier inclus, « ![[…]] ») ; None : il ne désigne rien.
+NameResolver = Callable[[str, bool], Link | None]
 
 _md = MarkdownIt("commonmark").enable("strikethrough")
+_md_obsidian = MarkdownIt("commonmark").enable("strikethrough").use(obsidian_links)
 
 # Ouverture / fermeture d'une mise en forme en ligne.
 _MARK_TOKENS: dict[str, tuple[Mark, bool]] = {
@@ -91,25 +95,30 @@ def split_front_matter(source: str) -> tuple[dict[str, Any], str]:
 
 
 def parse_document(
-    source: str, resolve_link: LinkResolver | None = None
+    source: str, resolve_link: LinkResolver | None = None, resolve_name: NameResolver | None = None
 ) -> tuple[tuple[Block, ...], tuple[str, ...]]:
-    """Blocs de premier niveau et, pour chacun, le morceau de Markdown dont il est tiré."""
-    pairs = _Parser(source, resolve_link).parse()
+    """Blocs de premier niveau et, pour chacun, le morceau de Markdown dont il est tiré. Sans resolve_name, un lien
+    Obsidian reste le texte écrit."""
+    pairs = _Parser(source, resolve_link, resolve_name).parse()
     return tuple(block for block, _ in pairs), tuple(chunk for _, chunk in pairs)
 
 
-def parse_blocks(source: str, resolve_link: LinkResolver | None = None) -> tuple[Block, ...]:
-    return parse_document(source, resolve_link)[0]
+def parse_blocks(
+    source: str, resolve_link: LinkResolver | None = None, resolve_name: NameResolver | None = None
+) -> tuple[Block, ...]:
+    return parse_document(source, resolve_link, resolve_name)[0]
 
 
 class _Parser:
-    def __init__(self, source: str, resolve_link: LinkResolver | None) -> None:
+    def __init__(self, source: str, resolve_link: LinkResolver | None, resolve_name: NameResolver | None) -> None:
         self._source = source
         self._lines = source.split("\n")
         self._resolve_link = resolve_link
+        self._resolve_name = resolve_name
+        self._md = _md_obsidian if resolve_name else _md
 
     def parse(self) -> list[tuple[Block, str]]:
-        tokens = _md.parse(self._source)
+        tokens = self._md.parse(self._source)
         pairs: list[tuple[Block, str]] = []
         covered = 0  # lignes déjà attribuées à un bloc
         i = 0
@@ -260,7 +269,7 @@ class _Parser:
         return textwrap.dedent("\n".join(self._lines[start:end])).strip()
 
     def _inline_text(self, text: str, *, line_breaks: bool = False) -> tuple[Span, ...]:
-        tokens = _md.parseInline(text.strip())
+        tokens = self._md.parseInline(text.strip())
         return self._inline(tokens[0], line_breaks=line_breaks) if tokens else ()
 
     def _inline(self, inline: Token, *, line_breaks: bool = False) -> tuple[Span, ...]:
@@ -276,6 +285,8 @@ class _Parser:
                 link = self._link(str(child.attrGet("href") or ""))
             elif child.type == "link_close":
                 link = None
+            elif child.type == OBSIDIAN_TOKEN:
+                _append(spans, self._obsidian_span(child, frozenset(marks), link))
             elif child.type == "code_inline":
                 _append(spans, Span(child.content, frozenset(marks | {Mark.CODE}), link))
             elif child.type == "image":
@@ -288,6 +299,12 @@ class _Parser:
                 text = _TEXT_TOKENS[child.type] or child.content
                 _append(spans, Span(text, frozenset(marks), link))
         return tuple(spans)
+
+    def _obsidian_span(self, token: Token, marks: frozenset[Mark], link: Link | None) -> Span:
+        """Un lien Obsidian : son texte affiché, avec ce que désigne son nom (sinon, le lien qui l'entoure)."""
+        meta = token.meta
+        found = self._resolve_name(meta["name"], meta["embed"]) if self._resolve_name else None
+        return Span(meta["label"], marks, found or link)
 
     def _link(self, href: str) -> Link | None:
         scheme = _SCHEME.match(href)

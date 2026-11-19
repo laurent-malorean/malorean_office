@@ -15,6 +15,7 @@ from markdown_it import MarkdownIt
 
 from wiki.application.ports import LinkFix
 from wiki.domain.model import FileLink, InvalidPageId, PageId, PageLink
+from wiki.infrastructure.markdown_fs.obsidian_links import OBSIDIAN_LINK
 
 _EXTENSION = ".md"
 
@@ -91,8 +92,41 @@ _SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 def rebase_links(markdown: str, old: PageId, new: PageId, moved: tuple[PageId, PageId]) -> str:
     """Récrit les liens d'une page déplacée de old à new pour qu'ils désignent toujours les mêmes pages.
     moved : (ancienne, nouvelle) racine des pages déplacées avec elle, dont les liens suivent le déplacement.
-    Le code (blocs et `…` dans la ligne) n'est pas touché ; un lien encore juste depuis new garde son écriture."""
-    return _map_hrefs(markdown, lambda href: _rebased_href(href, old, new, moved))
+    Le code (blocs et `…` dans la ligne) n'est pas touché ; un lien encore juste depuis new garde son écriture.
+    Un lien Obsidian écrit avec le chemin complet d'une page déplacée est récrit ; un lien Obsidian par nom ne change pas."""
+    rebased = _map_hrefs(markdown, lambda href: _rebased_href(href, old, new, moved))
+    return _map_obsidian_names(rebased, lambda name: _moved_name(name, moved))
+
+
+def _moved_name(name: str, moved: tuple[PageId, PageId]) -> str | None:
+    """Le chemin complet (depuis la racine du workspace) d'une page déplacée, ou d'un fichier rangé avec elle, une fois
+    déplacée ; None pour un nom seul ou un chemin qui ne la concerne pas."""
+    old_root, new_root = moved
+    parts = name.split("/")
+    stem = [*parts[:-1], parts[-1].removesuffix(_EXTENSION)]
+    size = len(old_root.segments)
+    if len(parts) < 2 or [part.casefold() for part in stem[:size]] != [segment.casefold() for segment in old_root.segments]:
+        return None
+    extension = parts[-1][len(stem[-1]) :] if len(parts) == size else ""  # « .md » écrit après la page déplacée
+    return "/".join([*new_root.segments, *parts[size:]]) + extension
+
+
+def _map_obsidian_names(markdown: str, change: Callable[[str], str | None]) -> str:
+    """Remplace le nom de chaque lien Obsidian que change remplace (None : gardé), sauf dans le code."""
+
+    def change_paragraph(text: str) -> str:
+        spans = _code_spans(text)
+
+        def replace(match: re.Match[str]) -> str:
+            new = None if any(begin <= match.start() < end for begin, end in spans) else change(match["name"].strip())
+            if new is None:
+                return match.group()
+            start, end = match.span("name")
+            return text[match.start() : start] + new + text[end : match.end()]
+
+        return OBSIDIAN_LINK.sub(replace, text)
+
+    return _map_paragraphs(markdown, change_paragraph) if "[[" in markdown else markdown
 
 
 def _moved_page(page: PageId, moved: tuple[PageId, PageId]) -> PageId:
