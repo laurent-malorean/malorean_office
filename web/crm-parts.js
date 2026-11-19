@@ -94,7 +94,7 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
     const channel = el("select", { class: "crm-input", "aria-label": "Canal" },
       [el("option", { value: "" }, ["—"]), ...channels.map((c) => el("option", { value: c, selected: c === a.channel }, [c]))]);
     const title = el("input", { class: "crm-input crm-action-title", value: a.title, "aria-label": "Titre de l'action", placeholder: "Ex. : appel pour proposer une démo" });
-    const description = el("textarea", { class: "crm-textarea", rows: 5, "aria-label": "Description" });
+    const description = el("textarea", { class: "crm-textarea", rows: 8, "aria-label": "Description" });
     description.value = a.description;
     const person = people && el("select", { class: "crm-input", "aria-label": "Personne" }, [
       el("option", { value: "" }, [people.length ? "— Choisir —" : "Aucune personne : créez-en une d'abord"]),

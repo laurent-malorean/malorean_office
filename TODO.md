@@ -154,7 +154,7 @@ Ordre voulu : du plus simple au plus gros. Chaque tâche : ontologie, test, code
 
 - [ ] 56. Kanban — le plus en retard en haut de chaque colonne (puis les « à faire aujourd'hui », puis les autres par date)
 - [x] 57. Onglet Entreprises — le bouton « Ajouter une entreprise » à droite (comme « Ajouter une personne »), et une recherche d'entreprise, sur le modèle de l'onglet Personnes
-- [ ] 58. Fenêtre de l'action — 30 % plus large, description une fois et demie plus haute
+- [x] 58. Fenêtre de l'action — 30 % plus large, description une fois et demie plus haute
 - [ ] 59. Onglet Entreprises en arbre dépliable : niveau 1 l'entreprise, niveau 2 ses personnes, niveau 3 les actions en cours de chaque personne (une par ligne), avec les actions en retard et à faire aujourd'hui mises en avant
 
 ## Dictée vocale

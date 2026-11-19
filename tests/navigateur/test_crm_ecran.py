@@ -476,3 +476,12 @@ def test_the_companies_tab_has_a_search_and_its_new_company_button_on_the_right(
     assert search.bounding_box()["x"] < button.bounding_box()["x"]
     search.fill("glo")
     expect(page.locator(".crm-company-name")).to_have_text(["Globex"])
+
+
+def test_the_action_window_is_wide_and_its_description_tall(wiki):
+    page = open_jean(wiki)
+    page.set_viewport_size({"width": 1400, "height": 900})
+    page.get_by_role("button", name="Nouvelle action IN").click()
+
+    assert page.locator("dialog.crm-dialog").bounding_box()["width"] == 728  # 560 px + 30 %
+    assert page.get_by_label("Description").bounding_box()["height"] >= 150  # 5 lignes + 50 %
