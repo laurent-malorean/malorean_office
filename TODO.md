@@ -149,10 +149,14 @@ Relevé du 2 novembre 2026 (blocs répétés repérés par script, puis relus) ;
 Décidé le 2 novembre 2026 ; un commit par tâche. Détail : `spec/spec-fonctionnelles.md` (§ 2.10 Kanban) et `spec/crm.md`.
 
 - [x] 18. Kanban — échéance facultative sur une carte, avec les pastilles « En retard de N jours » et « À faire aujourd'hui » du CRM (jamais pour une carte de la dernière colonne)
-- [ ] 19. Kanban — recherche d'une carte par mot (titre, description), sans compter majuscules ni accents
+- [x] 19. Kanban — recherche d'une carte par mot (titre, description), sans compter majuscules ni accents
 - [ ] 20. Kanban — tags colorés, plusieurs par carte, créés depuis la carte, avec filtre par tag
 - [ ] 21. CRM — ajout rapide : un champ « titre » en bas de colonne, Entrée crée et enchaîne (date du jour, sens OUT, personne choisie dans la liste)
 - [ ] 22. CRM — ordre des cartes à la main dans une colonne, qui passe avant l'ordre par date
+- [ ] 23. Mutualiser entre Kanban et CRM : les repères d'une carte (description, checklists, commentaires) écrits dans `kanban-view.js` et `crm-cards.js`
+- [ ] 24. Mutualiser : la pastille d'échéance (« En retard de N jours », « À faire aujourd'hui », la date) construite à part par le Kanban et le CRM
+- [ ] 25. Mutualiser : les gestes sur les checklists et les commentaires (`kanban.js`, `checklistActs` de `crm-parts.js`) ; raccourcit aussi `attachKanban`
+- [ ] 26. Mutualiser : le squelette d'une colonne (titre et compteur, liste de cartes, bouton d'ajout) de `kanban-view.js` et `crm-board.js`
 
 ## CRM — retard des actions
 

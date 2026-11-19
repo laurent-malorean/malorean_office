@@ -9,6 +9,7 @@ import { pageUrl } from "./api-client.js";
 import { notify } from "./notify.js";
 import { el } from "./dom.js";
 import { dateTime, today } from "./dates.js";
+import { searchBox } from "./search-box.js";
 import { closeModal, modalDialog, openModal } from "./modal.js";
 import { confirmDialog } from "./confirm.js";
 import { syncedDocument } from "./synced-document.js";
@@ -28,7 +29,8 @@ export async function attachKanban({ container, workspace, pageId, api, login })
 
   const board = el("div", { class: "kanban", role: "region", "aria-label": "Tableau Kanban" });
   const dialog = modalDialog({ class: "kanban-dialog", "aria-label": "Carte" }, [], () => closeCard());
-  container.replaceChildren(board, dialog);
+  const search = searchBox("une carte", () => render()); // les cartes qui ne contiennent pas ce mot sont cachées
+  container.replaceChildren(el("div", { class: "kanban-find" }, [search]), board, dialog);
 
   // --- Enregistrement : le tableau entier, un enregistrement à la fois (synced-document.js) ---
 
@@ -63,8 +65,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
   // --- Affichage ---
 
   const ui = () => ({
-    columns, workspace, login, addingCardTo, addingColumn, opened, editing, today: today(),
-    card: opened && columns[opened[0]].cards[opened[1]],
+    columns, workspace, login, addingCardTo, addingColumn, opened, editing, query: search.value, today: today(), card: opened && columns[opened[0]].cards[opened[1]],
   });
 
   function render() {

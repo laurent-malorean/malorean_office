@@ -1,6 +1,7 @@
 // Kanban : le tableau sans l'écran (modèle). columns : les colonnes, chacune avec ses cartes, modifiées sur place.
 
 import { dueFlag } from "./due.js";
+import { plain } from "./text-search.js";
 
 // Déplace une carte (from : { column, index }) dans la colonne toColumn, avant la carte toIndex (sa place d'origine
 // compte comme déjà libérée quand elle descend dans sa colonne). Rend faux si rien ne change.
@@ -59,6 +60,12 @@ export function renameCard(card, title) {
 
 export function setColor(card, color) {
   card.color = color;
+}
+
+// La recherche : un mot du titre ou de la description, sans compter majuscules ni accents ; sans mot, toutes les cartes.
+export function cardMatches(card, query) {
+  const wanted = plain(query).trim();
+  return !wanted || plain(`${card.title} ${card.description ?? ""}`).includes(wanted);
 }
 
 // L'échéance : un jour « AAAA-MM-JJ », ou rien pour l'ôter ; autre chose est refusé (rend false).

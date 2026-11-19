@@ -938,8 +938,8 @@ dialog.kanban-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 
 /* CRM : la page d'un CRM (ses personnes) et la fiche d'une personne. IN (vers nous) en bleu, OUT (vers elle) en vert. */
 .crm-toolbar { display: flex; gap: 8px; margin: 8px 0 12px; flex-wrap: wrap; }
-.crm-search { flex: 1; min-width: 200px; }
-.crm-search, .crm-input, .crm-textarea { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-size: 14px; }
+.search-input { flex: 1; min-width: 200px; }
+.search-input, .crm-input, .crm-textarea { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-size: 14px; }
 .crm-textarea { width: 100%; resize: vertical; }
 .crm-adding { margin-bottom: 8px; }
 .crm-adding .crm-input { width: 100%; }
@@ -1073,7 +1073,7 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-history h3 { margin: 0 0 4px; font-size: 14px; }
 .crm-history ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
 .crm-find { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
-.crm-find .crm-search { flex: 2; min-width: 180px; }
+.crm-find .search-input { flex: 2; min-width: 180px; }
 .crm-find select { flex: 1; min-width: 150px; }
 .crm-project-actions { padding: 0 6px 8px 42px; }
 .crm-week-nav { display: flex; align-items: center; gap: 8px; margin: 4px 0 12px; }
@@ -1087,3 +1087,4 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 
 .kanban-due-field { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; }
 .kanban-due-input { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; }
+.kanban-find { display: flex; margin: 0 0 12px; }

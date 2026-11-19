@@ -99,3 +99,13 @@ test("échéance : un jour ou rien ; la pastille d'une carte ne vaut pas pour la
   assert.equal(kanban.setDue(card, ""), true);
   assert.equal(kanban.cardDue(columns, 0, card, "2026-11-12"), null);
 });
+
+test("recherche : un mot du titre ou de la description, sans compter majuscules ni accents", () => {
+  const card = { title: "Préparer la démo", description: "Pour **lundi**, chez Éléonore." };
+  assert.equal(kanban.cardMatches(card, ""), true);
+  assert.equal(kanban.cardMatches(card, "   "), true);
+  assert.equal(kanban.cardMatches(card, "PREPARER"), true);
+  assert.equal(kanban.cardMatches(card, "eleonore"), true);
+  assert.equal(kanban.cardMatches(card, "lundi"), true);
+  assert.equal(kanban.cardMatches(card, "contrat"), false);
+});

@@ -8,8 +8,7 @@ import { actionsOf, filterCompanies, filterPeople, openByUrgency, openCount } fr
 import { today } from "./dates.js";
 import { actionItems, nameInput } from "./crm-parts.js";
 import { el, pageHref } from "./dom.js";
-
-const searchBox = (what) => el("input", { class: "crm-search", type: "search", placeholder: `Rechercher une ${what}`, "aria-label": `Rechercher une ${what}` });
+import { searchBox } from "./search-box.js";
 
 // L'ajout d'une fiche (« Nouvelle personne », « Nouvelle entreprise ») : son bouton, sa ligne de saisie.
 function newFiche({ workspace, api, pageId, route, button, label }) {
@@ -44,7 +43,7 @@ function personItem({ workspace, person, actions, unfolded, render, openAction, 
 // unfolded : les personnes dépliées, gardées quand la page est relue et communes aux deux onglets.
 export function peoplePanel({ workspace, api, pageId, openAction, crm, unfolded }) {
   let query = "";
-  const search = searchBox("personne");
+  const search = searchBox("une personne");
   const add = newFiche({ workspace, api, pageId, route: "crm-people", button: "Nouvelle personne", label: "Prénom et nom" });
   const list = el("div", { class: "crm-people" });
   search.addEventListener("input", () => ((query = search.value), render()));
@@ -74,7 +73,7 @@ export function peoplePanel({ workspace, api, pageId, openAction, crm, unfolded 
 export function companiesPanel({ workspace, api, pageId, openAction, crm, unfolded }) {
   let query = "";
   const unfoldedCompanies = new Set(); // NODATA : « nodata »
-  const search = searchBox("entreprise");
+  const search = searchBox("une entreprise");
   const add = newFiche({ workspace, api, pageId, route: "crm-companies", button: "Nouvelle entreprise", label: "Nom de l'entreprise" });
   const list = el("div", { class: "crm-companies" });
   search.addEventListener("input", () => ((query = search.value), render()));

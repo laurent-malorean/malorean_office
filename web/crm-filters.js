@@ -4,6 +4,7 @@
 import { PROJECT_COLORS, projectInk } from "./crm-colors.js";
 import { keptProjects, searchActions, toggleProject, visibleActions } from "./crm-model.js";
 import { el } from "./dom.js";
+import { searchBox } from "./search-box.js";
 
 const ALL_PROJECTS_STYLE = "--project: var(--fg); --ink: var(--bg)";
 
@@ -12,7 +13,7 @@ export function filterBar({ onChange }) {
   let crm = null;
   let selected = new Set(); // les projets cochés (aucun : tous), gardés quand la page est relue
   const host = el("div", { class: "crm-filter-host" });
-  const query = el("input", { class: "crm-search", type: "search", placeholder: "Rechercher une action", "aria-label": "Rechercher une action" });
+  const query = searchBox("une action");
   const person = el("select", { class: "crm-input", "aria-label": "Filtrer par personne" });
   const company = el("select", { class: "crm-input", "aria-label": "Filtrer par entreprise" });
   const find = el("div", { class: "crm-find" }, [query, person, company]);

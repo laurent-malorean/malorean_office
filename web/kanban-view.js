@@ -8,7 +8,7 @@ import { settleOnce } from "./inline-edit.js";
 import { el } from "./dom.js";
 import { colorLabel, config } from "./config.js";
 import { renderBlocks } from "./render.js";
-import { cardDue, cardProgress, progress } from "./kanban-board.js";
+import { cardDue, cardMatches, cardProgress, progress } from "./kanban-board.js";
 import { cardList, cardTile, insertionIndex } from "./board-view.js";
 
 // Les couleurs des canevas Obsidian, données par le serveur (config.js).
@@ -29,9 +29,10 @@ export function renderBoard(board, ui, act) {
 function renderColumn(board, column, i, ui, act) {
   const title = el("h2", { class: "kanban-column-title", tabindex: "0", title: "Cliquer pour renommer" }, [column.title]);
   title.addEventListener("click", () => renameInPlace(title, column.title, (text) => act.renameColumn(i, text), act.redraw));
+  const shown = column.cards.map((card, j) => ({ card, j })).filter(({ card }) => cardMatches(card, ui.query)); // j : sa place dans la colonne
   const header = el("div", { class: "kanban-column-header", draggable: "true" }, [
     title,
-    el("span", { class: "kanban-count" }, [String(column.cards.length)]),
+    el("span", { class: "kanban-count" }, [String(shown.length)]),
     el("button", { type: "button", class: "kanban-icon-button", "aria-label": "Supprimer la colonne", title: "Supprimer la colonne", onclick: () => act.deleteColumn(i) }, ["×"]),
   ]);
   header.addEventListener("dragstart", (event) => {
@@ -39,7 +40,7 @@ function renderColumn(board, column, i, ui, act) {
     event.dataTransfer.setData("text/plain", column.title);
     event.dataTransfer.effectAllowed = "move";
   });
-  const cards = cardList(column.cards.map((card, j) => renderCardTile(card, i, j, ui, act)), {
+  const cards = cardList(shown.map(({ card, j }) => renderCardTile(card, i, j, ui, act)), {
     accepts: () => act.isDragging("card"),
     onDrop: (place) => act.dropCard(i, place),
   });
@@ -72,6 +73,7 @@ function renderCardTile(card, i, j, ui, act) {
   ].filter(Boolean);
   return cardTile({
     className: `kanban-card${card.color ? ` color-${card.color}` : ""}`,
+    draggable: !ui.query.trim(),
     children: [el("div", { class: "kanban-card-title" }, [card.title]), ...(badges.length ? [el("div", { class: "kanban-badges" }, badges)] : [])],
     label: card.title,
     onOpen: () => act.openCard(i, j),

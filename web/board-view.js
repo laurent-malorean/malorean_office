@@ -4,9 +4,10 @@
 
 import { el } from "./dom.js";
 
-// Une carte qu'on peut glisser (et ouvrir au clic ou avec Entrée). onDragStart : la retenir comme carte glissée.
-export function cardTile({ className, children, label, onOpen, onDragStart }) {
-  const tile = el("article", { class: className, draggable: "true", tabindex: "0" }, children);
+// Une carte qu'on peut glisser (et ouvrir au clic ou avec Entrée). onDragStart : la retenir comme carte glissée ;
+// draggable faux : on ne la glisse pas (une recherche cache d'autres cartes : la place où la lâcher serait fausse).
+export function cardTile({ className, children, label, onOpen, onDragStart, draggable = true }) {
+  const tile = el("article", { class: className, draggable: String(draggable), tabindex: "0" }, children);
   tile.addEventListener("click", onOpen);
   tile.addEventListener("keydown", (event) => event.key === "Enter" && onOpen());
   tile.addEventListener("dragstart", (event) => {

@@ -23,6 +23,7 @@ const SHELL = [
   "due.js",
   "inline-edit.js",
   "modal.js",
+  "search-box.js",
   "text-search.js",
   "column-groups.js",
   "crm-colors.js",
