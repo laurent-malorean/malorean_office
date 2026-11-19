@@ -29,8 +29,8 @@ def test_every_workspace_is_read_ahead_at_startup(repo, monkeypatch):
 
     repo.add_page("notes", "index", "Notes")
     read = []
-    outline = repo.outline
-    monkeypatch.setattr(repo, "outline", lambda ws: read.append(ws) or outline(ws))
+    prepare = repo.prepare
+    monkeypatch.setattr(repo, "prepare", lambda ws: read.append(ws) or prepare(ws))
 
     with TestClient(create_app(repo, accounts=InMemoryAccounts({}), secret_key="test")):
         deadline = time.monotonic() + 2
@@ -40,11 +40,11 @@ def test_every_workspace_is_read_ahead_at_startup(repo, monkeypatch):
     assert sorted(read) == ["doc", "notes"]
 
 
-def test_outlines_are_saved_after_the_read_ahead_and_when_stopping(repo, monkeypatch):
+def test_indexes_are_saved_after_the_read_ahead_and_when_stopping(repo, monkeypatch):
     import time
 
     saved = []
-    monkeypatch.setattr(repo, "save_outlines", lambda: saved.append(1), raising=False)
+    monkeypatch.setattr(repo, "save_indexes", lambda: saved.append(1), raising=False)
 
     with TestClient(create_app(repo, accounts=InMemoryAccounts({}), secret_key="test")):
         deadline = time.monotonic() + 2

@@ -24,19 +24,15 @@ _EXTENSION = ".md"
 WIKI = "wiki"  # dossier du wiki dans un workspace
 _TRASH = ".corbeille"
 _TRASH_META = "entry.json"
-# Au-delà, les résumés (titres, liens, texte brut) lus le moins récemment sont oubliés.
-_MAX_CACHED_PAGES = 5000
-# Une page analysée pèse bien plus que son fichier : seules les dernières ouvertes sont gardées.
+# Une page analysée pèse bien plus que son fichier : seules les dernières ouvertes sont gardées (par workspace).
 _MAX_OPEN_PAGES = 100
-# À changer si le contenu d'un résumé change : un fichier d'un autre format est ignoré.
-_OUTLINES_VERSION = 3
 
 
 class _FileMemory:
     """Ce qu'on a tiré d'un fichier (page, titre), gardé tant que le fichier ne change pas ;
     au-delà de limit, le moins récemment utilisé est oublié."""
 
-    def __init__(self, limit: int = _MAX_CACHED_PAGES) -> None:
+    def __init__(self, limit: int | None = None) -> None:
         self._limit = limit
         self._items: OrderedDict[tuple[Path, PageId], tuple[tuple[int, int, int], Any]] = OrderedDict()
         self._lock = threading.Lock()  # les lectures, hors verrou d'écriture, se font en parallèle
@@ -60,7 +56,7 @@ class _FileMemory:
                 return
             self._items[key] = (stamp, value)
             self._items.move_to_end(key)
-            while len(self._items) > self._limit:
+            while self._limit is not None and len(self._items) > self._limit:
                 self._items.popitem(last=False)
 
     def snapshot(self) -> list[tuple[tuple[Path, PageId], tuple[int, int, int], Any]]:
@@ -75,16 +71,35 @@ class _FileMemory:
                 del self._items[key]
 
 
+class WorkspaceMemory:
+    """Ce que le wiki garde en mémoire d'un workspace, à lui seul : un autre workspace, si gros soit-il, n'y touche pas.
+    links et texts : les index des liens et du texte (indexes.py), créés à leur premier usage."""
+
+    def __init__(self) -> None:
+        self.pages = _FileMemory(_MAX_OPEN_PAGES)  # pages lues, pour les ouvrir
+        self.titles = _FileMemory()  # titres seuls, pour les pages enfants
+        self.links: Any = None
+        self.texts: Any = None
+
+
 class WikiFiles:
-    def __init__(self, root: Path, outlines_file: Path | None = None) -> None:
+    def __init__(self, root: Path, keep_indexes: bool = False) -> None:
         self._root = root.resolve()
-        # Les résumés des pages, gardés d'un lancement à l'autre : seules les pages modifiées entre-temps sont relues.
-        self._outlines_file = outlines_file
+        # Les index de chaque workspace, gardés d'un lancement à l'autre dans son dossier : seules les pages modifiées
+        # entre-temps sont relues.
+        self._keep_indexes = keep_indexes
         # Vérifier la version puis écrire doit être indivisible entre deux requêtes simultanées.
         self._write_lock = threading.Lock()
-        self._pages = _FileMemory(_MAX_OPEN_PAGES)  # pages lues
-        self._titles = _FileMemory()  # titres seuls, pour les pages enfants
-        self._outlines = _FileMemory()  # titres et liens seuls, pour l'arborescence
+        self._memories: dict[str, WorkspaceMemory] = {}
+        self._memories_lock = threading.Lock()
+
+    def _memory(self, workspace: str) -> WorkspaceMemory:
+        with self._memories_lock:
+            return self._memories.setdefault(workspace, WorkspaceMemory())
+
+    def _memory_of(self, path: Path) -> WorkspaceMemory:
+        """La mémoire du workspace d'un fichier (racine/<workspace>/wiki/…) ; ses chemins partent de la racine."""
+        return self._memory(path.relative_to(self._root).parts[0])
 
     def list_workspaces(self) -> list[Workspace]:
         workspaces = []
@@ -144,29 +159,32 @@ class WikiFiles:
 
     def _load(self, path: Path, page_id: PageId) -> Page:
         stamp = file_stamp(path.stat())
-        page = self._pages.get((path, page_id), stamp)
+        pages = self._memory_of(path).pages
+        page = pages.get((path, page_id), stamp)
         if page is None:
             page = _read_page(path, page_id)
-            self._pages.put((path, page_id), stamp, page)
+            pages.put((path, page_id), stamp, page)
         return page
 
     def _title_of(self, path: Path, page_id: PageId) -> str:
         """Le titre seul : l'en-tête suffit, sans analyser tout le Markdown de la page."""
         stamp = file_stamp(path.stat())
-        page = self._pages.get((path, page_id), stamp)
+        memory = self._memory_of(path)
+        page = memory.pages.get((path, page_id), stamp)
         if page is not None:
             return page.title
-        title = self._titles.get((path, page_id), stamp)
+        title = memory.titles.get((path, page_id), stamp)
         if title is None:
             title = _title(_read_meta(path), path)
-            self._titles.put((path, page_id), stamp, title)
+            memory.titles.put((path, page_id), stamp, title)
         return title
 
     def _forget(self, path: Path) -> None:
-        """Oublie la page de ce fichier et celles de ses enfants (envoyées à la corbeille, supprimées)."""
-        self._pages.forget(path)
-        self._titles.forget(path)
-        self._outlines.forget(path)
+        """Oublie la page de ce fichier et celles de ses enfants (envoyées à la corbeille, supprimées). Les index, eux,
+        voient au parcours suivant ce qui a changé ou disparu."""
+        memory = self._memory_of(path)
+        memory.pages.forget(path)
+        memory.titles.forget(path)
 
     def _rewrite(
         self, workspace: str, page_id: PageId, expected_version: str, transform: Callable[[str], str]

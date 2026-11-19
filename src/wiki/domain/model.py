@@ -364,21 +364,14 @@ class Page:
     def summary(self) -> PageSummary:
         return PageSummary(self.id, self.title)
 
-    @property
-    def outline(self) -> PageOutline:
-        return PageOutline(self.summary, tuple(linked_pages(self.blocks)), page_text(self.blocks), tuple(sorted(file_links(self.blocks))))
 
 
 @dataclass(frozen=True)
-class PageOutline:
-    """Ce qu'il faut d'une page pour la situer parmi les autres et la retrouver : son titre, les pages
-    qu'elle lie (dans l'ordre de leur premier lien) et son texte brut, bien plus léger que la page analysée."""
+class PageText:
+    """Ce que la recherche lit d'une page : son titre et son texte, sans mise en forme."""
 
-    summary: PageSummary
-    links: tuple[PageId, ...]
-    text: str = ""
-    # Pièces jointes liées (chemins dans le workspace).
-    files: tuple[str, ...] = ()
+    page: PageSummary
+    text: str
 
 
 def page_text(blocks: Iterable[Block]) -> str:

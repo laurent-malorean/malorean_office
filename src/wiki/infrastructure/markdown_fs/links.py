@@ -8,11 +8,11 @@ from wiki.application.ports import LinkFix
 from wiki.domain.model import PageId
 from wiki.infrastructure.markdown_fs.files import _EXTENSION, _write_atomically
 from wiki.infrastructure.markdown_fs.markdown_parser import split_header
-from wiki.infrastructure.markdown_fs.outlines import OutlineFiles
+from wiki.infrastructure.markdown_fs.indexes import IndexFiles
 from wiki.infrastructure.markdown_fs.page_links import fix_links, page_href, rebase_links
 
 
-class LinkFiles(OutlineFiles):
+class LinkFiles(IndexFiles):
     def link_markdown(self, source: PageId, target: PageId, text: str) -> str:
         escaped = text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
         return f"[{escaped}]({page_href(source, target)})"
@@ -23,18 +23,11 @@ class LinkFiles(OutlineFiles):
     def _rebase_links_to(self, workspace: str, original: PageId, moved: PageId) -> None:
         """Les autres pages du workspace : leurs liens vers la page déplacée (ou ses sous-pages, ses pièces
         jointes) sont récrits ; leur propre place ne change pas. Seules les pages qui en ont sont relues, trouvées
-        d'après leur résumé."""
+        d'après l'index des liens : leurs liens n'ont pas encore changé, ils mènent toujours à l'ancienne place."""
         directory = self._workspace_dir(workspace)
-        folder = "/".join(original.segments)
-        for outline in self.outline(workspace):
-            page_id = outline.summary.id
+        for page_id in self._links(workspace).citing(original):
             if page_id == moved or moved in page_id.lineage:
                 continue  # la page déplacée et ses sous-pages : déjà récrites
-            cites = any(target == original or original in target.lineage for target in outline.links) or any(
-                file.startswith(f"{folder}/") for file in outline.files
-            )
-            if not cites:
-                continue
             file = directory.joinpath(*page_id.segments).with_suffix(_EXTENSION)
             if file.is_symlink():
                 continue  # raccourci : on ne remplace pas ce qu'il désigne

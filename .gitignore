@@ -24,5 +24,7 @@ CLZEF
 # Fichiers du Finder (macOS)
 .DS_Store
 
-# Résumés des pages gardés d'un lancement à l'autre (propres à chaque machine)
+# Index de chaque workspace (liens, texte), gardés d'un lancement à l'autre (propres à chaque machine) ;
+# l'ancien fichier des résumés, remplacé par eux
+workspaces/*/.index/
 workspaces/.resumes-des-pages.json

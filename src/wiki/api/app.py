@@ -85,19 +85,19 @@ def create_app(
     mcp_routes, mcp_sessions = create_mcp(repository, pdf_import_at_end, page_import_at_end)
 
     def read_ahead() -> None:
-        """Le titre et les liens de chaque page, lus d'avance : le premier affichage n'attend pas cette lecture."""
+        """Les index (liens, texte) de chaque workspace, lus d'avance : le premier affichage n'attend pas cette lecture."""
         for workspace in repository.list_workspaces():
             try:
-                repository.outline(workspace.name)
+                repository.prepare(workspace.name)
             except Exception:  # une page illisible : elle le sera aussi au premier affichage, qui le dira
                 logging.getLogger("wiki").exception("lecture d'avance du workspace %s en échec", workspace.name)
-        save_outlines()
+        save_indexes()
 
-    def save_outlines() -> None:
+    def save_indexes() -> None:
         try:
-            repository.save_outlines()
+            repository.save_indexes()
         except OSError:  # disque plein, droits… : le prochain lancement relira les pages, rien de plus
-            logging.getLogger("wiki").exception("résumés des pages non enregistrés")
+            logging.getLogger("wiki").exception("index des pages non enregistrés")
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -115,7 +115,7 @@ def create_app(
             finally:
                 for task in tasks:
                     task.cancel()
-                save_outlines()
+                save_indexes()
 
     def note_author(request: Request) -> None:
         """Une modification d'un workspace par le wiki : sa prochaine version portera ce nom."""

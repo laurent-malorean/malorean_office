@@ -7,7 +7,7 @@ from dataclasses import replace
 from wiki.application.ports import LinkFix
 from wiki.application.ports import AlreadyExists, AttachmentNotFound, AttachmentTooLarge, PageNotFound, TrashEntryNotFound, VersionConflict, WorkspaceNotFound
 from wiki.infrastructure.markdown_fs.page_formats import PAGE_FORMATS
-from wiki.domain.model import InvalidPageId, Page, PageId, PageOutline, PageLink, PageSource, PageSummary, Paragraph, Property, Span, TrashEntry, Workspace
+from wiki.domain.model import InvalidPageId, Page, PageId, PageLink, PageText, linked_pages, page_text, PageSource, PageSummary, Paragraph, Property, Span, TrashEntry, Workspace
 
 
 class InMemoryWorkspaceRepository:
@@ -68,13 +68,28 @@ class InMemoryWorkspaceRepository:
     def has_branches(self, workspace: str, page_id: PageId) -> bool:
         return any(self.has_children(workspace, c.id) for c in self.list_children(workspace, page_id))
 
-    def save_outlines(self) -> None:
+    def prepare(self, workspace: str) -> None:
+        self.get_workspace(workspace)
+
+    def save_indexes(self) -> None:
         pass
 
-    def outline(self, workspace: str) -> list[PageOutline]:
+    def _all(self, workspace: str) -> list[Page]:
         main_page = self.get_workspace(workspace).main_page
-        pages = sorted((p for (ws, _), p in self._pages.items() if ws == workspace), key=lambda p: p.id != main_page)
-        return [p.outline for p in pages]
+        return sorted((p for (ws, _), p in self._pages.items() if ws == workspace), key=lambda p: p.id != main_page)
+
+    def page_titles(self, workspace: str) -> list[PageSummary]:
+        return [p.summary for p in self._all(workspace)]
+
+    def links_of(self, workspace: str):
+        return {p.id: tuple(linked_pages(p.blocks)) for p in self._all(workspace)}
+
+    def linking_to(self, workspace: str, page_id: PageId) -> list[PageSummary]:
+        sources = [p.summary for p in self._all(workspace) if p.id != page_id and page_id in linked_pages(p.blocks)]
+        return sorted(sources, key=lambda s: s.title.casefold())
+
+    def page_texts(self, workspace: str) -> list[PageText]:
+        return [PageText(p.summary, page_text(p.blocks)) for p in self._all(workspace)]
 
     def read_source(self, workspace: str, page_id: PageId) -> PageSource:
         self.get_workspace(workspace)

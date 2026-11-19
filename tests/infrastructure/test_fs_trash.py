@@ -233,7 +233,7 @@ def test_pages_sent_to_the_trash_are_forgotten_from_memory(root, repo):
 
     repo.trash_page("doc", ARCHI)
 
-    assert [page_id for _, page_id in repo._pages] == [PageId.parse("accueil")]
+    assert [page_id for _, page_id in repo._memory("doc").pages] == [PageId.parse("accueil")]
 
 
 def test_restoring_under_a_parent_trashed_meanwhile_is_refused_and_the_entry_stays(root, repo):

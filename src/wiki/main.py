@@ -138,8 +138,8 @@ def build_app(
     accounts = FileAccounts(accounts_path)
     if not accounts.logins():
         print("Aucun compte : créez-en un avec « uv run wiki-compte ajouter <login> ».")
-    # Fichier caché à côté des workspaces : propre à chaque machine, hors de l'historique des workspaces.
-    repository = FileSystemWorkspaceRepository(root, outlines_file=root / ".resumes-des-pages.json")
+    # Les index de chaque workspace, dans son dossier (<workspace>/.index/) : hors de son wiki et de son historique.
+    repository = FileSystemWorkspaceRepository(root, keep_indexes=True)
     max_attachment_bytes = int(os.environ.get("WIKI_MAX_ATTACHMENT_MB", "200")) * 1024 * 1024
     fetcher = HttpFetcher()
     pdf_import = ImportPdf(

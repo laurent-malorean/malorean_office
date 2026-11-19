@@ -238,23 +238,51 @@ def test_only_the_pages_opened_most_recently_stay_in_memory(root, monkeypatch):
     assert reads == ["accueil.md", "architecture.md", "glossaire-metier.md", "accueil.md"]
 
 
-def test_outline_lists_every_page_with_its_title_and_links(root, repo, tmp_path_factory):
-    write(root, "exemple1/wiki/accueil.md", "---\ntitle: Accueil\n---\n[G](accueil/glossaire-metier.md) puis [A](accueil/architecture.md)")
+def test_page_titles_lists_every_page_in_order_without_parsing_them(root, repo, monkeypatch, tmp_path_factory):
+    """Choisir une page par son titre : seuls les titres sont lus, dans l'en-tête de chaque fichier, sans mémoire."""
     write(root, "exemple1/wiki/accueil/sans-parent/orpheline.md")
     write(root, "exemple1/wiki/accueil/.cachee.md")
     outside = tmp_path_factory.mktemp("dehors") / "secret.md"
     outside.write_text("secret", encoding="utf-8")
     (root / "exemple1/wiki/accueil/fuite.md").symlink_to(outside)
+    parsed = count_parsing(monkeypatch)
 
-    outline = repo.outline("exemple1")
+    titles = repo.page_titles("exemple1")
 
-    assert [(str(p.summary.id), p.summary.title) for p in outline] == [
+    assert [(str(p.id), p.title) for p in titles] == [
         ("accueil", "Accueil"),
         ("accueil/architecture", "Architecture"),
         ("accueil/architecture/api", "api"),
         ("accueil/glossaire-metier", "Glossaire métier"),
     ]
-    assert outline[0].links == (PageId.parse("accueil/glossaire-metier"), PageId.parse("accueil/architecture"))
+    assert parsed == []
+
+
+def test_a_title_changed_outside_the_wiki_is_seen_at_once(root, repo):
+    repo.page_titles("exemple1")
+    write(root, "exemple1/wiki/accueil/architecture.md", "---\ntitle: Archi\n---\n")
+
+    assert "Archi" in [p.title for p in repo.page_titles("exemple1")]
+
+
+def test_the_links_of_each_page_and_the_pages_linking_to_a_page(root, repo):
+    write(root, "exemple1/wiki/accueil.md", "---\ntitle: Accueil\n---\n[G](accueil/glossaire-metier.md) puis [A](accueil/architecture.md)")
+    write(root, "exemple1/wiki/accueil/architecture.md", "---\ntitle: Architecture\n---\n[G](glossaire-metier.md)")
+
+    assert repo.links_of("exemple1")[PageId.parse("accueil")] == (
+        PageId.parse("accueil/glossaire-metier"), PageId.parse("accueil/architecture"),
+    )
+    assert repo.linking_to("exemple1", PageId.parse("accueil/glossaire-metier")) == [
+        PageSummary(PageId.parse("accueil"), "Accueil"), PageSummary(PageId.parse("accueil/architecture"), "Architecture"),
+    ]
+
+
+def test_the_text_of_each_page_for_the_search(root, repo):
+    write(root, "exemple1/wiki/accueil/glossaire-metier.md", "---\ntitle: Glossaire métier\n---\n**Workspace** : un espace.")
+
+    texts = {str(p.page.id): (p.page.title, p.text) for p in repo.page_texts("exemple1")}
+
+    assert texts["accueil/glossaire-metier"] == ("Glossaire métier", "Workspace : un espace.")
 
 
 def count_parsing(monkeypatch) -> list:
@@ -266,35 +294,68 @@ def count_parsing(monkeypatch) -> list:
     return parsed
 
 
-def test_outlines_are_kept_across_a_restart_and_only_changed_pages_are_read_again(root, monkeypatch, tmp_path_factory):
-    """Sur un petit serveur, analyser toutes les pages à chaque lancement prend une minute."""
-    memory = tmp_path_factory.mktemp("memoire") / "resumes.json"
+def age(root):
     old = time.time() - 60
     for page in root.rglob("*.md"):
         os.utime(page, (old, old))
-    before = FileSystemWorkspaceRepository(root, outlines_file=memory)
-    expected = before.outline("exemple1")
-    before.save_outlines()
-    write(root, "exemple1/wiki/accueil/architecture.md", "---\ntitle: Archi\n---\n")
+    return old
+
+
+def test_each_workspace_keeps_its_indexes_in_its_own_folder(root):
+    repo = FileSystemWorkspaceRepository(root, keep_indexes=True)
+    for workspace in ("exemple1", "exemple2"):
+        repo.links_of(workspace)
+        repo.page_texts(workspace)
+
+    repo.save_indexes()
+
+    for workspace in ("exemple1", "exemple2"):
+        assert sorted(p.name for p in (root / workspace / ".index").iterdir()) == ["liens.json", "textes.json"]
+    assert sorted(p.name for p in root.iterdir()) == ["exemple1", "exemple2"]  # rien de commun aux workspaces
+
+
+def test_indexes_are_kept_across_a_restart_and_only_changed_pages_are_read_again(root, monkeypatch):
+    """Sur un petit serveur, analyser toutes les pages à chaque lancement prend une minute."""
+    old = age(root)
+    before = FileSystemWorkspaceRepository(root, keep_indexes=True)
+    links, texts = before.links_of("exemple1"), before.page_texts("exemple1")
+    before.save_indexes()
+    write(root, "exemple1/wiki/accueil/architecture.md", "---\ntitle: Archi\n---\nNouveau.")
     os.utime(root / "exemple1/wiki/accueil/architecture.md", (old + 1, old + 1))
     parsed = count_parsing(monkeypatch)
 
-    after = FileSystemWorkspaceRepository(root, outlines_file=memory).outline("exemple1")
+    after = FileSystemWorkspaceRepository(root, keep_indexes=True)
 
-    assert parsed == [1]
-    assert [p.summary.title for p in after] == ["Accueil", "Archi", "api", "Glossaire métier"]
-    assert after[0] == expected[0] and after[2:] == expected[2:]
+    assert after.links_of("exemple1") == links
+    assert [(p.page.title, p.text) for p in after.page_texts("exemple1")][1] == ("Archi", "Nouveau.")
+    assert len(after.page_texts("exemple1")) == len(texts)
+    assert parsed == [1]  # la page changée, lue une fois pour ses liens et son texte
 
 
 @pytest.mark.parametrize("content", [None, "pas du JSON", '{"version": 999}'])
-def test_a_missing_or_unreadable_outlines_file_only_means_reading_the_pages(root, tmp_path_factory, content):
-    memory = tmp_path_factory.mktemp("memoire") / "resumes.json"
+def test_a_missing_or_unreadable_index_file_only_means_reading_the_pages(root, content):
     if content is not None:
-        memory.write_text(content, encoding="utf-8")
+        (root / "exemple1/.index").mkdir()
+        (root / "exemple1/.index/textes.json").write_text(content, encoding="utf-8")
 
-    outline = FileSystemWorkspaceRepository(root, outlines_file=memory).outline("exemple1")
+    texts = FileSystemWorkspaceRepository(root, keep_indexes=True).page_texts("exemple1")
 
-    assert [p.summary.title for p in outline] == ["Accueil", "Architecture", "api", "Glossaire métier"]
+    assert [p.page.title for p in texts] == ["Accueil", "Architecture", "api", "Glossaire métier"]
+
+
+def test_the_indexes_read_again_only_the_pages_that_changed(root, repo, monkeypatch):
+    age(root)
+    repo.links_of("exemple1")
+    repo.page_texts("exemple1")
+    parsed = count_parsing(monkeypatch)
+
+    repo.links_of("exemple1")
+    repo.page_texts("exemple1")
+    write(root, "exemple1/wiki/accueil/architecture.md", "---\ntitle: Archi\n---\n[G](glossaire-metier.md)")
+    linking = repo.linking_to("exemple1", PageId.parse("accueil/glossaire-metier"))
+
+    assert parsed == [1]
+    assert linking == [PageSummary(PageId.parse("accueil/architecture"), "Archi")]
 
 
 def test_has_children_without_reading_them(root, repo, monkeypatch):
@@ -309,28 +370,10 @@ def test_has_children_without_reading_them(root, repo, monkeypatch):
     assert parsed == []
 
 
-def test_outline_of_unknown_workspace(repo):
+@pytest.mark.parametrize("read", ["page_titles", "links_of", "page_texts"])
+def test_the_pages_of_an_unknown_workspace(repo, read):
     with pytest.raises(WorkspaceNotFound):
-        repo.outline("inconnu")
-
-
-def test_outline_reads_again_only_the_pages_that_changed(root, repo, monkeypatch):
-    from wiki.infrastructure.markdown_fs import files as repository  # là où les pages sont lues
-
-    old = time.time() - 60
-    for page in root.rglob("*.md"):
-        os.utime(page, (old, old))
-    repo.outline("exemple1")
-    parsed = []
-    parse = repository.parse_document
-    monkeypatch.setattr(repository, "parse_document", lambda *a, **k: parsed.append(1) or parse(*a, **k))
-
-    repo.outline("exemple1")
-    write(root, "exemple1/wiki/accueil/architecture.md", "---\ntitle: Archi\n---\n")
-    titles = [p.summary.title for p in repo.outline("exemple1")]
-
-    assert parsed == [1]
-    assert "Archi" in titles
+        getattr(repo, read)("inconnu")
 
 
 def test_links_written_with_the_page_path_are_fixed_against_the_pages_of_the_workspace(repo):

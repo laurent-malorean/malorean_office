@@ -98,7 +98,7 @@ def test_only_the_pages_that_cite_the_moved_page_are_read_again(root, monkeypatc
     for file in root.rglob("*.md"):
         os.utime(file, (old, old))
     repo = FileSystemWorkspaceRepository(root)
-    repo.outline("doc")
+    repo.links_of("doc")
     reads = []
     read_text = Path.read_text
     monkeypatch.setattr(Path, "read_text", lambda self, *a, **k: reads.append(self.name) or read_text(self, *a, **k))

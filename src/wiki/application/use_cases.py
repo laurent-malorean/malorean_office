@@ -30,7 +30,6 @@ from wiki.domain.model import (
     InvalidProperty,
     Page,
     PageId,
-    PageOutline,
     PageSource,
     PageSummary,
     Property,
@@ -47,7 +46,7 @@ from wiki.domain.model import (
     page_links,
     page_name,
 )
-from wiki.domain.search import SearchMatch, match_outline, normalize, query_words
+from wiki.domain.search import SearchMatch, match_text, normalize, query_words
 
 
 @dataclass(frozen=True)
@@ -106,17 +105,17 @@ class GetPageTree:
         ces pages montrent leurs sous-pages : le reste du wiki n'est pas lu, quelle que soit sa taille."""
         if open is not None:
             return self._branches(workspace, set(open))
-        outline = self._repository.outline(workspace)
-        children: dict[PageId, list[PageOutline]] = {}
-        for page in outline[1:]:
-            children.setdefault(page.summary.id.parent, []).append(page)
+        titles = self._repository.page_titles(workspace)
+        links = self._repository.links_of(workspace)
+        children: dict[PageId, list[PageSummary]] = {}
+        for page in titles[1:]:
+            children.setdefault(page.id.parent, []).append(page)
 
-        def subtree(page: PageOutline) -> PageTree:
-            by_id = {child.summary.id: child for child in children.get(page.summary.id, [])}
-            ordered = order_by_links((child.summary for child in by_id.values()), page.links)
-            return PageTree(page.summary, tuple(subtree(by_id[child.id]) for child in ordered), bool(ordered))
+        def subtree(page: PageSummary) -> PageTree:
+            ordered = order_by_links(children.get(page.id, []), links.get(page.id, ()))
+            return PageTree(page, tuple(subtree(child) for child in ordered), bool(ordered))
 
-        return subtree(outline[0])
+        return subtree(titles[0])
 
     def _branches(self, workspace: str, open: set[PageId]) -> PageTree:
         def branch(page: PageSummary) -> PageTree:
@@ -201,7 +200,7 @@ class SearchPages:
         if not words:
             self._repository.get_workspace(workspace)
             return []
-        matches = [match for page in self._repository.outline(workspace) if (match := match_outline(page, words))]
+        matches = [match for page in self._repository.page_texts(workspace) if (match := match_text(page, words))]
         matches.sort(key=lambda m: (-m.score, m.page.title.casefold()))
         return matches[: self.LIMIT]
 
@@ -224,7 +223,7 @@ class FindPages:
 
     def __call__(self, workspace: str, query: str, limit: int = LIMIT, in_path: bool = True) -> list[FoundPage]:
         words = query_words(query)
-        titles = {page.summary.id: page.summary.title for page in self._repository.outline(workspace)}
+        titles = {page.id: page.title for page in self._repository.page_titles(workspace)}
         found = []
         for page_id, title in titles.items():
             path = " › ".join(titles[a] for a in page_id.lineage[:-1] if a in titles)
@@ -496,14 +495,7 @@ class GetBacklinks:
 
     def __call__(self, workspace: str, page_id: PageId) -> list[PageSummary]:
         self._repository.get_page(workspace, page_id)
-        return sorted(
-            (
-                page.summary
-                for page in self._repository.outline(workspace)
-                if page.summary.id != page_id and page_id in page.links
-            ),
-            key=lambda summary: summary.title.casefold(),
-        )
+        return self._repository.linking_to(workspace, page_id)
 
 
 class LinkToPage:

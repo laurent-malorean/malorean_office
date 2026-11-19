@@ -8,7 +8,7 @@ from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from typing import Any, BinaryIO
 from typing import Protocol
 
-from wiki.domain.model import Block, Page, PageId, PageOutline, PageSource, PageSummary, TrashEntry, Workspace
+from wiki.domain.model import Block, Page, PageId, PageSource, PageText, PageSummary, TrashEntry, Workspace
 
 
 class WorkspaceNotFound(LookupError):
@@ -272,15 +272,43 @@ class PageStore(Protocol):
         ...
 
 
-class PageIndex(Protocol):
-    """Les résumés de toutes les pages d'un workspace (titre, liens, texte) : arborescence, recherche, rétroliens."""
+class PageTitles(Protocol):
+    """Choisir une page par son titre, l'arborescence : les titres seuls."""
 
-    def outline(self, workspace: str) -> list[PageOutline]:
-        """Toutes les pages du workspace, chaque page avant ses enfants : titre et pages liées, sans le reste."""
+    def page_titles(self, workspace: str) -> list[PageSummary]:
+        """Toutes les pages du workspace, chaque page avant ses enfants : leur titre, lu dans chaque fichier."""
         ...
 
-    def save_outlines(self) -> None:
-        """Garde les résumés des pages pour le prochain lancement (rien à faire pour un stockage sans lancement)."""
+
+class PageLinks(Protocol):
+    """Les pages qui pointent ici, l'ordre des sous-pages : l'index des liens du workspace."""
+
+    def links_of(self, workspace: str) -> Mapping[PageId, tuple[PageId, ...]]:
+        """Les pages liées par chaque page du workspace, dans l'ordre de leur premier lien."""
+        ...
+
+    def linking_to(self, workspace: str, page_id: PageId) -> list[PageSummary]:
+        """Les pages qui ont un lien vers cette page (elle-même exceptée), par titre."""
+        ...
+
+
+class PageTexts(Protocol):
+    """La recherche : l'index du texte du workspace."""
+
+    def page_texts(self, workspace: str) -> list[PageText]:
+        """Le titre et le texte de chaque page du workspace, chaque page avant ses enfants."""
+        ...
+
+
+class Indexes(Protocol):
+    """Les index de chaque workspace : préparés d'avance, gardés d'un lancement à l'autre."""
+
+    def prepare(self, workspace: str) -> None:
+        """Les index du workspace à jour, lus d'avance (rien à faire pour un stockage sans lancement)."""
+        ...
+
+    def save_indexes(self) -> None:
+        """Garde les index pour le prochain lancement (rien à faire pour un stockage sans lancement)."""
         ...
 
 
@@ -363,5 +391,5 @@ class TypedPages(Protocol):
         ...
 
 
-class WorkspaceRepository(Workspaces, PageStore, PageIndex, Attachments, Links, Moves, Trash, TypedPages, Protocol):
+class WorkspaceRepository(Workspaces, PageStore, PageTitles, PageLinks, PageTexts, Indexes, Attachments, Links, Moves, Trash, TypedPages, Protocol):
     """Le stockage complet, fait de ses rôles ; un cas d'usage n'en appelle que quelques-uns."""

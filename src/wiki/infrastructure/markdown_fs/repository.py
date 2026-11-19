@@ -28,6 +28,6 @@ class FileSystemWorkspaceRepository(PageFiles, AttachmentFiles, TrashFiles, Move
     """Le dépôt complet (port WorkspaceRepository), fait de ses rôles ; chacun est dans son module, sur la base
     commune de files.py (emplacements, mémoire des fichiers lus, verrou d'écriture)."""
 
-    def __init__(self, root: Path, outlines_file: Path | None = None) -> None:
-        WikiFiles.__init__(self, root, outlines_file)
-        self._load_outlines()
+    def __init__(self, root: Path, keep_indexes: bool = False) -> None:
+        """keep_indexes : les index de chaque workspace sont gardés d'un lancement à l'autre, dans son dossier."""
+        WikiFiles.__init__(self, root, keep_indexes)

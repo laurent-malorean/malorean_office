@@ -5,7 +5,7 @@ from __future__ import annotations
 import unicodedata
 from dataclasses import dataclass
 
-from wiki.domain.model import Page, PageOutline, PageSummary, page_text  # noqa: F401 (page_text : réexporté)
+from wiki.domain.model import Page, PageSummary, PageText, page_text
 
 _TITLE_BONUS = 1000
 _CONTEXT = 60
@@ -39,20 +39,20 @@ def query_words(query: str) -> list[str]:
 
 
 def match_page(page: Page, words: list[str]) -> SearchMatch | None:
-    return match_outline(page.outline, words)
+    return match_text(PageText(page.summary, page_text(page.blocks)), words)
 
 
-def match_outline(page: PageOutline, words: list[str]) -> SearchMatch | None:
+def match_text(page: PageText, words: list[str]) -> SearchMatch | None:
     if not words:
         return None
     text = page.text
-    title, body = normalize(page.summary.title), normalize(text)
+    title, body = normalize(page.page.title), normalize(text)
     if not all(word in title or word in body for word in words):
         return None
     score = sum(title.count(word) + body.count(word) for word in words)
     if all(word in title for word in words):
         score += _TITLE_BONUS
-    return SearchMatch(page.summary, score, _snippet(text, body, words))
+    return SearchMatch(page.page, score, _snippet(text, body, words))
 
 
 def _snippet(text: str, normalized: str, words: list[str]) -> str:

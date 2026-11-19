@@ -133,7 +133,8 @@ def test_page_tree_does_not_open_each_page(repo, monkeypatch):
 
 def test_only_the_open_branches_of_the_tree_are_read(repo, monkeypatch):
     """Sur un gros wiki, seules les pages dépliées montrent leurs sous-pages : le reste n'est pas lu."""
-    monkeypatch.setattr(repo, "outline", lambda *_: pytest.fail("tout le wiki parcouru"))
+    for whole_wiki in ("page_titles", "links_of", "page_texts"):
+        monkeypatch.setattr(repo, whole_wiki, lambda *_: pytest.fail("tout le wiki parcouru"))
 
     tree = GetPageTree(repo)("doc", open={PageId.parse("accueil")})
 

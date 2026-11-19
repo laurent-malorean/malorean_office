@@ -77,10 +77,10 @@ def racine(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture(scope="session")
 def repo(racine: Path) -> FileSystemWorkspaceRepository:
-    """Le dépôt, ses résumés déjà lus une fois (comme le wiki le fait à son lancement)."""
-    repo = FileSystemWorkspaceRepository(racine, outlines_file=racine / ".resumes-des-pages.json")
+    """Le dépôt, ses index déjà préparés (comme le wiki le fait à son lancement)."""
+    repo = FileSystemWorkspaceRepository(racine, keep_indexes=True)
     debut = time.perf_counter()
-    repo.outline(WORKSPACE)
+    repo.prepare(WORKSPACE)
     MESURES.append(("première lecture de toutes les pages", time.perf_counter() - debut, None))
     return repo
 

@@ -5,7 +5,9 @@ Référence fonctionnelle : `spec/spec-fonctionnelles.md`. Périmètre et décis
 ## Principes
 
 - Headless : l'API est le seul point d'entrée ; le front web est un client de l'API comme un autre (IA, futur MCP).
-- Les fichiers Markdown sont la seule source de vérité. Aucun cache : chaque requête relit le disque ; un fichier modifié à la main est visible au rechargement.
+- Les fichiers Markdown sont la seule source de vérité. Ce qui en est gardé en mémoire est vérifié à chaque requête d'après la date, la taille et l'inode du fichier : un fichier modifié à la main est visible au rechargement.
+- Mémoire **propre à chaque workspace** (`files.py` `WorkspaceMemory`) : pages ouvertes (100 au plus), titres des sous-pages, index des liens, index du texte. Un workspace n'en partage rien avec un autre (ni mémoire, ni limite, ni fichier).
+- **Découpage par intention** (`indexes.py`) : choisir une page par son titre et l'arborescence lisent les **titres**, pris dans l'en-tête de chaque fichier à chaque fois, sans mémoire ; les pages qui pointent ici, le déplacement et l'ordre des sous-pages lisent l'**index des liens** (liens de chaque page, et à l'envers) ; la recherche lit l'**index du texte** (titre et texte sans mise en forme). Chaque index ne relit que les pages modifiées depuis ; il est gardé d'un lancement à l'autre dans `<workspace>/.index/` (`liens.json`, `textes.json`), hors du wiki et de son historique. Au lancement, `prepare` met les deux index de chaque workspace à jour d'un seul parcours.
 - TDD, couche par couche (domaine → persistance → cas d'usage → API) ; le front est testé dans un vrai navigateur (Playwright pour Python, `tests/navigateur/`).
 - Les tests utilisent un jeu de données figé (`tests/donnees/`, copie des exemples) : ils ne dépendent pas des pages en cours d'écriture et ne les touchent jamais.
 - Markdown non reconnu : bloc rendu en texte brut (source d'origine) ; élément en ligne non reconnu rendu par son texte.
@@ -31,16 +33,16 @@ src/wiki/
     editing.py     opérations d'édition par blocs (insérer, remplacer, supprimer, déplacer)
     search.py      règles de recherche (normalisation, correspondance, score, extrait)
   application/
-    ports.py       interfaces (erreurs métier ; stockage par rôles : Workspaces, PageStore, PageIndex, Attachments,
-                   Links, Moves, Trash, TypedPages, réunis dans WorkspaceRepository)
+    ports.py       interfaces (erreurs métier ; stockage par rôles : Workspaces, PageStore, Attachments,
+                   Links, Moves, Trash, TypedPages, PageTitles, PageLinks, PageTexts, Indexes, réunis dans WorkspaceRepository)
     use_cases.py   un cas d'usage par intention (OpenPage, EditBlocks, CreateChildPage, DeletePage…)
   infrastructure/markdown_fs/
     markdown_parser.py  Markdown → blocs (+ Markdown de chaque bloc)
     markdown_writer.py  Markdown de chaque bloc → corps de page
     page_links.py       chemins Markdown relatifs ↔ identifiants de page
     files.py            base : emplacements, mémoire des fichiers lus, verrou et écriture vérifiée
-    page_files.py, outlines.py, attachments.py, links.py, trash.py, moves.py, typed_pages.py
-                        un rôle du stockage chacun (pages, résumés, pièces jointes, liens, corbeille, déplacement,
+    page_files.py, indexes.py, attachments.py, links.py, trash.py, moves.py, typed_pages.py
+                        un rôle du stockage chacun (pages, titres et index, pièces jointes, liens, corbeille, déplacement,
                         pages typées)
     repository.py       FileSystemWorkspaceRepository : les rôles réunis (port WorkspaceRepository)
   api/
