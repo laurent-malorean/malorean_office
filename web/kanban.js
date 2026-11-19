@@ -1,23 +1,17 @@
 // Tableau Kanban, comme Trello : des colonnes de cartes, glissées d'une colonne à l'autre. Une carte ouverte (fenêtre)
 // a une description en haut, des checklists (une ou plusieurs), des commentaires signés et datés, une couleur.
-// Le tableau entier est enregistré après chaque changement (version vérifiée).
+//
+// L'écran, en trois parties : le modèle (kanban-board.js, sans écran, testé sans navigateur), l'affichage
+// (kanban-view.js) et ce module, qui tient l'état de la saisie, traduit chaque geste en opération sur le modèle et
+// enregistre le tableau entier (synced-document.js, version vérifiée).
 
-import { el } from "./dom.js";
 import { notify } from "./notify.js";
+import { el } from "./dom.js";
 import { confirmDialog } from "./confirm.js";
-import { renderBlocks } from "./render.js";
 import { syncedDocument } from "./synced-document.js";
 import { mergeBoard } from "./merge-board.js";
-import * as boardModel from "./kanban-board.js";
-
-const COLORS = [
-  ["rouge", "Rouge"],
-  ["orange", "Orange"],
-  ["jaune", "Jaune"],
-  ["vert", "Vert"],
-  ["cyan", "Cyan"],
-  ["violet", "Violet"],
-];
+import * as model from "./kanban-board.js";
+import { renderBoard, renderCardDialog } from "./kanban-view.js";
 
 export async function attachKanban({ container, workspace, pageId, api, login }) {
   const url = `/workspaces/${encodeURIComponent(workspace)}/kanban/${pageId.split("/").map(encodeURIComponent).join("/")}`;
@@ -26,6 +20,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
   let addingCardTo = null; // colonne où l'on saisit une nouvelle carte
   let addingColumn = false;
   let opened = null; // [colonne, carte] de la carte ouverte
+  let editing = null; // ce qu'on modifie dans la carte ouverte (voir kanban-view.js renderCardDialog)
   let dragging = null; // { kind: "card", column, index } ou { kind: "column", index }
 
   const board = el("div", { class: "kanban", role: "region", "aria-label": "Tableau Kanban" });
@@ -62,195 +57,100 @@ export async function attachKanban({ container, workspace, pageId, api, login })
     render();
   }
 
-  const refresh = () => doc.refresh();
+  // --- Affichage ---
 
-  // --- Le tableau ---
+  const ui = () => ({
+    columns, workspace, login, addingCardTo, addingColumn, opened, editing,
+    card: opened && columns[opened[0]].cards[opened[1]],
+  });
 
   function render() {
-    board.replaceChildren(
-      ...columns.map((column, i) => renderColumn(column, i)),
-      addingColumn
-        ? inlineInput({ label: "Titre de la colonne", onEnter: addColumn, onClose: () => ((addingColumn = false), render()), keepOpen: false })
-        : el("button", { type: "button", class: "kanban-add-column", "aria-label": "Ajouter une colonne", onclick: () => ((addingColumn = true), render()) }, ["+ Ajouter une colonne"]),
-    );
-    board.querySelector(".kanban-inline")?.focus();
+    renderBoard(board, ui(), act);
     if (opened) renderCard();
   }
 
-  function renderColumn(column, i) {
-    const title = el("h2", { class: "kanban-column-title", tabindex: "0", title: "Cliquer pour renommer" }, [column.title]);
-    title.addEventListener("click", () => renameColumn(i, title));
-    const header = el("div", { class: "kanban-column-header", draggable: "true" }, [
-      title,
-      el("span", { class: "kanban-count" }, [String(column.cards.length)]),
-      el("button", { type: "button", class: "kanban-icon-button", "aria-label": "Supprimer la colonne", title: "Supprimer la colonne", onclick: () => deleteColumn(i) }, ["×"]),
-    ]);
-    header.addEventListener("dragstart", (event) => {
-      dragging = { kind: "column", index: i };
-      event.dataTransfer.setData("text/plain", column.title);
-      event.dataTransfer.effectAllowed = "move";
-    });
-    const cards = el("div", { class: "kanban-cards" }, column.cards.map((card, j) => renderCardTile(card, i, j)));
-    cards.addEventListener("dragover", (event) => {
-      if (dragging?.kind !== "card") return;
-      event.preventDefault();
-      event.stopPropagation();
-    });
-    cards.addEventListener("drop", (event) => {
-      if (dragging?.kind !== "card") return;
-      event.preventDefault();
-      event.stopPropagation();
-      moveCard(dragging, i, insertionIndex(cards, ".kanban-card", event.clientY, "y"));
-    });
-    const section = el("section", { class: "kanban-column", "data-index": i }, [
-      header,
-      cards,
-      addingCardTo === i
-        ? inlineInput({ label: "Titre de la carte", onEnter: (text) => addCard(i, text), onClose: () => ((addingCardTo = null), render()), keepOpen: true })
-        : el("button", { type: "button", class: "kanban-add-card", "aria-label": "Ajouter une carte", onclick: () => ((addingCardTo = i), render()) }, ["+ Ajouter une carte"]),
-    ]);
-    section.addEventListener("dragover", (event) => {
-      if (dragging?.kind === "column") event.preventDefault();
-    });
-    section.addEventListener("drop", (event) => {
-      if (dragging?.kind !== "column") return;
-      event.preventDefault();
-      moveColumn(dragging.index, insertionIndex(board, ".kanban-column", event.clientX, "x"));
-    });
-    return section;
-  }
+  const renderCard = () => renderCardDialog(dialog, ui(), act);
+  const card = () => columns[opened[0]].cards[opened[1]];
 
-  function renderCardTile(card, i, j) {
-    const done = card.checklists.reduce((n, k) => n + k.items.filter((item) => item.done).length, 0);
-    const total = card.checklists.reduce((n, k) => n + k.items.length, 0);
-    const badges = [
-      card.description ? el("span", { class: "kanban-badge kanban-badge-description", title: "Cette carte a une description" }, ["≡"]) : null,
-      total ? el("span", { class: `kanban-badge kanban-badge-checklist${done === total ? " complete" : ""}`, title: "Checklists" }, [`${done}/${total}`]) : null,
-      card.comments.length ? el("span", { class: "kanban-badge kanban-badge-comments", title: "Commentaires" }, [String(card.comments.length)]) : null,
-    ].filter(Boolean);
-    const tile = el("article", { class: `kanban-card${card.color ? ` color-${card.color}` : ""}`, draggable: "true", tabindex: "0" }, [
-      el("div", { class: "kanban-card-title" }, [card.title]),
-      ...(badges.length ? [el("div", { class: "kanban-badges" }, badges)] : []),
-    ]);
-    tile.addEventListener("click", () => openCard(i, j));
-    tile.addEventListener("keydown", (event) => event.key === "Enter" && openCard(i, j));
-    tile.addEventListener("dragstart", (event) => {
-      dragging = { kind: "card", column: i, index: j };
-      event.dataTransfer.setData("text/plain", card.title);
-      event.dataTransfer.effectAllowed = "move";
-      tile.classList.add("dragging");
-    });
-    tile.addEventListener("dragend", () => tile.classList.remove("dragging"));
-    return tile;
-  }
+  // --- Gestes : chacun change le modèle, puis enregistre (ou seulement redessine) ---
 
-  // La place où déposer : avant le premier élément dont le milieu est après le pointeur.
-  function insertionIndex(parent, selector, position, axis) {
-    const items = [...parent.querySelectorAll(`:scope > ${selector}`)].filter((item) => !item.classList.contains("dragging"));
-    const index = items.findIndex((item) => {
-      const box = item.getBoundingClientRect();
-      return axis === "y" ? position < box.top + box.height / 2 : position < box.left + box.width / 2;
-    });
-    return index < 0 ? items.length : index;
-  }
+  const act = {
+    redraw: render,
+    isDragging: (kind) => dragging?.kind === kind,
+    startDrag: (what) => (dragging = what),
 
-  // Une saisie sur une ligne : Entrée valide (et reste ouverte si keepOpen), Échap ferme.
-  function inlineInput({ label, value = "", onEnter, onClose, keepOpen }) {
-    const input = el("input", { class: "kanban-inline", "aria-label": label, placeholder: label, value });
-    let closed = false;
-    const close = () => {
-      if (closed) return;
-      closed = true;
-      onClose();
-    };
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && input.value.trim()) {
-        event.preventDefault();
-        const text = input.value.trim();
-        if (!keepOpen) closed = true;
-        input.value = "";
-        onEnter(text);
-      } else if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation(); // dans la fenêtre d'une carte : seule la saisie se ferme
-        close();
+    // Colonnes
+    startAddingColumn: () => ((addingColumn = true), render()),
+    stopAddingColumn: () => ((addingColumn = false), render()),
+    addColumn: (title) => (model.addColumn(columns, title), (addingColumn = false), save()),
+    renameColumn: (i, title) => (model.renameColumn(columns, i, title) ? save() : render()),
+    deleteColumn: async (i) => {
+      const count = columns[i].cards.length;
+      if (count) {
+        const ok = await confirmDialog({
+          title: "Supprimer cette colonne ?",
+          message: `« ${columns[i].title} » sera supprimée, avec ${count} carte${count > 1 ? "s" : ""}.`,
+          confirm: "Supprimer",
+        });
+        if (!ok) return;
       }
-    });
-    input.addEventListener("blur", () => setTimeout(() => !input.isConnected || document.activeElement === input || close(), 0));
-    return input;
-  }
+      model.deleteColumn(columns, i);
+      save();
+    },
+    dropColumn: (to) => {
+      const from = dragging.index;
+      dragging = null;
+      model.moveColumn(columns, from, to) ? save() : render();
+    },
 
-  // --- Colonnes ---
+    // Cartes
+    startAddingCard: (i) => ((addingCardTo = i), render()),
+    stopAddingCard: () => ((addingCardTo = null), render()),
+    addCard: (i, title) => (model.addCard(columns, i, title), save()),
+    dropCard: (toColumn, toIndex) => {
+      const from = dragging;
+      dragging = null;
+      model.moveCard(columns, from, toColumn, toIndex) ? save() : render();
+    },
+    openCard: (i, j) => {
+      opened = [i, j];
+      editing = null;
+      renderCard();
+      if (!dialog.open) dialog.showModal();
+    },
+    closeCard,
 
-  function addColumn(title) {
-    columns.push({ title, cards: [] });
-    addingColumn = false;
-    save();
-  }
-
-  function renameColumn(i, title) {
-    const input = el("input", { class: "kanban-inline kanban-column-input", "aria-label": "Titre de la colonne", value: columns[i].title });
-    let done = false;
-    const finish = (keep) => {
-      if (done) return;
-      done = true;
-      const text = input.value.trim();
-      if (keep && text && text !== columns[i].title) {
-        columns[i].title = text;
-        save();
-      } else render();
-    };
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") finish(true);
-      else if (event.key === "Escape") finish(false);
-    });
-    input.addEventListener("blur", () => finish(true));
-    title.replaceWith(input);
-    input.focus();
-    input.select();
-  }
-
-  async function deleteColumn(i) {
-    const count = columns[i].cards.length;
-    if (count) {
-      const ok = await confirmDialog({
-        title: "Supprimer cette colonne ?",
-        message: `« ${columns[i].title} » sera supprimée, avec ${count} carte${count > 1 ? "s" : ""}.`,
-        confirm: "Supprimer",
-      });
+    // La carte ouverte
+    edit: (what) => ((editing = what), renderCard()),
+    renameCard: (title) => model.renameCard(card(), title) && save(),
+    setColor: (color) => (model.setColor(card(), color), save()),
+    deleteCard: async () => {
+      const ok = await confirmDialog({ title: "Supprimer cette carte ?", message: `« ${card().title} » sera supprimée.`, confirm: "Supprimer" });
       if (!ok) return;
-    }
-    columns.splice(i, 1);
-    save();
-  }
-
-  function moveColumn(from, to) {
-    dragging = null;
-    boardModel.moveColumn(columns, from, to) ? save() : render();
-  }
-
-  // --- Cartes ---
-
-  function addCard(i, title) {
-    columns[i].cards.push({ title, description: "", checklists: [], comments: [], color: "" });
-    save();
-  }
-
-  function moveCard(from, toColumn, toIndex) {
-    dragging = null;
-    boardModel.moveCard(columns, from, toColumn, toIndex) ? save() : render();
-  }
-
-  // --- La carte ouverte ---
-
-  let editing = null; // ce qu'on modifie dans la carte : « description », ["item", k], ["checklist"], ["comment", c]…
-
-  function openCard(i, j) {
-    opened = [i, j];
-    editing = null;
-    renderCard();
-    if (!dialog.open) dialog.showModal();
-  }
+      const [i, j] = opened;
+      closeCard();
+      model.deleteCard(columns, i, j);
+      save();
+    },
+    setDescription: (markdown) => {
+      model.setDescription(card(), markdown);
+      editing = null;
+      save({ reload: true }); // relue : le serveur la donne mise en forme
+    },
+    addChecklist: (name) => (model.addChecklist(card(), name), (editing = null), save()),
+    renameChecklist: (k, name) => (model.renameChecklist(card(), k, name), (editing = null), save()),
+    deleteChecklist: (k) => (model.deleteChecklist(card(), k), save()),
+    addItem: (k, text) => (model.addItem(card(), k, text), save()),
+    setDone: (k, n, done) => (model.setDone(card(), k, n, done), save()),
+    deleteItem: (k, n) => (model.deleteItem(card(), k, n), save()),
+    comment: (text) => model.addComment(card(), login, now(), text) && save({ reload: true }), // relu : signé par le wiki
+    editComment: (n, text) => {
+      if (!model.editComment(card(), n, text)) return;
+      editing = null;
+      save();
+    },
+    deleteComment: (n) => (model.deleteComment(card(), n), save()),
+  };
 
   function closeCard() {
     opened = null;
@@ -265,196 +165,8 @@ export async function attachKanban({ container, workspace, pageId, api, login })
   });
   dialog.addEventListener("click", (event) => event.target === dialog && closeCard()); // clic sur le fond
 
-  const card = () => columns[opened[0]].cards[opened[1]];
-
-  function renderCard() {
-    const c = card();
-    const title = el("input", { class: "kanban-dialog-title", "aria-label": "Titre de la carte", value: c.title });
-    const saveTitle = () => {
-      const text = title.value.trim();
-      if (text && text !== c.title) {
-        c.title = text;
-        save();
-      }
-    };
-    title.addEventListener("keydown", (event) => event.key === "Enter" && (event.preventDefault(), saveTitle()));
-    title.addEventListener("blur", saveTitle);
-    dialog.replaceChildren(
-      el("div", { class: "kanban-dialog-head" }, [
-        title,
-        el("button", { type: "button", class: "kanban-icon-button", "aria-label": "Fermer", onclick: closeCard }, ["×"]),
-      ]),
-      el("div", { class: "kanban-colors", role: "group", "aria-label": "Couleur" }, [
-        ...COLORS.map(([color, label]) =>
-          el("button", { type: "button", class: `kanban-color${c.color === color ? " chosen" : ""}`, "aria-label": label, title: label, onclick: () => setColor(color) }, [
-            el("span", { class: `swatch color-${color}`, "aria-hidden": "true" }),
-          ]),
-        ),
-        el("button", { type: "button", class: `kanban-color${c.color ? "" : " chosen"}`, "aria-label": "Sans couleur", title: "Sans couleur", onclick: () => setColor("") }, [
-          el("span", { class: "swatch", "aria-hidden": "true" }),
-        ]),
-      ]),
-      descriptionSection(c),
-      checklistsSection(c),
-      commentsSection(c),
-      el("div", { class: "kanban-dialog-foot" }, [
-        el("button", { type: "button", class: "button danger", "aria-label": "Supprimer la carte", onclick: deleteCard }, ["Supprimer la carte"]),
-      ]),
-    );
-    dialog.querySelector(".kanban-focus")?.focus();
-  }
-
-  function setColor(color) {
-    card().color = color;
-    save();
-  }
-
-  async function deleteCard() {
-    const ok = await confirmDialog({ title: "Supprimer cette carte ?", message: `« ${card().title} » sera supprimée.`, confirm: "Supprimer" });
-    if (!ok) return;
-    const [i, j] = opened;
-    closeCard();
-    columns[i].cards.splice(j, 1);
-    save();
-  }
-
-  // Description (en haut) : affichée mise en forme ; « Modifier » ouvre son Markdown.
-  function descriptionSection(c) {
-    const heading = el("h3", { class: "kanban-section-title" }, ["Description"]);
-    if (editing === "description") {
-      const input = el("textarea", { class: "kanban-description-input kanban-focus", "aria-label": "Description", rows: 6 });
-      input.value = c.description;
-      return el("section", { class: "kanban-section" }, [
-        heading,
-        input,
-        el("div", { class: "kanban-actions" }, [
-          el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer la description", onclick: () => {
-            c.description = input.value.trim();
-            editing = null;
-            save({ reload: true }); // relue : le serveur la donne mise en forme
-          } }, ["Enregistrer"]),
-          el("button", { type: "button", class: "button", onclick: () => ((editing = null), renderCard()) }, ["Annuler"]),
-        ]),
-      ]);
-    }
-    const shown = c.description_blocks?.length
-      ? renderBlocks(c.description_blocks, { workspace })
-      : c.description
-        ? [el("p", {}, [c.description])]
-        : [el("p", { class: "empty" }, ["Aucune description."])];
-    return el("section", { class: "kanban-section" }, [
-      el("div", { class: "kanban-section-head" }, [
-        heading,
-        el("button", { type: "button", class: "button", "aria-label": "Modifier la description", onclick: () => ((editing = "description"), renderCard()) }, ["Modifier"]),
-      ]),
-      el("div", { class: "kanban-description" }, shown),
-    ]);
-  }
-
-  // Checklists : une ou plusieurs, chacune avec son avancement.
-  function checklistsSection(c) {
-    const list = c.checklists.map((checklist, k) => {
-      const [done, total] = [checklist.items.filter((item) => item.done).length, checklist.items.length];
-      const percent = total ? Math.round((100 * done) / total) : 0;
-      const name = el("span", { class: "kanban-checklist-name", title: "Cliquer pour renommer" }, [checklist.name]);
-      name.addEventListener("click", () => ((editing = ["checklist-name", k]), renderCard()));
-      const items = checklist.items.map((item, n) =>
-        el("div", { class: `kanban-item${item.done ? " done" : ""}` }, [
-          el("label", {}, [
-            el("input", { type: "checkbox", checked: item.done, onchange: (event) => ((item.done = event.target.checked), save()) }),
-            item.text,
-          ]),
-          el("button", { type: "button", class: "kanban-icon-button", "aria-label": `Supprimer « ${item.text} »`, onclick: () => (checklist.items.splice(n, 1), save()) }, ["×"]),
-        ]),
-      );
-      const adding = Array.isArray(editing) && editing[0] === "item" && editing[1] === k;
-      return el("div", { class: "kanban-checklist" }, [
-        el("div", { class: "kanban-checklist-head" }, [
-          Array.isArray(editing) && editing[0] === "checklist-name" && editing[1] === k
-            ? withFocus(inlineInput({ label: "Nom de la checklist", value: checklist.name, keepOpen: false,
-                onEnter: (text) => ((checklist.name = text), (editing = null), save()),
-                onClose: () => ((editing = null), renderCard()) }))
-            : name,
-          el("span", { class: "kanban-progress" }, [`${percent} %`]),
-          el("button", { type: "button", class: "kanban-icon-button", "aria-label": `Supprimer la checklist « ${checklist.name} »`, onclick: () => (c.checklists.splice(k, 1), save()) }, ["×"]),
-        ]),
-        el("div", { class: "kanban-progress-bar" }, [el("span", { style: `width: ${percent}%` })]),
-        ...items,
-        adding
-          ? withFocus(inlineInput({ label: "Nouvel élément", keepOpen: true,
-              onEnter: (text) => (checklist.items.push({ text, done: false }), save()),
-              onClose: () => ((editing = null), renderCard()) }))
-          : el("button", { type: "button", class: "kanban-add-item", "aria-label": "Ajouter un élément", onclick: () => ((editing = ["item", k]), renderCard()) }, ["+ Ajouter un élément"]),
-      ]);
-    });
-    const addingChecklist = Array.isArray(editing) && editing[0] === "checklist";
-    return el("section", { class: "kanban-section" }, [
-      el("h3", { class: "kanban-section-title" }, ["Checklists"]),
-      ...list,
-      addingChecklist
-        ? withFocus(inlineInput({ label: "Nom de la checklist", keepOpen: false,
-            onEnter: (text) => (c.checklists.push({ name: text, items: [] }), (editing = null), save()),
-            onClose: () => ((editing = null), renderCard()) }))
-        : el("button", { type: "button", class: "button", "aria-label": "Ajouter une checklist", onclick: () => ((editing = ["checklist"]), renderCard()) }, ["+ Ajouter une checklist"]),
-    ]);
-  }
-
-  // Commentaires : du plus récent au plus ancien ; on modifie ou supprime les siens.
-  function commentsSection(c) {
-    const input = el("textarea", { class: "kanban-comment-input", "aria-label": "Écrire un commentaire", placeholder: "Écrire un commentaire…", rows: 2 });
-    const comments = c.comments.map((comment, n) => ({ comment, n })).reverse().map(({ comment, n }) => {
-      const mine = comment.author === login;
-      if (Array.isArray(editing) && editing[0] === "comment" && editing[1] === n) {
-        const text = el("textarea", { class: "kanban-focus", "aria-label": "Commentaire", rows: 3 });
-        text.value = comment.text;
-        return el("div", { class: "kanban-comment" }, [
-          text,
-          el("div", { class: "kanban-actions" }, [
-            el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer le commentaire", onclick: () => {
-              if (!text.value.trim()) return;
-              comment.text = text.value.trim();
-              editing = null;
-              save();
-            } }, ["Enregistrer"]),
-            el("button", { type: "button", class: "button", onclick: () => ((editing = null), renderCard()) }, ["Annuler"]),
-          ]),
-        ]);
-      }
-      return el("div", { class: "kanban-comment" }, [
-        el("div", { class: "kanban-comment-meta" }, [
-          el("span", { class: "kanban-comment-author" }, [comment.author]),
-          el("span", { class: "kanban-comment-date" }, [comment.date]),
-          ...(mine
-            ? [
-                el("button", { type: "button", class: "kanban-link-button", "aria-label": "Modifier le commentaire", onclick: () => ((editing = ["comment", n]), renderCard()) }, ["Modifier"]),
-                el("button", { type: "button", class: "kanban-link-button", "aria-label": "Supprimer le commentaire", onclick: () => (c.comments.splice(n, 1), save()) }, ["Supprimer"]),
-              ]
-            : []),
-        ]),
-        el("div", { class: "kanban-comment-text" }, [comment.text]),
-      ]);
-    });
-    return el("section", { class: "kanban-section" }, [
-      el("h3", { class: "kanban-section-title" }, ["Commentaires"]),
-      input,
-      el("div", { class: "kanban-actions" }, [
-        el("button", { type: "button", class: "button primary", "aria-label": "Commenter", onclick: () => {
-          if (!input.value.trim()) return;
-          c.comments.push({ author: login, date: now(), text: input.value.trim() });
-          save({ reload: true }); // relu : le wiki signe et date le commentaire
-        } }, ["Commenter"]),
-      ]),
-      ...comments,
-    ]);
-  }
-
-  function withFocus(input) {
-    input.classList.add("kanban-focus");
-    return input;
-  }
-
   render();
-  return { refresh };
+  return { refresh: () => doc.refresh() };
 }
 
 function now() {

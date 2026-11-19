@@ -1,4 +1,4 @@
-// Kanban : le tableau sans l'écran. columns : les colonnes, chacune avec ses cartes, modifiées sur place.
+// Kanban : le tableau sans l'écran (modèle). columns : les colonnes, chacune avec ses cartes, modifiées sur place.
 
 // Déplace une carte (from : { column, index }) dans la colonne toColumn, avant la carte toIndex (sa place d'origine
 // compte comme déjà libérée quand elle descend dans sa colonne). Rend faux si rien ne change.
@@ -18,4 +18,103 @@ export function moveColumn(columns, from, to) {
   const [column] = columns.splice(from, 1);
   columns.splice(target, 0, column);
   return true;
+}
+
+// --- Colonnes ---
+
+export function addColumn(columns, title) {
+  columns.push({ title, cards: [] });
+}
+
+// Rend faux si le titre ne change pas (vide, ou le même).
+export function renameColumn(columns, i, title) {
+  const text = title.trim();
+  if (!text || text === columns[i].title) return false;
+  columns[i].title = text;
+  return true;
+}
+
+export function deleteColumn(columns, i) {
+  columns.splice(i, 1);
+}
+
+// --- Cartes ---
+
+export function addCard(columns, i, title) {
+  columns[i].cards.push({ title, description: "", checklists: [], comments: [], color: "" });
+}
+
+export function deleteCard(columns, i, j) {
+  columns[i].cards.splice(j, 1);
+}
+
+export function renameCard(card, title) {
+  const text = title.trim();
+  if (!text || text === card.title) return false;
+  card.title = text;
+  return true;
+}
+
+export function setColor(card, color) {
+  card.color = color;
+}
+
+export function setDescription(card, markdown) {
+  card.description = markdown.trim();
+}
+
+// --- Checklists ---
+
+export function addChecklist(card, name) {
+  card.checklists.push({ name, items: [] });
+}
+
+export function renameChecklist(card, k, name) {
+  card.checklists[k].name = name;
+}
+
+export function deleteChecklist(card, k) {
+  card.checklists.splice(k, 1);
+}
+
+export function addItem(card, k, text) {
+  card.checklists[k].items.push({ text, done: false });
+}
+
+export function setDone(card, k, n, done) {
+  card.checklists[k].items[n].done = done;
+}
+
+export function deleteItem(card, k, n) {
+  card.checklists[k].items.splice(n, 1);
+}
+
+// L'avancement d'une checklist : éléments cochés, éléments, et le pourcentage.
+export function progress(checklist) {
+  const done = checklist.items.filter((item) => item.done).length;
+  const total = checklist.items.length;
+  return { done, total, percent: total ? Math.round((100 * done) / total) : 0 };
+}
+
+// L'avancement de toutes les checklists d'une carte (repère sur la carte fermée).
+export function cardProgress(card) {
+  return card.checklists.map(progress).reduce((sum, p) => ({ done: sum.done + p.done, total: sum.total + p.total }), { done: 0, total: 0 });
+}
+
+// --- Commentaires (signés et datés à nouveau par le wiki à l'enregistrement) ---
+
+export function addComment(card, author, date, text) {
+  if (!text.trim()) return false;
+  card.comments.push({ author, date, text: text.trim() });
+  return true;
+}
+
+export function editComment(card, n, text) {
+  if (!text.trim()) return false;
+  card.comments[n].text = text.trim();
+  return true;
+}
+
+export function deleteComment(card, n) {
+  card.comments.splice(n, 1);
 }
