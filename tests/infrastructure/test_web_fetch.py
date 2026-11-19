@@ -49,6 +49,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "/boucle": (302, {"Location": "/boucle"}, b""),
             "/vers-interne": (302, {"Location": "http://interne.test/secret.pdf"}, b""),
             "/gros.pdf": (200, {"Content-Type": "application/pdf"}, b"x" * 2000),
+            "/prive": (401, {}, b""),
+            "/interdit": (403, {}, b""),
         }
         status, headers, body = routes.get(self.path, (404, {}, b""))
         self.send_response(status)
@@ -108,3 +110,22 @@ def test_errors_and_limits(site, fetcher):
         fetcher.fetch(f"{site}/absent", max_bytes=1000)
     with pytest.raises(AttachmentTooLarge):
         fetcher.fetch(f"{site}/gros.pdf", max_bytes=1000)
+
+
+@pytest.mark.parametrize(("path", "status"), [("/prive", 401), ("/interdit", 403), ("/absent", 404)])
+def test_the_status_given_by_the_site_is_kept(site, fetcher, path, status):
+    with pytest.raises(FetchError) as error:
+        fetcher.fetch(f"{site}{path}", max_bytes=1000)
+
+    assert error.value.status == status
+
+
+def test_a_site_that_does_not_answer_has_no_status(fetcher):
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+
+    with pytest.raises(FetchError) as error:
+        fetcher.fetch(f"http://127.0.0.1:{port}/", max_bytes=1000)
+
+    assert error.value.status is None

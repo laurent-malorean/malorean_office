@@ -43,7 +43,12 @@ class AttachmentTooLarge(Exception):
 
 
 class FetchError(Exception):
-    """Le document d'une adresse n'a pas pu être téléchargé ; le message s'adresse à l'utilisateur."""
+    """Le document d'une adresse n'a pas pu être téléchargé ; le message s'adresse à l'utilisateur.
+    status : la réponse du site (401, 403, 404…), ou None s'il n'a pas répondu."""
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 class ForbiddenAddress(FetchError):

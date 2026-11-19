@@ -71,7 +71,7 @@ class HttpFetcher:
                     url = urljoin(url, response.getheader("Location"))
                     continue
                 if response.status != 200:
-                    raise FetchError(f"le site répond « {response.status} {response.reason} »")
+                    raise FetchError(f"le site répond « {response.status} {response.reason} »", response.status)
                 content = self._save(response, max_bytes, started)
                 return Download(content, _content_type(response), _filename(response, parts.path))
             except (OSError, http.client.HTTPException) as error:
