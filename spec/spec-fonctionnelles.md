@@ -183,13 +183,14 @@ Pas de soulignement.
 - Une racine a une **bordure 3 fois plus épaisse** que les autres nœuds.
 - **Taille selon le niveau** : racine (niveau 1) 20 % plus grande que le niveau 2 ; niveau 3 20 % plus petit que le niveau 2 ; niveau 4 et au-delà 20 % plus petits que le niveau 3.
 - **Double-clic sur le vide** : nouvelle racine à cet endroit. **Double-clic sur un nœud** (ou F2) : modifier son texte.
+- **Clic droit sur un nœud** : un menu pour sa **couleur** (celles des canevas Obsidian : rouge, orange, jaune, vert, cyan, violet, ou sans couleur ; elle ne vaut que pour ce nœud), et pour ajouter un enfant, ajouter un frère, modifier, supprimer.
 - Pendant la saisie, **Maj+Entrée** ajoute une ligne : les lignes sous le titre forment la **note** du nœud (Markdown : puces, gras, liens…), affichée sous le titre, en plus petit. Entrée valide.
 - Nœud choisi : **Tab** ajoute un enfant, **Entrée** un frère, **Suppr** le supprime avec sa branche (confirmation si elle a des nœuds en dessous).
 - **Glisser un nœud** sur un autre : il en devient l'enfant, avec sa branche (pas dans sa propre branche) ; sur le vide : il devient une racine.
 - **Glisser le fond** déplace la vue ; **zoom** : boutons, Ctrl + molette, pincement ; bouton « Tout afficher ».
 - Chaque changement est enregistré aussitôt ; si la carte a changé ailleurs entre-temps, elle est rechargée.
 - Une carte **n'a pas de sous-pages** (création et déplacement d'une page sous elle refusés).
-- Fichier : une liste à puces (l'arbre), la note d'un nœud en citation (`>`) juste sous lui, la place des racines dans l'en-tête (`racines`) et `type: mindmapping`. Lisible dans Obsidian et par les IA, qui savent qu'une page est une carte.
+- Fichier : une liste à puces (l'arbre), la couleur d'un nœud en commentaire au bout de son titre (`<!-- couleur: rouge -->`, invisible dans Obsidian en lecture), la note d'un nœud en citation (`>`) juste sous lui, la place des racines dans l'en-tête (`racines`) et `type: mindmapping`. Lisible dans Obsidian et par les IA, qui savent qu'une page est une carte.
 
 ## 3. Suppression et corbeille
 

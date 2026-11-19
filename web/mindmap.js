@@ -6,6 +6,7 @@
 //   double-clic sur le vide : nouvelle racine ; double-clic sur un nœud (ou F2) : modifier son texte
 //   nœud choisi : Tab = un enfant, Entrée = un frère, Suppr = le supprimer avec sa branche
 //   pendant la saisie : Maj+Entrée = une ligne de plus ; les lignes sous le titre sont la note du nœud (Markdown)
+//   clic droit sur un nœud : sa couleur (celles des canevas Obsidian ; elle ne vaut que pour lui), et les actions
 //   glisser un nœud sur un autre : il en devient l'enfant ; sur le vide : il devient une racine
 //   glisser le fond : déplacer la vue ; Ctrl + molette (ou pincer) : zoomer ; molette : déplacer la vue
 
@@ -21,6 +22,14 @@ const ZOOM_STEP = 1.2;
 const ZOOM_MIN = 0.2;
 const ZOOM_MAX = 3;
 const DRAG_THRESHOLD = 4;
+const COLORS = [
+  ["rouge", "Rouge"],
+  ["orange", "Orange"],
+  ["jaune", "Jaune"],
+  ["vert", "Vert"],
+  ["cyan", "Cyan"],
+  ["violet", "Violet"],
+];
 
 export async function attachMindMap({ container, workspace, pageId, api }) {
   const url = `/workspaces/${encodeURIComponent(workspace)}/mindmap/${pageId.split("/").map(encodeURIComponent).join("/")}`;
@@ -86,7 +95,12 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     const elements = new Map();
     const draw = (node, path) => {
       const key = path.join(".");
-      const classes = ["mindmap-node", path.length === 1 ? "root" : "", samePath(path, selected) ? "selected" : ""];
+      const classes = [
+        "mindmap-node",
+        path.length === 1 ? "root" : "",
+        samePath(path, selected) ? "selected" : "",
+        node.color ? `color-${node.color}` : "",
+      ];
       // Niveau 1 (racine), 2, 3, puis 4 pour tous les niveaux plus profonds : il donne la taille du nœud.
       const element = el("div", { class: classes.filter(Boolean).join(" "), "data-path": key, "data-level": Math.min(path.length, 4) });
       if (editing && samePath(path, editing.path)) element.append(textInput(node));
@@ -269,6 +283,69 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     surface.focus();
   }
 
+  // --- Menu du clic droit : couleur du nœud, et les actions ---
+
+  let menu = null;
+
+  function closeMenu() {
+    menu?.remove();
+    menu = null;
+    document.removeEventListener("keydown", closeOnEscape, true);
+  }
+
+  function closeOnEscape(event) {
+    if (event.key === "Escape") (event.stopPropagation(), closeMenu(), surface.focus());
+  }
+
+  function setColor(path, color) {
+    const node = nodeAt(path);
+    if ((node.color ?? "") === color) return;
+    if (color) node.color = color;
+    else delete node.color;
+    save();
+    render();
+  }
+
+  function openMenu(path, clientX, clientY) {
+    closeMenu();
+    const action = (label, run, extra = {}) =>
+      el("button", { type: "button", role: "menuitem", class: "mindmap-menu-item", ...extra, onclick: () => (closeMenu(), run()) }, label);
+    const current = nodeAt(path).color ?? "";
+    menu = el("div", { class: "mindmap-menu", role: "menu", "aria-label": "Nœud" }, [
+      el("div", { class: "mindmap-colors" }, [
+        ...COLORS.map(([color, label]) =>
+          action([el("span", { class: `swatch color-${color}`, "aria-hidden": "true" }), label], () => setColor(path, color), {
+            "aria-checked": String(current === color),
+          }),
+        ),
+        action([el("span", { class: "swatch", "aria-hidden": "true" }), "Sans couleur"], () => setColor(path, "")),
+      ]),
+      el("div", { class: "mindmap-menu-sep", role: "separator" }),
+      action(["Ajouter un enfant"], () => addChild(path)),
+      action(["Ajouter un frère"], () => addSibling(path)),
+      action(["Modifier"], () => startEditing(path)),
+      action(["Supprimer"], () => remove(path)),
+    ]);
+    const rect = surface.getBoundingClientRect();
+    Object.assign(menu.style, { left: `${clientX - rect.left}px`, top: `${clientY - rect.top}px` });
+    surface.append(menu);
+    // Gardé dans la surface, même ouvert près d'un bord.
+    const box = menu.getBoundingClientRect();
+    if (box.right > rect.right) menu.style.left = `${Math.max(0, rect.width - box.width - 4)}px`;
+    if (box.bottom > rect.bottom) menu.style.top = `${Math.max(0, rect.height - box.height - 4)}px`;
+    document.addEventListener("keydown", closeOnEscape, true);
+    menu.querySelector("button").focus();
+  }
+
+  surface.addEventListener("contextmenu", (event) => {
+    const element = document.elementFromPoint(event.clientX, event.clientY)?.closest(".mindmap-node");
+    if (!element) return;
+    event.preventDefault();
+    const path = element.dataset.path.split(".").map(Number);
+    select(path);
+    openMenu(path, event.clientX, event.clientY);
+  });
+
   // --- Déplacer un nœud (glisser-déposer) ou la vue ---
 
   const toWorld = (clientX, clientY) => {
@@ -299,6 +376,8 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   const pointers = new Map(); // pour le pincement (deux doigts)
 
   surface.addEventListener("pointerdown", (event) => {
+    if (event.target.closest(".mindmap-menu")) return;
+    closeMenu();
     if (event.button !== 0 || event.target.closest(".mindmap-toolbar, .mindmap-input")) return;
     surface.focus();
     pointers.set(event.pointerId, [event.clientX, event.clientY]);
@@ -369,7 +448,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     // Le pointeur est capturé par la surface pendant un clic : le nœud est celui qui est sous le pointeur.
     const element = document.elementFromPoint(event.clientX, event.clientY)?.closest(".mindmap-node");
     if (element) return startEditing(element.dataset.path.split(".").map(Number));
-    if (event.target.closest(".mindmap-toolbar")) return;
+    if (event.target.closest(".mindmap-toolbar, .mindmap-menu")) return;
     const [x, y] = toWorld(event.clientX, event.clientY);
     addRoot(x - 12, y - 16); // le champ de saisie apparaît sous le pointeur
   });

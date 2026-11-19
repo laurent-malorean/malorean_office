@@ -345,6 +345,7 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 :root {
   --color-red-rgb: 233, 49, 71;
   --color-orange-rgb: 236, 117, 0;
+  --color-yellow-rgb: 224, 172, 0;
   --color-green-rgb: 8, 185, 78;
   --color-cyan-rgb: 0, 191, 188;
   --color-blue-rgb: 8, 109, 221;
@@ -354,6 +355,7 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
   :root {
     --color-red-rgb: 251, 70, 76;
     --color-orange-rgb: 233, 151, 63;
+    --color-yellow-rgb: 224, 222, 113;
     --color-green-rgb: 68, 207, 110;
     --color-cyan-rgb: 83, 223, 221;
     --color-blue-rgb: 2, 122, 255;
@@ -772,4 +774,34 @@ dialog.confirm p { margin: 0 0 20px; color: var(--muted); }
 .mindmap-empty[hidden] { display: none; }
 .mindmap-toolbar { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; }
 .mindmap-toolbar .button { min-width: 32px; }
+
+/* Couleur d'un nœud : celles des canevas Obsidian ; bordure de la couleur, fond légèrement teinté. */
+.color-rouge { --node-rgb: var(--color-red-rgb); }
+.color-orange { --node-rgb: var(--color-orange-rgb); }
+.color-jaune { --node-rgb: var(--color-yellow-rgb); }
+.color-vert { --node-rgb: var(--color-green-rgb); }
+.color-cyan { --node-rgb: var(--color-cyan-rgb); }
+.color-violet { --node-rgb: var(--color-purple-rgb); }
+.mindmap-node[class*="color-"] { border-color: rgb(var(--node-rgb)); background: rgba(var(--node-rgb), 0.12); }
+.mindmap-node[class*="color-"].selected { box-shadow: 0 0 0 2px rgba(var(--node-rgb), 0.35); }
+
+.mindmap-menu {
+  position: absolute;
+  z-index: 5;
+  min-width: 190px;
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--menu-bg);
+  box-shadow: var(--shadow);
+  cursor: default;
+}
+.mindmap-colors { display: grid; grid-template-columns: 1fr 1fr; }
+.mindmap-colors > :last-child { grid-column: 1 / -1; } /* « Sans couleur » */
+.mindmap-menu-item { white-space: nowrap; }
+.mindmap-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border: 0; border-radius: 4px; background: none; color: var(--fg); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.mindmap-menu-item:hover, .mindmap-menu-item:focus-visible { background: var(--hover); outline: none; }
+.mindmap-menu-item[aria-checked="true"] { font-weight: 600; }
+.swatch { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1px solid var(--border); background: var(--bg); }
+.swatch[class*="color-"] { border-color: rgb(var(--node-rgb)); background: rgb(var(--node-rgb)); }
+.mindmap-menu-sep { height: 1px; margin: 4px 2px; background: var(--border); }
 

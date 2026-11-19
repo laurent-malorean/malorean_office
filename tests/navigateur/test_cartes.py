@@ -234,3 +234,36 @@ def test_shift_enter_adds_a_note_with_bullets_under_the_title(wiki):
 
     node.dblclick()  # la note revient dans la saisie, sous le titre
     expect(page.locator(".mindmap-input")).to_have_value("Objectifs\n- Gagner **10** clients\n- Avant juin")
+
+
+def test_right_click_colors_a_node_and_offers_the_other_actions(wiki):
+    page = new_mindmap(wiki)
+    add_root(page, 150, 120, "Objectifs")
+    node = page.locator(".mindmap-node", has_text="Objectifs")
+
+    node.click(button="right")
+    menu = page.get_by_role("menu", name="Nœud")
+    expect(menu.get_by_role("menuitem")).to_have_text(
+        ["Rouge", "Orange", "Jaune", "Vert", "Cyan", "Violet", "Sans couleur",
+         "Ajouter un enfant", "Ajouter un frère", "Modifier", "Supprimer"]
+    )
+    menu.get_by_role("menuitem", name="Vert").click()
+
+    expect(menu).to_be_hidden()
+    expect(node).to_have_class(re.compile("color-vert"))
+    saved(wiki, "- Objectifs <!-- couleur: vert -->\n")
+
+    node.click(button="right")
+    page.get_by_role("menuitem", name="Ajouter un enfant").click()
+    page.locator(".mindmap-input").fill("Clients")
+    page.keyboard.press("Enter")
+    saved(wiki, "- Objectifs <!-- couleur: vert -->\n  - Clients\n")
+    expect(page.locator(".mindmap-node", has_text="Clients")).not_to_have_class(re.compile("color-"))  # seul le nœud choisi
+
+    node.click(button="right")
+    page.get_by_role("menuitem", name="Sans couleur").click()
+    saved(wiki, "- Objectifs\n  - Clients\n")
+
+    node.click(button="right")
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("menu", name="Nœud")).to_be_hidden()
