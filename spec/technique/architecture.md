@@ -211,11 +211,12 @@ workspaces/
 ## Pièces jointes
 
 - Rangées dans le dossier de la page (`x/`, comme ses pages enfants) : elles suivent la page dans la corbeille et à la restauration ; un lien vers un fichier rangé avec une page restaurée ailleurs est récrit (`rebase_links`).
-- Le bloc est un lien Markdown ordinaire (`[rapport.pdf](x/rapport%20annuel.pdf)`) ; le lecteur en fait un `FileLink(path)` (chemin depuis la racine du workspace, tout lien relatif qui n'est pas en `.md`). Un paragraphe fait de ce seul lien s'affiche comme bloc « pièce jointe ».
+- Le bloc est un lien Markdown ordinaire (`[rapport.pdf](x/rapport%20annuel.pdf)`) ; le lecteur en fait un `FileLink(path)` (chemin depuis la racine du workspace, tout lien relatif qui n'est pas en `.md`). Un paragraphe fait de ce seul lien s'affiche comme bloc « pièce jointe » : une bande sur toute la largeur.
+- Image (`is_image`, `isImage` dans `web/attachments.js` : PNG, JPEG, GIF, WebP, SVG) : écrite `![photo.png](x/photo.png)` par `attachment_markdown`, qu'Obsidian affiche ; le lecteur fait de toute image vers un fichier joint un `FileLink`, comme un lien. Son bloc (ou un ancien `[photo.png](…)`) s'affiche en `<img>` ; un clic l'ouvre en grand (`showImage`). Une image ailleurs dans un texte, ou vers une adresse internet, garde son seul texte.
 - Nom : `attachment_name` (nom seul, une ligne, pas caché, pas `.md`) ; déjà pris (sans tenir compte des majuscules) → « nom 1.ext », comme Obsidian.
 - Envoi : `POST /api/workspaces/{ws}/attachments/{page}?name=&position=&version=`, le fichier en corps brut ; reçu au fil de l'eau (fichier temporaire), taille maximale `WIKI_MAX_ATTACHMENT_MB` (200 par défaut, 413 au-delà). `AttachFile` range le fichier puis insère le bloc ; si la page a changé entre-temps, le fichier est retiré.
 - Lecture : `GET /api/workspaces/{ws}/files/{chemin}`, réservée aux connectés ; `Content-Security-Policy: sandbox` et `X-Content-Type-Options: nosniff` : un fichier piégé (HTML, SVG) ne peut rien exécuter dans le wiki.
-- Front : choix « Pièce jointe » du menu « / » et du « + » (sélecteur de fichiers).
+- Front : choix « Pièce jointe » du menu « / » et du « + » (sélecteur de fichiers) ; fichiers glissés depuis l'ordinateur (ligne de dépôt entre deux blocs, `block-handle.js` ; ailleurs sur la page : à la fin) ou collés (dans un bloc en saisie : à la place d'un nouveau bloc vide, sinon après le bloc enregistré ; hors saisie : à la fin). Plusieurs fichiers sont envoyés l'un après l'autre, à la suite (`uploadFiles`).
 
 ## Propriétés (en-tête YAML, comme Obsidian)
 

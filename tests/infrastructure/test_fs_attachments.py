@@ -86,6 +86,19 @@ def test_links_to_files_are_read_as_file_links(root, repo):
     )
 
 
+def test_an_image_is_written_as_an_image_and_read_as_a_file_link(root, repo):
+    assert repo.attachment_markdown(GLOSSAIRE, "accueil/glossaire/photo 1.png", "photo 1.png") == (
+        "![photo 1.png](glossaire/photo%201.png)"
+    )
+    (root / "doc/wiki/accueil/glossaire.md").write_text(
+        "---\ntitle: Glossaire\n---\n![photo 1.png](glossaire/photo%201.png)\n", encoding="utf-8"
+    )
+
+    page = repo.get_page("doc", GLOSSAIRE)
+
+    assert page.blocks == (Paragraph((Span("photo 1.png", link=FileLink("accueil/glossaire/photo 1.png")),)),)
+
+
 def test_attachments_follow_their_page_to_the_trash_and_back(root, repo):
     path = repo.save_attachment("doc", GLOSSAIRE, "a.pdf", io.BytesIO(b"x"), max_bytes=100)
 

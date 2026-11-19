@@ -38,10 +38,21 @@ def test_attach_from_the_plus_button_between_two_blocks(wiki):
 
     wiki.bloc(0).hover()
     page.click(".block-handle .handle-button >> nth=0")
-    joindre(page, "photo.png", b"\x89PNG", "image/png", saisie="pièce")  # le « + » a déjà tapé « / »
+    joindre(page, "tableau.xlsx", b"PK", "application/vnd.ms-excel", saisie="pièce")  # le « + » a déjà tapé « / »
 
-    expect(page.locator(".blocks > [data-block='1'] a.link-file")).to_have_text("photo.png")
-    assert wiki.corps(PAGE).split("\n\n")[1] == "[photo.png](glossaire-metier/photo.png)"
+    expect(page.locator(".blocks > [data-block='1'] a.link-file")).to_have_text("tableau.xlsx")
+    assert wiki.corps(PAGE).split("\n\n")[1] == "[tableau.xlsx](glossaire-metier/tableau.xlsx)"
+
+
+def test_an_attachment_block_is_a_band_across_the_page(wiki):
+    page = wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
+
+    page.click(".blocks-end")
+    joindre(page, "rapport.pdf", b"%PDF-1.7")
+
+    bande = page.locator(".block-attachment a.link-file").bounding_box()
+    blocs = page.locator(".blocks").bounding_box()
+    assert bande["width"] > blocs["width"] * 0.9
 
 
 def test_cancelling_the_file_choice_changes_nothing(wiki):

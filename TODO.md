@@ -291,6 +291,10 @@ Saisir à la voix dans les champs de texte (description d'une action CRM, notes,
 
 - [x] Le wiki ouvert sans workspace dans son adresse revient au dernier workspace ouvert sur l'appareil (le premier par ordre alphabétique la première fois, ou s'il n'existe plus)
 
+## Images et dépôt de fichiers
+
+- [x] Bloc image : une image jointe s'affiche dans la page (en grand au clic), enregistrée comme image (Obsidian l'affiche) ; un ancien lien vers une image s'affiche de même ; une autre pièce jointe est une bande sur toute la largeur ; fichiers glissés depuis l'ordinateur (entre deux blocs, sinon à la fin) ou collés
+
 ## Plus tard
 
 - [x] Mise en ligne : Tailscale Funnel + `.env` (WIKI_SECURE_COOKIES) — voir docs/chatgpt.md

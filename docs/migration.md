@@ -40,5 +40,6 @@
 - **Outils Kanban pour les IA** : rien à faire. *Actualiser* le plugin ChatGPT (nouveaux outils `create_kanban`, `read_kanban`, `add_kanban_card`, `update_kanban_card`, `move_kanban_card`).
 
 - **Type de page Kanban retiré (le CRM le remplace)** : rien à faire. Une page de tableau (`type: kanban`) et ses cartes (`type: kanban-carte`) ne sont ni converties ni supprimées : elles s'ouvrent comme des pages ordinaires, texte et propriétés tels quels, les cartes en sous-pages. Pour les garder en actions, les recréer dans un CRM, puis mettre l'ancien tableau à la corbeille. Un geste Kanban interrompu (changement de colonnes, rangement d'un ancien tableau) n'est plus terminé au lancement : il reste noté, sans effet. *Actualiser* le plugin ChatGPT (outils `create_kanban`, `read_kanban`, `add_kanban_card`, `update_kanban_card`, `move_kanban_card` retirés ; `read_page` ne donne plus `kanban`).
+- **Images jointes** : rien à faire. Une image jointe désormais s'écrit `![photo.png](page/photo.png)` (Obsidian l'affiche) ; une image jointe avant reste `[photo.png](…)` dans son fichier et s'affiche quand même comme image.
 
 En cas de problème : remettre la sauvegarde (`tar xzf ~/wiki-sauvegarde-….tgz -C ~/wiki`) et l'ancien code.

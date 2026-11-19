@@ -20,9 +20,15 @@ def test_a_quick_action_can_be_added_without_a_person(wiki):
     saved(wiki, f"{ACTIONS}/{TODAY}-preparer-la-demo.md", "statut: TODO")
     assert "personne: '[[" not in wiki.fichier(f"{ACTIONS}/{TODAY}-preparer-la-demo.md")
     card = board_column(page, "TODO").locator(".kanban-card", has_text="Préparer la démo")
-    other = board_column(page, "TODO").locator(".kanban-card", has_text="Demande de devis")
     expect(card.locator(".crm-card-person")).to_have_text("")  # la ligne reste, vide : les cartes gardent la même hauteur
-    assert card.locator(".crm-card-person").bounding_box()["height"] == other.locator(".crm-card-person").bounding_box()["height"]
+    # Mesurées dans le navigateur d'un seul coup : la carte peut être redessinée entre deux mesures.
+    page.wait_for_function(
+        """() => {
+            const cards = [...document.querySelectorAll(".kanban-card")];
+            const height = (text) => cards.find((c) => c.textContent.includes(text))?.querySelector(".crm-card-person")?.offsetHeight;
+            return height("Préparer la démo") > 0 && height("Préparer la démo") === height("Demande de devis");
+        }"""
+    )
 
 
 def test_the_quick_line_proposes_no_person_by_default(wiki):

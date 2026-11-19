@@ -16,9 +16,19 @@ import * as rules from "./block-model.js";
 import { blockEdits } from "./block-edits.js";
 import { attachBlockHandle } from "./block-handle.js";
 import { blockCreation } from "./block-create.js";
+import { listenOutsideBlocks, pastedFiles } from "./file-drops.js";
 
 let openEditor = null; // { dirty() }
 let currentInstance = null;
+
+// Des fichiers lâchés hors des blocs, ou collés hors d'une saisie, vont à la fin de la page affichée.
+listenOutsideBlocks((files) => currentInstance?.attachAtEnd(files));
+
+// Un choix d'une liste sous la saisie (menu « / », pages à lier) ; la souris le choisit sans faire perdre le focus.
+function listItem(selected, choose, children) {
+  const attrs = { class: `slash-item${selected ? " selected" : ""}`, role: "option", "aria-selected": String(selected) };
+  return el("div", { ...attrs, onmousedown: (event) => (event.preventDefault(), choose()) }, children);
+}
 
 export function hasUnsavedBlock() {
   return openEditor?.dirty() ?? false;
@@ -113,16 +123,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
       selected = Math.min(selected, Math.max(0, choices.length - 1));
       slashMenu.replaceChildren(
         ...choices.map((command, i) =>
-          el(
-            "div",
-            {
-              class: `slash-item${i === selected ? " selected" : ""}`,
-              role: "option",
-              "aria-selected": String(i === selected),
-              onmousedown: (event) => (event.preventDefault(), applyCommand(command)),
-            },
-            [el("span", { class: "slash-icon", "aria-hidden": "true" }, [command.icon]), command.label],
-          ),
+          listItem(i === selected, () => applyCommand(command), [el("span", { class: "slash-icon", "aria-hidden": "true" }, [command.icon]), command.label]),
         ),
       );
       slashMenu.children[selected]?.scrollIntoView({ block: "nearest" });
@@ -189,19 +190,10 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
       chosen = Math.min(chosen, Math.max(0, found.length - 1));
       picker.replaceChildren(
         ...found.map((p, i) =>
-          el(
-            "div",
-            {
-              class: `slash-item${i === chosen ? " selected" : ""}`,
-              role: "option",
-              "aria-selected": String(i === chosen),
-              onmousedown: (event) => (event.preventDefault(), choosePage(p)),
-            },
-            [
-              el("span", { class: "slash-icon", "aria-hidden": "true" }, ["📄"]),
-              el("span", { class: "picker-text" }, [el("span", { class: "picker-title" }, [p.title]), el("span", { class: "picker-path" }, [p.path])]),
-            ],
-          ),
+          listItem(i === chosen, () => choosePage(p), [
+            el("span", { class: "slash-icon", "aria-hidden": "true" }, ["📄"]),
+            el("span", { class: "picker-text" }, [el("span", { class: "picker-title" }, [p.title]), el("span", { class: "picker-path" }, [p.path])]),
+          ]),
         ),
       );
       picker.children[chosen]?.scrollIntoView({ block: "nearest" });
@@ -341,6 +333,15 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
         else send({ action: "delete", position });
       }
     });
+    // Coller des fichiers : à la place d'un nouveau bloc vide, sinon après le bloc, enregistré d'abord.
+    textarea.addEventListener("paste", async (event) => {
+      const files = pastedFiles(event);
+      if (!files) return;
+      const replacing = insert && !textarea.value.trim();
+      if (replacing) finished = true;
+      else await finish({ save: true });
+      create.uploadFiles(replacing ? position : position + 1, files);
+    });
     textarea.addEventListener("blur", () => setTimeout(() => !micPressed(textarea) && finish({ save: true }), 0));
     textarea.addEventListener("click", updatePicker);
 
@@ -393,6 +394,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
     move: (position, offset) => send({ action: "move", position, offset }),
     remove: (position) => send({ action: "delete", position }),
     last: () => page.sources.length - 1,
+    dropFiles: (position, files) => create.uploadFiles(position, files),
   });
 
   // --- Clic sur un bloc : on le modifie ---
@@ -430,7 +432,10 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
     };
   }
 
-  const instance = { edit, askPageTitle: create.askPageTitle, askPdfImport: create.askPdfImport };
+  // Des fichiers lâchés ou collés ailleurs sur la page vont à la fin.
+  const attachAtEnd = (files) => container.isConnected && !openEditor && create.uploadFiles(page.sources.length, files);
+
+  const instance = { edit, attachAtEnd, askPageTitle: create.askPageTitle, askPdfImport: create.askPdfImport };
   currentInstance = instance;
   return instance;
 }

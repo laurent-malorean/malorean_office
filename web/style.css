@@ -709,7 +709,14 @@ dialog.confirm p.confirm-type { margin: 0 0 8px; }
 /* Pièces jointes */
 
 .link-file::before { content: "📎"; font-size: 0.9em; margin-right: 4px; text-decoration: none; display: inline-block; }
-.block-attachment .link-file { display: inline-block; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; color: var(--fg); }
+/* Bloc pièce jointe : une bande sur toute la largeur, comme dans Notion */
+.block-attachment .link-file { display: flex; align-items: center; gap: 6px; box-sizing: border-box; width: 100%; padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; color: var(--fg); }
+/* Image : affichée dans la page, en grand au clic */
+.block-image { margin: 8px 0; }
+.image-open { display: block; padding: 0; border: 0; background: none; cursor: zoom-in; max-width: 100%; }
+.image-open img { display: block; max-width: 100%; height: auto; border-radius: 4px; }
+.image-viewer { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(0, 0, 0, 0.8); cursor: zoom-out; }
+.image-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .block-attachment .link-file:hover { background: var(--hover); }
 
 /* « /pdf » : adresse et titre côte à côte */

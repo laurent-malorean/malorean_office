@@ -34,6 +34,9 @@ Les noms de la colonne « Dans le code » sont ceux des classes et des types ; l
 | **Propriété** | Un couple nom / valeur dans l'en-tête de la page, comme Obsidian. Le titre n'en est pas une. | `Property` |
 | **Type de page** | Ce qui fait d'une page autre chose qu'une page ordinaire : sa propriété `type`. Une page d'un type n'a pas de sous-pages ; tout son contenu est dans son fichier, dans un format à lui. | `PageType` |
 | **Pièce jointe** | Un fichier déposé sur une page, rangé avec elle. | `Attachments` |
+| **Bloc pièce jointe** | Un bloc qui n'est qu'un lien vers une pièce jointe : une bande sur toute la largeur de la page, avec le nom du fichier ; un clic ouvre le fichier. | `isAttachment` |
+| **Image** | Une pièce jointe PNG, JPEG, GIF, WebP ou SVG. Son bloc l'affiche dans la page au lieu de la bande ; un clic la montre en grand. Enregistrée en `![nom](fichier)`, qu'Obsidian affiche aussi ; un ancien bloc `[nom](fichier)` vers une image s'affiche de même. | `is_image`, `isImage` |
+| **Dépôt de fichiers** | Des fichiers glissés depuis l'ordinateur et lâchés sur la page, ou collés (⌘V) : chacun devient une pièce jointe, à l'endroit où on les lâche (une ligne le montre), après le bloc en cours de saisie s'ils sont collés, sinon à la fin de la page. | `uploadFiles` |
 | **Transcription** | Le texte d'un PDF, ou d'une page web, écrit dans une page à l'import. | `Transcriber` |
 
 ## 3. Types de page

@@ -1,11 +1,15 @@
 // Éditeur de blocs : la poignée qui apparaît au survol d'un bloc. « + » ajoute un bloc en dessous ; « ⋮⋮ » ouvre le
 // menu du bloc (modifier, insérer, nouvelle page, monter, descendre, supprimer) ou se glisse pour le déplacer.
 //
+// Des fichiers glissés depuis l'ordinateur se lâchent de même entre deux blocs (file-drops.js).
+//
 // act : { busy() (une saisie est ouverte), add(position), edit(position), insertAbove(position),
-// newPageBelow(position), move(position, offset), remove(position), last() (position du dernier bloc) }.
+// newPageBelow(position), move(position, offset), remove(position), last() (position du dernier bloc),
+// dropFiles(position, fichiers) }.
 
 import { el } from "./dom.js";
 import { dropOffset } from "./block-model.js";
+import { attachFileDrops, showDropLine } from "./file-drops.js";
 
 let openMenu = null;
 
@@ -99,17 +103,7 @@ export function attachBlockHandle(container, blockElement, act) {
   container.addEventListener("dragover", (event) => {
     if (dragged === null) return;
     event.preventDefault();
-    const blocks = topLevelBlocks();
-    const index = blocks.findIndex((b) => {
-      const box = b.getBoundingClientRect();
-      return event.clientY < box.top + box.height / 2;
-    });
-    dropAt = index === -1 ? blocks.length : index;
-    const origin = container.getBoundingClientRect();
-    const reference = blocks[Math.min(dropAt, blocks.length - 1)].getBoundingClientRect();
-    const y = dropAt < blocks.length ? reference.top : reference.bottom;
-    dropLine.style.top = `${y - origin.top - 1}px`;
-    dropLine.hidden = false;
+    dropAt = showDropLine(container, dropLine, topLevelBlocks(), event.clientY);
   });
 
   container.addEventListener("drop", (event) => {
@@ -129,4 +123,5 @@ export function attachBlockHandle(container, blockElement, act) {
     handle.hidden = true;
   };
   menuButton.addEventListener("dragend", endDrag);
+  attachFileDrops(container, dropLine, topLevelBlocks, act.dropFiles);
 }

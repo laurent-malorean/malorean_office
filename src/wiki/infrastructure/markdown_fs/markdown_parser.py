@@ -20,6 +20,7 @@ from wiki.domain.model import (
     ColumnMarker,
     Divider,
     ExternalLink,
+    FileLink,
     Heading,
     Link,
     LinkDefinitions,
@@ -278,7 +279,9 @@ class _Parser:
             elif child.type == "code_inline":
                 _append(spans, Span(child.content, frozenset(marks | {Mark.CODE}), link))
             elif child.type == "image":
-                _append(spans, Span(child.content, frozenset(marks), link))
+                # Une image jointe à la page est un lien vers son fichier ; une autre garde son texte.
+                image = self._link(str(child.attrGet("src") or ""))
+                _append(spans, Span(child.content, frozenset(marks), image if isinstance(image, FileLink) else link))
             elif child.type == "softbreak" and line_breaks:
                 _append(spans, Span("\n", frozenset(marks), link))
             elif child.type in _TEXT_TOKENS:

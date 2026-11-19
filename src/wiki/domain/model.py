@@ -272,6 +272,15 @@ def attachment_name(filename: str) -> str:
     return name
 
 
+IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"})
+
+
+def is_image(name: str) -> bool:
+    """Une pièce jointe affichée dans la page, reconnue à son extension."""
+    dot = name.rfind(".")
+    return dot > 0 and name[dot:].lower() in IMAGE_EXTENSIONS
+
+
 def file_links(blocks: Iterable[Block]) -> set[str]:
     return {
         span.link.path for block in blocks for span in block_spans(block) if isinstance(span.link, FileLink)

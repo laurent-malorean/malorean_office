@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from wiki.application.ports import AttachmentNotFound, AttachmentTooLarge, InvalidWorkspace, WorkspaceNotFound
-from wiki.domain.model import PageId
+from wiki.domain.model import PageId, is_image
 from wiki.infrastructure.markdown_fs.files import WikiFiles, _EXTENSION
 from wiki.infrastructure.markdown_fs.page_links import file_href
 
@@ -77,4 +77,5 @@ class AttachmentFiles(WikiFiles):
 
     def attachment_markdown(self, source: PageId, path: str, text: str) -> str:
         escaped = text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
-        return f"[{escaped}]({file_href(source, path)})"
+        # Une image s'écrit « ![…](…) » : Obsidian l'affiche aussi dans la page.
+        return f"{'!' if is_image(path) else ''}[{escaped}]({file_href(source, path)})"

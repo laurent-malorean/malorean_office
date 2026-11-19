@@ -1,5 +1,6 @@
 // Éditeur de blocs : ce qui se crée à l'endroit d'un bloc. Une page enfant (page, carte mentale, CRM),
-// dont le lien apparaît à cet endroit, puis qu'on ouvre ; une pièce jointe ; une page faite d'un PDF (« /pdf »).
+// dont le lien apparaît à cet endroit, puis qu'on ouvre ; une pièce jointe (choisie, glissée ou collée) ; une page faite
+// d'un PDF (« /pdf »).
 //
 // ctx : { api, workspace, page() (la page affichée), insertEditorAt(position, élément), setEditor(éditeur ou null),
 // show(page) (la redessiner), send(action) (une opération sur un bloc, block-edits.js) }.
@@ -7,6 +8,7 @@
 import { pageUrl } from "./api-client.js";
 import { nextMonth } from "./block-model.js";
 import { el, pageHref } from "./dom.js";
+import { fileUploads } from "./file-drops.js";
 import { notify } from "./notify.js";
 
 const NEW_PAGE = {
@@ -19,6 +21,7 @@ const NEW_PAGE = {
 
 export function blockCreation(ctx) {
   const { api, workspace } = ctx;
+  const { uploadFile, uploadFiles } = fileUploads(ctx);
 
   async function createPage(position, title, kind = "page") {
     try {
@@ -34,20 +37,6 @@ export function blockCreation(ctx) {
       notify(error.message, "error");
       return false;
     }
-  }
-
-  // Le fichier choisi est envoyé, et son bloc apparaît à cet endroit.
-  async function uploadFile(position, file, version = ctx.page().version) {
-    const query = new URLSearchParams({ name: file.name, position, version });
-    notify(`Envoi de « ${file.name} »…`);
-    try {
-      await api(`${pageUrl(workspace, "attachments", ctx.page().id)}?${query}`, { method: "POST", file });
-      notify(`« ${file.name} » est joint à la page.`);
-    } catch (error) {
-      notify(error.message, "error");
-    }
-    ctx.setEditor(null);
-    ctx.show(await api(pageUrl(workspace, "pages", ctx.page().id)));
   }
 
   // Ouvre le sélecteur de fichiers (dans le geste de l'utilisateur : sinon le navigateur le bloque).
@@ -140,5 +129,5 @@ export function blockCreation(ctx) {
     input.focus();
   }
 
-  return { createPage, pickFile, askPdfImport, askPageTitle };
+  return { createPage, pickFile, uploadFiles, askPdfImport, askPageTitle };
 }

@@ -166,9 +166,13 @@ Pas de soulignement.
 
 ### 2.8 Pièce jointe
 
-- On joint **un fichier de tout type** (PDF, image, tableur…) à une page, depuis le menu « / » ou le « + » : choix « Pièce jointe », puis le fichier.
-- Un **bloc** apparaît à cet endroit, avec le nom du fichier. **Cliquer dessus ouvre le fichier** (ou le télécharge, selon son type). Pas d'aperçu dans la page pour l'instant.
-- Le bloc est un **lien ordinaire vers le fichier** : dans Obsidian, il s'ouvre de la même façon.
+- On joint **un fichier de tout type** (PDF, image, tableur…) à une page :
+  - depuis le menu « / » ou le « + » : choix « Pièce jointe », puis le fichier ;
+  - en **glissant** un ou plusieurs fichiers depuis l'ordinateur : une ligne montre où ils iront, entre deux blocs ; lâchés ailleurs sur la page, ils vont à la fin ;
+  - en les **collant** (⌘V, par exemple une capture d'écran) : dans un nouveau bloc vide, ils prennent sa place ; dans un bloc en cours de saisie, il est enregistré et ils vont juste après ; hors de toute saisie, à la fin de la page.
+- Un **bloc** apparaît à cet endroit : une **bande sur toute la largeur** de la page avec le nom du fichier. **Cliquer dessus ouvre le fichier** (ou le télécharge, selon son type).
+- Une **image** (PNG, JPEG, GIF, WebP, SVG) s'affiche **dans la page**, à la place de la bande ; **un clic la montre en grand**, un clic ou Échap la referme. Pas de redimensionnement ni de légende dans cette version. Une image jointe avant ce changement s'affiche de même.
+- Le bloc est un **lien ordinaire vers le fichier** : dans Obsidian, il s'ouvre de la même façon, et une image s'y affiche aussi.
 - Le fichier est rangé **avec la page** : il la suit dans la corbeille et à la restauration.
 - Un fichier du même nom existe déjà dans la page : le nouveau prend un numéro (« rapport 1.pdf »), comme dans Obsidian.
 - **200 Mo** par fichier au plus (réglable).
@@ -253,6 +257,6 @@ Pas de soulignement.
 - Suppression d'un workspace
 - Callout repliable, bloc repliable
 - Langage du bloc de code
-- Image, tableau, colonnes, fichier joint, vidéo, intégration, formule, table des matières, couleur, mention
+- Tableau, vidéo, intégration, formule, table des matières, couleur, mention
 
 Hors de cette spécification, car techniques : accès et droits, édition simultanée, historique des versions.

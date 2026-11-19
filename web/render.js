@@ -1,6 +1,7 @@
 // Rendu du contenu d'une page : blocs et texte mis en forme.
 
 import { pageUrl } from "./api-client.js";
+import { isImage, showImage } from "./attachments.js";
 import { calloutIcons } from "./callout-icons.js";
 import { groupColumns } from "./column-groups.js";
 import { el, pageHref } from "./dom.js";
@@ -32,6 +33,20 @@ function isAttachment(block) {
   return block.spans.length === 1 && block.spans[0].link?.type === "file";
 }
 
+// Le bloc d'une image (qui existe) l'affiche ; un clic la montre en grand.
+function isImageBlock(block) {
+  return isAttachment(block) && block.spans[0].link.exists && isImage(block.spans[0].link.path);
+}
+
+function renderImage(span, ctx) {
+  const src = fileHref(ctx.workspace, span.link.path);
+  return el("figure", { class: "block-image" }, [
+    el("button", { type: "button", class: "image-open", title: "Voir en grand", onclick: () => showImage(src, span.text) }, [
+      el("img", { src, alt: span.text, loading: "lazy" }),
+    ]),
+  ]);
+}
+
 export function renderSpans(spans, ctx = {}) {
   return spans.map((span) => {
     const node = span.marks.reduce(
@@ -46,7 +61,10 @@ export function renderSpans(spans, ctx = {}) {
 // Blocs : un type de bloc = une fonction.
 // Le titre de la page occupe <h1> : un titre de niveau n dans le contenu devient <h(n+1)>.
 const blockRenderers = {
-  paragraph: (block, ctx) => el("p", { class: `block-paragraph${isAttachment(block) ? " block-attachment" : ""}` }, renderSpans(block.spans, ctx)),
+  paragraph: (block, ctx) =>
+    isImageBlock(block)
+      ? renderImage(block.spans[0], ctx)
+      : el("p", { class: `block-paragraph${isAttachment(block) ? " block-attachment" : ""}` }, renderSpans(block.spans, ctx)),
   heading: (block, ctx) => el(`h${block.level + 1}`, { class: `block-heading level-${block.level}` }, renderSpans(block.spans, ctx)),
   bullet: renderListItem,
   numbered: renderListItem,
