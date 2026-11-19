@@ -71,7 +71,6 @@ workspaces/
         20261012T170102…-api/ ← une entrée : api.md, api/, entry.json
 ```
 
-- `<workspace>/mindmapping/<nom du workspace en kebab-case>.md` : la page du MindMapping (`markdown_fs/mindmap.py`, port `MindMaps`, cas d'usage `OpenMindMap`, `GET /api/workspaces/{ws}/mindmapping`).
 - Au démarrage, un workspace à l'ancien rangement (pages à sa racine) est rangé dans `wiki/` avec tout son contenu, `.git` compris (`markdown_fs/layout.py`) : les chemins des pages ne changent pas pour git, l'historique est intact.
 
 - Règle unique : les enfants de `x.md` sont dans le dossier `x/` à côté.

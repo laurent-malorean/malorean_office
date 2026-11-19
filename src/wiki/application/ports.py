@@ -191,18 +191,6 @@ class LinkFix:
     broken: tuple[str, ...] = ()
 
 
-class MindMaps(Protocol):
-    """MindMapping, un outil du workspace à côté du wiki."""
-
-    def read(self, workspace: str) -> Page | None:
-        """Sa page ; None s'il n'en a pas encore."""
-        ...
-
-    def location(self, workspace: str) -> str:
-        """Le fichier de sa page, depuis la racine des workspaces (pour dire où la créer)."""
-        ...
-
-
 class WorkspaceRepository(Protocol):
     def list_workspaces(self) -> list[Workspace]:
         """Workspaces valides uniquement."""

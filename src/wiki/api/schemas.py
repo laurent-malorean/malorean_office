@@ -324,21 +324,6 @@ class PurgeIn(BaseModel):
     ids: list[str]
 
 
-class MindMapOut(BaseModel):
-    """La page du MindMapping d'un workspace ; exists à False s'il n'en a pas encore."""
-
-    exists: bool
-    title: str | None = None
-    file: str | None = None  # le fichier à créer, quand il n'existe pas encore
-    blocks: list[BlockOut]
-
-    @classmethod
-    def of(cls, page: Page | None, file: str) -> MindMapOut:
-        if page is None:
-            return cls(exists=False, file=file, blocks=[])
-        return cls(exists=True, title=page.title, blocks=[block_out(b) for b in page.blocks])
-
-
 class TrashEntryOut(BaseModel):
     id: str
     original: str

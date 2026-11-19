@@ -53,7 +53,6 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 41. Une clé d'API pour plusieurs workspaces (wiki-cle workspaces, list_workspaces)
 - [x] 42. Corbeille : suppression définitive (une ou plusieurs pages, avec confirmation, web seulement)
 - [x] 43. Un dossier par outil dans chaque workspace (wiki/), migration au démarrage
-- [ ] 44. MindMapping (commencé : menu Outils, affichage de sa page)
 - [ ] Sauvegarde hors du Pi (envoi du dépôt git ailleurs)
 
 ## Finitions

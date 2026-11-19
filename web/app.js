@@ -292,8 +292,6 @@ const movePicker = $("move-picker");
 const historyList = $("history-list");
 const deleteButton = $("delete-button");
 const trashLink = $("trash-link");
-const toolWiki = $("tool-wiki");
-const toolMindmapping = $("tool-mindmapping");
 
 // En bas de page : les pages qui contiennent un lien vers celle-ci. Les trouver parcourt tout le wiki :
 // seulement quand on les demande.
@@ -675,24 +673,6 @@ function renderError(message) {
   content.replaceChildren(el("h1", {}, ["Erreur"]), el("p", { class: "error" }, [message]), el("p", {}, [el("a", { href: "#/" }, ["Retour à l'accueil"])]));
 }
 
-// --- MindMapping : l'autre outil du workspace (pour l'instant, sa page en lecture seule) ---
-
-const MINDMAPPING = ":mindmapping";
-
-async function renderMindMap(workspace) {
-  const mindmap = await api(`/workspaces/${encodeURIComponent(workspace)}/mindmapping`);
-  const title = mindmap.title ?? "MindMapping";
-  document.title = title;
-  for (const button of [editButton, deleteButton, historyButton, moveButton, downloadLink, outline, outlineButton]) button.hidden = true;
-  breadcrumb.replaceChildren(el("span", { class: "crumb current" }, ["MindMapping"]));
-  content.replaceChildren(
-    el("h1", {}, [title]),
-    mindmap.exists
-      ? el("div", { class: "blocks" }, renderBlocks(mindmap.blocks, { workspace }))
-      : el("p", { class: "empty" }, [`Ce MindMapping est vide : sa page sera le fichier ${mindmap.file}.`]),
-  );
-}
-
 // --- Corbeille ---
 
 const TRASH = ":corbeille";
@@ -834,18 +814,6 @@ async function route() {
       return location.replace(pageHref(ws.name, ws.main_page));
     }
     trashLink.href = `#/${encodeURIComponent(workspace)}/${TRASH}`;
-    // Outils du workspace : le wiki (sa page principale) et le MindMapping.
-    toolWiki.href = `#/${encodeURIComponent(workspace)}`;
-    toolMindmapping.href = `#/${encodeURIComponent(workspace)}/${MINDMAPPING}`;
-    const inMindmapping = rest.length === 1 && rest[0] === MINDMAPPING;
-    toolWiki.classList.toggle("current", !inMindmapping);
-    toolMindmapping.classList.toggle("current", inMindmapping);
-    if (inMindmapping) {
-      trashLink.classList.remove("current");
-      setSearchWorkspace(workspace);
-      renderSwitcher(workspaces, workspace);
-      return await renderMindMap(workspace);
-    }
     if (rest.length === 1 && rest[0] === TRASH) {
       const main = workspaces.find((w) => w.name === workspace)?.main_page ?? "";
       const root = await fetchTree(workspace, main);

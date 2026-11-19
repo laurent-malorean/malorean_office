@@ -14,7 +14,6 @@ from wiki.application.use_cases import (
     LinkToPage,
     DeletePage,
     ListTrash,
-    OpenMindMap,
     PurgeTrash,
     RestorePage,
     EditBlocks,
@@ -32,7 +31,7 @@ from wiki.application.use_cases import (
     AttachFile,
 )
 from wiki.domain.editing import DeleteBlock, InsertBlock
-from wiki.domain.model import CannotDeleteMainPage, FileLink, InvalidAttachment, InvalidProperty, InvalidTitle, Page, Property, PageId, PageLink, PageSummary, Paragraph, Span
+from wiki.domain.model import CannotDeleteMainPage, FileLink, InvalidAttachment, InvalidProperty, InvalidTitle, Property, PageId, PageLink, PageSummary, Paragraph, Span
 
 
 @pytest.fixture
@@ -608,26 +607,3 @@ def test_nothing_is_deleted_when_one_entry_is_unknown(repo):
     with pytest.raises(TrashEntryNotFound):
         PurgeTrash(repo)("doc", [archi.id, "inconnue"])
     assert [e.id for e in ListTrash(repo)("doc")] == [archi.id]
-
-
-# --- MindMapping : l'autre outil du workspace ---
-
-
-class MindMaps:
-    def __init__(self, pages):
-        self.pages = pages
-
-    def read(self, workspace):
-        return self.pages.get(workspace)
-
-
-def test_the_mindmapping_of_a_workspace_is_opened(repo):
-    carte = Page(PageId.parse("doc"), "Carte", ())
-
-    assert OpenMindMap(repo, MindMaps({"doc": carte}))("doc") == carte
-    assert OpenMindMap(repo, MindMaps({}))("doc") is None
-
-
-def test_the_mindmapping_of_an_unknown_workspace_is_refused(repo):
-    with pytest.raises(WorkspaceNotFound):
-        OpenMindMap(repo, MindMaps({}))("inconnu")
