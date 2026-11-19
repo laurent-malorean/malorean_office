@@ -178,14 +178,13 @@ def test_the_project_of_an_action_is_changed_from_a_dropdown_in_its_window(wiki)
     expect(project.locator("option")).to_have_text(["Sans projet", "Refonte du site", "Site mobile"])
     expect(project).to_have_value("accueil/glossaire-metier/clients/projets/refonte-du-site")
     project.select_option(label="Site mobile")
-    page.get_by_role("button", name="Enregistrer l'action").click()
 
     saved(wiki, f"{ACTIONS}/a.md", "projet: '[[site-mobile]]'")
     expect(card(page, "TODO", "Relancer Acme").locator(".crm-card-project")).to_have_text("Site mobile")
 
+    page.keyboard.press("Escape")  # la fenêtre reste ouverte après un enregistrement : on la ferme
     card(page, "TODO", "Relancer Acme").click()
     page.get_by_label("Projet", exact=True).select_option(label="Sans projet")
-    page.get_by_role("button", name="Enregistrer l'action").click()
 
     saved(wiki, f"{ACTIONS}/a.md", "projet:", present=False)
     expect(card(page, "TODO", "Relancer Acme").locator(".crm-card-project")).to_have_count(0)

@@ -78,6 +78,5 @@ def test_changing_the_status_from_the_window_forgets_the_hand_made_place(wiki):
 
     board_column(page, "TODO").locator(".kanban-card", has_text="Troisième").click()
     page.get_by_label("Statut").select_option("Progress")
-    page.get_by_role("button", name="Enregistrer l'action").click()
 
     saved(wiki, f"{ACTIONS}/c.md", "rang:", present=False)

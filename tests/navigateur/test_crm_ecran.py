@@ -123,7 +123,6 @@ def test_an_action_changes_status_and_goes_to_the_closed_ones(wiki):
 
     page.locator(".crm-action").first.click()
     page.get_by_label("Statut").select_option("Done")
-    page.get_by_role("button", name="Enregistrer l'action").click()
 
     saved(wiki, f"{ACTIONS}/devis.md", "statut: Done\n")
     expect(page.locator(".crm-closed .crm-action-line")).to_have_text(["2026-10-20 · IN · Done · Demande de devis"])
@@ -207,7 +206,7 @@ def test_an_action_of_the_kanban_opens_in_its_window(wiki):
 
     board_column(page, "TODO").locator(".kanban-card").click()
     page.get_by_label("Titre de l'action").fill("Devis pour 3 postes")
-    page.get_by_role("button", name="Enregistrer l'action").click()
+    page.get_by_label("Titre de l'action").press("Enter")
 
     saved(wiki, f"{ACTIONS}/devis.md", "title: Devis pour 3 postes\n")
     expect(board_column(page, "TODO").locator(".crm-card-title")).to_have_text(["Devis pour 3 postes"])
@@ -237,7 +236,6 @@ def test_a_person_shows_its_open_actions_and_unfolds_its_actions(wiki):
 
     page.locator(".crm-person-actions .crm-action").first.click()
     page.get_by_label("Statut").select_option("Done")
-    page.get_by_role("button", name="Enregistrer l'action").click()
 
     saved(wiki, f"{ACTIONS}/devis.md", "statut: Done\n")
     expect(page.locator(".crm-open-count")).to_have_text(["0 action à faire", "0 action en cours"])
@@ -560,12 +558,12 @@ def test_an_action_has_checklists_like_a_kanban_card(wiki):
     panel.get_by_label("Nouvel élément").press("Escape")
     panel.get_by_role("checkbox", name="Chiffrer").check()
     expect(panel.locator(".kanban-progress")).to_have_text("50 %")
-    panel.get_by_role("button", name="Enregistrer l'action").click()
 
     expect(page.locator(".kanban-card").first.locator(".kanban-badge-checklist")).to_have_text("1/2")  # comme sur une carte de Kanban
     file = wiki.fichier(f"{ACTIONS}/{DEVIS[0]}.md")
     assert "#### Checklist : Préparation\n- [x] Chiffrer\n- [ ] Relire" in file
 
+    page.keyboard.press("Escape")  # la fenêtre reste ouverte après un enregistrement : on la ferme
     page.locator(".kanban-card").first.click()  # rouverte : les cases sont retrouvées
     expect(panel.get_by_role("checkbox", name="Chiffrer")).to_be_checked()
     expect(panel.get_by_role("checkbox", name="Relire")).not_to_be_checked()
@@ -657,7 +655,7 @@ def test_the_action_window_shows_the_history_of_its_status_and_date(wiki):
     expect(lines.first).to_contain_text("clé chatgpt")
     expect(lines.last).to_contain_text("Créée (TODO · 2026-10-20)")
     expect(lines.last).to_contain_text("laurent")
-    save = page.get_by_role("button", name="Enregistrer l'action").bounding_box()
+    save = page.get_by_role("button", name="Supprimer l'action").bounding_box()
     assert save["y"] < page.locator(".crm-history").bounding_box()["y"]  # les boutons sous le formulaire, l'historique en dessous
 
 

@@ -166,6 +166,12 @@ Décidé le 2 novembre 2026 ; un commit par tâche.
 - [x] 2. Étapes libres, côté serveur : chaque CRM a sa liste d'étapes entre TODO et Done (Progress et WaitingFor par défaut) ; ajouter, renommer, supprimer (les actions repartent en TODO), réordonner
 - [x] 3. Étapes libres, à l'écran : colonnes du Kanban du CRM tirées de la liste, « + Ajouter une étape », renommer au clic, supprimer avec confirmation, glisser les colonnes ; la pastille « en cours » compte toutes les étapes d'entre les deux
 
+## CRM — enregistrement à chaque geste
+
+Décidé le 3 novembre 2026.
+
+- [x] 1. Le panneau d'une action existante s'enregistre à chaque geste, comme une carte de Kanban (statut, date, canal, personne, projet, sens au changement ; titre à Entrée ou en sortant du champ ; description en sortant du champ ; checklists et commentaires tout de suite) ; plus de bouton « Enregistrer » sur une action existante (il reste pour créer une action) ; un commentaire écrit mais pas ajouté l'est à la fermeture
+
 ## Nettoyage du code en double (revue du 2 novembre 2026)
 
 Chaque tâche est un commit, tests d'abord, sans changer ce que voit l'utilisateur (sauf les deux premières, qui corrigent un défaut).

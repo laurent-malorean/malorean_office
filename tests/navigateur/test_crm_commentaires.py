@@ -27,12 +27,12 @@ def test_a_comment_is_signed_dated_and_shown_on_the_card(wiki):
 
     comment(panel, "Relancé par téléphone")
     expect(panel.locator(".kanban-comment-text")).to_have_text(["Relancé par téléphone"])
-    panel.get_by_role("button", name="Enregistrer l'action").click()
 
     saved(wiki, FILE, f"#### Commentaires\n- **{LOGIN}** · ")
     assert re.search(rf"- \*\*{LOGIN}\*\* · \d{{4}}-\d\d-\d\d \d\d:\d\d · Relancé par téléphone", wiki.fichier(FILE))
     expect(page.locator(".kanban-card").first.locator(".kanban-badge-comments")).to_have_text("1")
 
+    page.keyboard.press("Escape")  # la fenêtre reste ouverte après un enregistrement : on la ferme
     page.locator(".kanban-card").first.click()  # rouverte : signé par le wiki
     expect(panel.locator(".kanban-comment-author")).to_have_text([LOGIN])
     expect(panel.locator(".kanban-comment-date")).to_have_text([re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d")])
@@ -49,19 +49,9 @@ def test_the_author_edits_and_deletes_their_comments_and_the_newest_comes_first(
     panel.get_by_role("button", name="Enregistrer le commentaire").click()
     panel.get_by_role("button", name="Supprimer le commentaire").last.click()
     expect(panel.locator(".kanban-comment-text")).to_have_text(["Second, corrigé"])
-    panel.get_by_role("button", name="Enregistrer l'action").click()
 
-    saved(wiki, FILE, "Second, corrigé")
-    assert "Premier" not in wiki.fichier(FILE)
-
-
-def test_a_comment_typed_but_not_yet_added_is_kept_when_the_action_is_saved(wiki):
-    page, panel = open_action(wiki)
-
-    panel.get_by_label("Écrire un commentaire").fill("Oublié de valider")
-    panel.get_by_role("button", name="Enregistrer l'action").click()
-
-    saved(wiki, FILE, "Oublié de valider")
+    saved(wiki, FILE, "Premier", present=False)  # chaque geste est enregistré, dans l'ordre
+    assert "Second, corrigé" in wiki.fichier(FILE)
 
 
 def test_a_new_action_has_no_comments_section(wiki):

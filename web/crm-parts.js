@@ -18,6 +18,7 @@ import { actionLine, changeLabel, initialStatus, isOpen } from "./crm-model.js";
 import { dueFlag } from "./due.js";
 import { duePill } from "./board-view.js";
 import { dateTime, today } from "./dates.js";
+import { saveChain } from "./save-chain.js";
 
 // Un geste envoyé au serveur, puis l'écran relu (reload). Changé ailleurs entre-temps (409) : relu aussi, le geste
 // est à refaire. Rend true si le geste est fait.
@@ -66,17 +67,26 @@ export function actionItems(actions, open, empty) {
   }));
 }
 
-// Ouvrir une action existante dans la fenêtre, la modifier ou l'envoyer à la corbeille, puis relire l'écran.
-// lists() : { statuses, channels } de l'écran.
+// Ouvrir une action existante dans la fenêtre, la modifier (enregistrée à chaque geste) ou l'envoyer à la corbeille,
+// puis relire l'écran. lists() : { statuses, channels } de l'écran.
 export function actionOpener({ dialog, api, workspace, reload, lists }) {
   return (a) => {
     const url = pageUrl(workspace, "crm-action", a.id);
+    let version = a.version; // celle du dernier enregistrement : le geste suivant part avec elle
+    const put = async (body) => {
+      try {
+        version = (await api(url, { method: "PUT", body: { ...body, version } })).version;
+      } catch (error) {
+        if (error.status === 409) closeModal(dialog); // changée ailleurs : l'écran est relu, l'action est à rouvrir
+        throw error;
+      }
+    };
     openActionDialog(dialog, { ...a }, {
       ...lists(),
       workspace,
       history: () => api(workspaceUrl(workspace, `crm-action-history/${a.id}`)),
       email: a.person && (async () => (await api(workspaceUrl(workspace, `crm-person/${a.person.id}`))).fields.email),
-      save: (body) => send(() => api(url, { method: "PUT", body: { ...body, version: a.version } }), "Action enregistrée.", reload),
+      save: (body) => send(() => put(body), null, reload),
       remove: () => send(() => api(url, { method: "DELETE" }), "Action envoyée à la corbeille.", reload),
     });
   };
@@ -141,12 +151,33 @@ function copyEmail(email) {
 
 const field = (label, control) => el("label", { class: "crm-label" }, [el("span", {}, [label]), control]);
 
-// Le pied de la fenêtre d'une action : « Supprimer » (une action existante) et « Enregistrer ».
+// Le pied de la fenêtre d'une action : « Supprimer » pour une action existante (elle s'enregistre à chaque geste),
+// « Enregistrer » pour une nouvelle (qui la crée).
 const dialogFoot = ({ isNew, confirmRemove, submit }) =>
-  el("div", { class: "crm-dialog-foot" }, [
-    ...(isNew ? [] : [el("button", { type: "button", class: "button danger", "aria-label": "Supprimer l'action", onclick: confirmRemove }, ["Supprimer"])]),
-    el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer l'action", onclick: submit }, ["Enregistrer"]),
-  ]);
+  el("div", { class: "crm-dialog-foot" }, [isNew
+    ? el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer l'action", onclick: submit }, ["Enregistrer"])
+    : el("button", { type: "button", class: "button danger", "aria-label": "Supprimer l'action", onclick: confirmRemove }, ["Supprimer"])]);
+
+// Un commentaire écrit dans le panneau mais pas encore ajouté : ajouté à l'action.
+const addTypedComment = (dialog, a) => checklists.addComment(a, login(), dateTime(), dialog.querySelector(".kanban-comment-input")?.value ?? "");
+
+// Une action existante s'enregistre à chaque geste, comme une carte de Kanban. read() rend l'action saisie ; un titre
+// ou une date vidés reprennent leur valeur (restore). Fermer la fenêtre enregistre ce qui reste (un champ quitté, un
+// commentaire écrit mais pas ajouté) ; pause() l'empêche (action envoyée à la corbeille), resume() le rétablit.
+function autoSave(dialog, save, read, restore) {
+  const a = read();
+  const kept = { title: a.title, date: a.date };
+  const chain = saveChain(save, actionBody(a));
+  let live = true;
+  const commit = () => {
+    if (!live) return;
+    const now = read();
+    for (const name of ["title", "date"]) now[name].trim() ? (kept[name] = now[name]) : restore(name, (now[name] = kept[name]));
+    chain(actionBody(now));
+  };
+  dialog.onclose = () => (live && (addTypedComment(dialog, read()), commit()), (live = false));
+  return { commit, pause: () => (live = false), resume: () => (live = true) };
+}
 
 // Les gestes sur les checklists et les commentaires d'une action (ceux de la carte d'un Kanban, card-gestures.js) ; again(changement)
 // l'applique puis redessine, setEditing(ce qu'on modifie) dit ce qui est en saisie.
@@ -155,41 +186,59 @@ const checklistActs = (a, again, setEditing) =>
 
 const login = () => document.getElementById("session-login").textContent;
 
-// a : l'action saisie (id null : nouvelle). save(corps) et remove() l'envoient et rendent true si c'est fait. Une
-// action existante a des liens vers sa page (pièces jointes…) et, dans le Kanban, vers sa personne. people : pour une
-// nouvelle action du Kanban, la personne à choisir (a.personId) ; columnStatus : le statut de sa colonne.
+// Le bouton d'un sens (IN, OUT) ; pick() le choisit.
+const directionButton = (a, d, pick) =>
+  el("button", {
+    type: "button", class: `crm-toggle ${d.toLowerCase()}${a.direction === d ? " chosen" : ""}`, "aria-pressed": String(a.direction === d), onclick: pick,
+  }, [d === "IN" ? "← IN" : "OUT →"]);
+
+// Supprimer l'action après confirmation : envoyée à la corbeille, rien n'est enregistré en fermant la fenêtre.
+async function confirmRemoval(a, remove, auto, close) {
+  const confirmed = await confirmDialog({ title: "Supprimer cette action ?", message: `« ${a.title} » sera supprimée.`, confirm: "Supprimer" });
+  if (!confirmed) return;
+  auto.pause();
+  (await remove()) ? close() : auto.resume();
+}
+
+// Les champs c de la fenêtre : Entrée dans le titre appelle onEnter ; changer un champ, ou quitter la description,
+// appelle commit (rien pour une nouvelle action, qui attend « Enregistrer »).
+function listen(c, onEnter, commit) {
+  c.title.addEventListener("keydown", (event) => event.key === "Enter" && (event.preventDefault(), onEnter()));
+  for (const control of [c.status, c.date, c.channel, c.person, c.project, c.title, c.description].filter(Boolean)) control.addEventListener("change", () => commit());
+  c.description.addEventListener("focusout", () => commit()); // un texte dicté ne déclenche pas « change »
+}
+
+// a : l'action saisie (id null : nouvelle, créée par « Enregistrer » ; sinon enregistrée à chaque geste). save(corps)
+// et remove() l'envoient et rendent true si c'est fait. Une action existante a des liens vers sa page (pièces
+// jointes…) et, dans le Kanban, vers sa personne. people : pour une nouvelle action du Kanban, la personne à choisir
+// (a.personId) ; columnStatus : le statut de sa colonne.
 export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, history = null, email = null, people = null, columnStatus, projects = [] }) {
   const isNew = !a.id;
   let editing = null; // ce qu'on modifie dans les checklists et les commentaires (comme dans la carte d'un Kanban)
-  Object.assign(a, { checklists: structuredClone(a.checklists ?? []), comments: structuredClone(a.comments ?? []) }); // modifiés ici, envoyés avec « Enregistrer »
+  Object.assign(a, { checklists: structuredClone(a.checklists ?? []), comments: structuredClone(a.comments ?? []) }); // modifiés ici, puis envoyés
+  let c = null; // les champs affichés
+  let auto = { commit: () => {}, pause: () => {}, resume: () => {} }; // une nouvelle action ne s'enregistre pas d'elle-même
   const close = () => closeModal(dialog);
   const copy = copyEmail(email);
   const historyPart = !isNew && history ? [historyBlock(history)] : []; // sous les boutons : le formulaire et ses boutons restent ensemble
 
   function draw() {
-    const c = actionControls(a, { isNew, statuses, channels, people, projects });
-    const direction = (d) =>
-      el("button", {
-        type: "button", class: `crm-toggle ${d.toLowerCase()}${a.direction === d ? " chosen" : ""}`, "aria-pressed": String(a.direction === d),
-        onclick: () => {
-          c.read();
-          a.direction = d;
-          if (isNew) a.status = initialStatus(d, columnStatus);
-          draw();
-        },
-      }, [d === "IN" ? "← IN" : "OUT →"]);
-    const submit = async () => {
+    c = actionControls(a, { isNew, statuses, channels, people, projects });
+    const direction = (d) => directionButton(a, d, () => {
       c.read();
-      checklists.addComment(a, login(), dateTime(), dialog.querySelector(".kanban-comment-input")?.value ?? ""); // un commentaire écrit, pas encore ajouté
+      a.direction = d;
+      if (isNew) a.status = initialStatus(d, columnStatus);
+      draw();
+      auto.commit();
+    });
+    const submit = async () => {
+      addTypedComment(dialog, c.read());
       if (!a.title.trim()) return c.title.focus();
       if (await save(actionBody(a))) close();
     };
-    const confirmRemove = async () => {
-      const confirmed = await confirmDialog({ title: "Supprimer cette action ?", message: `« ${a.title} » sera supprimée.`, confirm: "Supprimer" });
-      if (confirmed && (await remove())) close();
-    };
-    const act = checklistActs(a, (change) => (c.read(), change(), draw()), (what) => (editing = what)); // le reste du formulaire est gardé
-    c.title.addEventListener("keydown", (event) => event.key === "Enter" && (event.preventDefault(), submit()));
+    const confirmRemove = () => confirmRemoval(a, remove, auto, close);
+    const act = checklistActs(a, (change) => (c.read(), change(), draw(), auto.commit()), (what) => (editing = what)); // le reste du formulaire est gardé
+    listen(c, () => (isNew ? submit() : auto.commit()), () => auto.commit()); // auto lu au geste : il est posé après le premier dessin
     dialog.replaceChildren(
       el("div", { class: "crm-dialog-head" }, [
         el("h2", {}, [isNew ? "Nouvelle action" : "Action"]),
@@ -214,6 +263,8 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
   }
 
   draw();
+  dialog.onclose = null;
+  if (!isNew) auto = autoSave(dialog, save, () => c.read(), (name, value) => (c[name].value = value));
   openModal(dialog);
   dialog.querySelector(".crm-action-title").focus();
 }
