@@ -448,3 +448,18 @@ def test_ordering_something_that_is_not_an_action_of_the_crm_is_refused(client):
     wrong = client.put("/api/workspaces/doc/crm-order/accueil/clients", json={"ids": ["accueil/clients/personnes/jean-dupont"]})
 
     assert wrong.status_code == 422
+
+
+def test_changing_the_comment_of_someone_else_on_an_action_is_refused_with_a_message_about_comments(root, client):
+    create_jean(client)
+    add(client)
+    path = next((root / "doc/wiki/accueil/clients/actions").glob("*.md"))
+    path.write_text(path.read_text(encoding="utf-8") + "\n#### Commentaires\n- **marie** · 2026-11-01 10:00 · Mien\n", encoding="utf-8")
+    body = {"direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis"}
+
+    refused = client.put(DEVIS, json={**body, "version": action_version(client),
+                                      "comments": [{"author": "marie", "date": "2026-11-01 10:00", "text": "Autre texte"}]})
+
+    assert refused.status_code == 422
+    assert "commentaire" in refused.json()["detail"]
+    assert "tableau" not in refused.json()["detail"]

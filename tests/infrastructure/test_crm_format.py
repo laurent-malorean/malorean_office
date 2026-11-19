@@ -182,3 +182,17 @@ def test_the_rank_of_an_action_is_a_property_written_in_place_and_removed_withou
     assert "rang: '2'\n" in ranked or "rang: 2\n" in ranked
     assert read_action(ranked).rank == 2
     assert "rang" not in action_file(ranked, replace(ACTION, rank=None))
+
+
+def test_a_checklist_written_after_the_comments_is_still_a_checklist_like_on_a_kanban_card():
+    file = FILE + """
+#### Commentaires
+- **laurent** · 2026-11-02 10:12 · Relancé
+
+#### Checklist : Après
+- [ ] Rappeler
+"""
+    action = read_action(file)
+    assert [c.name for c in action.checklists] == ["Après"]
+    assert [c.text for c in action.comments] == ["Relancé"]
+    assert read_action(action_file("", action)) == action  # écrite puis relue : rien ne se perd

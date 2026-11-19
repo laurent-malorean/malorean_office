@@ -99,3 +99,9 @@ def test_the_tags_of_a_card_follow_its_title_in_a_comment_with_its_other_marks()
         ("Livrer", "rouge", "2026-11-10", ("Urgent", "Site mobile")), ("Appeler", "", "", ("Client",)), ("Sans", "", "", ()),
     ]
     assert board_file(file, read_board(file)) == file
+
+
+def test_the_text_of_a_card_is_read_in_any_order_of_its_parts():
+    file = "---\ntitle: P\ntype: kanban\n---\n## À faire\n\n### Livrer\nTexte.\n\n#### Commentaires\n- **laurent** · 2026-11-02 10:12 · Un\n\n#### Checklist : Après\n- [x] Fait\n"
+    card = read_board(file).columns[0].cards[0]
+    assert (card.description, [c.name for c in card.checklists], [m.text for m in card.comments]) == ("Texte.", ["Après"], ["Un"])

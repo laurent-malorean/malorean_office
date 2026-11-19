@@ -208,6 +208,26 @@ def comments_from(lines: list[str]) -> tuple[Comment, ...]:
     return tuple(Comment(author, date, "\n".join(text)) for author, date, text in found if "".join(text).strip())
 
 
+def split_card_text(lines: list[str]) -> tuple[str, tuple[Checklist, ...], tuple[Comment, ...]]:
+    """Le texte d'une carte ou d'une action : sa description (jusqu'au premier titre « #### »), ses checklists et ses
+    commentaires, dans l'ordre où ils sont écrits (une checklist peut suivre les commentaires)."""
+    description: list[str] = []
+    checklists: list[tuple[str, list[ChecklistItem]]] = []
+    comment_lines: list[str] = []
+    section = description  # la partie où vont les lignes : description, une liste d'éléments, ou commentaires
+    for line in lines:
+        if (name := checklist_name(line)) is not None:
+            section = []
+            checklists.append((name, section))
+        elif is_comments_head(line):
+            section = comment_lines
+        elif section is description or section is comment_lines:
+            section.append(line)
+        elif (item := checklist_item(line)) is not None:
+            section.append(item)
+    return "\n".join(description), tuple(Checklist(n, tuple(items)) for n, items in checklists), comments_from(comment_lines)
+
+
 def checklist_markdown(checklist: Checklist) -> str:
     items = "".join(f"\n- [{'x' if item.done else ' '}] {item.text}" for item in checklist.items)
     return f"#### Checklist : {checklist.name}{items}"

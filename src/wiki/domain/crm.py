@@ -16,12 +16,9 @@ from wiki.domain.kanban import (
     Checklist,
     Comment,
     ForeignComment,
-    checklist_item,
     checklist_markdown,
-    checklist_name,
-    comments_from,
     comments_markdown,
-    is_comments_head,
+    split_card_text,
 )
 from wiki.domain.model import TYPE_PROPERTY, Page, PageType
 
@@ -245,20 +242,9 @@ def action_properties(action: Action) -> dict[str, str]:
 
 
 def split_body(body: str) -> tuple[str, tuple[Checklist, ...], tuple[Comment, ...]]:
-    """Le texte d'une action : sa description, puis ses checklists (« #### Checklist : nom » et ses cases), puis ses
-    commentaires (« #### Commentaires »)."""
-    lines = body.split("\n")
-    comments_at = next((i for i, line in enumerate(lines) if is_comments_head(line)), len(lines))
-    comments = comments_from(lines[comments_at + 1:])
-    lines = lines[:comments_at]
-    heads = [i for i, line in enumerate(lines) if checklist_name(line)]
-    if not heads:
-        return "\n".join(lines).rstrip(), (), comments
-    checklists = []
-    for start, end in zip(heads, [*heads[1:], len(lines)], strict=True):
-        items = [item for item in map(checklist_item, lines[start + 1:end]) if item]
-        checklists.append(Checklist(checklist_name(lines[start]), tuple(items)))
-    return "\n".join(lines[:heads[0]]).rstrip(), tuple(checklists), comments
+    """Le texte d'une action : sa description, ses checklists et ses commentaires (comme une carte de Kanban)."""
+    description, checklists, comments = split_card_text(body.split("\n"))
+    return description.rstrip(), checklists, comments
 
 
 def body_of(action: Action) -> str:

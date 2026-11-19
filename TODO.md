@@ -137,26 +137,40 @@ Audit du 28 octobre 2026 ; règles dans `spec/code.md`, vocabulaire dans `docs/o
 
 Relevé du 2 novembre 2026 (blocs répétés repérés par script, puis relus) ; un commit par tâche, sans changer le comportement, les tests existants servent de filet.
 
-- [x] 12. Format des commentaires et des checklists en Markdown : une seule lecture et une seule écriture (domaine Kanban), utilisées par le Kanban et par les actions du CRM ; corrige au passage la ligne vide d'un commentaire d'action, perdue à la relecture
-- [x] 13. Écriture d'un fichier secret (temporaire, `chmod 600`, remplacement) : une seule fonction pour `accounts.py`, `api_keys.py` et `revoked_sessions.py`
-- [x] 14. Saisie sur place (Entrée valide, Échap annule, sortie du champ valide) : un composant pour `crm-parts.js`, `kanban-view.js` et `properties.js`
-- [x] 15. Date et heure au format « AAAA-MM-JJ HH:MM » : un module de dates pour `kanban.js`, `crm-parts.js` et `crm-model.js`
-- [x] 16. Fenêtres modales (clic sur le fond qui ferme, ouverture) : un `modale()` pour `confirm.js`, `crm-parts.js` et `kanban.js`
-- [x] 17. Petits doublons : ligne d'une personne dépliable (`crm-lists.js`), recherche sans accents (`block-model.js`, `crm-model.js`), adresse http/https (`web_browser.py`, `web_fetch.py`)
+- [x] 1. Format des commentaires et des checklists en Markdown : une seule lecture et une seule écriture (domaine Kanban), utilisées par le Kanban et par les actions du CRM ; corrige au passage la ligne vide d'un commentaire d'action, perdue à la relecture
+- [x] 2. Écriture d'un fichier secret (temporaire, `chmod 600`, remplacement) : une seule fonction pour `accounts.py`, `api_keys.py` et `revoked_sessions.py`
+- [x] 3. Saisie sur place (Entrée valide, Échap annule, sortie du champ valide) : un composant pour `crm-parts.js`, `kanban-view.js` et `properties.js`
+- [x] 4. Date et heure au format « AAAA-MM-JJ HH:MM » : un module de dates pour `kanban.js`, `crm-parts.js` et `crm-model.js`
+- [x] 5. Fenêtres modales (clic sur le fond qui ferme, ouverture) : un `modale()` pour `confirm.js`, `crm-parts.js` et `kanban.js`
+- [x] 6. Petits doublons : ligne d'une personne dépliable (`crm-lists.js`), recherche sans accents (`block-model.js`, `crm-model.js`), adresse http/https (`web_browser.py`, `web_fetch.py`)
 
 ## Kanban et CRM : reprendre le meilleur de l'un pour l'autre
 
 Décidé le 2 novembre 2026 ; un commit par tâche. Détail : `spec/spec-fonctionnelles.md` (§ 2.10 Kanban) et `spec/crm.md`.
 
-- [x] 18. Kanban — échéance facultative sur une carte, avec les pastilles « En retard de N jours » et « À faire aujourd'hui » du CRM (jamais pour une carte de la dernière colonne)
-- [x] 19. Kanban — recherche d'une carte par mot (titre, description), sans compter majuscules ni accents
-- [x] 20. Kanban — tags colorés, plusieurs par carte, créés depuis la carte, avec filtre par tag
-- [x] 21. CRM — ajout rapide : un champ « titre » en bas de colonne, Entrée crée et enchaîne (date du jour, sens OUT, personne choisie dans la liste)
-- [x] 22. CRM — ordre des cartes à la main dans une colonne, qui passe avant l'ordre par date
-- [x] 23. Mutualiser entre Kanban et CRM : les repères d'une carte (description, checklists, commentaires) écrits dans `kanban-view.js` et `crm-cards.js`
-- [x] 24. Mutualiser : la pastille d'échéance (« En retard de N jours », « À faire aujourd'hui », la date) construite à part par le Kanban et le CRM
-- [x] 25. Mutualiser : les gestes sur les checklists et les commentaires (`kanban.js`, `checklistActs` de `crm-parts.js`) ; raccourcit aussi `attachKanban`
-- [x] 26. Mutualiser : le squelette d'une colonne (titre et compteur, liste de cartes, bouton d'ajout) de `kanban-view.js` et `crm-board.js`
+- [x] 1. Kanban — échéance facultative sur une carte, avec les pastilles « En retard de N jours » et « À faire aujourd'hui » du CRM (jamais pour une carte de la dernière colonne)
+- [x] 2. Kanban — recherche d'une carte par mot (titre, description), sans compter majuscules ni accents
+- [x] 3. Kanban — tags colorés, plusieurs par carte, créés depuis la carte, avec filtre par tag
+- [x] 4. CRM — ajout rapide : un champ « titre » en bas de colonne, Entrée crée et enchaîne (date du jour, sens OUT, personne choisie dans la liste)
+- [x] 5. CRM — ordre des cartes à la main dans une colonne, qui passe avant l'ordre par date
+- [x] 6. Mutualiser entre Kanban et CRM : les repères d'une carte (description, checklists, commentaires) écrits dans `kanban-view.js` et `crm-cards.js`
+- [x] 7. Mutualiser : la pastille d'échéance (« En retard de N jours », « À faire aujourd'hui », la date) construite à part par le Kanban et le CRM
+- [x] 8. Mutualiser : les gestes sur les checklists et les commentaires (`kanban.js`, `checklistActs` de `crm-parts.js`) ; raccourcit aussi `attachKanban`
+- [x] 9. Mutualiser : le squelette d'une colonne (titre et compteur, liste de cartes, bouton d'ajout) de `kanban-view.js` et `crm-board.js`
+
+## Nettoyage du code en double (revue du 2 novembre 2026)
+
+Chaque tâche est un commit, tests d'abord, sans changer ce que voit l'utilisateur (sauf les deux premières, qui corrigent un défaut).
+
+- [x] 1. Une checklist écrite après les commentaires d'une action du CRM était perdue : le texte d'une carte et d'une action se lit pareil, dans n'importe quel ordre de ses parties
+- [x] 2. Toucher au commentaire de quelqu'un d'autre répondait « tableau refusé » : le message dit « commentaire refusé »
+- [ ] 3. Deux fonctions `colorLabel` de même nom (`config.js`, `crm-colors.js`) pour deux comportements : en renommer une
+- [ ] 4. La réponse « enregistré » du serveur est décrite 3 fois (Kanban, CRM, cartes mentales) : une seule description
+- [ ] 5. Signer et dater les commentaires : une seule fonction pour la carte et pour l'action
+- [ ] 6. Saisie d'un texte sur une ligne (Entrée valide, Échap annule) : un seul composant (`inlineInput`, `nameInput`, ligne d'ajout rapide)
+- [ ] 7. Texte mis en forme qu'on modifie, avec la dictée : un seul composant (description d'une carte, notes d'une fiche)
+- [ ] 8. « Ma semaine » : utiliser le squelette de colonne partagé
+- [ ] 9. Doublons du serveur relevés par la revue (contrôle du type d'une page, suppressions en plusieurs étapes…) : les revérifier un par un avant d'y toucher
 
 ## CRM — retard des actions
 

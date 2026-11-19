@@ -18,14 +18,10 @@ import re
 from wiki.domain.kanban import (
     Board,
     Card,
-    Checklist,
     Column,
-    checklist_item,
     checklist_markdown,
-    checklist_name,
-    comments_from,
     comments_markdown,
-    is_comments_head,
+    split_card_text,
 )
 from wiki.domain.days import is_day
 from wiki.domain.model import CANVAS_COLORS
@@ -59,55 +55,34 @@ class _BoardReader:
     def __init__(self) -> None:
         self._columns: list[dict] = []
         self._card: dict | None = None
-        self._section = None  # « description », une checklist (dict), ou « comments »
 
     def read(self, line: str) -> None:
         if match := _COLUMN.match(line):
             self._columns.append({"title": match[1], "cards": []})
-            self._card, self._section = None, None
+            self._card = None
         elif (match := _CARD.match(line)) and self._columns:
             self._new_card(match[1])
         elif self._card is not None:
-            self._read_in_card(self._card, line)
+            self._card["lines"].append(line)  # sa description, ses checklists, ses commentaires : lus ensemble (split_card_text)
 
     def _new_card(self, heading: str) -> None:
         title, marks = _split_heading(heading)
         self._card = {"title": title, "color": marks.get("couleur", "") if marks.get("couleur") in CANVAS_COLORS else "",
                       "due": marks.get("échéance", "") if is_day(marks.get("échéance", "")) else "",
                       "tags": tuple(t.strip() for t in marks.get("tags", "").split(",") if t.strip()),
-                      "description": [], "checklists": [], "comments": []}
+                      "lines": []}
         self._columns[-1]["cards"].append(self._card)
-        self._section = "description"
-
-    def _read_in_card(self, card: dict, line: str) -> None:
-        if name := checklist_name(line):
-            self._section = {"name": name, "items": []}
-            card["checklists"].append(self._section)
-        elif is_comments_head(line):
-            self._section = "comments"
-        elif self._section == "description":
-            card["description"].append(line)
-        elif isinstance(self._section, dict) and (item := checklist_item(line)):
-            self._section["items"].append(item)
-        elif self._section == "comments":
-            card["comments"].append(line)  # lues ensemble, à la fin (comments_from)
 
     def board(self) -> Board:
         return Board(tuple(
-            Column(column["title"], tuple(
-                Card(
-                    c["title"],
-                    "\n".join(c["description"]),
-                    tuple(Checklist(k["name"], tuple(k["items"])) for k in c["checklists"]),
-                    comments_from(c["comments"]),
-                    c["color"],
-                    c["due"],
-                    c["tags"],
-                )
-                for c in column["cards"]
-            ))
+            Column(column["title"], tuple(_card_of(c) for c in column["cards"]))
             for column in self._columns
         ))
+
+
+def _card_of(raw: dict) -> Card:
+    description, checklists, comments = split_card_text(raw["lines"])
+    return Card(raw["title"], description, checklists, comments, raw["color"], raw["due"], raw["tags"])
 
 
 def board_file(file: str, board: Board) -> str:

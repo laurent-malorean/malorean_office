@@ -29,7 +29,7 @@ from wiki.domain.crm import (
     NotAPerson,
     NotAProject,
 )
-from wiki.domain.kanban import InvalidBoard, NotABoard
+from wiki.domain.kanban import ForeignComment, InvalidBoard, NotABoard
 from wiki.domain.planning import InvalidMonth
 from wiki.domain.mindmap import InvalidMindMap, NodeNotFound, NotAMindMap
 from wiki.domain.editing import AmbiguousSection, InvalidBlockPosition, SectionNotFound
@@ -60,6 +60,7 @@ _ERRORS: list[tuple[type[Exception], int, str]] = [
     (NodeNotFound, 404, "nœud introuvable : {error}"),
     (NotAMindMap, 422, "{error}"),
     (PageHasNoSubPages, 422, "{error}."),
+    (ForeignComment, 422, "commentaire refusé : {error}"),
     (InvalidBoard, 422, "tableau refusé : {error}"),
     (NotABoard, 422, "{error}"),
     (InvalidAction, 422, "action refusée : {error}"),
