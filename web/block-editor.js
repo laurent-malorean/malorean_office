@@ -333,9 +333,17 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
   container.append(handle, menu);
   let hovered = null;
 
+  let hideTimer = null;
   container.addEventListener("mousemove", (event) => {
-    if (openEditor || !menu.hidden) return;
-    const block = event.target.closest("[data-block]");
+    clearTimeout(hideTimer);
+    if (openEditor || !menu.hidden || event.target.closest(".block-handle")) return;
+    // Dans la marge, on prend le bloc qui se trouve à la même hauteur.
+    const block =
+      event.target.closest("[data-block]") ??
+      [...container.querySelectorAll(":scope > [data-block], :scope > .block-list > [data-block]")].find((b) => {
+        const box = b.getBoundingClientRect();
+        return event.clientY >= box.top && event.clientY <= box.bottom;
+      });
     if (!block || !container.contains(block)) return;
     hovered = Number(block.dataset.block);
     const box = block.getBoundingClientRect();
@@ -343,7 +351,10 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
     handle.style.top = `${box.top - origin.top}px`;
     handle.hidden = false;
   });
-  container.addEventListener("mouseleave", () => menu.hidden && (handle.hidden = true));
+  // Un court délai laisse le temps d'atteindre la poignée.
+  container.addEventListener("mouseleave", () => {
+    hideTimer = setTimeout(() => menu.hidden && (handle.hidden = true), 400);
+  });
 
   addButton.addEventListener("click", () => {
     handle.hidden = true;

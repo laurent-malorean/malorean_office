@@ -482,7 +482,8 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 
 /* Édition par blocs */
 
-.blocks { position: relative; }
+/* La zone de survol couvre aussi la marge de gauche, où se trouve la poignée. */
+.blocks { position: relative; margin-left: -64px; padding-left: 64px; }
 .blocks [data-block] { border-radius: 4px; cursor: text; }
 .blocks [data-block]:hover { background: var(--hover); }
 .blocks .block-list > [data-block]:hover { background: var(--hover); }
@@ -530,7 +531,7 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
   font-size: 12px;
   font-weight: 600;
 }
-.block-handle { position: absolute; left: -58px; display: flex; gap: 2px; padding-top: 2px; }
+.block-handle { position: absolute; left: 6px; display: flex; gap: 2px; padding-top: 2px; }
 .block-handle[hidden] { display: none; }
 .handle-button {
   width: 26px;
@@ -547,7 +548,7 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 .handle-button:hover { background: var(--hover); color: var(--fg); }
 .block-menu {
   position: absolute;
-  left: -30px;
+  left: 34px;
   margin-top: 28px;
   min-width: 180px;
   padding: 4px;
@@ -569,6 +570,7 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 .blocks-end:hover { background: linear-gradient(var(--hover), transparent); border-radius: 4px; }
 
 @media (max-width: 760px) {
+  .blocks { margin-left: 0; padding-left: 0; }
   .block-handle { left: auto; right: 0; }
   .block-menu { left: auto; right: 0; }
 }
