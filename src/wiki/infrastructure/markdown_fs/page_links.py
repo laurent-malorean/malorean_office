@@ -42,7 +42,11 @@ def page_href(source: PageId, target: PageId) -> str:
     common = 0
     while common < min(len(base), len(target_dir)) and base[common] == target_dir[common]:
         common += 1
-    parts = [".."] * (len(base) - common) + list(target_dir[common:]) + [target.segments[-1]]
+    return _href([".."] * (len(base) - common) + list(target_dir[common:]) + [target.segments[-1]])
+
+
+def _href(parts: list[str]) -> str:
+    """Chemin de lien vers un fichier de page, encodé pour le Markdown."""
     return quote("/".join(parts) + _EXTENSION, safe="/")
 
 
@@ -75,7 +79,7 @@ def rebase_links(markdown: str, old: PageId, new: PageId, moved: tuple[PageId, P
             return href
         fragment = href[len(href.split("#", 1)[0]) :]
         if href.startswith("/"):  # lien depuis la racine du workspace : il le reste
-            return quote("/" + "/".join(wanted.segments) + _EXTENSION, safe="/") + fragment
+            return _href(["", *wanted.segments]) + fragment
         return page_href(new, wanted) + fragment
 
     def rebase_text(text: str) -> str:
