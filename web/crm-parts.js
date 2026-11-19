@@ -14,7 +14,7 @@ import { editableText } from "./editable-text.js";
 import { lineInput } from "./line-input.js";
 import { checklistsSection, commentsSection } from "./kanban-view.js";
 import * as checklists from "./kanban-board.js";
-import { actionLine, changeLabel, initialStatus, isOpen, personLabel } from "./crm-model.js";
+import { actionLine, changeLabel, directionLabel, initialStatus, isOpen, personLabel } from "./crm-model.js";
 import { dueFlag } from "./due.js";
 import { duePill } from "./board-view.js";
 import { dateTime, today } from "./dates.js";
@@ -59,7 +59,7 @@ export function actionItems(actions, open, empty) {
     const flag = due.kind === "later" ? [] : [duePill(due, "crm-action-badge")];
     return el("li", {}, [
       el("button", { type: "button", class: `crm-action${due.kind === "later" ? "" : ` ${due.kind}`}`, onclick: () => open(a) }, [
-        el("span", { class: `crm-direction ${a.direction.toLowerCase()}`, "aria-hidden": "true" }, [a.direction === "IN" ? "←" : "→"]),
+        el("span", { class: `crm-direction ${a.direction.toLowerCase()}`, "aria-hidden": "true" }, [{ IN: "←", OUT: "→" }[a.direction] ?? ""]),
         el("span", { class: "crm-action-line" }, [actionLine(a)]),
         ...flag,
       ]),
@@ -186,11 +186,11 @@ const checklistActs = (a, again, setEditing) =>
 
 const login = () => document.getElementById("session-login").textContent;
 
-// Le bouton d'un sens (IN, OUT) ; pick() le choisit.
+// Le bouton d'un sens (IN, OUT) ; pick() le choisit, ou le retire s'il était choisi (le sens est facultatif).
 const directionButton = (a, d, pick) =>
   el("button", {
     type: "button", class: `crm-toggle ${d.toLowerCase()}${a.direction === d ? " chosen" : ""}`, "aria-pressed": String(a.direction === d), onclick: pick,
-  }, [d === "IN" ? "← IN" : "OUT →"]);
+  }, [directionLabel(d)]);
 
 // Supprimer l'action après confirmation : envoyée à la corbeille, rien n'est enregistré en fermant la fenêtre.
 async function confirmRemoval(a, remove, auto, close) {
@@ -226,8 +226,8 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
     c = actionControls(a, { isNew, statuses, channels, people, projects });
     const direction = (d) => directionButton(a, d, () => {
       c.read();
-      a.direction = d;
-      if (isNew) a.status = initialStatus(d, columnStatus);
+      a.direction = a.direction === d ? "" : d;
+      if (isNew) a.status = initialStatus(a.direction, columnStatus);
       draw();
       auto.commit();
     });

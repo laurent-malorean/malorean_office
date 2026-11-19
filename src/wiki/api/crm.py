@@ -215,8 +215,8 @@ class CareerIn(BaseModel):
 
 
 class NewActionIn(BaseModel):
-    direction: str
-    status: str | None = None  # celui d'une action OUT (Done par défaut) ; une action IN naît en TODO
+    direction: str = ""  # IN, OUT ; sans lui, sans sens
+    status: str | None = None  # celui d'une action OUT (Done par défaut) ou sans sens (TODO par défaut) ; une action IN naît en TODO
     date: str
     title: str
     channel: str = ""
@@ -227,7 +227,7 @@ class NewActionIn(BaseModel):
 
 class ActionIn(BaseModel):
     version: str
-    direction: str
+    direction: str = ""  # IN, OUT ; sans lui, sans sens
     status: str
     date: str
     title: str

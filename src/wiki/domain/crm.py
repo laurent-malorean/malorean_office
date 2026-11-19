@@ -56,6 +56,9 @@ CAREER_PROPERTY = "parcours"
 # La propriété d'une action qui nomme son projet (le nom de sa page, en lien), et celle de la couleur d'un projet.
 PROJECT_PROPERTY = "projet"
 RANK_PROPERTY = "rang"
+DIRECTION_PROPERTY = "sens"
+# Les propriétés qu'une page d'action n'a que si l'action a la valeur (sans projet, sans rang, sans sens).
+OPTIONAL_ACTION_PROPERTIES = (PROJECT_PROPERTY, RANK_PROPERTY, DIRECTION_PROPERTY)
 STEPS_PROPERTY = "etapes"  # sur la page du CRM : ses étapes, dans l'ordre de ses colonnes
 COLOR_PROPERTY = "couleur"
 # Les 10 couleurs des projets, par leur nom : les teintes sont dans l'interface. Bien distinctes ; plusieurs projets d'un
@@ -191,10 +194,11 @@ def is_open(status: str) -> bool:
 
 
 def initial_status(direction: str, chosen: str | None = None) -> str:
-    """Une action IN naît en TODO ; une action OUT au statut choisi, Done par défaut (un appel déjà passé)."""
+    """Une action IN naît en TODO ; une action OUT au statut choisi, Done par défaut (un appel déjà passé) ; une action
+    sans sens au statut choisi, TODO par défaut."""
     if direction == "IN":
-        return "TODO"
-    return chosen or "Done"
+        return FIRST_STATUS
+    return chosen or ("Done" if direction == "OUT" else FIRST_STATUS)
 
 
 def _block(text: str) -> str:
@@ -203,7 +207,7 @@ def _block(text: str) -> str:
 
 @dataclass(frozen=True)
 class Action:
-    direction: str
+    direction: str  # IN, OUT, ou vide : sans sens
     status: str
     date: str  # « AAAA-MM-JJ » : à faire pour une action en cours, faite pour une action terminée
     title: str
@@ -218,8 +222,8 @@ class Action:
     rank: int | None = None  # sa place choisie à la main dans la colonne de son statut ; None : classée par date
 
     def __post_init__(self) -> None:
-        if self.direction not in DIRECTIONS:
-            raise InvalidAction(f"sens inconnu : {self.direction} (IN ou OUT)")
+        if self.direction and self.direction not in DIRECTIONS:
+            raise InvalidAction(f"sens inconnu : {self.direction} (IN, OUT, ou rien)")
         status = " ".join(self.status.split())
         if not status or "\n" in self.status:
             raise InvalidAction("une action doit avoir un statut, sur une ligne")
@@ -258,7 +262,7 @@ def is_due_today(action: Action, today: str) -> bool:
 
 
 # Les champs d'une action dans les propriétés de sa page, dans leur ordre : la propriété → le champ.
-_FIELDS = {"personne": "person", "sens": "direction", "statut": "status", "date": "date", "canal": "channel",
+_FIELDS = {"personne": "person", DIRECTION_PROPERTY: "direction", "statut": "status", "date": "date", "canal": "channel",
            "auteur": "author", "entreprise": "company", PROJECT_PROPERTY: "project"}
 
 
@@ -270,6 +274,8 @@ def action_properties(action: Action) -> dict[str, str]:
         values[PROJECT_PROPERTY] = f"[[{action.project}]]"
     else:
         del values[PROJECT_PROPERTY]
+    if not action.direction:  # sans sens, la page n'a pas la propriété
+        del values[DIRECTION_PROPERTY]
     if action.rank is not None:  # sans rang, la page n'a pas la propriété
         values[RANK_PROPERTY] = str(action.rank)
     return {TYPE_PROPERTY: ACTION_TYPE, **values}

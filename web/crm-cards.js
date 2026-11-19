@@ -2,23 +2,24 @@
 // qui déplie. Rien ici ne garde d'état.
 
 import { cardBadges, cardTile, duePill } from "./board-view.js";
-import { isOpen, lateCount, urgencyOf } from "./crm-model.js";
+import { directionLabel, isOpen, lateCount, urgencyOf } from "./crm-model.js";
 import { dueFlag } from "./due.js";
 import { projectTag } from "./crm-parts.js";
 import { el } from "./dom.js";
 
 export const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
-// Une action en retard porte une pastille rouge à la place de sa date ; celle du jour, une pastille orange.
+// Une action en retard porte une pastille rouge à la place de sa date ; celle du jour, une pastille orange. Son sens
+// (IN, OUT) suit la date et colore son bord ; sans sens, rien.
 // projects : ceux du CRM ; open(a) : l'ouvrir ; onDragStart(a) : on commence à la glisser.
 export function actionCard(a, day, { projects, open, onDragStart }) {
   const project = projects.find((p) => p.id === a.project_id);
   const flag = dueFlag(a.date, day, !isOpen(a.status));
   const when = flag.kind === "later" ? a.date : duePill(flag, "crm-card-badge"); // en retard ou pour aujourd'hui : une pastille à la place de la date
   return cardTile({
-    className: `kanban-card crm-card ${a.direction.toLowerCase()}${flag.kind === "later" ? "" : ` ${flag.kind}`}`,
+    className: `kanban-card crm-card${a.direction ? ` ${a.direction.toLowerCase()}` : ""}${flag.kind === "later" ? "" : ` ${flag.kind}`}`,
     children: [
-      el("div", { class: "crm-card-date" }, [when, ` · ${a.direction === "IN" ? "← IN" : "OUT →"}`]),
+      el("div", { class: "crm-card-date" }, [when, ...(a.direction ? [` · ${directionLabel(a.direction)}`] : [])]),
       el("div", { class: "kanban-card-title crm-card-title" }, [a.title]),
       el("div", { class: "crm-card-person" }, [`${a.person?.title ?? "Sans personne"} · ${a.company || "NODATA"}`]),
       ...(project ? [projectTag(project)] : []),

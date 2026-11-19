@@ -14,6 +14,15 @@ test("une action IN naît en TODO ; une action OUT au statut choisi, Done par d�
   assert.equal(initialStatus("OUT", "WaitingFor"), "WaitingFor");
 });
 
+test("une action sans sens naît au statut choisi, TODO par défaut", () => {
+  assert.equal(initialStatus("", "Progress"), "Progress");
+  assert.equal(initialStatus(""), "TODO");
+});
+
+test("une ligne d'action sans sens ne le mentionne pas", () => {
+  assert.equal(actionLine({ date: "2026-10-26", direction: "", status: "TODO", title: "Devis" }), "2026-10-26 · TODO · Devis");
+});
+
 test("une ligne d'action : date · sens · statut · titre", () => {
   assert.equal(actionLine({ date: "2026-10-26", direction: "IN", status: "TODO", title: "Devis" }), "2026-10-26 · IN · TODO · Devis");
 });

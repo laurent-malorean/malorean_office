@@ -253,7 +253,7 @@ def test_an_action_is_created_from_a_column_of_the_kanban_with_its_status(wiki):
     page.get_by_label("Titre de l'action").fill("Relance par e-mail")
     page.get_by_label("Titre de l'action").press("Enter")
 
-    saved(wiki, f"{ACTIONS}/{TODAY}-relance-par-e-mail.md", "personne: '[[jean-dupont]]'\nsens: OUT\nstatut: WaitingFor\n")
+    saved(wiki, f"{ACTIONS}/{TODAY}-relance-par-e-mail.md", "personne: '[[jean-dupont]]'\nstatut: WaitingFor\n")
     expect(board_column(page, "WaitingFor").locator(".crm-card-title")).to_have_text(["Relance par e-mail"])
 
 

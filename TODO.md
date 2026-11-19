@@ -173,6 +173,14 @@ Décidé le 3 novembre 2026.
 - [x] 1. Le panneau d'une action existante s'enregistre à chaque geste, comme une carte de Kanban (statut, date, canal, personne, projet, sens au changement ; titre à Entrée ou en sortant du champ ; description en sortant du champ ; checklists et commentaires tout de suite) ; plus de bouton « Enregistrer » sur une action existante (il reste pour créer une action) ; un commentaire écrit mais pas ajouté l'est à la fermeture
 - [x] 2. Dans la liste des personnes à choisir (ajout rapide, fenêtre d'une action), chaque personne avec son entreprise (NODATA si elle n'en a pas)
 
+## CRM — sens facultatif, couleur et tags d'une action
+
+Décidé le 4 novembre 2026 ; un commit par tâche.
+
+- [x] 1. Sens facultatif : une action peut n'avoir aucun sens (par défaut à la création, ajout rapide compris) ; elle naît alors au statut de sa colonne (TODO sinon) ; on donne ou retire le sens après coup (clic sur le sens choisi) ; carte sans repère de sens ; MCP
+- [ ] 2. Couleur d'une action : une couleur facultative, celles des projets, choisie dans la fenêtre de l'action, visible sur la carte ; MCP
+- [ ] 3. Tags d'une action : plusieurs par action, en plus du projet, ajoutés depuis la fenêtre, montrés sur la carte ; sous la recherche, un bouton par tag du CRM filtre le Kanban et « Ma semaine » ; MCP
+
 ## Nettoyage du code en double (revue du 2 novembre 2026)
 
 Chaque tâche est un commit, tests d'abord, sans changer ce que voit l'utilisateur (sauf les deux premières, qui corrigent un défaut).

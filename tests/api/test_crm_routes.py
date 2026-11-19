@@ -520,3 +520,13 @@ def test_bad_steps_and_unknown_statuses_are_refused(client):
     refused = client.put(DEVIS, json={**body, "version": action_version(client)})
     assert refused.status_code == 422
     assert "statut inconnu" in refused.json()["detail"]
+
+
+def test_an_action_is_created_without_direction_in_the_status_of_its_column(client):
+    create_jean(client)
+
+    response = client.post(ACTIONS, json={"status": "WaitingFor", "date": "2026-10-26", "title": "Demande de devis"})
+
+    assert response.status_code == 201
+    action = client.get(PERSON).json()["actions"][0]
+    assert (action["direction"], action["status"]) == ("", "WaitingFor")

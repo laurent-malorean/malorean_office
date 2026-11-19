@@ -70,6 +70,21 @@ def test_an_in_action_is_born_todo_an_out_action_done_unless_chosen():
     assert initial_status("OUT", "WaitingFor") == "WaitingFor"
 
 
+def test_an_action_without_direction_is_born_in_the_chosen_status_todo_otherwise():
+    assert initial_status("", "Progress") == "Progress"
+    assert initial_status("") == "TODO"
+
+
+def test_an_action_may_have_no_direction_and_its_page_then_has_no_direction_property():
+    a = action(direction="")
+
+    assert a.direction == ""
+    assert "sens" not in action_properties(a)
+    page = Page(PageId.parse("accueil/clients/actions/x"), a.title, (),
+                properties=tuple(Property(k, v) for k, v in action_properties(a).items()))
+    assert action_of(page) == a
+
+
 def test_everything_but_done_and_cancel_is_open():
     assert [is_open(s) for s in ("TODO", "Progress", "WaitingFor", "Devis envoyé", "Done", "Cancel")] == [True, True, True, True, False, False]
 

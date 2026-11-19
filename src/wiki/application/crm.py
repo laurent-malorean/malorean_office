@@ -304,7 +304,7 @@ class NewAction:
     """Ce qu'on donne d'une action à créer ; l'auteur, l'entreprise et la personne sont fixés par le wiki. date :
     aujourd'hui par défaut ; status : celui de sa naissance (voir initial_status)."""
 
-    direction: str
+    direction: str  # IN, OUT, ou vide : sans sens
     title: str
     date: str | None = None
     status: str | None = None
@@ -316,7 +316,7 @@ class NewAction:
 
 class AddAction:
     """Ajoute une action à une personne (ou au CRM lui-même, sans personne) : une page du dossier des actions. Une action IN naît en TODO, une action OUT
-    au statut choisi (Done par défaut). Elle est signée author et porte l'entreprise de la personne à ce moment, fixées
+    au statut choisi (Done par défaut), une action sans sens au statut choisi (TODO par défaut). Elle est signée author et porte l'entreprise de la personne à ce moment, fixées
     par le wiki. Sa page est nommée d'après sa date et son titre (suivis d'un numéro si le nom est pris)."""
 
     def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:

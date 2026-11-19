@@ -70,10 +70,10 @@ Code : `Board`, `Column`, `Card`, `Checklist`, `Comment` ; `sign_action_comments
 | **Personne** | Quelqu'un, rattaché à **une** entreprise à la fois (NODATA sinon). Son nom est unique dans le CRM. |
 | **Parcours** | Les entreprises par lesquelles une personne est passée, avec leurs dates. |
 | **Passage** | Un élément du parcours : une entreprise, du … au … (fin vide : elle y est encore). |
-| **Action** | Un échange entre nous et **une personne précise**, facultative (une action peut n'avoir personne, et la recevoir ou la perdre après coup, `AssignPerson`) : sens, statut, date, titre, canal, description, checklists, commentaires. Auteur et entreprise sont fixés par le wiki. |
+| **Action** | Un échange entre nous et **une personne précise**, facultative (une action peut n'avoir personne, et la recevoir ou la perdre après coup, `AssignPerson`) : sens (facultatif), statut, date, titre, canal, description, checklists, commentaires. Auteur et entreprise sont fixés par le wiki. |
 | **Étape** (d'un CRM) | Une colonne du Kanban du CRM entre TODO et Done ; chaque CRM a les siennes (Progress et WaitingFor tant qu'il n'a pas choisi). TODO, Done et Cancel sont fixes ; seules Done et Cancel terminent une action. Une étape renommée garde ses actions ; une étape retirée renvoie les siennes en TODO. | `check_steps`, `statuses_of`, `Step`, `ChangeSteps`, `InvalidSteps` |
 | **Rang** (d'une action) | Sa place choisie à la main dans la colonne de son statut du Kanban. Les actions classées passent avant les autres (rangées par date) ; changer de statut l'efface. | `Action.rank`, `OrderActions` |
-| **Sens** | **IN** : de la personne vers nous. **OUT** : de nous vers la personne. |
+| **Sens** | **IN** : de la personne vers nous. **OUT** : de nous vers la personne. Facultatif : une action peut n'avoir **aucun sens** (« sans sens »), le choix par défaut à sa création. | `Action.direction` (vide : sans sens) |
 | **Statut** | TODO, Progress, WaitingFor, Done, Cancel. On passe librement de l'un à l'autre. |
 | **Date** (d'une action) | Pour une action en cours, la date où elle est à faire (la date butoir) ; pour une action terminée, le jour où elle a été faite. | `Action.date` |
 | **En retard** | Une action **en cours** dont la date est passée, à partir du jour qui suit sa date. Une action terminée (Done) ou annulée (Cancel) n'est jamais en retard. | `isLate` (interface), `late_days` (domaine, pour les IA) |

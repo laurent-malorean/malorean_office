@@ -1,5 +1,5 @@
 // CRM : l'ajout rapide d'une action, en bas d'une colonne du Kanban, comme sur un Kanban : un titre, Entrée, et on enchaîne.
-// La date est celle du jour, le sens OUT, le statut celui de la colonne ; la personne se choisit dans la liste (la dernière
+// La date est celle du jour, sans sens, le statut celui de la colonne ; la personne se choisit dans la liste (la dernière
 // choisie reste proposée). « Plus de détails » ouvre la fenêtre complète. Sans personne dans le CRM, le bouton ouvre la fenêtre.
 
 import { personLabel } from "./crm-model.js";

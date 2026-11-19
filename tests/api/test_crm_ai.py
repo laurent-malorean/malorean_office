@@ -142,3 +142,13 @@ def test_an_ai_reads_the_statuses_of_the_crm(client):
     crm = content(client, "read_crm", crm="accueil/clients")
 
     assert crm["statuses"] == ["TODO", "Progress", "WaitingFor", "Done", "Cancel"]
+
+
+def test_an_ai_adds_an_action_without_direction_and_gives_it_one_later(client):
+    person = build(client)
+
+    action = content(client, "add_crm_action", person=person["page"], title="Point d'étape", date="2026-10-26")
+    assert [(a["direction"], a["status"]) for a in content(client, "read_crm", crm="accueil/clients")["actions"]] == [("", "TODO")]
+
+    content(client, "update_crm_action", action=action["page"], direction="OUT")
+    assert [a["direction"] for a in content(client, "read_crm", crm="accueil/clients")["actions"]] == ["OUT"]

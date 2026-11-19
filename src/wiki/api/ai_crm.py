@@ -38,7 +38,7 @@ class AiFiche(BaseModel):
 class AiAction(BaseModel):
     page: str = Field(description="La page de l'action : pour update_crm_action.")
     title: str
-    direction: str = Field(description="IN : vient de la personne vers nous ; OUT : de nous vers elle.")
+    direction: str = Field(description="IN : vient de la personne vers nous ; OUT : de nous vers elle ; vide : sans sens.")
     status: str = Field(description=STATUS_FIELD)
     date: str = Field(description="AAAA-MM-JJ : à faire (en cours) ou faite (terminée).")
     late_days: int = Field(description="Jours de retard : 0 si elle n'est pas en retard (en cours et datée d'avant aujourd'hui).")

@@ -33,11 +33,11 @@ function statusPage({ filters, openAction, show }) {
   return { el: page, render, open: (status) => ((shown = status), render(), show("status")) };
 }
 
-// Crée l'action d'une ligne d'ajout rapide : sens OUT, date du jour, statut de la colonne, projet filtré s'il n'y en a qu'un ;
+// Crée l'action d'une ligne d'ajout rapide : sans sens, date du jour, statut de la colonne, projet filtré s'il n'y en a qu'un ;
 // sans personne, l'action est celle du CRM lui-même.
 const quickCreate = ({ api, workspace, filters, reload, crm }) => (status, title, personId) =>
   send(() => api(pageUrl(workspace, "crm-actions", personId || crm().id), { method: "POST", body: actionBody({
-    direction: "OUT", status: initialStatus("OUT", status), date: today(), title, channel: "", description: "", project_id: projectForNewAction(filters.selected()),
+    direction: "", status: initialStatus("", status), date: today(), title, channel: "", description: "", project_id: projectForNewAction(filters.selected()),
   }) }), null, reload);
 
 // crm() : le CRM lu ; filters : les filtres ; show(onglet) : change d'onglet ; reload() : relit l'écran.
@@ -62,10 +62,10 @@ export function boardPanel({ workspace, api, reload, openAction, dialog, filters
     board.replaceChildren(...steps.withAdd(boardColumns(filters.shown(), crm().statuses).map((c) => column(c, day))));
   }
 
-  // Une nouvelle action, depuis une colonne (à son statut, sauf une action IN qui naît en TODO) ou un jour (date donnée,
-  // TODO), pour une personne choisie dans la fenêtre.
+  // Une nouvelle action, sans sens, depuis une colonne (à son statut, sauf une action IN qui naît en TODO) ou un jour (date
+  // donnée, TODO), pour une personne choisie dans la fenêtre.
   function newAction(status, date = today(), preset = {}) {
-    const a = { id: null, person: null, personId: preset.personId, direction: "OUT", status: initialStatus("OUT", status), date, title: preset.title ?? "", channel: "", description: "", project_id: projectForNewAction(filters.selected()) };
+    const a = { id: null, person: null, personId: preset.personId, direction: "", status: initialStatus("", status), date, title: preset.title ?? "", channel: "", description: "", project_id: projectForNewAction(filters.selected()) };
     openActionDialog(dialog, a, {
       statuses: crm().statuses, channels: crm().channels, workspace, people: crm().people, projects: crm().projects, columnStatus: status,
       save: (body) => send(() => api(pageUrl(workspace, "crm-actions", a.personId || crm().id), { method: "POST", body }), "Action ajoutée.", reload),

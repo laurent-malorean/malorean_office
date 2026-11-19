@@ -29,4 +29,6 @@
 
 - **Couleurs des projets** : la palette passe de 20 à 10 couleurs. Rien à faire : un projet qui avait une ancienne couleur (corail, ambre, citron, émeraude, menthe, cyan, ciel, indigo, pourpre, fuchsia) s'affiche avec la plus proche ; son fichier ne change que si on lui choisit une couleur.
 
+- **Sens facultatif d'une action du CRM** : rien à faire. Une action sans sens n'a pas de propriété `sens` ; les actions existantes gardent le leur. *Actualiser* le plugin ChatGPT (`direction` devient facultatif dans `add_crm_action`).
+
 En cas de problème : remettre la sauvegarde (`tar xzf ~/wiki-sauvegarde-….tgz -C ~/wiki`) et l'ancien code.

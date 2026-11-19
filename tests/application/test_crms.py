@@ -1036,3 +1036,16 @@ def test_an_action_whose_status_is_no_longer_a_step_of_its_crm_is_still_listed(r
 
     (entry,) = OpenCrm(repo)("doc", CRM).actions
     assert entry.action.status == "Étape disparue"  # l'écran la range dans la première colonne : elle ne disparaît pas
+
+
+def test_an_action_without_direction_is_born_in_the_chosen_status_and_gets_one_later(repo, root):
+    jean(repo)
+    summary = add(repo, direction="", status="Progress")
+    page = root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md"
+    assert "sens:" not in page.read_text(encoding="utf-8")
+    assert "statut: Progress" in page.read_text(encoding="utf-8")
+
+    ChangeAction(repo)("doc", summary.id, direction="IN")
+    assert "sens: IN" in page.read_text(encoding="utf-8")
+    ChangeAction(repo)("doc", summary.id, direction="")
+    assert "sens:" not in page.read_text(encoding="utf-8")

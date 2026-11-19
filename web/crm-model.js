@@ -10,10 +10,15 @@ export const CLOSED_STATUSES = ["Done", "Cancel"];
 
 export const isOpen = (status) => !CLOSED_STATUSES.includes(status);
 
-// Une action IN naît en TODO ; une action OUT au statut choisi, Done par défaut (un appel déjà passé).
-export const initialStatus = (direction, chosen) => (direction === "IN" ? "TODO" : chosen || "Done");
+// Une action IN naît en TODO ; une action OUT au statut choisi, Done par défaut (un appel déjà passé) ; une action sans
+// sens au statut choisi, TODO par défaut.
+export const initialStatus = (direction, chosen) => (direction === "IN" ? "TODO" : chosen || (direction === "OUT" ? "Done" : "TODO"));
 
-export const actionLine = (a) => `${a.date} · ${a.direction} · ${a.status} · ${a.title}`;
+// Le libellé d'un sens, sa flèche dans le sens de l'échange.
+export const directionLabel = (direction) => (direction === "IN" ? "← IN" : "OUT →");
+
+// Une ligne d'action : date · sens · statut · titre (sans sens, il n'est pas écrit).
+export const actionLine = (a) => [a.date, a.direction, a.status, a.title].filter(Boolean).join(" · ");
 
 // Une personne dans une liste à choisir : son nom et son entreprise (NODATA si elle n'en a pas).
 export const personLabel = (p) => `${p.title} · ${p.company || "NODATA"}`;

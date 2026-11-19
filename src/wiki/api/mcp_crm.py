@@ -72,13 +72,14 @@ def register_crm_writing_tools(server: MCPServer, repository: WorkspaceRepositor
         return run(lambda: Saved(workspace=name, page=person, version=crm_tools.change_company(name, parse(person), optional(company), date)))
 
     @server.tool(description="Ajoute une action à une personne d'un CRM (person : sa page ; pour une action sans personne, la page "
-                 "du CRM lui-même) : direction IN (elle vient vers nous) ou OUT "
-                 "(nous allons vers elle), un titre, une date (AAAA-MM-JJ, aujourd'hui par défaut), un canal (appel, "
+                 "du CRM lui-même) : un titre, une direction facultative IN (elle vient vers nous) ou OUT "
+                 "(nous allons vers elle), une date (AAAA-MM-JJ, aujourd'hui par défaut), un canal (appel, "
                  "e-mail, rendez-vous, courrier, salon, réseau social, autre) et une description facultatifs. Une action "
-                 f"IN naît en TODO ; une action OUT au statut donné, Done par défaut ({STATUS_FIELD}) Signée par la clé.",
+                 f"IN naît en TODO ; une action OUT au statut donné, Done par défaut ; une action sans direction au statut "
+                 f"donné, TODO par défaut ({STATUS_FIELD}) Signée par la clé.",
                  annotations=WRITE)
     def add_crm_action(  # noqa: PLR0913 — un paramètre par champ : c'est le contrat de l'outil, lu par l'IA
-        workspace: str, person: str, direction: str, title: str, ctx: Context, date: str | None = None,
+        workspace: str, person: str, title: str, ctx: Context, direction: str = "", date: str | None = None,
         status: str | None = None, channel: str = "", description: str = "",
     ) -> PageRef:
         name = target(ctx, workspace)
@@ -88,7 +89,7 @@ def register_crm_writing_tools(server: MCPServer, repository: WorkspaceRepositor
         )))
 
     @server.tool(description=f"Modifie une action d'un CRM (page donnée par read_crm ou read_crm_person) : seulement "
-                 f"ce qui est donné (statut : {STATUS_FIELD} titre, date, canal, description, direction). Son auteur, sa "
+                 f"ce qui est donné (statut : {STATUS_FIELD} titre, date, canal, description, direction ; direction vide : sans sens). Son auteur, sa "
                  "personne et son entreprise ne changent pas.", annotations=WRITE)
     def update_crm_action(  # noqa: PLR0913 — un paramètre par champ : c'est le contrat de l'outil, lu par l'IA
         workspace: str, action: str, ctx: Context, status: str | None = None, title: str | None = None,

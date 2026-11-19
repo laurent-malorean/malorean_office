@@ -17,7 +17,7 @@ def test_a_quick_action_can_be_added_without_a_person(wiki):
     page.get_by_label("Titre de l'action").fill("Préparer la démo")
     page.get_by_label("Titre de l'action").press("Enter")
 
-    saved(wiki, f"{ACTIONS}/{TODAY}-preparer-la-demo.md", "sens: OUT")
+    saved(wiki, f"{ACTIONS}/{TODAY}-preparer-la-demo.md", "statut: TODO")
     assert "personne: '[[" not in wiki.fichier(f"{ACTIONS}/{TODAY}-preparer-la-demo.md")
     card = board_column(page, "TODO").locator(".kanban-card", has_text="Préparer la démo")
     expect(card.locator(".crm-card-person")).to_have_text("Sans personne · NODATA")
@@ -32,7 +32,7 @@ def test_the_full_window_creates_an_action_without_a_person(wiki):
     page.get_by_label("Titre de l'action").fill("Sans personne")
     page.get_by_role("button", name="Enregistrer l'action").click()
 
-    saved(wiki, f"{ACTIONS}/{TODAY}-sans-personne.md", "sens: OUT")
+    saved(wiki, f"{ACTIONS}/{TODAY}-sans-personne.md", "statut: TODO")
     assert "personne: '[[" not in wiki.fichier(f"{ACTIONS}/{TODAY}-sans-personne.md")
     expect(board_column(page, "TODO").locator(".crm-card-title", has_text="Sans personne")).to_have_count(1)
 

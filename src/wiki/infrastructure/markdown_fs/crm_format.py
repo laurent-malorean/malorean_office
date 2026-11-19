@@ -24,7 +24,7 @@ page (champs, notes) n'est pas touché.
 from __future__ import annotations
 
 from wiki.domain.crm import (
-    CAREER_PROPERTY, COLOR_PROPERTY, DEFAULT_STEPS, STEPS_PROPERTY, COMPANY_PROPERTY, NODATA, PROJECT_PROPERTY, PROJECT_TYPE, RANK_PROPERTY, Action, Career, Project, action_from,
+    CAREER_PROPERTY, COLOR_PROPERTY, DEFAULT_STEPS, STEPS_PROPERTY, COMPANY_PROPERTY, NODATA, OPTIONAL_ACTION_PROPERTIES, PROJECT_TYPE, Action, Career, Project, action_from,
     action_properties, body_of, palette_color, stint_from, stint_text,
 )
 from wiki.domain.model import TYPE_PROPERTY
@@ -41,12 +41,12 @@ def read_action(file: str) -> Action:
 def action_file(file: str, action: Action) -> str:
     header, _ = split_header(file)
     header = with_title(header, action.title)
-    for name, value in action_properties(action).items():
+    properties = action_properties(action)
+    for name, value in properties.items():
         header = with_property(header, name, value)
-    if not action.project:
-        header = without_property(header, PROJECT_PROPERTY)
-    if action.rank is None:
-        header = without_property(header, RANK_PROPERTY)
+    for name in OPTIONAL_ACTION_PROPERTIES:  # absente de l'action : retirée de la page
+        if name not in properties:
+            header = without_property(header, name)
     body = body_of(action)
     return header + (f"{body}\n" if body else "")
 

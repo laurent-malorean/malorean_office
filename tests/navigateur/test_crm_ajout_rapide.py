@@ -1,5 +1,5 @@
 """CRM : l'ajout rapide d'une action depuis le bas d'une colonne du Kanban, comme un Kanban : un titre, Entrée, et on
-enchaîne ; la date du jour, le sens OUT, la personne choisie dans la liste. « Plus de détails » ouvre la fenêtre complète."""
+enchaîne ; la date du jour, sans sens, la personne choisie dans la liste. « Plus de détails » ouvre la fenêtre complète."""
 
 from playwright.sync_api import expect
 
@@ -20,7 +20,7 @@ def test_a_title_and_enter_create_an_action_and_the_field_stays_open_for_the_nex
     title.fill("Relance par e-mail")
     title.press("Enter")
 
-    saved(wiki, f"{ACTIONS}/{TODAY}-relance-par-e-mail.md", "personne: '[[jean-dupont]]'\nsens: OUT\nstatut: WaitingFor\n")
+    saved(wiki, f"{ACTIONS}/{TODAY}-relance-par-e-mail.md", "personne: '[[jean-dupont]]'\nstatut: WaitingFor\n")
     expect(board_column(page, "WaitingFor").locator(".crm-card-title")).to_have_text(["Relance par e-mail"])
     expect(title).to_have_value("")
     expect(title).to_be_focused()
