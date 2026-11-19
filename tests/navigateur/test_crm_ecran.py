@@ -2,7 +2,8 @@
 actions (IN, OUT), en cours puis terminées ; une action (une page du dossier des actions) s'ajoute, se modifie et va à
 la corbeille depuis une fenêtre, qui ouvre aussi sa page ; la page du CRM montre le Kanban des actions."""
 
-from datetime import date
+import re
+from datetime import date, timedelta
 
 from playwright.sync_api import expect
 
@@ -201,7 +202,7 @@ def test_an_action_of_the_kanban_opens_in_its_window(wiki):
 def test_the_tab_row_shows_how_many_actions_are_open(wiki):
     page = open_board(wiki)
 
-    expect(page.locator(".crm-open-count")).to_have_text("1 action en cours")
+    expect(page.locator(".crm-open-count")).to_have_text("1 action en cours · 1 en retard")  # son action date du 20 octobre
     expect(page.get_by_role("tab", name="Kanban")).to_have_attribute("aria-selected", "true")
     expect(page.locator(".crm-board")).to_be_visible()
     expect(page.locator(".crm-people")).to_be_hidden()
@@ -369,3 +370,54 @@ def test_a_deleted_company_sends_its_people_to_nodata(wiki):
     assert "personnes passeront à NODATA" in messages[0]
     page.get_by_role("tab", name="Entreprises").click()
     expect(page.locator(".crm-company-name")).to_have_text(["NODATA"])
+
+
+def open_board_with_deadlines(wiki):
+    """Des actions à toutes les échéances : en retard de 3 jours, de 1 jour, aujourd'hui, demain, et deux terminées."""
+    day = date.today()
+    ago = lambda days: (day - timedelta(days=days)).isoformat()
+    open_jean(
+        wiki,
+        ("retard", "Relancer Acme", "OUT", "TODO", ago(3)),
+        ("hier", "Rappeler", "OUT", "TODO", ago(1)),
+        ("aujourdhui", "Envoyer le devis", "OUT", "Progress", TODAY),
+        ("demain", "Préparer la démo", "OUT", "TODO", (day + timedelta(days=1)).isoformat()),
+        ("fait", "Appel passé", "OUT", "Done", ago(10)),
+        ("annule", "Rendez-vous annulé", "OUT", "Cancel", ago(10)),
+    )
+    return wiki.ouvrir("accueil/glossaire-metier/clients", "Clients")
+
+
+def test_a_late_action_says_how_many_days_late_and_one_due_today_says_so(wiki):
+    page = open_board_with_deadlines(wiki)
+    todo = board_column(page, "TODO")
+
+    late = todo.locator(".crm-card", has_text="Relancer Acme")
+    expect(late.locator(".crm-card-badge")).to_have_text("En retard de 3 jours")
+    expect(late).to_have_class(re.compile(r"\blate\b"))
+    expect(todo.locator(".crm-card", has_text="Rappeler").locator(".crm-card-badge")).to_have_text("En retard de 1 jour")
+
+    due = board_column(page, "Progress").locator(".crm-card")
+    expect(due.locator(".crm-card-badge")).to_have_text("À faire aujourd'hui")
+    expect(due).to_have_class(re.compile(r"\btoday\b"))
+    expect(due).not_to_have_class(re.compile(r"\blate\b"))
+
+
+def test_tomorrows_and_finished_actions_carry_no_flag_but_their_date(wiki):
+    page = open_board_with_deadlines(wiki)
+
+    tomorrow = board_column(page, "TODO").locator(".crm-card", has_text="Préparer la démo")
+    expect(tomorrow.locator(".crm-card-badge")).to_have_count(0)
+    expect(tomorrow.locator(".crm-card-date")).to_contain_text((date.today() + timedelta(days=1)).isoformat())
+    for status in ("Done", "Cancel"):
+        expect(board_column(page, status).locator(".crm-card-badge")).to_have_count(0)
+        expect(board_column(page, status).locator(".crm-card.late")).to_have_count(0)
+
+
+def test_each_column_counts_its_late_actions_and_the_banner_counts_them_all(wiki):
+    page = open_board_with_deadlines(wiki)
+
+    expect(board_column(page, "TODO").locator(".crm-late-count")).to_have_text("2")
+    expect(board_column(page, "Progress").locator(".crm-late-count")).to_have_count(0)
+    expect(board_column(page, "Done").locator(".crm-late-count")).to_have_count(0)
+    expect(page.locator(".crm-open-count")).to_have_text("4 actions en cours · 2 en retard")

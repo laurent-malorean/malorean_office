@@ -9,7 +9,9 @@
 import { pageUrl } from "./api-client.js";
 import { el, pageHref } from "./dom.js";
 import { cardList, cardTile } from "./board-view.js";
-import { actionsOf, boardColumns, filterPeople, initialStatus, isLate, openCount, openLabel, today } from "./crm-model.js";
+import {
+  actionsOf, boardColumns, filterPeople, initialStatus, isDueToday, lateCount, lateDays, lateLabel, openCount, openLabel, today,
+} from "./crm-model.js";
 import { actionBody, actionDialog, actionItems, actionOpener, nameInput, openActionDialog, send } from "./crm-parts.js";
 
 export { attachCrmCompany, attachCrmPerson } from "./crm-sheets.js";
@@ -67,7 +69,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
 
   function render() {
     const open = openCount(crm.actions);
-    count.textContent = openLabel(open);
+    count.textContent = openLabel(open, lateCount(crm.actions, today()));
     count.classList.toggle("none", open === 0);
     renderBoard();
     renderPeople();
@@ -84,6 +86,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
           el("div", { class: "kanban-column-header" }, [
             el("h2", { class: "kanban-column-title" }, [status]),
             el("span", { class: "kanban-count" }, [String(cards.length)]),
+            ...lateInColumn(cards, day),
           ]),
           cardList(cards.map((a) => actionCard(a, day)), { accepts: () => dragging !== null, onDrop: () => drop(status) }),
           el("button", { type: "button", class: "kanban-add-card", "aria-label": "Ajouter une action", onclick: () => newAction(status) }, ["+ Ajouter une action"]),
@@ -92,11 +95,25 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     );
   }
 
+  // Le nombre d'actions en retard d'une colonne, en rouge à côté de son nombre de cartes ; rien s'il n'y en a pas.
+  function lateInColumn(cards, day) {
+    const late = lateCount(cards, day);
+    return late ? [el("span", { class: "crm-late-count", title: `${late} en retard`, "aria-label": `${late} en retard` }, [String(late)])] : [];
+  }
+
+  // Une action en retard porte une pastille rouge à la place de sa date ; celle du jour, une pastille orange.
   function actionCard(a, day) {
+    const late = lateDays(a, day);
+    const due = isDueToday(a, day);
+    const when = late
+      ? el("span", { class: "crm-card-badge late" }, [lateLabel(late)])
+      : due
+        ? el("span", { class: "crm-card-badge today" }, ["À faire aujourd'hui"])
+        : a.date;
     return cardTile({
-      className: `kanban-card crm-card ${a.direction.toLowerCase()}${isLate(a, day) ? " late" : ""}`,
+      className: `kanban-card crm-card ${a.direction.toLowerCase()}${late ? " late" : ""}${due ? " today" : ""}`,
       children: [
-        el("div", { class: "crm-card-date" }, [`${a.date} · ${a.direction === "IN" ? "← IN" : "OUT →"}`]),
+        el("div", { class: "crm-card-date" }, [when, ` · ${a.direction === "IN" ? "← IN" : "OUT →"}`]),
         el("div", { class: "kanban-card-title crm-card-title" }, [a.title]),
         el("div", { class: "crm-card-person" }, [`${a.person?.title ?? "?"} · ${a.company || "NODATA"}`]),
       ],

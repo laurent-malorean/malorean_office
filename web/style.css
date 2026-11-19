@@ -989,7 +989,12 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-card.in { border-left: 4px solid rgb(var(--color-blue-rgb)); }
 .crm-card.out { border-left: 4px solid rgb(var(--color-green-rgb)); }
 .crm-card-date { color: var(--muted); font-size: 12px; }
-.crm-card.late .crm-card-date { color: var(--error); }
+.crm-card.late { background: color-mix(in srgb, var(--error) 9%, var(--bg)); }
+.crm-card.today { background: color-mix(in srgb, #ea580c 11%, var(--bg)); }
+.crm-card-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; color: #ffffff; font-size: 12px; font-weight: 600; line-height: 1.5; }
+.crm-card-badge.late { background: var(--error); }
+.crm-card-badge.today { background: #ea580c; }
+.crm-late-count { min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--error); color: #ffffff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
 .crm-card-person { margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 /* Entreprises du CRM : l'onglet, la fiche d'une entreprise, le parcours et le changement d'entreprise d'une personne. */
 .crm-companies { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
