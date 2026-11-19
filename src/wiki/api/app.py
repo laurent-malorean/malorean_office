@@ -95,6 +95,7 @@ DEFAULT_MAX_ATTACHMENT_BYTES = 200 * 1024 * 1024
 # Taille maximale d'une requête : la connexion, ouverte à tous, n'a besoin que d'un login et d'un mot de passe.
 MAX_LOGIN_BYTES = 16 * 1024
 MAX_REQUEST_BYTES = 10 * 1024 * 1024
+MAX_SIMULTANEOUS_CHECKS = 2
 ATTACHMENT_ROUTE = re.compile(r"^/api/workspaces/[^/]+/attachments/")
 WRITING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 SESSION_DURATION = 12 * 3600
@@ -178,6 +179,7 @@ def create_app(
     app = FastAPI(title="Wiki", dependencies=[Depends(workspace_in_path_allowed), Depends(note_author)], lifespan=lifespan)
     sessions = SessionSigner(secret_key, SESSION_DURATION, clock)
     throttle = LoginThrottle(clock)
+    checking = threading.BoundedSemaphore(MAX_SIMULTANEOUS_CHECKS)
 
     def body_limit(path: str) -> int | None:
         if path in PUBLIC_ROUTES:
@@ -231,12 +233,13 @@ def create_app(
     @app.post("/api/connexion")
     def log_in(body: LoginIn, request: Request, response: Response) -> SessionOut:
         address = request.client.host if request.client else "inconnue"
-        if throttle.blocked(address):
+        if not throttle.attempt(address, body.login):
             raise HTTPException(status_code=429, detail="Trop d'essais : réessayez dans quelques minutes.")
-        if not accounts.check(body.login, body.password):
-            throttle.failure(address)
+        with checking:  # une vérification coûte ~16 Mo : peu à la fois, même sous une avalanche d'essais
+            valid = accounts.check(body.login, body.password)
+        if not valid:
             raise HTTPException(status_code=401, detail="Identifiant ou mot de passe incorrect.")
-        throttle.success(address)
+        throttle.success(address, body.login)
         response.set_cookie(
             SESSION_COOKIE,
             sessions.issue(body.login, accounts.session_stamp(body.login)),

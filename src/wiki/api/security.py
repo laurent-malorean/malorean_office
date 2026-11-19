@@ -10,7 +10,9 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import ipaddress
 import secrets
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -67,25 +69,53 @@ class InMemoryRevokedSessions:
 
 
 class LoginThrottle:
-    """Après trop d'échecs depuis une même adresse, les essais sont refusés un moment."""
+    """Après trop d'échecs depuis une même adresse, ou sur un même compte, les essais sont refusés un moment.
 
-    def __init__(self, clock: Clock, max_failures: int = 5, window: int = 5 * 60) -> None:
+    Un essai compte dès qu'il est accepté, avant la vérification du mot de passe : des essais envoyés en
+    même temps ne passent pas la limite. Une connexion réussie efface les essais de l'adresse et du compte.
+    Les adresses IPv6 comptent par bloc /64, celui qu'un abonnement internet reçoit d'un coup.
+    """
+
+    def __init__(self, clock: Clock, per_address: int = 5, per_account: int = 10, window: int = 5 * 60) -> None:
         self._clock = clock
-        self._max = max_failures
+        self._per_address = per_address
+        self._per_account = per_account
         self._window = window
-        self._failures: dict[str, list[float]] = {}
+        self._lock = threading.Lock()
+        self._attempts: list[tuple[float, str, str]] = []  # (heure, adresse, login)
 
-    def blocked(self, key: str) -> bool:
-        now = self._clock()
-        recent = [t for t in self._failures.get(key, []) if now - t < self._window]
-        self._failures[key] = recent
-        return len(recent) >= self._max
+    def attempt(self, address: str, login: str) -> bool:
+        """Compte l'essai et dit s'il peut avoir lieu ; False : trop d'essais, rien n'est compté."""
+        network = _network(address)
+        with self._lock:
+            now = self._clock()
+            self._attempts = [a for a in self._attempts if now - a[0] < self._window]
+            if sum(a[1] == network for a in self._attempts) >= self._per_address:
+                return False
+            if sum(a[2] == login for a in self._attempts) >= self._per_account:
+                return False
+            self._attempts.append((now, network, login))
+            return True
 
-    def failure(self, key: str) -> None:
-        self._failures.setdefault(key, []).append(self._clock())
+    def success(self, address: str, login: str) -> None:
+        network = _network(address)
+        with self._lock:
+            self._attempts = [a for a in self._attempts if a[1] != network and a[2] != login]
 
-    def success(self, key: str) -> None:
-        self._failures.pop(key, None)
+    def tracked(self) -> int:
+        return len(self._attempts)
+
+
+def _network(address: str) -> str:
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.IPv6Network(f"{ip}/64", strict=False))
+    return str(ip)
 
 
 def _b64(data: bytes) -> str:

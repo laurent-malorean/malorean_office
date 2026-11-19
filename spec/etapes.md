@@ -163,7 +163,7 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Sans connexion, rien n'est accessible : un écran de connexion s'affiche, puis la page demandée s'ouvre.
     - Les comptes se créent en ligne de commande (`uv run wiki-compte ajouter <login>`, voir `docs/connexion.md`) ; le mot de passe n'est jamais stocké, seulement son empreinte.
     - Un compte voit tous les workspaces. Une connexion dure 12 heures ; « Se déconnecter » en bas de la barre latérale.
-    - Après 5 essais ratés, les essais sont refusés pendant 5 minutes.
+    - Après 5 essais ratés depuis une même adresse, ou 10 sur un même compte, les essais sont refusés pendant 5 minutes.
     - Connexion par Google : abandonnée.
 
 21. **ChatGPT** : un GPT personnalisé lit et écrit dans le wiki. — *terminée*
