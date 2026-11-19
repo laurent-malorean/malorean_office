@@ -51,6 +51,10 @@ class FetchError(Exception):
         self.status = status
 
 
+class InvalidAddress(FetchError):
+    """Ce n'est pas une adresse web (http ou https)."""
+
+
 class ForbiddenAddress(FetchError):
     """Adresse du réseau local (la machine, la box, les appareils de la maison) : jamais téléchargée."""
 

@@ -19,7 +19,7 @@ from collections.abc import Callable
 from email.message import Message
 from urllib.parse import unquote, urljoin, urlsplit
 
-from wiki.application.ports import AttachmentTooLarge, Download, FetchError, ForbiddenAddress
+from wiki.application.ports import AttachmentTooLarge, Download, FetchError, ForbiddenAddress, InvalidAddress
 
 MAX_REDIRECTS = 5
 USER_AGENT = "Mozilla/5.0 (compatible; wiki)"
@@ -55,11 +55,11 @@ class HttpFetcher:
         for _ in range(MAX_REDIRECTS + 1):
             parts = urlsplit(url)
             if parts.scheme not in ("http", "https") or not parts.hostname:
-                raise FetchError("adresse invalide : seules les adresses http et https sont acceptées")
+                raise InvalidAddress("adresse invalide : seules les adresses http et https sont acceptées")
             try:
                 port = parts.port or (443 if parts.scheme == "https" else 80)
             except ValueError:
-                raise FetchError("adresse invalide") from None
+                raise InvalidAddress("adresse invalide") from None
             address = self._checked_address(parts.hostname, port)
             connection_type = _PinnedHTTPS if parts.scheme == "https" else _PinnedHTTP
             connection = connection_type(parts.hostname, port, address, self._timeout)

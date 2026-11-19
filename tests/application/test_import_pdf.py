@@ -81,7 +81,7 @@ def test_the_page_is_created_at_once_with_its_source_and_the_raw_pdf(repo):
 
     assert page.title == "Rapport 2026"
     opened = OpenPage(repo)("doc", page.id).page
-    assert opened.properties == (Property("source", URL),)
+    assert opened.properties == (Property("source", URL), Property("transcript", "wiki"))
     assert source(repo) == f"## Raw\n\n[rapport.pdf](accueil/rapport-2026/rapport.pdf)\n\n## Transcript\n\n{TRANSCRIPT_PENDING}"
     assert repo.attachment_file("doc", "accueil/rapport-2026/rapport.pdf") == PDF
     assert OpenPage(repo)("doc", PageId.parse("accueil")).page.block_sources[1] == "[Rapport 2026](accueil/rapport-2026)"

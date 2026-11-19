@@ -6,7 +6,7 @@ import threading
 
 import pytest
 
-from wiki.application.ports import AttachmentTooLarge, FetchError, ForbiddenAddress
+from wiki.application.ports import AttachmentTooLarge, FetchError, ForbiddenAddress, InvalidAddress
 from wiki.infrastructure.web_fetch import HttpFetcher, is_public
 
 
@@ -33,7 +33,7 @@ def test_a_name_that_leads_to_the_local_network_is_refused():
 
 @pytest.mark.parametrize("url", ["file:///etc/passwd", "ftp://exemple.org/a.pdf", "pas une adresse", "http://"])
 def test_only_web_addresses_are_fetched(url):
-    with pytest.raises(FetchError):
+    with pytest.raises(InvalidAddress):
         HttpFetcher().fetch(url, max_bytes=100)
 
 
