@@ -88,3 +88,21 @@ def test_rebasing_leaves_code_running_over_two_lines_untouched():
     markdown = "exemple `voir\n[x](../a.md)` fin\n\n`seul\n\n[y](../a.md)`"
 
     assert rebase_links(markdown, old, new, (old, new)) == "exemple `voir\n[x](../a.md)` fin\n\n`seul\n\n[y](a.md)`"
+
+
+@pytest.mark.parametrize(
+    ("markdown", "expected"),
+    [
+        ("[Doc](<../ma page.md>)", "[Doc](<ma%20page.md>)"),  # adresse entre chevrons
+        ("[Doc](../notes(2024).md)", "[Doc](notes%282024%29.md)"),  # parenthèses dans l'adresse
+        ("[1]: <../a.md>", "[1]: <a.md>"),  # définition entre chevrons
+        ("> [1]: ../a.md", "> [1]: a.md"),  # définition dans une citation
+        ('[Doc](../a.md "Titre")', '[Doc](a.md "Titre")'),  # avec un titre
+    ],
+)
+def test_rebasing_recognises_every_form_of_link(markdown, expected):
+    from wiki.infrastructure.markdown_fs.page_links import rebase_links
+
+    old, new = PageId.parse("accueil/a/b"), PageId.parse("accueil/b")
+
+    assert rebase_links(markdown, old, new, (old, new)) == expected

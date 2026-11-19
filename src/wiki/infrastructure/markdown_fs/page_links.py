@@ -50,9 +50,11 @@ def _href(parts: list[str]) -> str:
     return quote("/".join(parts) + _EXTENSION, safe="/")
 
 
-# « [texte](lien) » et définition « [1]: lien » ; le lien est le groupe « href ».
-_INLINE_HREF = re.compile(r"(?<=\]\()(?P<href>[^)\s]+)")
-_DEFINITION_HREF = re.compile(r"^(?P<lead> {0,3}\[[^\]]+\]:[ \t]*)(?P<href>\S+)", re.MULTILINE)
+# « [texte](lien) » et définition « [1]: lien », même dans une citation ; le lien est le groupe « href » :
+# entre chevrons (« <ma page.md> »), ou sans espace, avec éventuellement des parenthèses équilibrées.
+_HREF = r"<[^<>\n]*>|(?:[^\s()\\]|\\.|\((?:[^\s()\\]|\\.)*\))+"
+_INLINE_HREF = re.compile(rf"(?<=\]\()[ \t]*(?P<href>{_HREF})")
+_DEFINITION_HREF = re.compile(rf"^(?:[ \t]*>)*[ \t]{{0,3}}\[[^\]]+\]:[ \t]*(?P<href>{_HREF})", re.MULTILINE)
 _BACKTICKS = re.compile(r"`+")
 _md = MarkdownIt("commonmark")
 _SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
@@ -70,6 +72,8 @@ def rebase_links(markdown: str, old: PageId, new: PageId, moved: tuple[PageId, P
         return page
 
     def rebase(href: str) -> str:
+        if href.startswith("<"):  # entre chevrons : ils restent
+            return f"<{rebase(href[1:-1])}>"
         link = None if _SCHEME.match(href) else resolve_page_href(old, href)
         if link is None:
             return href
