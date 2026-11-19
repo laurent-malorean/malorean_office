@@ -1,7 +1,14 @@
 import pytest
 
 from wiki.domain.model import FileLink, PageId, PageLink
-from wiki.infrastructure.markdown_fs.page_links import file_href, page_href, rebase_links, resolve_href, resolve_page_href
+from wiki.infrastructure.markdown_fs.page_links import (
+    file_href,
+    fix_links,
+    page_href,
+    rebase_links,
+    resolve_href,
+    resolve_page_href,
+)
 
 ARCHI = PageId.parse("accueil/architecture")
 
@@ -152,3 +159,55 @@ def test_rebasing_follows_files_moved_with_the_page():
 
     # Le fichier rangé avec la page la suit (même écriture) ; l'autre reste où il est (écriture recalculée).
     assert rebase_links(markdown, old, new, (old, new)) == "[r.pdf](b/r.pdf) et [logo](logo.png)"
+
+
+# --- Liens écrits avec le chemin de la page dans le workspace (comme dans l'API) : corrigés ---
+
+LIVRE = PageId.parse("accueil/livre2")
+EXISTING = {PageId.parse(p) for p in ("accueil", "accueil/livre2", "accueil/livre2/texte-1", "accueil/flamenco")}
+
+
+def fix(markdown, source=LIVRE):
+    return fix_links(markdown, source, lambda page: page in EXISTING)
+
+
+@pytest.mark.parametrize(
+    ("href", "fixed"),
+    [
+        ("accueil/livre2/texte-1.md", "livre2/texte-1.md"),  # chemin dans le workspace, au lieu du lien relatif
+        ("accueil/livre2/texte-1", "livre2/texte-1.md"),  # sans « .md »
+        ("accueil/livre2/texte-1.md#suite", "livre2/texte-1.md#suite"),  # l'ancre reste
+        ("accueil/flamenco.md", "flamenco.md"),
+    ],
+)
+def test_a_link_written_with_the_page_path_is_fixed(href, fixed):
+    result = fix(f"Voir [le texte]({href}).")
+
+    assert result.markdown == f"Voir [le texte]({fixed})."
+    assert result.fixed == ((href, fixed),)
+    assert result.broken == ()
+
+
+@pytest.mark.parametrize(
+    "href",
+    ["livre2/texte-1.md", "/accueil/livre2/texte-1.md", "../accueil.md", "https://exemple.org/a.md", "#ancre",
+     "livre2/document.pdf", "mailto:a@b.fr"],
+)
+def test_a_right_link_or_a_link_to_something_else_is_kept(href):
+    result = fix(f"[x]({href})")
+
+    assert result.markdown == f"[x]({href})"
+    assert result.fixed == () and result.broken == ()
+
+
+def test_a_link_to_a_page_that_does_not_exist_is_reported():
+    result = fix("[A](livre2/inconnu.md) et [B](accueil/livre2/texte-1.md)")
+
+    assert result.markdown == "[A](livre2/inconnu.md) et [B](livre2/texte-1.md)"
+    assert result.broken == ("livre2/inconnu.md",)
+
+
+def test_links_in_code_are_left_alone():
+    markdown = "`[x](accueil/flamenco.md)`\n\n```\n[x](accueil/flamenco.md)\n```"
+
+    assert fix(markdown).markdown == markdown

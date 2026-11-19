@@ -8,10 +8,12 @@ comme dans tout éditeur Markdown : depuis accueil/architecture.md,
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from urllib.parse import quote, unquote
 
 from markdown_it import MarkdownIt
 
+from wiki.application.ports import LinkFix
 from wiki.domain.model import FileLink, InvalidPageId, PageId, PageLink
 
 _EXTENSION = ".md"
@@ -128,11 +130,47 @@ def rebase_links(markdown: str, old: PageId, new: PageId, moved: tuple[PageId, P
             return _href(["", *wanted.segments]) + fragment
         return page_href(new, wanted) + fragment
 
-    def rebase_paragraph(text: str) -> str:
+    return _map_hrefs(markdown, rebase)
+
+
+def fix_links(markdown: str, source: PageId, exists: Callable[[PageId], bool]) -> LinkFix:
+    """Corrige les liens écrits avec le chemin d'une page dans le workspace (« accueil/livre/texte.md », comme
+    dans l'API) au lieu du chemin relatif à la page source (« livre/texte.md ») ; signale les liens vers des
+    pages qui n'existent pas. Un lien juste, externe, ou vers un fichier joint est gardé tel quel."""
+    fixed: list[tuple[str, str]] = []
+    broken: list[str] = []
+
+    def check(href: str) -> str:
+        if _SCHEME.match(href) or href.startswith(("<", "#")):
+            return href
+        link = resolve_href(source, href)
+        if isinstance(link, PageLink) and exists(link.target):
+            return href
+        path = re.split(r"[?#]", href, maxsplit=1)[0]
+        fragment = href[len(path) :]
+        try:
+            target = PageId.parse(unquote(path).strip("/").removesuffix(_EXTENSION))
+        except InvalidPageId:
+            target = None
+        if target is not None and exists(target):
+            correct = page_href(source, target) + fragment
+            fixed.append((href, correct))
+            return correct
+        if isinstance(link, PageLink):
+            broken.append(href)
+        return href
+
+    return LinkFix(_map_hrefs(markdown, check), tuple(fixed), tuple(broken))
+
+
+def _map_hrefs(markdown: str, change: Callable[[str], str]) -> str:
+    """Applique change à chaque lien du Markdown, sauf dans le code (blocs, et `…` dans la ligne)."""
+
+    def change_paragraph(text: str) -> str:
         """Les lignes d'un même paragraphe : le code dans la ligne (`…`) peut y passer d'une ligne à l'autre."""
         spans = _code_spans(text)
         changes = [
-            (match.start("href"), match.end("href"), rebase(match["href"]))
+            (match.start("href"), match.end("href"), change(match["href"]))
             for pattern in (_INLINE_HREF, _DEFINITION_HREF)
             for match in pattern.finditer(text)
             if not any(begin <= match.start() < end for begin, end in spans)
@@ -153,7 +191,7 @@ def rebase_links(markdown: str, old: PageId, new: PageId, moved: tuple[PageId, P
     for n, line in enumerate([*markdown.split("\n"), ""]):
         if n in code or not line.strip():
             if paragraph:
-                lines += rebase_paragraph("\n".join(paragraph)).split("\n")
+                lines += change_paragraph("\n".join(paragraph)).split("\n")
                 paragraph = []
             lines.append(line)
         else:

@@ -171,6 +171,16 @@ class ApiKeys(Protocol):
     def identify(self, key: str) -> ApiKey | None: ...
 
 
+@dataclass(frozen=True)
+class LinkFix:
+    """Markdown aux liens corrigés : fixed, les liens corrigés (écrit, correction) ; broken, ceux qui mènent
+    à des pages qui n'existent pas."""
+
+    markdown: str
+    fixed: tuple[tuple[str, str], ...] = ()
+    broken: tuple[str, ...] = ()
+
+
 class WorkspaceRepository(Protocol):
     def list_workspaces(self) -> list[Workspace]:
         """Workspaces valides uniquement."""
