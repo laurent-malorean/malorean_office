@@ -32,6 +32,7 @@ uv run wiki-compte supprimer laurent   # supprime un compte
 - Se déconnecter ferme la session aussitôt, y compris pour une copie du cookie. Supprimer un compte ou changer son mot de passe ferme toutes ses sessions aussitôt.
 - Changer la clé dans `.env` (ou la supprimer : une nouvelle est créée au lancement suivant) déconnecte tout le monde.
 - Les essais de mot de passe sont limités sur 5 minutes : 5 depuis une même adresse (en IPv6, un même bloc /64, celui d'un abonnement internet), 10 sur un même compte quelle que soit l'adresse. Au-delà, ils sont refusés jusqu'à ce que les plus anciens aient 5 minutes. Les essais envoyés en même temps comptent tous. Une connexion réussie efface les essais de son adresse et de son compte.
+- Chaque essai refusé ou bloqué est écrit dans le journal du wiki, avec l'heure, le login et l'adresse : `2026-10-23 14:02:11 WARNING connexion refusée : login 'laurent' depuis 203.0.113.7`.
 - Un compte attaqué peut donc être bloqué quelques minutes pour son propriétaire aussi ; les sessions déjà ouvertes ne sont pas touchées.
 
 ## Mise en ligne

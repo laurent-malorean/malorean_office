@@ -90,6 +90,8 @@ from wiki.application.use_cases import (
 )
 
 
+log = logging.getLogger("wiki")
+
 SESSION_COOKIE = "wiki_session"
 DEFAULT_MAX_ATTACHMENT_BYTES = 200 * 1024 * 1024
 # Taille maximale d'une requête : la connexion, ouverte à tous, n'a besoin que d'un login et d'un mot de passe.
@@ -234,10 +236,12 @@ def create_app(
     def log_in(body: LoginIn, request: Request, response: Response) -> SessionOut:
         address = request.client.host if request.client else "inconnue"
         if not throttle.attempt(address, body.login):
+            log.warning("connexion bloquée (trop d'essais) : login %r depuis %s", body.login, address)
             raise HTTPException(status_code=429, detail="Trop d'essais : réessayez dans quelques minutes.")
         with checking:  # une vérification coûte ~16 Mo : peu à la fois, même sous une avalanche d'essais
             valid = accounts.check(body.login, body.password)
         if not valid:
+            log.warning("connexion refusée : login %r depuis %s", body.login, address)
             raise HTTPException(status_code=401, detail="Identifiant ou mot de passe incorrect.")
         throttle.success(address, body.login)
         response.set_cookie(

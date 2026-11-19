@@ -261,3 +261,37 @@ def test_workspaces_in_the_old_layout_are_moved_into_their_wiki_folder_at_startu
 
     assert (old / "doc/wiki/accueil/fille.md").is_file()
     assert client.get("/api/workspaces/doc/pages/accueil/fille").json()["title"] == "Fille"
+
+
+def test_the_wiki_log_gives_the_time_of_each_message(setup):
+    import logging
+    import re
+
+    app_for(setup)
+
+    from wiki.main import TimestampedOutput
+
+    [output] = [h for h in logging.getLogger("wiki").handlers if isinstance(h, TimestampedOutput)]
+    record = logging.LogRecord("wiki", logging.WARNING, "", 0, "connexion refusée", (), None)
+    assert re.match(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} WARNING connexion refusée$", output.format(record))
+
+
+def test_starting_twice_does_not_write_each_message_twice(setup):
+    import logging
+
+    from wiki.main import TimestampedOutput
+
+    app_for(setup)
+    app_for(setup)
+
+    assert sum(isinstance(h, TimestampedOutput) for h in logging.getLogger("wiki").handlers) == 1
+
+
+def test_wiki_messages_are_not_written_a_second_time_without_the_time(setup):
+    # La bibliothèque MCP installe un journal général sans l'heure : les messages du wiki n'y passent pas.
+    import logging
+
+    app_for(setup)
+
+    assert logging.getLogger().handlers
+    assert not logging.getLogger("wiki").propagate

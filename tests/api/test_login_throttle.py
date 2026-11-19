@@ -1,8 +1,10 @@
 """Limite des essais de connexion : par adresse, par compte, essais comptés avant la vérification."""
 
+import logging
 import threading
 import time
 
+import pytest
 from fastapi.testclient import TestClient
 
 from tests.api.test_auth import Clock
@@ -155,3 +157,40 @@ def test_at_most_two_passwords_are_checked_at_the_same_time():
     simultaneous_logins(accounts, 5)
 
     assert accounts.most == 2
+
+
+class Messages(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        self.texts: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.texts.append(record.getMessage())
+
+
+@pytest.fixture
+def log():
+    """Les messages du journal du wiki (il n'est pas relié au journal général : voir main)."""
+    messages = Messages()
+    logging.getLogger("wiki").addHandler(messages)
+    yield messages
+    logging.getLogger("wiki").removeHandler(messages)
+
+
+def test_a_failed_login_is_written_to_the_log_with_login_and_address(log):
+    client = TestClient(create_app(InMemoryWorkspaceRepository(), accounts=InMemoryAccounts({}), secret_key="k", clock=Clock()))
+
+    client.post("/api/connexion", json={"login": "laurent", "password": "faux"})
+
+    assert log.texts == ["connexion refusée : login 'laurent' depuis testclient"]
+
+
+def test_a_blocked_login_is_written_to_the_log(log):
+    client = TestClient(create_app(InMemoryWorkspaceRepository(), accounts=InMemoryAccounts({}), secret_key="k", clock=Clock()))
+    for _ in range(5):
+        client.post("/api/connexion", json={"login": "laurent", "password": "faux"})
+    log.texts.clear()
+
+    client.post("/api/connexion", json={"login": "laurent", "password": "faux"})
+
+    assert log.texts == ["connexion bloquée (trop d'essais) : login 'laurent' depuis testclient"]

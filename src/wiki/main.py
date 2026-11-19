@@ -104,6 +104,23 @@ class HideApiKeys(logging.Filter):
         return True
 
 
+class TimestampedOutput(logging.StreamHandler):
+    """Sortie du journal du wiki : l'heure, le niveau, le message."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%Y-%m-%d %H:%M:%S"))
+
+
+def timestamped_wiki_log() -> None:
+    """Le journal du wiki (connexions refusées, erreurs…) donne l'heure de chaque message."""
+    log = logging.getLogger("wiki")
+    if not any(isinstance(handler, TimestampedOutput) for handler in log.handlers):
+        log.addHandler(TimestampedOutput())
+        log.setLevel(logging.INFO)
+        log.propagate = False  # la bibliothèque MCP installe un journal général : sinon, chaque message deux fois
+
+
 def page_browser() -> BrowserRenderer | None:
     """Le navigateur pour importer les pages construites en JavaScript, si le réglage l'active."""
     return BrowserRenderer() if os.environ.get("WIKI_IMPORT_NAVIGATEUR") == "1" else None
@@ -114,6 +131,7 @@ def build_app(
 ) -> FastAPI:
     key = secret_key(env_file)
     logging.getLogger("uvicorn.access").addFilter(HideApiKeys())
+    timestamped_wiki_log()
     root = workspaces_root or workspaces_dir()
     for name in move_old_workspaces_into_wiki(root):
         print(f"Workspace « {name} » rangé dans son dossier wiki/.")
