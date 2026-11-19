@@ -1,0 +1,119 @@
+"""Serveur MCP (plugin ChatGPT, Claude…) : mêmes opérations que le GPT, protégées par clé d'API."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.fakes import InMemoryAccounts, InMemoryWorkspaceRepository
+from wiki.api.app import create_app
+from wiki.application.ports import ApiKey
+from wiki.domain.model import PageId
+
+KEY = {"Authorization": "Bearer wiki_cle"}
+MCP_HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
+
+
+class Keys:
+    def identify(self, key: str):
+        return ApiKey("chatgpt", "doc") if key == "wiki_cle" else None
+
+
+@pytest.fixture
+def repo() -> InMemoryWorkspaceRepository:
+    repo = InMemoryWorkspaceRepository()
+    repo.add_page("doc", "accueil", "Accueil")
+    repo.add_page("doc", "accueil/architecture", "Architecture", "Les couches du système.")
+    repo.add_page("notes", "index", "Notes")
+    return repo
+
+
+@pytest.fixture
+def client(repo):
+    app = create_app(repo, accounts=InMemoryAccounts({"laurent": "s3cret"}), api_keys=Keys(), secret_key="k")
+    with TestClient(app) as client:  # démarre le gestionnaire de sessions MCP
+        yield client
+
+
+def rpc(client, method, params=None, path="/api/mcp", headers=KEY):
+    body = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params or {}}
+    return client.post(path, json=body, headers={**MCP_HEADERS, **headers})
+
+
+def call(client, tool, path="/api/mcp", headers=KEY, **arguments):
+    response = rpc(client, "tools/call", {"name": tool, "arguments": arguments}, path, headers)
+    assert response.status_code == 200, response.text
+    return response.json()["result"]
+
+
+def test_without_key_mcp_is_refused(client):
+    assert rpc(client, "tools/list", headers={}).status_code == 401
+    assert rpc(client, "tools/list", headers={"Authorization": "Bearer wiki_faux"}).status_code == 401
+    assert rpc(client, "tools/list", path="/api/mcp/wiki_faux", headers={}).status_code == 401
+
+
+def test_initialize_announces_the_wiki(client):
+    params = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}
+    result = rpc(client, "initialize", params).json()["result"]
+    assert result["serverInfo"]["name"] == "Wiki"
+    assert "search_pages" in result["instructions"]
+
+
+def test_lists_the_tools_with_read_and_write_hints(client):
+    tools = {t["name"]: t for t in rpc(client, "tools/list").json()["result"]["tools"]}
+    assert set(tools) == {"search_pages", "get_page_tree", "read_page", "create_page", "append_to_page", "replace_page"}
+    assert tools["read_page"]["annotations"]["readOnlyHint"] is True
+    assert tools["replace_page"]["annotations"]["destructiveHint"] is True
+    assert "ctx" not in tools["read_page"]["inputSchema"]["properties"]
+
+
+def test_key_in_the_address_replaces_the_header(client):
+    result = call(client, "get_page_tree", path="/api/mcp/wiki_cle", headers={})
+    assert [p["page"] for p in result["structuredContent"]["pages"]] == ["accueil", "accueil/architecture"]
+
+
+def test_reads_and_searches_the_key_workspace(client):
+    page = call(client, "read_page", page="accueil/architecture")["structuredContent"]
+    assert page["title"] == "Architecture"
+    assert page["path"] == ["Accueil", "Architecture"]
+    assert page["version"]
+    found = call(client, "search_pages", query="couches")["structuredContent"]["result"]
+    assert [(r["workspace"], r["page"]) for r in found] == [("doc", "accueil/architecture")]
+
+
+def test_other_workspaces_do_not_exist_for_the_key(client):
+    result = call(client, "get_page_tree", workspace="notes")
+    assert result["isError"] is True
+    assert "introuvable : notes" in result["content"][0]["text"]
+
+
+def test_unknown_page_is_a_readable_error(client):
+    result = call(client, "read_page", page="accueil/absente")
+    assert result["isError"] is True
+    assert "introuvable" in result["content"][0]["text"]
+
+
+def test_creates_appends_and_replaces(client, repo):
+    created = call(client, "create_page", parent="accueil", title="Nouvelle", markdown="Bonjour.")["structuredContent"]
+    page_id = PageId.parse(created["page"])
+    assert repo.read_source("doc", page_id).markdown == "Bonjour."
+
+    call(client, "append_to_page", page=created["page"], markdown="Suite.")
+    assert "Suite." in repo.read_source("doc", page_id).markdown
+
+    version = call(client, "read_page", page=created["page"])["structuredContent"]["version"]
+    call(client, "replace_page", page=created["page"], markdown="Tout neuf.", version=version)
+    assert repo.read_source("doc", page_id).markdown == "Tout neuf."
+
+
+def test_replace_with_an_old_version_is_refused(client):
+    result = call(client, "replace_page", page="accueil", markdown="x", version="ancienne")
+    assert result["isError"] is True
+    assert "modifiée entre-temps" in result["content"][0]["text"]
+
+
+def test_logged_in_person_must_name_the_workspace(client):
+    client.post("/api/connexion", json={"login": "laurent", "password": "s3cret"})
+    result = call(client, "get_page_tree", headers={})
+    assert result["isError"] is True
+    assert "Préciser le workspace" in result["content"][0]["text"]
+    tree = call(client, "get_page_tree", headers={}, workspace="notes")["structuredContent"]
+    assert tree["workspace"] == "notes"

@@ -107,7 +107,13 @@ sudo systemctl restart wiki          # après une mise à jour du code ou du .en
 
 ## Mettre à jour
 
-Recopier le projet (étape 2), puis :
+Recopier le projet, **sans écraser les pages** écrites sur le Raspberry Pi :
+
+```sh
+rsync -a --exclude .venv --exclude _SECRET --exclude .env --exclude workspaces ./ pi@raspberrypi:~/wiki/
+```
+
+Puis, sur le Raspberry Pi :
 
 ```sh
 uv sync --no-dev

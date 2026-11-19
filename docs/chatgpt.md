@@ -1,8 +1,11 @@
 # Brancher le wiki sur ChatGPT
 
-Un GPT personnalisé (« Mon wiki ») appelle le wiki par ses **Actions** : il peut chercher, lire, créer des pages et y écrire, **dans un seul workspace** : celui de sa clé. Pour brancher deux workspaces, créer deux clés et deux GPT. Il faut trois choses : une **clé d'API**, un **tunnel** qui rend le wiki joignable depuis internet en HTTPS, et le **GPT** lui-même.
+> [!warning] Les GPT personnalisés disparaissent le 11 décembre 2026
+> OpenAI les remplace par des **plugins**, et les actions d'un GPT ne passent pas dans le plugin. Le wiki se branche donc sur ChatGPT par un **plugin relié à son serveur MCP** (étapes 3 à 5). L'ancien GPT avec Actions est décrit en annexe, il ne marche que jusqu'au 11 décembre.
 
-Prérequis : le wiki installé, avec son environnement virtuel rempli (voir [installation.md](installation.md)), un abonnement ChatGPT qui permet de créer des GPT (Plus suffit), et Tailscale installé et connecté sur la machine du wiki, avec un compte administrateur du tailnet.
+Un plugin ChatGPT appelle le **serveur MCP** du wiki : il peut chercher, lire, créer des pages et y écrire, **dans un seul workspace** : celui de sa clé. Pour brancher deux workspaces, créer deux clés et deux plugins. Il faut trois choses : une **clé d'API**, un **tunnel** qui rend le wiki joignable depuis internet en HTTPS, et le **plugin** lui-même.
+
+Prérequis : le wiki installé, avec son environnement virtuel rempli (voir [installation.md](installation.md)), un compte ChatGPT qui autorise le *mode développeur* (créer un plugin relié à son propre serveur MCP ; selon les sources, réservé aux offres Business / Entreprise ou ouvert aussi à Plus / Pro : vérifier dans les réglages, étape 3 ; d'après les informations relevées lors de la conception, l'offre Plus limiterait le plugin à la lecture), et Tailscale installé et connecté sur la machine du wiki, avec un compte administrateur du tailnet.
 
 ## 1. Créer la clé d'API
 
@@ -21,7 +24,7 @@ uv run wiki-cle lister              # liste les clés et leur workspace
 uv run wiki-cle supprimer chatgpt   # coupe l'accès de ChatGPT immédiatement
 ```
 
-Une clé créée avant l'arrivée des workspaces par clé ne fonctionne plus : la recréer avec la commande ci-dessus, puis la recoller dans le GPT (étape 4).
+Une clé créée avant l'arrivée des workspaces par clé ne fonctionne plus : la recréer avec la commande ci-dessus, puis la recoller dans le plugin (étape 4).
 
 ## 2. Ouvrir le tunnel (Tailscale Funnel)
 
@@ -34,6 +37,12 @@ curl -fsSL https://tailscale.com/install.sh | sh
 sudo tailscale up          # affiche un lien pour relier la machine au tailnet
 ```
 
+Vérifier que la machine est bien reliée :
+
+```sh
+tailscale status           # doit afficher la machine avec son adresse 100.x.x.x, pas « Logged out. »
+```
+
 Sous Linux, les commandes `tailscale funnel` ci-dessous demandent `sudo`.
 
 **Une seule fois** : autoriser Funnel et les certificats HTTPS sur le tailnet. Le plus simple est de lancer la commande ci-dessous : si ce n'est pas encore autorisé, elle affiche un lien ; l'ouvrir en tant qu'administrateur active les certificats HTTPS et Funnel pour la machine. (À la main, dans la console d'administration : *DNS* → activer MagicDNS et *HTTPS Certificates* ; *Access controls* → ajouter l'attribut `funnel` à la machine dans `nodeAttrs`.)
@@ -43,6 +52,8 @@ Sous Linux, les commandes `tailscale funnel` ci-dessous demandent `sudo`.
 ```sh
 sudo tailscale funnel --bg 8090
 ```
+
+Si elle répond seulement « Logged out. », la machine n'est pas (ou plus) reliée au tailnet : lancer `sudo tailscale up`, ouvrir le lien affiché pour se connecter, vérifier avec `tailscale status`, puis relancer la commande ci-dessus.
 
 La commande affiche l'adresse publique. Pour la revoir ou arrêter le tunnel :
 
@@ -58,31 +69,42 @@ WIKI_PUBLIC_URL=https://<machine>.<tailnet>.ts.net
 WIKI_SECURE_COOKIES=1
 ```
 
-**Vérifier** dans un navigateur :
-- `https://<machine>.<tailnet>.ts.net/` affiche l'écran de connexion du wiki ;
-- `https://<machine>.<tailnet>.ts.net/api/gpt/openapi.json` affiche la description de l'API, avec cette adresse dans `servers`.
+**Vérifier** dans un navigateur : `https://<machine>.<tailnet>.ts.net/` affiche l'écran de connexion du wiki.
 
-## 3. Créer le GPT
+**Vérifier la clé à travers le tunnel**, depuis n'importe quel ordinateur :
 
-Dans ChatGPT : *Explorer les GPT* → *Créer* → onglet *Configurer*.
+```sh
+K=wiki_...                                         # la clé de l'étape 1
+U=https://<machine>.<tailnet>.ts.net/api/mcp/$K
+curl -s -X POST $U -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_page_tree","arguments":{}}}'
+```
 
-- **Nom** : Mon wiki
-- **Instructions** (à coller) :
+La réponse doit lister les pages du workspace de la clé. « Connexion requise » : clé fausse ou supprimée, ou wiki pas encore mis à jour (le serveur MCP est arrivé avec l'étape 27 ; voir *Mettre à jour* dans [installation.md](installation.md)).
 
-  > Tu es l'assistant de mon wiki de documentation. Tu n'as accès qu'à un seul workspace : inutile de le préciser dans tes requêtes. Avant de répondre à une question sur le contenu du wiki, cherche (searchPages) puis lis les pages utiles (readPage), et cite les pages utilisées. Pour écrire : retrouve d'abord l'endroit avec searchPages ou getPageTree ; crée une nouvelle page avec createPage (sous la page la plus pertinente) ; complète une page existante avec appendToPage ; ne remplace une page entière (replacePage) que si je le demande, après l'avoir relue. Écris en Markdown clair, avec des titres (##). Si une opération est refusée parce qu'une page porte déjà ce titre ou a changé entre-temps, explique-le-moi au lieu de recommencer à l'aveugle.
+## 3. Activer le mode développeur dans ChatGPT
 
-- **Fonctionnalités** : cocher *Recherche sur le web* si le GPT doit chercher sur internet avant d'écrire.
-- **Partage** : *Moi uniquement*.
+Sur chatgpt.com (navigateur, pas l'application mobile) : *Paramètres* → *Sécurité et connexion* (selon les versions : *Applications* → *Paramètres avancés*) → activer **Mode développeur**.
 
-## 4. Ajouter l'action
+Si l'option n'existe pas, le compte ne permet pas de brancher un serveur MCP personnel : il faut une offre qui l'autorise (dans un espace Business / Entreprise, c'est l'administrateur qui l'active pour l'espace).
 
-Toujours dans *Configurer*, tout en bas : *Créer une action*.
+## 4. Créer le plugin
 
-1. *Importer depuis une URL* : `https://<machine>.<tailnet>.ts.net/api/gpt/openapi.json`. Les sept opérations apparaissent : listWorkspaces, searchPages, getPageTree, readPage, createPage, appendToPage, replacePage.
-2. *Authentification* → *Clé API* → type d'authentification **Bearer** → coller la clé de l'étape 1.
-3. Enregistrer le GPT.
+1. Ouvrir **chatgpt.com/plugins** → bouton **+** (créer).
+2. **Nom** : Mon wiki. **Description** : « Mon wiki de documentation : chercher, lire et écrire des pages. »
+3. **Adresse du serveur MCP** : `https://<machine>.<tailnet>.ts.net/api/mcp/<clé>`, avec la clé de l'étape 1 à la place de `<clé>`.
+4. **Authentification** : *Aucune* (la clé est dans l'adresse). Si ChatGPT propose une authentification par clé d'API / *Bearer*, on peut aussi donner l'adresse sans la clé (`…/api/mcp`) et coller la clé dans ce champ.
+5. Créer : ChatGPT interroge le serveur et affiche les six outils trouvés : `search_pages`, `get_page_tree`, `read_page`, `create_page`, `append_to_page`, `replace_page`. Installer le plugin.
+
+Les consignes d'utilisation (chercher puis lire avant de répondre, ne remplacer une page que sur demande…) sont envoyées par le wiki lui-même : rien à coller.
+
+La clé étant dans l'adresse, elle apparaît dans les messages du wiki (`journalctl -u wiki`). Si elle fuit, la recréer (étape 1) et changer l'adresse du plugin.
+
+Après une mise à jour du wiki qui change les outils, ouvrir le plugin dans chatgpt.com/plugins → **Actualiser**.
 
 ## 5. Essayer
+
+Dans une conversation, taper `@` et choisir *Mon wiki* (ou l'activer depuis le bouton **+** de la zone de saisie), puis :
 
 - « Quelle est l'organisation des pages du wiki ? »
 - « Que dit le wiki sur la corbeille ? »
@@ -90,13 +112,20 @@ Toujours dans *Configurer*, tout en bas : *Créer une action*.
 
 À la première écriture, ChatGPT demande l'autorisation : choisir *Toujours autoriser* pour qu'il n'interrompe plus.
 
+Le même serveur MCP fonctionne avec d'autres IA (Claude, par exemple) : leur donner la même adresse.
+
 ## En cas de souci
 
 | Symptôme | Cause probable |
 |---|---|
-| ChatGPT ne peut pas importer le schéma | tunnel arrêté (`tailscale funnel status`) ou wiki arrêté |
-| Erreur 401 dans les actions | clé mal collée, supprimée, créée sans workspace (ancienne clé), ou type d'authentification autre que Bearer |
+| ChatGPT ne trouve pas le serveur ou aucun outil | tunnel arrêté (`tailscale funnel status`), wiki arrêté, ou adresse sans `/api/mcp/<clé>` |
+| « Connexion requise » / erreur 401 | clé mal collée, supprimée, créée sans workspace (ancienne clé), ou wiki pas mis à jour (pas de serveur MCP) |
+| Pas d'option *Mode développeur* | l'offre ChatGPT ne permet pas les serveurs MCP personnels |
 | « introuvable » sur un workspace | la clé donne accès à un autre workspace (`uv run wiki-cle lister`) |
-| Les adresses du schéma ne sont pas les bonnes | `WIKI_PUBLIC_URL` absent ou faux dans `.env` (relancer le wiki après correction) |
+| Outils anciens ou manquants après une mise à jour | *Actualiser* le plugin dans chatgpt.com/plugins |
 | « existe déjà à cet endroit » | une page voisine porte déjà ce titre |
 | « modifiée entre-temps » | la page a changé depuis sa lecture : la relire avant de la remplacer |
+
+## Annexe : l'ancien GPT avec Actions (jusqu'au 11 décembre 2026)
+
+Tant que les GPT existent et si le compte peut encore en créer : *Explorer les GPT* → *Créer* → *Configurer* → *Créer une action* → *Importer depuis une URL* : `https://<machine>.<tailnet>.ts.net/api/gpt/openapi.json` ; *Authentification* → *Clé API* → **Bearer** → la clé de l'étape 1. Le schéma n'annonce l'adresse du wiki que si `WIKI_PUBLIC_URL` est dans `.env` (voir étape 2). Ne pas utiliser *Migrer vers un plugin* : le plugin obtenu perd les actions ; créer plutôt le plugin des étapes 3 à 5.

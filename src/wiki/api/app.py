@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -10,6 +12,7 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from wiki.api.gpt import create_gpt_app
+from wiki.api.mcp import MCP_PATH, create_mcp
 from wiki.api.errors import install_error_handlers, parse_page_id
 from wiki.api.scope import key_workspace, workspace_in_path_allowed
 from wiki.api.security import Clock, LoginThrottle, SessionSigner
@@ -69,7 +72,14 @@ def create_app(
     secure_cookies: bool = False,
     clock: Clock = time.time,
 ) -> FastAPI:
-    app = FastAPI(title="Wiki", dependencies=[Depends(workspace_in_path_allowed)])
+    mcp_routes, mcp_sessions = create_mcp(repository)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        async with mcp_sessions.run():
+            yield
+
+    app = FastAPI(title="Wiki", dependencies=[Depends(workspace_in_path_allowed)], lifespan=lifespan)
     sessions = SessionSigner(secret_key, SESSION_DURATION, clock)
     throttle = LoginThrottle(clock)
 
@@ -89,9 +99,14 @@ def create_app(
         return await call_next(request)
 
     def api_key(request: Request) -> ApiKey | None:
-        """Une IA s'identifie par « Authorization: Bearer <clé d'API> »."""
+        """Une IA s'identifie par « Authorization: Bearer <clé d'API> », ou, pour le serveur MCP,
+        par la clé dans l'adresse (/api/mcp/<clé>) quand elle ne sait pas envoyer d'en-tête."""
         scheme, _, key = request.headers.get("authorization", "").partition(" ")
-        if api_keys is None or scheme.lower() != "bearer" or not key:
+        if scheme.lower() != "bearer":
+            key = ""
+        if not key and request.url.path.startswith(f"{MCP_PATH}/"):
+            key = request.url.path.removeprefix(f"{MCP_PATH}/")
+        if api_keys is None or not key.strip():
             return None
         return api_keys.identify(key.strip())
 
@@ -215,6 +230,9 @@ def create_app(
 
     # Routes pour un GPT de ChatGPT (Actions), sous la même protection.
     app.mount("/api/gpt", create_gpt_app(repository, public_url))
+
+    # Serveur MCP (plugin ChatGPT, Claude…), sous la même protection.
+    app.router.routes.extend(mcp_routes)
 
     if web_dir is not None:
         app.mount("/", StaticFiles(directory=web_dir, html=True), name="web")

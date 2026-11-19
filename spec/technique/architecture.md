@@ -93,11 +93,18 @@ workspaces/
 - Un compte voit tous les workspaces.
 - Clés d'API (accès des IA) : `_SECRET/cles-api.txt`, une ligne `nom:workspace:empreinte SHA-256` (la clé, longue et aléatoire, n'est montrée qu'à sa création ; une ligne de l'ancien format sans workspace est ignorée). Envoyée en `Authorization: Bearer <clé>`, elle ouvre l'API **pour son seul workspace** (`api/scope.py`) : le middleware range le workspace de la clé dans `request.state.workspace` (None pour une session) ; une dépendance commune à toutes les routes refuse un autre workspace dans l'adresse par un 404 « introuvable » (on ne révèle pas qu'il existe) ; la liste des workspaces est filtrée ; créer un workspace est refusé (403). Côté GPT, le workspace est facultatif et vaut par défaut celui de la clé. Commande `wiki-cle` (voir `docs/chatgpt.md`).
 
-## ChatGPT (GPT personnalisé avec Actions)
+## Serveur MCP (plugin ChatGPT, Claude…)
+
+- `src/wiki/api/mcp.py` : SDK officiel `mcp` (2.x, `MCPServer`), transport *Streamable HTTP* sans état et en JSON (`stateless_http`, `json_response`), routes ajoutées à l'application principale à `/api/mcp` et `/api/mcp/{clé}`. Le gestionnaire de sessions du SDK tourne dans le `lifespan` de FastAPI.
+- Six outils : `search_pages`, `get_page_tree`, `read_page`, `create_page`, `append_to_page`, `replace_page`, mêmes cas d'usage et mêmes modèles de réponse que `gpt.py` ; annotations lecture / écriture / écrasement. Les consignes d'utilisation sont dans les `instructions` du serveur.
+- Protection : le middleware de l'API (`/api/…`). La clé vient de `Authorization: Bearer`, sinon de l'adresse `/api/mcp/<clé>` : ChatGPT n'accepte, pour un serveur MCP, que l'absence d'authentification ou OAuth 2.1. La clé apparaît donc dans les journaux d'accès.
+- Workspace : celui de la clé ; une personne connectée doit le préciser. Erreurs métier → `ToolError` avec le même message que l'API HTTP (`errors.error_message`).
+- La protection contre le *DNS rebinding* du SDK est désactivée : le Host vaut l'adresse publique du tunnel, et l'accès dépend de la clé.
+
+## ChatGPT (GPT personnalisé avec Actions, jusqu'au 11 décembre 2026)
 
 - `src/wiki/api/gpt.py`, monté sous `/api/gpt` : sept opérations simples pour une IA (listWorkspaces, searchPages, getPageTree, readPage, createPage, appendToPage, replacePage), paramètres en clair, descriptions destinées au modèle. Mêmes cas d'usage que l'API principale.
 - `/api/gpt/openapi.json` est public (ChatGPT l'importe par son adresse) et annonce `WIKI_PUBLIC_URL` comme serveur. Les écritures portent `x-openai-isConsequential: false` (« Toujours autoriser » possible).
-- Pas de MCP pour l'instant : ChatGPT n'accepte, pour un serveur MCP, que l'absence d'authentification ou OAuth 2.1, et l'offre Plus n'y autorise pas l'écriture.
 - Exposition : Tailscale Funnel (HTTPS public vers `127.0.0.1:8090`), `WIKI_SECURE_COOKIES=1`.
 
 ## API
@@ -122,6 +129,7 @@ workspaces/
 | GET | `/api/workspaces/{ws}/backlinks/{page}` | pages qui pointent vers la page |
 | GET | `/api/workspaces/{ws}/link/{page}?target=` | Markdown d'un lien de page vers target |
 | — | `/api/gpt/…` | opérations pour ChatGPT (voir ci-dessus) |
+| — | `/api/mcp`, `/api/mcp/<clé>` | serveur MCP (voir ci-dessus) |
 | POST | `/api/workspaces/{ws}/trash/{entrée}/restore` | restaurer |
 
 Codes d'erreur : 401 connexion requise ou identifiants incorrects, 429 trop d'essais, 404 introuvable, 409 version périmée ou nom déjà pris, 422 donnée invalide (titre vide, position de bloc, page principale non supprimable, workspace invalide). Documentation interactive : `/docs` (OpenAPI).

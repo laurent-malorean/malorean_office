@@ -46,7 +46,11 @@
 - Restaurer une page
   - Remettre une page et ses enfants à leur place, ou sous la page principale.
 
-## Pour ChatGPT (GPT personnalisé)
+## Pour une IA, par MCP (plugin ChatGPT, Claude…)
+
+Les mêmes opérations que pour le GPT ci-dessous, sauf la liste des workspaces : chercher, arborescence, lire une page, créer une page, ajouter à une page, remplacer une page. Une clé d'API ne donne accès qu'à un workspace. La clé se donne dans l'en-tête ou dans l'adresse du serveur.
+
+## Pour ChatGPT (GPT personnalisé, jusqu'au 11 décembre 2026)
 
 Une clé d'API ne donne accès qu'à un workspace : le préciser est alors inutile.
 

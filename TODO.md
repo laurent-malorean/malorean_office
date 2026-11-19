@@ -38,6 +38,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 24. Ordre des pages enfants = ordre des liens dans la page parente
 - [x] 25. Pages et blocs mêlés, sans liste « Pages » séparée
 - [x] 26. Callouts identiques à Obsidian (titres, icônes, couleurs, repli, contenu riche)
+- [x] 27. Serveur MCP pour un plugin ChatGPT (les GPT disparaissent le 11 décembre 2026)
 
 ## Finitions
 
@@ -47,5 +48,4 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 
 ## Plus tard
 
-- [ ] MCP (plus tard, si besoin)
 - [ ] Mise en ligne : Tailscale Funnel + `.env` (WIKI_PUBLIC_URL, WIKI_SECURE_COOKIES) — voir docs/chatgpt.md

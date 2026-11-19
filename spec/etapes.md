@@ -200,6 +200,9 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Repliable : `+` (déplié) ou `-` (replié) après le type ; cliquer sur le titre replie ou déplie.
     - Contenu riche : un callout contient tous les types de blocs, y compris d'autres callouts.
 
-### À part
-
-- **MCP** : plus tard, si besoin (par exemple pour Claude, ou si ChatGPT ouvre l'écriture aux connecteurs).
+27. **Serveur MCP, pour un plugin ChatGPT** — *terminée*
+    - OpenAI retire les GPT personnalisés le 11 décembre 2026 et les remplace par des plugins ; les actions d'un GPT ne passent pas dans le plugin. Le wiki offre donc un serveur MCP, que le plugin appelle.
+    - Mêmes opérations que pour le GPT : chercher, arborescence, lire, créer une page, ajouter à une page, remplacer une page (refusé si la page a changé). Les consignes d'utilisation sont envoyées par le wiki.
+    - Même clé d'API, même cloisonnement : une clé ne voit que son workspace. La clé se donne dans l'en-tête, ou dans l'adresse pour une IA qui ne sait pas envoyer d'en-tête (cas de ChatGPT sans OAuth).
+    - Fonctionne aussi avec d'autres IA compatibles MCP (Claude…).
+    - Les routes du GPT restent en place jusqu'à la disparition des GPT.

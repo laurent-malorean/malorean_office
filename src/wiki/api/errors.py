@@ -30,6 +30,14 @@ _ERRORS: list[tuple[type[Exception], int, str]] = [
 ]
 
 
+def error_message(error: Exception) -> str | None:
+    """Le message destiné à l'utilisateur pour une erreur métier, ou None si elle n'en est pas une."""
+    for error_type, _, message in _ERRORS:
+        if isinstance(error, error_type):
+            return message.format(error=error)
+    return None
+
+
 def install_error_handlers(app: FastAPI) -> None:
     for error_type, status, message in _ERRORS:
 
