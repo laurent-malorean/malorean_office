@@ -1,9 +1,12 @@
-"""CRM : créer un CRM sous une page, y créer des personnes, leur ajouter des actions (IN, OUT) avec un statut, les
-modifier et les supprimer ; chaque geste n'écrit que le fichier de la personne."""
+"""CRM : créer un CRM sous une page ; ses personnes et ses actions rangées chacune dans son dossier, une page par
+fiche ; ajouter une action (IN, OUT) avec un statut, la modifier, l'envoyer à la corbeille. Chaque geste n'écrit qu'un
+fichier (le dossier, s'il manque, naît avec la première fiche). Sur de vrais fichiers : une action est l'en-tête et le
+texte de sa page."""
+
+from pathlib import Path
 
 import pytest
 
-from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.crm import (
     AddAction,
     CreateCrm,
@@ -17,20 +20,26 @@ from wiki.application.crm import (
 from wiki.application.ports import AlreadyExists, VersionConflict
 from wiki.application.reading import OpenPage
 from wiki.application.writing import CreateChildPage
-from wiki.domain.crm import Action, InvalidAction, NotACrm, NotAPerson
+from wiki.domain.crm import Action, InvalidAction, NotACrm, NotAnAction, NotAPerson
 from wiki.domain.model import PageHasNoSubPages, PageId, Property
+from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
 ACCUEIL = PageId.parse("accueil")
 CRM = PageId.parse("accueil/clients")
-JEAN = PageId.parse("accueil/clients/jean-dupont")
+JEAN = PageId.parse("accueil/clients/personnes/jean-dupont")
+DEVIS = PageId.parse("accueil/clients/actions/2026-10-26-demande-de-devis")
 
 
 @pytest.fixture
-def repo():
-    repo = InMemoryWorkspaceRepository()
-    repo.add_page("doc", "accueil", "Accueil")
-    repo.set_chunks("doc", "accueil", ("Intro.",))
-    return repo
+def root(tmp_path: Path) -> Path:
+    (tmp_path / "doc/wiki").mkdir(parents=True)
+    (tmp_path / "doc/wiki/accueil.md").write_text("---\ntitle: Accueil\n---\nIntro.\n", encoding="utf-8")
+    return tmp_path
+
+
+@pytest.fixture
+def repo(root):
+    return FileSystemWorkspaceRepository(root)
 
 
 def version(repo, page):
@@ -46,34 +55,30 @@ def jean(repo, **fields):
     return CreatePerson(repo)("doc", CRM, "Jean Dupont", fields)
 
 
-def add(repo, author="laurent", **fields):
-    base = {"direction": "OUT", "date": "2026-10-26", "title": "Appel pour une démo"}
-    return AddAction(repo)("doc", JEAN, version(repo, JEAN), author=author, **{**base, **fields})
+def add(repo, author="laurent", person=JEAN, **fields):
+    base = {"direction": "IN", "date": "2026-10-26", "title": "Demande de devis"}
+    return AddAction(repo)("doc", person, author=author, **{**base, **fields})
 
 
-def test_a_crm_is_created_under_a_page_where_its_link_appears(repo):
+def test_a_crm_is_created_under_a_page_where_its_link_appears(repo, root):
     summary = crm(repo)
 
     assert summary.id == CRM
     assert Property("type", "crm") in OpenPage(repo)("doc", CRM).page.properties
-    assert OpenPage(repo)("doc", ACCUEIL).page.block_sources[1] == "[Clients](accueil/clients)"
+    assert OpenPage(repo)("doc", ACCUEIL).page.block_sources[1] == "[Clients](accueil/clients.md)"
+    assert not (root / "doc/wiki/accueil/clients").exists()  # ses dossiers naissent avec leur première fiche
 
 
-def test_a_workspace_has_as_many_crms_as_wanted(repo):
-    crm(repo)
-    CreateCrm(repo)("doc", ACCUEIL, "Partenaires", 2, version(repo, ACCUEIL))
-
-    assert OpenCrm(repo)("doc", PageId.parse("accueil/partenaires")).people == ()
-
-
-def test_a_person_is_created_in_the_crm_with_its_fields_empty_ones_left_out(repo):
+def test_a_person_is_created_in_the_people_folder_with_its_fields_empty_ones_left_out(repo, root):
     summary = jean(repo, fonction="Responsable maintenance", email=" ", telephone="06 12 34 56 78")
 
-    page = OpenPage(repo)("doc", JEAN).page
     assert summary.id == JEAN
-    assert {(p.name, p.value) for p in page.properties} == {
-        ("type", "crm-personne"), ("fonction", "Responsable maintenance"), ("telephone", "06 12 34 56 78"),
-    }
+    assert (root / "doc/wiki/accueil/clients/personnes.md").read_text(encoding="utf-8") == (
+        "---\ntitle: Personnes\ntype: crm-dossier\n---\n"
+    )
+    assert (root / "doc/wiki/accueil/clients/personnes/jean-dupont.md").read_text(encoding="utf-8") == (
+        "---\ntitle: Jean Dupont\ntype: crm-personne\nfonction: Responsable maintenance\ntelephone: 06 12 34 56 78\n---\n"
+    )
 
 
 def test_two_people_of_a_crm_do_not_have_the_same_name(repo):
@@ -88,126 +93,149 @@ def test_a_person_is_created_only_in_a_crm(repo):
         CreatePerson(repo)("doc", ACCUEIL, "Jean Dupont", {})
 
 
-def test_a_crm_has_no_other_sub_pages(repo):
-    crm(repo)
-
-    with pytest.raises(PageHasNoSubPages):
-        CreateChildPage(repo)("doc", CRM, "Une page", 0, version(repo, CRM))
-
-
-def test_the_crm_lists_its_people_with_their_company_and_latest_action(repo):
-    jean(repo, fonction="Acheteur")
-    add(repo, date="2026-10-01", title="Livre blanc envoyé")
-    add(repo, direction="IN", date="2026-10-20", title="Demande de devis")
-    CreatePerson(repo)("doc", CRM, "Marie Martin", {})
-
-    people = OpenCrm(repo)("doc", CRM).people
-
-    assert [(p.page.title, p.company, p.function) for p in people] == [
-        ("Jean Dupont", "NODATA", "Acheteur"), ("Marie Martin", "NODATA", ""),
-    ]
-    assert people[0].latest.title == "Demande de devis"
-    assert people[1].latest is None
-
-
-def test_an_in_action_is_born_todo_signed_and_with_the_company_of_the_moment(repo):
+def test_a_crm_and_its_folders_have_no_other_sub_pages(repo):
     jean(repo)
 
-    add(repo, direction="IN", status="Done", title="Demande de devis", channel="e-mail")
+    for page in (CRM, JEAN.parent, JEAN):
+        with pytest.raises(PageHasNoSubPages):
+            CreateChildPage(repo)("doc", page, "Une page", 0, version(repo, page))
 
-    assert OpenPerson(repo)("doc", JEAN).person.actions == (
-        Action("IN", "TODO", "2026-10-26", "Demande de devis", "e-mail", "", "laurent", "NODATA"),
+
+def test_an_action_is_a_page_of_the_actions_folder(repo, root):
+    jean(repo)
+
+    summary = add(repo, status="Done", channel="e-mail", description="Pour **3** postes.")
+
+    assert summary.id == DEVIS
+    assert (root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md").read_text(encoding="utf-8") == (
+        "---\ntitle: Demande de devis\ntype: crm-action\npersonne: '[[jean-dupont]]'\nsens: IN\nstatut: TODO\n"
+        "date: '2026-10-26'\ncanal: e-mail\nauteur: laurent\nentreprise: NODATA\n---\nPour **3** postes.\n"
     )
+
+
+def test_two_actions_with_the_same_title_the_same_day_get_their_own_page(repo):
+    jean(repo)
+
+    first, second = add(repo), add(repo)
+
+    assert (first.id, second.id) == (DEVIS, PageId.parse("accueil/clients/actions/2026-10-26-demande-de-devis-2"))
 
 
 def test_an_out_action_is_done_unless_another_status_is_chosen(repo):
     jean(repo)
-    add(repo, date="2026-10-01")
-    add(repo, status="WaitingFor", date="2026-10-02", title="Livre blanc envoyé")
+    add(repo, direction="OUT", date="2026-10-01", title="Appel")
+    add(repo, direction="OUT", status="WaitingFor", date="2026-10-02", title="Livre blanc envoyé")
 
-    assert [(a.title, a.status) for a in OpenPerson(repo)("doc", JEAN).person.actions] == [
-        ("Livre blanc envoyé", "WaitingFor"), ("Appel pour une démo", "Done"),
+    assert [(e.action.title, e.action.status) for e in OpenPerson(repo)("doc", JEAN).actions] == [
+        ("Livre blanc envoyé", "WaitingFor"), ("Appel", "Done"),
     ]
 
 
-def test_an_action_is_updated_its_author_kept(repo):
+def test_the_person_sees_only_its_actions_open_first(repo):
     jean(repo)
-    add(repo, author="laurent")
+    CreatePerson(repo)("doc", CRM, "Marie Martin", {})
+    add(repo, direction="OUT", date="2026-10-20", title="Appel")
+    add(repo, date="2026-10-01", title="Devis")
+    add(repo, person=PageId.parse("accueil/clients/personnes/marie-martin"), title="Pour Marie")
 
-    UpdateAction(repo)("doc", JEAN, 0, version(repo, JEAN), direction="OUT", status="Cancel", date="2026-10-27",
+    view = OpenPerson(repo)("doc", JEAN)
+
+    assert [e.action.title for e in view.actions] == ["Devis", "Appel"]
+    assert view.actions[0].action == Action("IN", "TODO", "2026-10-01", "Devis", "", "", "laurent", "NODATA", "jean-dupont")
+    assert (view.crm.id, view.crm.title, view.company) == (CRM, "Clients", "NODATA")
+
+
+def test_an_action_is_updated_its_author_and_person_kept(repo):
+    jean(repo)
+    add(repo)
+
+    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), direction="OUT", status="Cancel", date="2026-10-27",
                        title="Démo annulée", channel="appel", description="Plus tard.")
 
-    assert OpenPerson(repo)("doc", JEAN).person.actions == (
-        Action("OUT", "Cancel", "2026-10-27", "Démo annulée", "appel", "Plus tard.", "laurent", "NODATA"),
+    assert OpenPerson(repo)("doc", JEAN).actions[0].action == (
+        Action("OUT", "Cancel", "2026-10-27", "Démo annulée", "appel", "Plus tard.", "laurent", "NODATA", "jean-dupont")
     )
 
 
-def test_an_action_is_deleted(repo):
+def test_an_action_changed_meanwhile_is_not_overwritten(repo):
+    jean(repo)
+    add(repo)
+    stale = version(repo, DEVIS)
+    UpdateAction(repo)("doc", DEVIS, stale, direction="IN", status="Progress", date="2026-10-26", title="Devis")
+
+    with pytest.raises(VersionConflict):
+        UpdateAction(repo)("doc", DEVIS, stale, direction="IN", status="Done", date="2026-10-26", title="Devis")
+
+
+def test_an_action_is_sent_to_the_trash(repo):
     jean(repo)
     add(repo)
 
-    DeleteAction(repo)("doc", JEAN, 0, version(repo, JEAN))
+    DeleteAction(repo)("doc", DEVIS)
 
-    assert OpenPerson(repo)("doc", JEAN).person.actions == ()
+    assert OpenPerson(repo)("doc", JEAN).actions == ()
 
 
-def test_an_invalid_action_is_refused_and_nothing_written(repo):
+def test_an_invalid_action_is_refused_and_nothing_written(repo, root):
     jean(repo)
-    before = version(repo, JEAN)
 
     with pytest.raises(InvalidAction):
         add(repo, date="hier")
-    assert version(repo, JEAN) == before
+    assert not (root / "doc/wiki/accueil/clients/actions").exists()
 
 
-def test_a_person_changed_meanwhile_is_not_overwritten(repo):
-    jean(repo)
-    stale = version(repo, JEAN)
-    add(repo)
-
-    with pytest.raises(VersionConflict):
-        AddAction(repo)("doc", JEAN, stale, direction="IN", date="2026-10-26", title="Devis", author="marie")
-
-
-def test_notes_are_saved_and_the_actions_kept(repo):
+def test_an_action_made_unreadable_by_hand_is_left_out_not_breaking_the_crm(repo, root):
     jean(repo)
     add(repo)
+    path = root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("statut: TODO", "statut: Fini"), encoding="utf-8")
+
+    assert OpenPerson(repo)("doc", JEAN).actions == ()
+    assert OpenCrm(repo)("doc", CRM).actions == ()
+
+
+def test_notes_are_the_text_of_the_person(repo):
+    jean(repo)
 
     SaveNotes(repo)("doc", JEAN, "Préfère être appelé le **matin**.", version(repo, JEAN))
 
     view = OpenPerson(repo)("doc", JEAN)
-    assert view.person.notes == "Préfère être appelé le **matin**."
-    assert len(view.person.actions) == 1
+    assert view.notes == "Préfère être appelé le **matin**."
     assert view.notes_blocks
 
 
-def test_the_person_view_gives_its_crm_and_its_company(repo):
-    jean(repo)
+def test_the_crm_lists_its_people_and_all_their_actions(repo):
+    jean(repo, fonction="Acheteur")
+    add(repo, direction="OUT", date="2026-10-01", title="Livre blanc envoyé")
+    add(repo, date="2026-10-20", title="Demande de devis")
+    CreatePerson(repo)("doc", CRM, "Marie Martin", {})
 
-    view = OpenPerson(repo)("doc", JEAN)
+    view = OpenCrm(repo)("doc", CRM)
 
-    assert (view.crm.id, view.crm.title, view.company) == (CRM, "Clients", "NODATA")
+    assert [(p.page.title, p.company, p.function) for p in view.people] == [
+        ("Jean Dupont", "NODATA", "Acheteur"), ("Marie Martin", "NODATA", ""),
+    ]
+    assert view.people[0].latest.title == "Demande de devis"
+    assert view.people[1].latest is None
+    assert [(e.action.title, e.person.title) for e in view.actions] == [
+        ("Demande de devis", "Jean Dupont"), ("Livre blanc envoyé", "Jean Dupont"),
+    ]
+    assert view.actions[0].version == version(repo, view.actions[0].id)
 
 
-def test_only_a_person_opens_as_a_person(repo):
+def test_a_workspace_has_as_many_crms_as_wanted(repo):
     crm(repo)
+    CreateCrm(repo)("doc", ACCUEIL, "Partenaires", 2, version(repo, ACCUEIL))
+
+    assert OpenCrm(repo)("doc", PageId.parse("accueil/partenaires")).people == ()
+
+
+def test_only_a_person_opens_as_a_person_and_an_action_as_an_action(repo):
+    jean(repo)
 
     with pytest.raises(NotAPerson):
         OpenPerson(repo)("doc", CRM)
     with pytest.raises(NotACrm):
         OpenCrm(repo)("doc", ACCUEIL)
-
-
-def test_the_crm_gives_every_action_of_its_people_with_where_to_change_it(repo):
-    jean(repo)
-    add(repo, date="2026-10-01", title="Livre blanc envoyé")
-    add(repo, direction="IN", date="2026-10-20", title="Demande de devis")
-    marie = CreatePerson(repo)("doc", CRM, "Marie Martin", {})
-
-    actions = OpenCrm(repo)("doc", CRM).actions
-
-    assert [(a.person.title, a.index, a.action.title, a.action.status) for a in actions] == [
-        ("Jean Dupont", 0, "Demande de devis", "TODO"), ("Jean Dupont", 1, "Livre blanc envoyé", "Done"),
-    ]
-    assert actions[0].version == version(repo, JEAN)
-    assert marie.title == "Marie Martin"
+    with pytest.raises(NotAnAction):
+        UpdateAction(repo)("doc", JEAN, version(repo, JEAN), direction="IN", status="TODO", date="2026-10-26", title="X")

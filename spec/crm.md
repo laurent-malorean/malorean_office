@@ -10,12 +10,13 @@ Principe directeur : la simplicité. Pas de pipeline de vente, pas de montants, 
 
 ```
 CRM (un ou plusieurs par workspace)
- ├── Entreprises
+ ├── Entreprises (dossier)
  │    ├── NODATA (toujours présente)
  │    └── Entreprise …
- └── Personnes
-      └── Personne …
-           └── Actions (IN / OUT, avec un statut)
+ ├── Personnes (dossier)
+ │    └── Personne …
+ └── Actions (dossier)
+      └── Action … (IN / OUT, avec un statut ; rattachée à une personne)
 ```
 
 ### 1.1 CRM
@@ -24,7 +25,7 @@ CRM (un ou plusieurs par workspace)
 - La commande **« /crm »** demande un nom et crée le CRM sous la page, à l'endroit de la commande (son lien y apparaît), avec l'entreprise **NODATA** ; le fichier porte le nom en kebab-case.
 - Un workspace peut avoir **plusieurs CRM** (ex. « Clients », « Partenaires »). Ils sont **indépendants** : chacun a ses entreprises, ses personnes, ses actions et son NODATA.
 - Le CRM est la porte d'entrée : les **actions en cours** (voir 2.0), la liste des entreprises, la liste des personnes, une recherche par nom, et les boutons « Nouvelle entreprise », « Nouvelle personne ».
-- Les entreprises et les personnes sont rangées sous le CRM ; on n'y crée pas d'autres pages.
+- Sous le CRM, **un dossier par sorte de fiche** : Entreprises, Personnes, Actions ; **une page par fiche**. Un dossier naît avec sa première fiche. On n'y crée pas d'autres pages.
 
 ### 1.2 Entreprise
 
@@ -115,17 +116,18 @@ CRM (un ou plusieurs par workspace)
 
   | Intention | Fichiers modifiés |
   |---|---|
-  | Créer, modifier, changer le statut, supprimer une action | la personne (1) |
+  | Créer, modifier, changer le statut, supprimer une action | l'action (1) |
   | Créer, modifier une personne ; changer d'entreprise | la personne (1) |
   | Créer, modifier une entreprise | l'entreprise (1) |
-  | Renommer une entreprise | l'entreprise + chacune de ses personnes, actuelles et anciennes (1 + N) |
+  | Renommer une entreprise | l'entreprise (1) : les fiches la désignent par le nom de sa page, qui ne change pas |
   | Supprimer une entreprise | l'entreprise (corbeille) + chacune de ses personnes, passées à NODATA (1 + N) |
   | Créer un CRM | le CRM + NODATA + la page où « /crm » a été tapé (3) |
 
-  Les gestes fréquents (actions, statuts) ne touchent qu'**un seul fichier** : c'est pour cela que les actions sont écrites dans la fiche personne et que les listes des fiches entreprise et CRM sont calculées, jamais recopiées.
+  La première fiche d'un dossier crée aussi le dossier (une page de plus, une fois). Les gestes fréquents (actions, statuts) ne touchent qu'**un seul fichier** : chaque action est une page à elle, et les listes (actions d'une personne, fiches entreprise, Kanban du CRM) sont calculées, jamais recopiées.
 - **Recherche** : la recherche du wiki trouve les entreprises, les personnes et le texte des actions.
 - **Corbeille** :
-  - une personne supprimée part à la corbeille avec ses actions ;
+  - une action supprimée part à la corbeille, avec ses pièces jointes ; elle se restaure comme une page ;
+  - une personne supprimée part à la corbeille ; ses actions restent dans le dossier des actions ;
   - une entreprise supprimée part à la corbeille ; ses personnes passent à **NODATA** (leur parcours garde l'ancienne entreprise) ;
   - restaurer une entreprise ne rattache pas automatiquement les personnes passées à NODATA.
 - **IA (API, MCP)** : une IA lit le CRM, crée et modifie entreprises, personnes et actions (ex. : après un rendez-vous, ajouter l'action avec son résumé). Elle ne supprime rien définitivement. La documentation MCP est mise à jour en même temps.
@@ -135,18 +137,21 @@ CRM (un ou plusieurs par workspace)
 
 ## 4. Enregistrement en Markdown
 
-Les listes affichées sur les fiches (personnes d'une entreprise, dernières actions) sont **calculées** à l'affichage, jamais recopiées dans les fichiers : chaque information n'est écrite qu'à un endroit.
+Les listes affichées (actions d'une personne, personnes d'une entreprise, Kanban du CRM) sont **calculées** à l'affichage, jamais recopiées dans les fichiers : chaque information n'est écrite qu'à un endroit.
+
+Un dossier par sorte de fiche, une page par fiche :
 
 ```
-clients.md                 type: crm
-clients/jean-dupont.md     type: crm-personne
-clients/acme.md            type: crm-entreprise
-clients/nodata.md          type: crm-entreprise
+clients.md                                          type: crm
+clients/entreprises.md                              type: crm-dossier
+clients/entreprises/acme.md                         type: crm-entreprise
+clients/personnes.md                                type: crm-dossier
+clients/personnes/jean-dupont.md                    type: crm-personne
+clients/actions.md                                  type: crm-dossier
+clients/actions/2026-10-26-demande-de-devis.md      type: crm-action
 ```
 
-Entreprises et personnes sont rangées directement sous le CRM, distinguées par leur type.
-
-**Entreprise** — les champs en propriétés, les notes en contenu :
+**Entreprise** — les champs en propriétés, les notes en texte :
 
 ```markdown
 ---
@@ -159,37 +164,39 @@ telephone: 01 23 45 67 89
 Notes libres sur l'entreprise.
 ```
 
-**Personne** — les champs en propriétés, puis notes, parcours et actions dans le même fichier (une personne et son historique se lisent d'un coup, dans Obsidian aussi) :
+**Personne** — les champs en propriétés, les notes en texte (le parcours est précisé avec les entreprises) :
 
 ```markdown
 ---
 title: Jean Dupont
 type: crm-personne
-entreprise: "[[Globex]]"
+entreprise: '[[acme]]'
 fonction: Responsable maintenance
-email: jean.dupont@globex.fr
-telephone: 06 12 34 56 78
+email: jean.dupont@acme.fr
 ---
 Notes libres sur la personne.
-
-## Parcours
-
-- [[Acme]] · 2024-01-10 → 2026-03-01
-- [[Globex]] · 2026-03-01 →
-
-## Actions
-
-### 2026-10-26 · OUT · Done · Appel téléphonique pour proposer une démo
-<!-- canal: appel · auteur: Laurent · entreprise: Globex -->
-Intéressé par une démo.
-
-### 2026-10-02 · IN · TODO · Demande de devis pour 3 postes
-<!-- canal: e-mail · auteur: Marie · entreprise: Globex -->
 ```
 
-- Une action = un titre `###` « date · sens · statut · titre », ses informations en commentaire (invisible dans Obsidian en lecture), sa description dessous.
-- Les actions sont rangées de la plus récente à la plus ancienne.
-- Une personne sans entreprise porte `entreprise: "[[NODATA]]"`.
+**Action** — une page à elle : ses champs en propriétés (lisibles et filtrables dans Obsidian), sa description en texte. Elle recevra d'autres éléments au fil des versions (pièces jointes, déjà possibles comme sur toute page ; commentaires…) :
+
+```markdown
+---
+title: Demande de devis
+type: crm-action
+personne: '[[jean-dupont]]'
+sens: IN
+statut: TODO
+date: '2026-10-26'
+canal: e-mail
+auteur: laurent
+entreprise: NODATA
+---
+Pour 3 postes.
+```
+
+- Le nom de la page d'une action : sa date et son titre, suivis d'un numéro si le nom est pris (`2026-10-26-demande-de-devis-2`). Changer son titre ne change pas ce nom.
+- Les champs d'une action se changent dans le CRM ; dans le bloc « Propriétés » de sa page, ils ne se modifient pas à la main. Une action rendue illisible ailleurs (statut inconnu, dans Obsidian) est laissée de côté par le CRM, jamais effacée.
+- Une personne sans entreprise n'a pas de propriété `entreprise` : elle est dans NODATA.
 
 ---
 
@@ -200,5 +207,4 @@ Intéressé par une démo.
 - Actions qui concernent plusieurs personnes à la fois (une action par personne)
 - Droits différents selon les fiches
 - Fonction dédiée aux données personnelles (RGPD) : le CRM n'est pas sur internet ; une demande d'effacement arrive par e-mail et se traite par la suppression habituelle
-- Pièces jointes sur une action (on joint le fichier à la fiche personne)
 

@@ -1,14 +1,16 @@
-"""Routes du CRM (un type de page du wiki) : créer un CRM sous une page, l'ouvrir (ses personnes), créer une personne,
-l'ouvrir, ajouter, modifier et supprimer ses actions, enregistrer ses notes."""
+"""Routes du CRM (un type de page du wiki) : créer un CRM sous une page, l'ouvrir (ses personnes, le Kanban de ses
+actions), créer une personne, l'ouvrir, enregistrer ses notes ; ajouter une action (une page), la modifier, l'envoyer
+à la corbeille."""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
 
 from wiki.api.errors import parse_page_id
 from wiki.api.schemas import BlockOut, ChildPageIn, PageSummaryOut, block_out
 from wiki.application.crm import (
+    ActionEntry,
     AddAction,
     CreateCrm,
     CreatePerson,
@@ -39,12 +41,11 @@ class PersonLineOut(BaseModel):
     latest: LatestOut | None
 
 
-class CrmActionOut(BaseModel):
-    """Une action du Kanban du CRM : sa personne, la version de sa fiche et sa place, pour la modifier."""
+class ActionOut(BaseModel):
+    """Une action, avec sa page et sa version pour la modifier ; dans le Kanban du CRM, avec sa personne."""
 
-    person: PageSummaryOut
+    id: str
     version: str
-    index: int
     direction: str
     status: str
     date: str
@@ -53,13 +54,22 @@ class CrmActionOut(BaseModel):
     description: str
     author: str
     company: str
+    person: PageSummaryOut | None = None
+
+    @classmethod
+    def of(cls, entry: ActionEntry) -> ActionOut:
+        a = entry.action
+        person = getattr(entry, "person", None)
+        return cls(id=str(entry.id), version=entry.version, direction=a.direction, status=a.status, date=a.date,
+                   title=a.title, channel=a.channel, description=a.description, author=a.author, company=a.company,
+                   person=PageSummaryOut.of(person) if person else None)
 
 
 class CrmOut(BaseModel):
     id: str
     title: str
     people: list[PersonLineOut]
-    actions: list[CrmActionOut]
+    actions: list[ActionOut]
     statuses: list[str] = list(STATUSES)
     channels: list[str] = list(CHANNELS)
 
@@ -72,25 +82,7 @@ class CrmOut(BaseModel):
             PersonLineOut(id=str(p.page.id), title=p.page.title, company=p.company, function=p.function,
                           latest=latest(p.latest))
             for p in view.people
-        ], actions=[
-            CrmActionOut(person=PageSummaryOut.of(a.person), version=a.version, index=a.index,
-                         direction=a.action.direction, status=a.action.status, date=a.action.date, title=a.action.title,
-                         channel=a.action.channel, description=a.action.description, author=a.action.author,
-                         company=a.action.company)
-            for a in view.actions
-        ])
-
-
-class ActionOut(BaseModel):
-    direction: str
-    status: str
-    date: str
-    title: str
-    channel: str
-    description: str
-    author: str
-    company: str
-    description_blocks: list[BlockOut] | None = None  # la description mise en forme, pour l'affichage
+        ], actions=[ActionOut.of(a) for a in view.actions])
 
 
 class PersonOut(BaseModel):
@@ -108,19 +100,10 @@ class PersonOut(BaseModel):
 
     @classmethod
     def of(cls, view: PersonView) -> PersonOut:
-        def blocks(of):
-            return [block_out(b, view.missing_pages) for b in of]
-
         return cls(
             id=str(view.page.id), title=view.page.title, version=view.version, crm=PageSummaryOut.of(view.crm),
-            company=view.company, fields=dict(view.fields), notes=view.person.notes,
-            notes_blocks=blocks(view.notes_blocks),
-            actions=[
-                ActionOut(direction=a.direction, status=a.status, date=a.date, title=a.title, channel=a.channel,
-                          description=a.description, author=a.author, company=a.company,
-                          description_blocks=blocks(view.descriptions[i]) if i in view.descriptions else None)
-                for i, a in enumerate(view.person.actions)
-            ],
+            company=view.company, fields=dict(view.fields), notes=view.notes,
+            notes_blocks=[block_out(b) for b in view.notes_blocks], actions=[ActionOut.of(a) for a in view.actions],
         )
 
 
@@ -129,10 +112,19 @@ class PersonIn(BaseModel):
     fields: dict[str, str] = {}
 
 
+class NewActionIn(BaseModel):
+    direction: str
+    status: str | None = None  # celui d'une action OUT (Done par défaut) ; une action IN naît en TODO
+    date: str
+    title: str
+    channel: str = ""
+    description: str = ""
+
+
 class ActionIn(BaseModel):
     version: str
     direction: str
-    status: str | None = None  # à la création : celui d'une action OUT (Done par défaut) ; une action IN naît en TODO
+    status: str
     date: str
     title: str
     channel: str = ""
@@ -176,29 +168,29 @@ def crm_routes(repository: WorkspaceRepository) -> APIRouter:
     def get_person(workspace: str, page_id: str) -> PersonOut:
         return PersonOut.of(open_person(workspace, parse_page_id(page_id)))
 
-    @router.post("/api/workspaces/{workspace}/crm-actions/{page_id:path}", status_code=201)
-    def new_action(workspace: str, page_id: str, body: ActionIn, request: Request) -> SavedOut:
-        """L'action est signée par la personne connectée (ou la clé d'API)."""
-        return SavedOut(version=add_action(
-            workspace, parse_page_id(page_id), body.version, direction=body.direction, status=body.status,
-            date=body.date, title=body.title, channel=body.channel, description=body.description,
-            author=request.state.login,
-        ))
-
-    @router.put("/api/workspaces/{workspace}/crm-actions/{page_id:path}")
-    def put_action(workspace: str, page_id: str, index: int, body: ActionIn) -> SavedOut:
-        return SavedOut(version=update_action(
-            workspace, parse_page_id(page_id), index, body.version, direction=body.direction,
-            status=body.status or "", date=body.date, title=body.title, channel=body.channel,
-            description=body.description,
-        ))
-
-    @router.delete("/api/workspaces/{workspace}/crm-actions/{page_id:path}")
-    def remove_action(workspace: str, page_id: str, index: int, version: str) -> SavedOut:
-        return SavedOut(version=delete_action(workspace, parse_page_id(page_id), index, version))
-
     @router.put("/api/workspaces/{workspace}/crm-notes/{page_id:path}")
     def put_notes(workspace: str, page_id: str, body: NotesIn) -> SavedOut:
         return SavedOut(version=save_notes(workspace, parse_page_id(page_id), body.notes, body.version))
+
+    @router.post("/api/workspaces/{workspace}/crm-actions/{page_id:path}", status_code=201)
+    def new_action(workspace: str, page_id: str, body: NewActionIn, request: Request) -> PageSummaryOut:
+        """Une action de la personne : une page du dossier des actions, signée par la personne connectée."""
+        return PageSummaryOut.of(add_action(
+            workspace, parse_page_id(page_id), direction=body.direction, status=body.status, date=body.date,
+            title=body.title, channel=body.channel, description=body.description, author=request.state.login,
+        ))
+
+    @router.put("/api/workspaces/{workspace}/crm-action/{page_id:path}")
+    def put_action(workspace: str, page_id: str, body: ActionIn) -> SavedOut:
+        return SavedOut(version=update_action(
+            workspace, parse_page_id(page_id), body.version, direction=body.direction, status=body.status,
+            date=body.date, title=body.title, channel=body.channel, description=body.description,
+        ))
+
+    @router.delete("/api/workspaces/{workspace}/crm-action/{page_id:path}", status_code=204)
+    def remove_action(workspace: str, page_id: str) -> Response:
+        """L'action va à la corbeille, d'où elle se restaure comme une page."""
+        delete_action(workspace, parse_page_id(page_id))
+        return Response(status_code=204)
 
     return router

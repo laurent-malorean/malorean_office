@@ -1,6 +1,5 @@
-// CRM : les règles de l'écran, sans écran (testées sans navigateur). Le serveur garde les actions dans l'ordre
-// d'affichage (en cours d'abord, puis terminées, chaque groupe du plus récent au plus ancien) ; la place d'une action
-// dans cette liste sert à la modifier ou la supprimer.
+// CRM : les règles de l'écran, sans écran (testées sans navigateur). Le serveur donne les actions dans l'ordre
+// d'affichage (en cours d'abord, puis terminées, chaque groupe du plus récent au plus ancien).
 
 export const OPEN_STATUSES = ["TODO", "Progress", "WaitingFor"];
 
@@ -17,11 +16,8 @@ export const initialStatus = (direction, chosen) => (direction === "IN" ? "TODO"
 
 export const actionLine = (a) => `${a.date} · ${a.direction} · ${a.status} · ${a.title}`;
 
-// Les actions en cours et les terminées, chacune avec sa place (index) dans la liste du serveur.
-export function splitActions(actions) {
-  const placed = actions.map((action, index) => ({ ...action, index }));
-  return { open: placed.filter((a) => isOpen(a.status)), closed: placed.filter((a) => !isOpen(a.status)) };
-}
+// Les actions en cours et les terminées, dans l'ordre du serveur.
+export const splitActions = (actions) => ({ open: actions.filter((a) => isOpen(a.status)), closed: actions.filter((a) => !isOpen(a.status)) });
 
 // En retard : en cours, et à faire avant aujourd'hui.
 export const isLate = (action, day) => isOpen(action.status) && action.date < day;

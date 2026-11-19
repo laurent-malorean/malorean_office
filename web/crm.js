@@ -1,8 +1,9 @@
 // CRM : la page d'un CRM (le Kanban de ses actions, ses personnes, une recherche, « Nouvelle personne ») et la fiche
-// d'une personne (ses champs, ses notes, ses actions en cours puis terminées). Une action s'ajoute (« + IN »,
-// « + OUT »), se modifie et se supprime dans une fenêtre, commune aux deux écrans ; dans le Kanban, la glisser dans une
-// autre colonne change son statut. Chaque geste est envoyé au serveur avec la version de la fiche de la personne, puis
-// l'écran est relu : le serveur signe l'action, fixe l'entreprise et range les actions. Les règles sans écran sont
+// d'une personne (ses champs, ses notes, ses actions en cours puis terminées). Une action est une page à elle : elle
+// s'ajoute (« + IN », « + OUT »), se modifie et part à la corbeille depuis une fenêtre, commune aux deux écrans, qui
+// ouvre aussi sa page ; dans le Kanban, la glisser dans une autre colonne change son statut. Chaque geste est envoyé
+// au serveur avec la version de la page touchée, puis l'écran est relu : le serveur signe l'action, fixe l'entreprise
+// et range les actions. Les règles sans écran sont
 // dans crm-model.js ; les colonnes de cartes et le glisser-déposer, communs avec le Kanban, dans board-view.js.
 
 import { pageUrl } from "./api-client.js";
@@ -100,19 +101,18 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     const a = dragging;
     dragging = null;
     if (a.status === status) return;
-    send(() => api(`${pageUrl(workspace, "crm-actions", a.person.id)}?index=${a.index}`, { method: "PUT", body: { ...actionBody(a), status, version: a.version } }),
+    send(() => api(pageUrl(workspace, "crm-action", a.id), { method: "PUT", body: { ...actionBody(a), status, version: a.version } }),
       `« ${a.title} » : ${status}.`, reload);
   }
 
   function openAction(a) {
-    const actionsUrl = pageUrl(workspace, "crm-actions", a.person.id);
+    const url = pageUrl(workspace, "crm-action", a.id);
     openActionDialog(dialog, { ...a }, {
       statuses: crm.statuses,
       channels: crm.channels,
-      person: a.person,
       workspace,
-      save: (body) => send(() => api(`${actionsUrl}?index=${a.index}`, { method: "PUT", body: { ...body, version: a.version } }), "Action enregistrée.", reload),
-      remove: () => send(() => api(`${actionsUrl}?${new URLSearchParams({ index: a.index, version: a.version })}`, { method: "DELETE" }), "Action supprimée.", reload),
+      save: (body) => send(() => api(url, { method: "PUT", body: { ...body, version: a.version } }), "Action enregistrée.", reload),
+      remove: () => send(() => api(url, { method: "DELETE" }), "Action envoyée à la corbeille.", reload),
     });
   }
 
@@ -175,6 +175,7 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
   const actionsUrl = pageUrl(workspace, "crm-actions", pageId);
   let person = await api(url);
   let editingNotes = false;
+  let notesDraft = ""; // les notes en cours de saisie : gardées si la fiche est redessinée entre-temps
 
   const sheet = el("div", { class: "crm-sheet" });
   const dialog = actionDialog();
@@ -232,14 +233,16 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
   function notesSection() {
     const title = el("h2", {}, ["Notes"]);
     if (editingNotes) {
-      const input = el("textarea", { class: "crm-textarea", rows: 6, "aria-label": "Notes" });
-      input.value = person.notes;
+      const focused = document.activeElement?.classList.contains("crm-notes-input");
+      const input = el("textarea", { class: "crm-textarea crm-notes-input", rows: 6, "aria-label": "Notes" });
+      input.value = notesDraft;
+      input.addEventListener("input", () => (notesDraft = input.value));
       const save = async () => {
         editingNotes = false;
-        const ok = await send(() => api(pageUrl(workspace, "crm-notes", pageId), { method: "PUT", body: { notes: input.value, version: person.version } }), "Notes enregistrées.", reload);
+        const ok = await send(() => api(pageUrl(workspace, "crm-notes", pageId), { method: "PUT", body: { notes: notesDraft, version: person.version } }), "Notes enregistrées.", reload);
         if (!ok) editingNotes = true;
       };
-      setTimeout(() => input.focus(), 0);
+      if (focused || !sheet.querySelector(".crm-notes-input")) setTimeout(() => input.focus(), 0);
       return el("section", { class: "crm-section" }, [
         title,
         input,
@@ -252,7 +255,7 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
     return el("section", { class: "crm-section" }, [
       el("div", { class: "crm-section-head" }, [
         title,
-        el("button", { type: "button", class: "kanban-link-button", "aria-label": "Modifier les notes", onclick: () => ((editingNotes = true), render()) }, ["Modifier"]),
+        el("button", { type: "button", class: "kanban-link-button", "aria-label": "Modifier les notes", onclick: () => ((editingNotes = true), (notesDraft = person.notes), render()) }, ["Modifier"]),
       ]),
       person.notes
         ? el("div", { class: "crm-notes" }, renderBlocks(person.notes_blocks, { workspace, page: { id: pageId } }))
@@ -281,16 +284,17 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
   function openAction(action, direction) {
     const a = action
       ? { ...action }
-      : { index: null, direction, status: initialStatus(direction), date: today(), title: "", channel: "", description: "" };
-    const at = `${actionsUrl}?index=${a.index}`;
+      : { id: null, direction, status: initialStatus(direction), date: today(), title: "", channel: "", description: "" };
+    const url = a.id && pageUrl(workspace, "crm-action", a.id);
     openActionDialog(dialog, a, {
       statuses: person.statuses,
       channels: person.channels,
+      workspace,
       save: (body) => send(
-        () => api(a.index === null ? actionsUrl : at, { method: a.index === null ? "POST" : "PUT", body: { ...body, version: person.version } }),
-        a.index === null ? "Action ajoutée." : "Action enregistrée.", reload,
+        () => (a.id ? api(url, { method: "PUT", body: { ...body, version: a.version } }) : api(actionsUrl, { method: "POST", body })),
+        a.id ? "Action enregistrée." : "Action ajoutée.", reload,
       ),
-      remove: () => send(() => api(`${actionsUrl}?${new URLSearchParams({ index: a.index, version: person.version })}`, { method: "DELETE" }), "Action supprimée.", reload),
+      remove: () => send(() => api(url, { method: "DELETE" }), "Action envoyée à la corbeille.", reload),
     });
   }
 
@@ -312,10 +316,10 @@ function actionDialog() {
   return dialog;
 }
 
-// a : l'action saisie (index null : nouvelle). save(corps) et remove() l'envoient et rendent true si c'est fait ;
-// person et workspace (facultatifs) : un lien vers la fiche de la personne.
-function openActionDialog(dialog, a, { statuses, channels, save, remove, person, workspace }) {
-  const isNew = a.index === null;
+// a : l'action saisie (id null : nouvelle). save(corps) et remove() l'envoient et rendent true si c'est fait. Une
+// action existante a des liens vers sa page (pièces jointes…) et, dans le Kanban, vers sa personne.
+function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace }) {
+  const isNew = !a.id;
   const close = () => dialog.open && dialog.close();
 
   function render() {
@@ -354,7 +358,10 @@ function openActionDialog(dialog, a, { statuses, channels, save, remove, person,
         el("h2", {}, [isNew ? "Nouvelle action" : "Action"]),
         el("button", { type: "button", class: "kanban-icon-button", "aria-label": "Fermer", onclick: close }, ["×"]),
       ]),
-      ...(person ? [el("p", { class: "crm-meta" }, [el("a", { href: pageHref(workspace, person.id), onclick: close }, [person.title])])] : []),
+      ...(isNew ? [] : [el("p", { class: "crm-meta crm-links" }, [
+        el("a", { href: pageHref(workspace, a.id), onclick: close }, ["Ouvrir la page de l'action"]),
+        ...(a.person ? [" · ", el("a", { href: pageHref(workspace, a.person.id), onclick: close }, [a.person.title])] : []),
+      ])]),
       el("div", { class: "crm-toggles", role: "group", "aria-label": "Sens" }, [direction("IN"), direction("OUT")]),
       el("div", { class: "crm-row" }, [field("Statut", status), field("Date", date), field("Canal", channel)]),
       field("Titre", title),

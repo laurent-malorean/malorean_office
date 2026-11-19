@@ -1,6 +1,8 @@
-"""CRM : un type de page du wiki, pour une petite équipe. Sous un CRM, des personnes (un autre type de page) ; chaque
-personne a des notes et des actions, des échanges entre nous et elle : IN (elle vient vers nous) ou OUT (nous allons
-vers elle), chacune avec un statut. Les champs d'une personne (fonction, e-mail…) sont des propriétés de sa page."""
+"""CRM : un type de page du wiki, pour une petite équipe. Sous un CRM, un dossier par sorte de fiche : les personnes,
+les actions (et bientôt les entreprises), chacune une page à elle. Une action est un échange entre nous et une
+personne : IN (elle vient vers nous) ou OUT (nous allons vers elle), avec un statut ; ses champs sont les propriétés de
+sa page, sa description son texte (une page qui recevra aussi pièces jointes et commentaires). Les champs d'une
+personne (fonction, e-mail…) sont des propriétés de sa page, ses notes son texte."""
 
 from __future__ import annotations
 
@@ -11,9 +13,19 @@ from datetime import date as calendar
 from wiki.domain.model import TYPE_PROPERTY, Page, PageType
 
 CRM_TYPE = "crm"
+FOLDER_TYPE = "crm-dossier"
 PERSON_TYPE = "crm-personne"
+ACTION_TYPE = "crm-action"
 PAGE_TYPE = PageType(CRM_TYPE, "un CRM")
+FOLDER_PAGE_TYPE = PageType(FOLDER_TYPE, "un dossier du CRM")
 PERSON_PAGE_TYPE = PageType(PERSON_TYPE, "une personne du CRM")
+# Les champs d'une action se changent dans le CRM : à la main, une valeur invalide la rendrait illisible.
+ACTION_PAGE_TYPE = PageType(ACTION_TYPE, "une action du CRM", {
+    name: f"« {name} » se change dans le CRM" for name in ("personne", "sens", "statut", "date", "canal", "auteur", "entreprise")
+})
+# Les dossiers d'un CRM : (nom de la page, titre).
+PEOPLE_FOLDER = ("personnes", "Personnes")
+ACTIONS_FOLDER = ("actions", "Actions")
 # L'entreprise des personnes qui n'en ont pas.
 NODATA = "NODATA"
 # La propriété d'une personne qui nomme son entreprise.
@@ -41,18 +53,33 @@ class NotAPerson(ValueError):
     pass
 
 
+class NotAnAction(ValueError):
+    pass
+
+
+def _is(page: Page, kind: str) -> bool:
+    return any(p.name == TYPE_PROPERTY and p.value == kind for p in page.properties)
+
+
 def is_crm(page: Page) -> bool:
-    return any(p.name == TYPE_PROPERTY and p.value == CRM_TYPE for p in page.properties)
+    return _is(page, CRM_TYPE)
 
 
 def is_person(page: Page) -> bool:
-    return any(p.name == TYPE_PROPERTY and p.value == PERSON_TYPE for p in page.properties)
+    return _is(page, PERSON_TYPE)
+
+
+def is_action(page: Page) -> bool:
+    return _is(page, ACTION_TYPE)
+
+
+def _unlinked(value: str) -> str:
+    return value.strip().removeprefix("[[").removesuffix("]]").strip()
 
 
 def company_of(page: Page) -> str:
     """L'entreprise d'une personne ; NODATA si elle n'en a pas."""
-    value = next((p.value for p in page.properties if p.name == COMPANY_PROPERTY), "")
-    return value.removeprefix("[[").removesuffix("]]").strip() or NODATA
+    return _unlinked(next((p.value for p in page.properties if p.name == COMPANY_PROPERTY), "")) or NODATA
 
 
 def is_open(status: str) -> bool:
@@ -81,6 +108,7 @@ class Action:
     description: str = ""
     author: str = ""  # qui l'a saisie : fixé par le wiki
     company: str = ""  # l'entreprise de la personne au moment de l'action : fixée par le wiki
+    person: str = ""  # le nom de la page de sa personne, dans le dossier des personnes
 
     def __post_init__(self) -> None:
         if self.direction not in DIRECTIONS:
@@ -96,8 +124,8 @@ class Action:
             raise InvalidAction(f"canal inconnu : {self.channel} (au choix : {', '.join(CHANNELS)})")
         object.__setattr__(self, "title", title)
         object.__setattr__(self, "description", _block(self.description))
-        object.__setattr__(self, "author", " ".join(self.author.split()))
-        object.__setattr__(self, "company", " ".join(self.company.split()))
+        for name in ("author", "company", "person"):
+            object.__setattr__(self, name, " ".join(getattr(self, name).split()))
 
 
 def _is_day(text: str) -> bool:
@@ -108,43 +136,39 @@ def _is_day(text: str) -> bool:
     return True
 
 
-@dataclass(frozen=True)
-class Person:
-    """Le contenu de la page d'une personne : ses notes (Markdown) et ses actions, dans l'ordre d'affichage."""
-
-    notes: str = ""
-    actions: tuple[Action, ...] = ()
-
-    def __post_init__(self) -> None:
-        object.__setattr__(self, "notes", _block(self.notes))
+# Les champs d'une action dans les propriétés de sa page, dans leur ordre : la propriété → le champ.
+_FIELDS = {"personne": "person", "sens": "direction", "statut": "status", "date": "date", "canal": "channel",
+           "auteur": "author", "entreprise": "company"}
 
 
-def ordered(actions: tuple[Action, ...] | list[Action]) -> tuple[Action, ...]:
-    """Les actions en cours d'abord, puis les terminées ; dans chaque groupe, de la plus récente à la plus ancienne."""
-    return tuple(sorted(actions, key=lambda a: (not is_open(a.status), _days_before(a.date))))
+def action_properties(action: Action) -> dict[str, str]:
+    """Les propriétés de la page d'une action (son type d'abord ; sa personne en lien, comme dans Obsidian)."""
+    values = {name: getattr(action, field) for name, field in _FIELDS.items()}
+    values["personne"] = f"[[{action.person}]]" if action.person else ""
+    return {TYPE_PROPERTY: ACTION_TYPE, **values}
 
 
-def _days_before(day: str) -> int:
-    return -calendar.fromisoformat(day).toordinal()
+def action_from(properties: dict[str, str], title: str, description: str) -> Action:
+    """L'action d'après les propriétés de sa page ; InvalidAction si elles ne forment pas une action."""
+    fields = {field: properties.get(name, "") for name, field in _FIELDS.items()}
+    fields["person"] = _unlinked(fields["person"])
+    return Action(**fields, title=title, description=description)
 
 
-def add_action(person: Person, action: Action) -> Person:
-    return replace(person, actions=ordered((*person.actions, action)))
+def action_of(page: Page) -> Action:
+    return action_from({p.name: p.value for p in page.properties}, page.title, page.markdown)
 
 
-def update_action(person: Person, index: int, action: Action) -> Person:
-    """L'action à cette place, modifiée : son auteur et son entreprise restent ceux d'origine."""
-    before = _at(person, index)
-    changed = replace(action, author=before.author, company=before.company)
-    return replace(person, actions=ordered((*person.actions[:index], changed, *person.actions[index + 1:])))
+def ordered(actions) -> tuple:
+    """Les actions en cours d'abord, puis les terminées ; dans chaque groupe, de la plus récente à la plus ancienne.
+    actions : des Action, ou des objets qui en ont une (attribut action)."""
+    def key(item):
+        a = getattr(item, "action", item)
+        return (not is_open(a.status), -calendar.fromisoformat(a.date).toordinal())
+
+    return tuple(sorted(actions, key=key))
 
 
-def delete_action(person: Person, index: int) -> Person:
-    _at(person, index)
-    return replace(person, actions=person.actions[:index] + person.actions[index + 1:])
-
-
-def _at(person: Person, index: int) -> Action:
-    if not 0 <= index < len(person.actions):
-        raise InvalidAction("cette action n'existe plus")
-    return person.actions[index]
+def updated(before: Action, after: Action) -> Action:
+    """L'action modifiée : son auteur, son entreprise et sa personne restent ceux d'origine."""
+    return replace(after, author=before.author, company=before.company, person=before.person)

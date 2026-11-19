@@ -22,6 +22,7 @@
 
 - **Index par workspace** : les résumés des pages (`workspaces/.resumes-des-pages.json`, communs à tous les workspaces) sont remplacés par les index de chaque workspace, dans `workspaces/<ws>/.index/`. Au premier lancement, toutes les pages sont relues une fois (environ 2 s pour 10 000 pages sur un Mac). L'ancien fichier ne sert plus : le supprimer (`rm ~/wiki/workspaces/.resumes-des-pages.json`).
 - **API du GPT retirée** : `/api/gpt` n'existe plus, seul le serveur MCP sert les IA. Supprimer le GPT personnalisé dans ChatGPT s'il en reste un, *Actualiser* le plugin (descriptions des outils retouchées), et retirer `WIKI_PUBLIC_URL` du `.env` : il ne sert plus.
+- **CRM rangé par dossiers** : une personne est maintenant dans le dossier `personnes/` de son CRM, et chaque action est une page du dossier `actions/` (ses champs en propriétés). Un CRM créé avec la première version (personnes directement sous le CRM, actions écrites dans la fiche de la personne) n'est pas repris : le recréer. Rien à faire si l'instance n'a jamais eu de CRM.
 - **Mots de passe de 12 caractères au moins** : les nouveaux mots de passe doivent faire 12 caractères ou plus. Les mots de passe existants restent valables, mais un mot de passe plus court est à changer, sur le Pi : `uv run --no-dev wiki-compte ajouter <login>`.
 
 En cas de problème : remettre la sauvegarde (`tar xzf ~/wiki-sauvegarde-….tgz -C ~/wiki`) et l'ancien code.

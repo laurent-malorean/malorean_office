@@ -422,7 +422,10 @@ function renderPage(workspace, page, root) {
   if (page.mindmap) return renderMindMapPage(workspace, page);
   if (page.kanban) return renderKanbanPage(workspace, page);
   if (page.crm) return renderCrmPage(workspace, page, attachCrm, (changed) => changed.startsWith(`${page.id}/`) || changed === page.id);
-  if (page.crm_person) return renderCrmPage(workspace, page, attachCrmPerson, (changed) => changed === page.id);
+  if (page.crm_person) {
+    const actions = `${page.id.split("/").slice(0, -2).join("/")}/actions/`; // le dossier des actions de son CRM
+    return renderCrmPage(workspace, page, attachCrmPerson, (changed) => changed === page.id || changed.startsWith(actions));
+  }
   const blocks = el("div", { class: "blocks" }, renderBlocks(page.blocks, { workspace, page }));
   // Une page enfant est un bloc comme un autre, à l'endroit de son lien. Celles qui n'ont pas de lien
   // (fichiers ajoutés à la main) s'affichent de la même façon, à la fin de la page.

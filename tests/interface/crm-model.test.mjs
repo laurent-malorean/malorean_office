@@ -18,11 +18,11 @@ test("une ligne d'action : date · sens · statut · titre", () => {
   assert.equal(actionLine({ date: "2026-10-26", direction: "IN", status: "TODO", title: "Devis" }), "2026-10-26 · IN · TODO · Devis");
 });
 
-test("les actions en cours d'un côté, les terminées de l'autre, chacune avec sa place", () => {
+test("les actions en cours d'un côté, les terminées de l'autre", () => {
   const actions = [{ status: "TODO" }, { status: "WaitingFor" }, { status: "Done" }, { status: "Cancel" }];
   const { open, closed } = splitActions(actions);
-  assert.deepEqual(open.map((a) => [a.index, a.status]), [[0, "TODO"], [1, "WaitingFor"]]);
-  assert.deepEqual(closed.map((a) => [a.index, a.status]), [[2, "Done"], [3, "Cancel"]]);
+  assert.deepEqual(open.map((a) => a.status), ["TODO", "WaitingFor"]);
+  assert.deepEqual(closed.map((a) => a.status), ["Done", "Cancel"]);
 });
 
 test("une action en cours dont la date est passée est en retard ; une terminée, jamais", () => {

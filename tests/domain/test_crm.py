@@ -1,17 +1,19 @@
-"""CRM : une personne et ses actions (IN, OUT), chacune avec un statut ; règles de création et ordre d'affichage."""
+"""CRM : une action (IN, OUT) avec un statut, une page à elle ; ses champs sont les propriétés de sa page, sa description
+son texte. Règles de création, de modification et ordre d'affichage."""
 
 import pytest
 
 from wiki.domain.crm import (
     Action,
     InvalidAction,
-    Person,
-    add_action,
-    delete_action,
+    action_of,
+    action_properties,
     initial_status,
     is_open,
-    update_action,
+    ordered,
+    updated,
 )
+from wiki.domain.model import Page, PageId, Property
 
 
 def action(**fields):
@@ -20,10 +22,10 @@ def action(**fields):
 
 
 def test_an_action_has_a_direction_a_status_a_date_and_a_title():
-    a = action(channel="appel", description="Intéressé.\n", author="laurent", company="Globex")
+    a = action(channel="appel", description="Intéressé.\n", author="laurent", company="Globex", person="jean-dupont")
 
     assert (a.direction, a.status, a.date, a.title) == ("OUT", "Done", "2026-10-26", "Appel pour proposer une démo")
-    assert (a.channel, a.description, a.author, a.company) == ("appel", "Intéressé.", "laurent", "Globex")
+    assert (a.channel, a.description, a.author, a.company, a.person) == ("appel", "Intéressé.", "laurent", "Globex", "jean-dupont")
 
 
 @pytest.mark.parametrize("fields", [
@@ -53,28 +55,39 @@ def test_todo_progress_and_waiting_for_are_open():
     assert [is_open(s) for s in ("TODO", "Progress", "WaitingFor", "Done", "Cancel")] == [True, True, True, False, False]
 
 
-def test_actions_are_kept_open_first_then_closed_each_from_the_most_recent():
-    person = Person()
-    for date, status in [("2026-10-01", "Done"), ("2026-10-20", "TODO"), ("2026-10-10", "Cancel"), ("2026-10-05", "WaitingFor")]:
-        person = add_action(person, action(date=date, status=status, title=f"Action du {date}"))
+def test_actions_are_shown_open_first_then_closed_each_from_the_most_recent():
+    actions = [action(date=d, status=s) for d, s in
+               [("2026-10-01", "Done"), ("2026-10-20", "TODO"), ("2026-10-10", "Cancel"), ("2026-10-05", "WaitingFor")]]
 
-    assert [(a.date, a.status) for a in person.actions] == [
+    assert [(a.date, a.status) for a in ordered(actions)] == [
         ("2026-10-20", "TODO"), ("2026-10-05", "WaitingFor"), ("2026-10-10", "Cancel"), ("2026-10-01", "Done"),
     ]
 
 
-def test_an_updated_action_keeps_its_author_and_company():
-    person = add_action(Person("Notes."), action(author="laurent", company="Globex"))
+def test_an_updated_action_keeps_its_author_company_and_person():
+    before = action(author="laurent", company="Globex", person="jean-dupont")
 
-    person = update_action(person, 0, action(status="Cancel", title="Démo annulée", author="marie", company="Acme"))
+    after = updated(before, action(status="Cancel", title="Démo annulée", author="marie", company="Acme", person="x"))
 
-    assert person.notes == "Notes."
-    assert person.actions == (action(status="Cancel", title="Démo annulée", author="laurent", company="Globex"),)
+    assert after == action(status="Cancel", title="Démo annulée", author="laurent", company="Globex", person="jean-dupont")
 
 
-def test_an_action_is_deleted_by_its_place():
-    person = add_action(add_action(Person(), action(date="2026-10-01")), action(date="2026-10-02"))
+def test_an_action_is_the_properties_and_text_of_its_page():
+    a = action(channel="appel", description="Intéressé.", author="laurent", company="NODATA", person="jean-dupont")
 
-    assert [a.date for a in delete_action(person, 0).actions] == ["2026-10-01"]
+    properties = action_properties(a)
+    page = Page(PageId.parse("accueil/clients/actions/x"), a.title, (), markdown="Intéressé.\n",
+                properties=tuple(Property(k, v) for k, v in properties.items()))
+
+    assert list(properties.items()) == [
+        ("type", "crm-action"), ("personne", "[[jean-dupont]]"), ("sens", "OUT"), ("statut", "Done"),
+        ("date", "2026-10-26"), ("canal", "appel"), ("auteur", "laurent"), ("entreprise", "NODATA"),
+    ]
+    assert action_of(page) == a
+
+
+def test_a_page_with_an_unreadable_action_raises():
+    page = Page(PageId.parse("accueil/clients/actions/x"), "X", (), properties=(Property("statut", "Fini"),))
+
     with pytest.raises(InvalidAction):
-        delete_action(person, 5)
+        action_of(page)

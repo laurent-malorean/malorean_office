@@ -85,6 +85,8 @@ Détail et décisions : `spec/crm.md`. Cinq livrables, chacun utilisable seul, d
   - [x] Dans chaque colonne, par date, la plus ancienne d'abord ; action en cours en retard marquée
   - [x] Carte : date, sens, titre, personne (entreprise) ; un clic ouvre la fenêtre de l'action
   - [x] Calculé à l'affichage, jamais écrit dans un fichier ; mise à jour en direct
+- [x] Rangement par dossiers : sous un CRM, un dossier Personnes et un dossier Actions (Entreprises avec le 48), une page par fiche ; une action est une page (champs en propriétés, description en texte, pièces jointes comme toute page), ouverte depuis sa fenêtre ; supprimée, elle va à la corbeille
+- [ ] CRM — commentaires sur une action (signés et datés par le wiki)
 - [ ] 48. CRM — entreprises
   - [ ] Type de page « entreprise » : nom obligatoire, autres champs facultatifs (site, secteur, adresse, téléphone, notes) ; deux entreprises d'un même CRM ne portent pas le même nom
   - [ ] NODATA : toujours présente, ni renommée ni supprimée
@@ -97,7 +99,6 @@ Détail et décisions : `spec/crm.md`. Cinq livrables, chacun utilisable seul, d
 - [ ] 49. CRM — gestes sur plusieurs fichiers
   - [ ] Une intention = une version : tous les fichiers touchés enregistrés ensemble, en un commit
   - [ ] Geste interrompu (coupure, arrêt du serveur) terminé au lancement suivant (journal du workspace)
-  - [ ] Renommer une entreprise : corrige son nom chez ses personnes actuelles et anciennes (parcours, actions)
   - [ ] Supprimer une entreprise : corbeille, ses personnes passent à NODATA, leur parcours garde l'ancienne
   - [ ] Restaurer une entreprise : ne rattache pas les personnes passées à NODATA
   - [ ] `docs/migration.md` à jour si besoin
