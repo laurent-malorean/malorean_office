@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from wiki.application.ports import TrashEntryNotFound, VersionConflict, WorkspaceRepository
-from wiki.domain.editing import BlockEdit, insert_block
+from wiki.domain.editing import BlockEdit, InsertBlock, insert_block
 from wiki.domain.model import (
     CannotDeleteMainPage,
     Page,
@@ -259,3 +259,31 @@ class LinkToPage:
         self._repository.get_page(workspace, source)
         title = self._repository.get_page(workspace, target).title
         return self._repository.link_markdown(source, target, title)
+
+
+class SearchEverywhere:
+    """Recherche dans tous les workspaces (ou un seul) : chaque résultat dit de quel workspace il vient."""
+
+    LIMIT = 20
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+        self._search = SearchPages(repository)
+
+    def __call__(self, query: str, workspace: str | None = None) -> list[tuple[str, SearchMatch]]:
+        names = [workspace] if workspace else [w.name for w in self._repository.list_workspaces()]
+        found = [(name, match) for name in names for match in self._search(name, query)]
+        found.sort(key=lambda item: (-item[1].score, item[1].page.title.casefold()))
+        return found[: self.LIMIT]
+
+
+class AppendToPage:
+    """Ajoute du Markdown à la fin d'une page, sur sa version du moment (pour une IA qui ne suit pas les versions)."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._edit = EditBlocks(repository)
+        self._repository = repository
+
+    def __call__(self, workspace: str, page_id: PageId, markdown: str) -> PageView:
+        page = self._repository.get_page(workspace, page_id)
+        return self._edit(workspace, page_id, page.version, InsertBlock(len(page.block_sources), markdown))

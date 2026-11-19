@@ -1,6 +1,7 @@
 """Stockage en mémoire pour tester les couches au-dessus de la persistance."""
 
 import hashlib
+from dataclasses import replace
 
 from wiki.application.ports import AlreadyExists, PageNotFound, TrashEntryNotFound, VersionConflict, WorkspaceNotFound
 from wiki.domain.model import Page, PageId, PageSource, PageSummary, Paragraph, Span, TrashEntry, Workspace
@@ -40,9 +41,11 @@ class InMemoryWorkspaceRepository:
     def get_page(self, workspace: str, page_id: PageId) -> Page:
         self.get_workspace(workspace)
         try:
-            return self._pages[(workspace, page_id)]
+            page = self._pages[(workspace, page_id)]
         except KeyError:
             raise PageNotFound(str(page_id)) from None
+        # Comme le vrai stockage : la version de la page est celle de son contenu.
+        return replace(page, version=_version(self._sources.get((workspace, page_id), "")))
 
     def list_children(self, workspace: str, page_id: PageId) -> list[PageSummary]:
         self.get_page(workspace, page_id)
@@ -52,7 +55,9 @@ class InMemoryWorkspaceRepository:
         )
 
     def read_source(self, workspace: str, page_id: PageId) -> PageSource:
-        self.get_page(workspace, page_id)
+        self.get_workspace(workspace)
+        if (workspace, page_id) not in self._pages:
+            raise PageNotFound(str(page_id))
         markdown = self._sources.get((workspace, page_id), "")
         return PageSource(markdown, _version(markdown))
 

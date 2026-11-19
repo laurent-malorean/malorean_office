@@ -124,3 +124,28 @@ def test_secure_cookies_when_served_over_https(clock):
     )
 
     assert "Secure" in login(TestClient(app)).headers["set-cookie"]
+
+
+class Keys:
+    def identify(self, key: str):
+        return "chatgpt" if key == "wiki_bonne-cle" else None
+
+
+@pytest.fixture
+def keyed(clock) -> TestClient:
+    repo = InMemoryWorkspaceRepository()
+    repo.add_page("doc", "accueil", "Accueil")
+    app = create_app(repo, accounts=InMemoryAccounts({}), api_keys=Keys(), secret_key="k", clock=clock)
+    return TestClient(app)
+
+
+def test_an_api_key_opens_the_api_without_a_session(keyed):
+    response = keyed.get("/api/workspaces", headers={"Authorization": "Bearer wiki_bonne-cle"})
+
+    assert response.status_code == 200
+    assert keyed.get("/api/session", headers={"Authorization": "Bearer wiki_bonne-cle"}).json() == {"login": "clé chatgpt"}
+
+
+@pytest.mark.parametrize("header", ["Bearer wiki_mauvaise", "wiki_bonne-cle", "Basic wiki_bonne-cle", ""])
+def test_a_wrong_or_badly_sent_key_is_refused(keyed, header):
+    assert keyed.get("/api/workspaces", headers={"Authorization": header}).status_code == 401

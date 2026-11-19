@@ -9,6 +9,8 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from wiki.api.gpt import create_gpt_app
+from wiki.api.errors import install_error_handlers, parse_page_id
 from wiki.api.security import Clock, LoginThrottle, SessionSigner
 from wiki.api.schemas import (
     BlockEditIn,
@@ -28,16 +30,7 @@ from wiki.api.schemas import (
     WorkspaceIn,
     WorkspaceOut,
 )
-from wiki.application.ports import (
-    Accounts,
-    AlreadyExists,
-    InvalidWorkspace,
-    PageNotFound,
-    TrashEntryNotFound,
-    VersionConflict,
-    WorkspaceNotFound,
-    WorkspaceRepository,
-)
+from wiki.application.ports import Accounts, ApiKeys, WorkspaceRepository
 from wiki.application.use_cases import (
     CreateChildPage,
     CreateWorkspace,
@@ -56,14 +49,12 @@ from wiki.application.use_cases import (
     SavePageSource,
     SearchPages,
 )
-from wiki.domain.editing import InvalidBlockPosition
-from wiki.domain.model import CannotDeleteMainPage, InvalidPageId, InvalidTitle, PageId
 
 
 SESSION_COOKIE = "wiki_session"
 SESSION_DURATION = 12 * 3600
 # Seules routes de l'API accessibles sans être connecté.
-PUBLIC_ROUTES = {"/api/connexion", "/api/deconnexion"}
+PUBLIC_ROUTES = {"/api/connexion", "/api/deconnexion", "/api/gpt/openapi.json"}
 
 
 def create_app(
@@ -72,6 +63,8 @@ def create_app(
     *,
     accounts: Accounts,
     secret_key: str,
+    api_keys: ApiKeys | None = None,
+    public_url: str | None = None,
     secure_cookies: bool = False,
     clock: Clock = time.time,
 ) -> FastAPI:
@@ -84,11 +77,19 @@ def create_app(
     @app.middleware("http")
     async def require_login(request: Request, call_next):
         if request.url.path.startswith("/api/") and request.url.path not in PUBLIC_ROUTES:
-            login = sessions.read(request.cookies.get(SESSION_COOKIE))
+            login = sessions.read(request.cookies.get(SESSION_COOKIE)) or key_owner(request)
             if login is None:
                 return JSONResponse(status_code=401, content={"detail": "Connexion requise."})
             request.state.login = login
         return await call_next(request)
+
+    def key_owner(request: Request) -> str | None:
+        """Une IA s'identifie par « Authorization: Bearer <clé d'API> »."""
+        scheme, _, key = request.headers.get("authorization", "").partition(" ")
+        if api_keys is None or scheme.lower() != "bearer" or not key:
+            return None
+        name = api_keys.identify(key.strip())
+        return f"clé {name}" if name else None
 
     @app.post("/api/connexion")
     def log_in(body: LoginIn, request: Request, response: Response) -> SessionOut:
@@ -136,41 +137,7 @@ def create_app(
     get_backlinks = GetBacklinks(repository)
     link_to_page = LinkToPage(repository)
 
-    @app.exception_handler(WorkspaceNotFound)
-    @app.exception_handler(PageNotFound)
-    def not_found(_: Request, error: LookupError) -> JSONResponse:
-        return JSONResponse(status_code=404, content={"detail": f"introuvable : {error}"})
-
-    @app.exception_handler(VersionConflict)
-    def version_conflict(_: Request, error: VersionConflict) -> JSONResponse:
-        return JSONResponse(
-            status_code=409,
-            content={"detail": "La page a été modifiée entre-temps : rechargez-la avant d'enregistrer."},
-        )
-
-    @app.exception_handler(AlreadyExists)
-    def already_exists(_: Request, error: AlreadyExists) -> JSONResponse:
-        return JSONResponse(status_code=409, content={"detail": f"« {error} » existe déjà à cet endroit."})
-
-    @app.exception_handler(InvalidTitle)
-    def invalid_title(_: Request, error: InvalidTitle) -> JSONResponse:
-        return JSONResponse(status_code=422, content={"detail": f"titre invalide : {error}"})
-
-    @app.exception_handler(TrashEntryNotFound)
-    def trash_entry_not_found(_: Request, error: TrashEntryNotFound) -> JSONResponse:
-        return JSONResponse(status_code=404, content={"detail": f"introuvable dans la corbeille : {error}"})
-
-    @app.exception_handler(CannotDeleteMainPage)
-    def cannot_delete_main_page(_: Request, error: CannotDeleteMainPage) -> JSONResponse:
-        return JSONResponse(status_code=422, content={"detail": "La page principale ne peut pas être supprimée."})
-
-    @app.exception_handler(InvalidBlockPosition)
-    def invalid_block_position(_: Request, error: InvalidBlockPosition) -> JSONResponse:
-        return JSONResponse(status_code=422, content={"detail": str(error)})
-
-    @app.exception_handler(InvalidWorkspace)
-    def invalid_workspace(_: Request, error: InvalidWorkspace) -> JSONResponse:
-        return JSONResponse(status_code=422, content={"detail": f"workspace invalide : {error}"})
+    install_error_handlers(app)
 
     @app.get("/api/workspaces")
     def workspaces() -> list[WorkspaceOut]:
@@ -194,28 +161,28 @@ def create_app(
 
     @app.get("/api/workspaces/{workspace}/pages/{page_id:path}", response_model_exclude_none=True)
     def page(workspace: str, page_id: str) -> PageOut:
-        return PageOut.of(open_page(workspace, _page_id(page_id)))
+        return PageOut.of(open_page(workspace, parse_page_id(page_id)))
 
     @app.get("/api/workspaces/{workspace}/source/{page_id:path}")
     def source(workspace: str, page_id: str) -> SourceOut:
-        return SourceOut.of(get_page_source(workspace, _page_id(page_id)))
+        return SourceOut.of(get_page_source(workspace, parse_page_id(page_id)))
 
     @app.put("/api/workspaces/{workspace}/source/{page_id:path}")
     def save_source(workspace: str, page_id: str, body: SourceIn) -> SourceOut:
-        return SourceOut.of(save_page_source(workspace, _page_id(page_id), body.markdown, body.version))
+        return SourceOut.of(save_page_source(workspace, parse_page_id(page_id), body.markdown, body.version))
 
     @app.post("/api/workspaces/{workspace}/blocks/{page_id:path}", response_model_exclude_none=True)
     def edit_page_blocks(workspace: str, page_id: str, body: BlockEditIn) -> PageOut:
-        return PageOut.of(edit_blocks(workspace, _page_id(page_id), body.version, body.command()))
+        return PageOut.of(edit_blocks(workspace, parse_page_id(page_id), body.version, body.command()))
 
     @app.post("/api/workspaces/{workspace}/children/{page_id:path}", status_code=201)
     def new_child_page(workspace: str, page_id: str, body: ChildPageIn) -> PageSummaryOut:
-        child = create_child_page(workspace, _page_id(page_id), body.title, body.position, body.version)
+        child = create_child_page(workspace, parse_page_id(page_id), body.title, body.position, body.version)
         return PageSummaryOut.of(child)
 
     @app.delete("/api/workspaces/{workspace}/pages/{page_id:path}")
     def delete(workspace: str, page_id: str) -> TrashEntryOut:
-        return TrashEntryOut.of(delete_page(workspace, _page_id(page_id)))
+        return TrashEntryOut.of(delete_page(workspace, parse_page_id(page_id)))
 
     @app.get("/api/workspaces/{workspace}/trash")
     def trash(workspace: str) -> list[TrashEntryOut]:
@@ -228,22 +195,19 @@ def create_app(
 
     @app.get("/api/workspaces/{workspace}/backlinks/{page_id:path}")
     def backlinks(workspace: str, page_id: str) -> list[PageSummaryOut]:
-        return [PageSummaryOut.of(s) for s in get_backlinks(workspace, _page_id(page_id))]
+        return [PageSummaryOut.of(s) for s in get_backlinks(workspace, parse_page_id(page_id))]
 
     @app.get("/api/workspaces/{workspace}/link/{page_id:path}")
     def link(workspace: str, page_id: str, target: str) -> LinkMarkdownOut:
-        return LinkMarkdownOut(markdown=link_to_page(workspace, _page_id(page_id), _page_id(target)))
+        return LinkMarkdownOut(markdown=link_to_page(workspace, parse_page_id(page_id), parse_page_id(target)))
 
     @app.put("/api/workspaces/{workspace}/title/{page_id:path}")
     def rename(workspace: str, page_id: str, body: TitleIn) -> TitleOut:
-        source = rename_page(workspace, _page_id(page_id), body.title, body.version)
-        return TitleOut(title=open_page(workspace, _page_id(page_id)).page.title, version=source.version)
+        source = rename_page(workspace, parse_page_id(page_id), body.title, body.version)
+        return TitleOut(title=open_page(workspace, parse_page_id(page_id)).page.title, version=source.version)
 
-    def _page_id(raw: str) -> PageId:
-        try:
-            return PageId.parse(raw)
-        except InvalidPageId:
-            raise HTTPException(status_code=404, detail=f"introuvable : {raw}") from None
+    # Routes pour un GPT de ChatGPT (Actions), sous la même protection.
+    app.mount("/api/gpt", create_gpt_app(repository, public_url))
 
     if web_dir is not None:
         app.mount("/", StaticFiles(directory=web_dir, html=True), name="web")

@@ -1,0 +1,46 @@
+"""Erreurs métier → réponses HTTP, partagées par toutes les API."""
+
+from __future__ import annotations
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+
+from wiki.application.ports import (
+    AlreadyExists,
+    InvalidWorkspace,
+    PageNotFound,
+    TrashEntryNotFound,
+    VersionConflict,
+    WorkspaceNotFound,
+)
+from wiki.domain.editing import InvalidBlockPosition
+from wiki.domain.model import CannotDeleteMainPage, InvalidPageId, InvalidTitle, PageId
+
+# (erreur, code HTTP, message) ; {error} est remplacé par le détail de l'erreur.
+_ERRORS: list[tuple[type[Exception], int, str]] = [
+    (WorkspaceNotFound, 404, "introuvable : {error}"),
+    (PageNotFound, 404, "introuvable : {error}"),
+    (TrashEntryNotFound, 404, "introuvable dans la corbeille : {error}"),
+    (VersionConflict, 409, "La page a été modifiée entre-temps : rechargez-la avant d'enregistrer."),
+    (AlreadyExists, 409, "« {error} » existe déjà à cet endroit."),
+    (InvalidTitle, 422, "titre invalide : {error}"),
+    (CannotDeleteMainPage, 422, "La page principale ne peut pas être supprimée."),
+    (InvalidBlockPosition, 422, "{error}"),
+    (InvalidWorkspace, 422, "workspace invalide : {error}"),
+]
+
+
+def install_error_handlers(app: FastAPI) -> None:
+    for error_type, status, message in _ERRORS:
+
+        def handler(_: Request, error: Exception, status: int = status, message: str = message) -> JSONResponse:
+            return JSONResponse(status_code=status, content={"detail": message.format(error=error)})
+
+        app.add_exception_handler(error_type, handler)
+
+
+def parse_page_id(raw: str) -> PageId:
+    try:
+        return PageId.parse(raw)
+    except InvalidPageId:
+        raise HTTPException(status_code=404, detail=f"introuvable : {raw}") from None

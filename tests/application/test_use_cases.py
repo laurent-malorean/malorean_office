@@ -4,7 +4,9 @@ from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.ports import AlreadyExists, PageNotFound, VersionConflict, WorkspaceNotFound
 from wiki.application.use_cases import (
     CreateChildPage,
+    AppendToPage,
     CreateWorkspace,
+    SearchEverywhere,
     GetBacklinks,
     LinkToPage,
     DeletePage,
@@ -313,3 +315,28 @@ def test_link_to_page_gives_the_markdown_of_a_link_from_one_page_to_another(repo
 def test_link_to_an_unknown_page_is_refused(repo):
     with pytest.raises(PageNotFound):
         LinkToPage(repo)("doc", PageId.parse("accueil"), PageId.parse("accueil/absente"))
+
+
+def test_search_everywhere_covers_every_workspace(repo):
+    repo.add_page("notes", "index/archi", "Notes d'architecture")
+
+    found = SearchEverywhere(repo)("archi")
+
+    assert [(workspace, m.page.title) for workspace, m in found] == [
+        ("doc", "Architecture"),
+        ("notes", "Notes d'architecture"),
+    ]
+
+
+def test_search_everywhere_can_be_limited_to_one_workspace(repo):
+    repo.add_page("notes", "index/archi", "Notes d'architecture")
+
+    assert [w for w, _ in SearchEverywhere(repo)("archi", workspace="notes")] == ["notes"]
+
+
+def test_append_to_page_adds_blocks_at_the_end_of_the_current_version(repo):
+    repo.set_chunks("doc", "accueil", ("a", "b"))
+
+    view = AppendToPage(repo)("doc", PageId.parse("accueil"), "c\n\n- d")
+
+    assert view.page.block_sources == ("a", "b", "c\n\n- d")

@@ -37,6 +37,12 @@ class Accounts(Protocol):
     def check(self, login: str, password: str) -> bool: ...
 
 
+class ApiKeys(Protocol):
+    """Les clés d'API (accès des IA) ; identify rend le nom de la clé, ou None."""
+
+    def identify(self, key: str) -> str | None: ...
+
+
 class WorkspaceRepository(Protocol):
     def list_workspaces(self) -> list[Workspace]:
         """Workspaces valides uniquement."""

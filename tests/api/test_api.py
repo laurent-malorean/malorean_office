@@ -53,10 +53,11 @@ def test_get_page_with_breadcrumb_and_children(client):
     response = client.get("/api/workspaces/doc/pages/accueil/architecture")
 
     assert response.status_code == 200
-    assert response.json() == {
+    page = response.json()
+    assert page.pop("version")
+    assert page == {
         "id": "accueil/architecture",
         "title": "Architecture",
-        "version": "",
         "blocks": [],
         "sources": [],
         "breadcrumb": [
