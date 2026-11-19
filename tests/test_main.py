@@ -167,3 +167,18 @@ def test_the_attachment_size_limit_comes_from_the_settings(setup, monkeypatch):
     )
 
     assert response.status_code == 413
+
+
+def test_the_pdf_import_is_wired(setup):
+    client = app_for(setup)
+    client.post("/api/connexion", json={"login": "laurent", "password": "s3cret"})
+    page = client.get("/api/workspaces/doc/pages/accueil").json()
+
+    response = client.post(
+        "/api/workspaces/doc/imports/accueil",
+        json={"url": "http://127.0.0.1/x.pdf", "title": "X", "position": 0, "version": page["version"]},
+    )
+
+    # Branché (pas 503) ; et l'adresse de la machine elle-même est refusée.
+    assert response.status_code == 422
+    assert "réseau local" in response.json()["detail"]

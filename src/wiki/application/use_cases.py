@@ -6,6 +6,13 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import BinaryIO
 
+from wiki.application.ports import (
+    AlreadyExists,
+    Background,
+    Fetcher,
+    PageNotFound,
+    Transcriber,
+)
 from wiki.application.ports import PropertyNotFound, TrashEntryNotFound, VersionConflict, WorkspaceRepository
 from wiki.domain.editing import BlockEdit, InsertBlock, insert_block
 from wiki.domain.model import (
@@ -436,3 +443,103 @@ class CreatePageAtEnd:
         return self._create(
             workspace, parent_id, title, len(parent.block_sources), parent.version, markdown, properties
         )
+
+
+# --- Importer un PDF depuis son adresse ---
+
+TRANSCRIPT_PENDING = "_Transcription en cours…_"
+TRANSCRIPT_EMPTY = "_Aucun texte trouvé dans ce PDF (PDF scanné ? pas de reconnaissance de caractères)._"
+_PDF_SIGNATURE = b"%PDF-"
+
+
+class NotAPdf(ValueError):
+    pass
+
+
+class ImportPdf:
+    """Crée une page enfant « source, Raw, Transcript » à partir de l'adresse d'un PDF : la source dans les
+    propriétés, le PDF joint sous « Raw », sa transcription en Markdown sous « Transcript ». La page est
+    créée tout de suite ; la transcription, longue sur un petit ordinateur, se fait en arrière-plan."""
+
+    def __init__(
+        self,
+        repository: WorkspaceRepository,
+        fetcher: Fetcher,
+        transcriber: Transcriber,
+        background: Background,
+        max_bytes: int,
+    ) -> None:
+        self._repository = repository
+        self._fetcher = fetcher
+        self._transcriber = transcriber
+        self._background = background
+        self._max_bytes = max_bytes
+        self._create = CreateChildPage(repository)
+
+    def __call__(
+        self, workspace: str, parent_id: PageId, url: str, title: str, position: int, version: str
+    ) -> PageSummary:
+        title = clean_title(title)
+        # Avant de télécharger : un titre déjà pris ou une page changée entre-temps ne coûtent rien.
+        if self._repository.get_page(workspace, parent_id).version != version:
+            raise VersionConflict(str(parent_id))
+        if self._repository.page_exists(workspace, parent_id.child(page_name(title))):
+            raise AlreadyExists(page_name(title))
+        with self._fetcher.fetch(url, self._max_bytes) as download:
+            if download.content.read(len(_PDF_SIGNATURE)) != _PDF_SIGNATURE:
+                raise NotAPdf("seulement les PDF pour l'instant")
+            download.content.seek(0)
+            name = attachment_name(_pdf_name(download.filename))
+            child_id = parent_id.child(page_name(title))
+            expected = f"{child_id}/{name}"
+            raw = self._repository.attachment_markdown(child_id, expected, name)
+            child = self._create(
+                workspace, parent_id, title, position, version,
+                f"## Raw\n\n{raw}\n\n## Transcript\n\n{TRANSCRIPT_PENDING}", {"source": url},
+            )
+            path = self._repository.save_attachment(workspace, child.id, name, download.content, self._max_bytes)
+        self._background.run(lambda: self._transcribe(workspace, child.id, path))
+        return child
+
+    def _transcribe(self, workspace: str, page_id: PageId, path: str) -> None:
+        try:
+            text = self._transcriber.transcribe(self._repository.attachment_file(workspace, path)).strip()
+        except Exception as error:  # noqa: BLE001 — l'échec est écrit dans la page, pour la personne
+            text = f"Échec de la transcription : {error}"
+        _replace_pending(self._repository, workspace, page_id, text or TRANSCRIPT_EMPTY)
+
+
+def _replace_pending(repository: WorkspaceRepository, workspace: str, page_id: PageId, text: str) -> None:
+    """Remplace le message d'attente ; la page a pu être modifiée entre-temps (on réessaie), ou supprimée."""
+    for _ in range(5):
+        try:
+            source = repository.read_source(workspace, page_id)
+        except PageNotFound:
+            return
+        if TRANSCRIPT_PENDING not in source.markdown:
+            return
+        try:
+            repository.write_source(
+                workspace, page_id, source.markdown.replace(TRANSCRIPT_PENDING, text, 1), source.version
+            )
+            return
+        except VersionConflict:
+            continue
+
+
+def _pdf_name(filename: str) -> str:
+    return filename if filename.lower().endswith(".pdf") else f"{filename}.pdf"
+
+
+class ImportPdfAtEnd:
+    """Pour une IA : la page se crée à la fin de la page indiquée (la page principale à défaut),
+    sur sa version du moment."""
+
+    def __init__(self, import_pdf: ImportPdf, repository: WorkspaceRepository) -> None:
+        self._import = import_pdf
+        self._repository = repository
+
+    def __call__(self, workspace: str, url: str, title: str, parent_id: PageId | None = None) -> PageSummary:
+        parent_id = parent_id or self._repository.get_workspace(workspace).main_page
+        parent = self._repository.get_page(workspace, parent_id)
+        return self._import(workspace, parent_id, url, title, len(parent.block_sources), parent.version)

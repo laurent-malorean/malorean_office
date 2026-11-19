@@ -35,6 +35,7 @@ from wiki.application.use_cases import (
     AppendToPage,
     ChangePropertyNow,
     CreatePageAtEnd,
+    ImportPdfAtEnd,
     GetPageTree,
     ReadPage,
     SavePageSource,
@@ -59,7 +60,9 @@ après l'avoir relue. Quand le contenu vient d'internet, indiquer son adresse da
 (paramètre properties de create_page, ou set_page_property)."""
 )
 
-def create_mcp(repository: WorkspaceRepository) -> tuple[list[BaseRoute], StreamableHTTPSessionManager]:
+def create_mcp(
+    repository: WorkspaceRepository, import_pdf: ImportPdfAtEnd | None = None
+) -> tuple[list[BaseRoute], StreamableHTTPSessionManager]:
     """Les routes du serveur MCP, et le gestionnaire de sessions à faire tourner pendant la vie de l'application."""
     server = MCPServer(name="Wiki", instructions=INSTRUCTIONS)
     get_tree = GetPageTree(repository)
@@ -137,6 +140,24 @@ def create_mcp(repository: WorkspaceRepository) -> tuple[list[BaseRoute], Stream
             page=page,
             version=change_property(target_workspace, parse(page), name, value).version,
         ))
+
+    if import_pdf is not None:
+
+        @server.tool(name="import_pdf", description="Crée une page à partir de l'adresse d'un PDF : la source en propriété, le PDF joint "
+                     "sous « Raw », et sa transcription en Markdown sous « Transcript », ajoutée en arrière-plan quelques "
+                     "instants plus tard (relire la page pour l'obtenir). Seulement les PDF ; refusé si une page voisine "
+                     "porte déjà ce titre. parent : page sous laquelle la ranger (la page principale par défaut).",
+                     annotations=WRITE)
+        def import_pdf_tool(
+            url: str, title: str, ctx: Context, parent: str | None = None, workspace: str | None = None
+        ) -> PageRef:
+            name = target(ctx, workspace)
+
+            def run_import() -> PageRef:
+                child = import_pdf(name, url, title, parse(parent) if parent else None)
+                return PageRef(workspace=name, page=str(child.id), title=child.title)
+
+            return run(run_import)
 
     app = server.streamable_http_app(
         streamable_http_path=MCP_PATH,

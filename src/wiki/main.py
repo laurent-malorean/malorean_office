@@ -9,6 +9,8 @@ Configuration (variables d'environnement, ou fichier .env à la racine du projet
     WIKI_SECURE_COOKIES  1 quand le site est servi en HTTPS
     WIKI_HOST            adresse d'écoute (défaut : 127.0.0.1)
     WIKI_MAX_ATTACHMENT_MB  taille maximale d'une pièce jointe, en Mo (défaut : 200)
+    WIKI_PDF_LAYOUT      1 : transcription des PDF avec le modèle de mise en page (meilleurs titres, ~500 Mo
+                         de mémoire au plus ; risqué sur un Raspberry Pi 3) ; défaut : mode léger (~200 Mo)
     FORWARDED_ALLOW_IPS  relais dont on croit l'adresse du visiteur (X-Forwarded-For) ; défaut : la machine
                          elle-même (Tailscale Funnel), en IPv4 comme en IPv6
 """
@@ -28,7 +30,11 @@ from fastapi import FastAPI
 from wiki.api.app import create_app
 from wiki.infrastructure.accounts import FileAccounts
 from wiki.infrastructure.api_keys import FileApiKeys
+from wiki.application.use_cases import ImportPdf
+from wiki.infrastructure.background import ThreadBackground
+from wiki.infrastructure.pdf_transcript import PdfTranscriber
 from wiki.infrastructure.revoked_sessions import FileRevokedSessions
+from wiki.infrastructure.web_fetch import HttpFetcher
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
@@ -100,8 +106,17 @@ def build_app(
     accounts = FileAccounts(accounts_path)
     if not accounts.logins():
         print("Aucun compte : créez-en un avec « uv run wiki-compte ajouter <login> ».")
+    repository = FileSystemWorkspaceRepository(root)
+    max_attachment_bytes = int(os.environ.get("WIKI_MAX_ATTACHMENT_MB", "200")) * 1024 * 1024
+    pdf_import = ImportPdf(
+        repository,
+        HttpFetcher(),
+        PdfTranscriber(layout_model=os.environ.get("WIKI_PDF_LAYOUT") == "1"),
+        ThreadBackground(),
+        max_attachment_bytes,
+    )
     return create_app(
-        FileSystemWorkspaceRepository(root),
+        repository,
         web_dir=Path(os.environ.get("WIKI_WEB", WEB_DIR)),
         accounts=accounts,
         api_keys=FileApiKeys(api_keys_file()),
@@ -110,7 +125,8 @@ def build_app(
         secure_cookies=os.environ.get("WIKI_SECURE_COOKIES") == "1",
         # À côté des comptes, dans le dossier des secrets.
         revoked_sessions=FileRevokedSessions(accounts_path.parent / "sessions-revoquees.txt"),
-        max_attachment_bytes=int(os.environ.get("WIKI_MAX_ATTACHMENT_MB", "200")) * 1024 * 1024,
+        max_attachment_bytes=max_attachment_bytes,
+        pdf_import=pdf_import,
     )
 
 

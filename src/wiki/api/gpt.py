@@ -16,6 +16,7 @@ from wiki.application.use_cases import (
     AppendToPage,
     ChangePropertyNow,
     CreatePageAtEnd,
+    ImportPdfAtEnd,
     GetPageTree,
     ListWorkspaces,
     OpenPage,
@@ -112,6 +113,13 @@ class Replace(BaseModel):
     version: str = Field(description="Version obtenue par readPage juste avant.")
 
 
+class PdfImport(BaseModel):
+    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    url: str = Field(description="Adresse (http ou https) du PDF.")
+    title: str = Field(description="Titre de la page à créer.")
+    parent: str | None = Field(None, description="Page sous laquelle ranger la nouvelle page ; par défaut la page principale.")
+
+
 class PropertyChange(BaseModel):
     workspace: str | None = Field(None, description=WORKSPACE_FIELD)
     page: str
@@ -150,7 +158,9 @@ def page_content(workspace: str, page: str, reading: PageReading) -> PageContent
     )
 
 
-def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> FastAPI:
+def create_gpt_app(
+    repository: WorkspaceRepository, public_url: str | None, import_pdf: ImportPdfAtEnd | None = None
+) -> FastAPI:
     app = FastAPI(
         title="Wiki",
         version="1.0",
@@ -265,6 +275,23 @@ def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> F
         workspace = target(request, body.workspace)
         source = save_source(workspace, parse_page_id(body.page), body.markdown, body.version)
         return Saved(workspace=workspace, page=body.page, version=source.version)
+
+    @app.post(
+        "/import-pdf",
+        status_code=201,
+        operation_id="importPdf",
+        description="Crée une page à partir de l'adresse d'un PDF : la source en propriété, le PDF joint sous "
+        "« Raw », et sa transcription en Markdown sous « Transcript », ajoutée en arrière-plan quelques instants plus "
+        "tard (relire la page pour l'obtenir). Seulement les PDF ; refusé si une page voisine porte déjà ce titre.",
+        openapi_extra=WRITE,
+    )
+    def import_pdf_route(request: Request, body: PdfImport) -> PageRef:
+        if import_pdf is None:
+            raise HTTPException(status_code=503, detail="L'import de PDF n'est pas disponible.")
+        workspace = target(request, body.workspace)
+        parent = parse_page_id(body.parent) if body.parent else None
+        child = import_pdf(workspace, body.url, body.title, parent)
+        return PageRef(workspace=workspace, page=str(child.id), title=child.title)
 
     @app.post(
         "/property",

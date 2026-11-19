@@ -9,7 +9,7 @@ from wiki.application.ports import ApiKey
 from wiki.domain.model import PageId
 
 KEY = {"Authorization": "Bearer wiki_cle"}
-WRITES = {"createPage", "appendToPage", "replacePage", "setPageProperty"}
+WRITES = {"createPage", "appendToPage", "replacePage", "setPageProperty", "importPdf"}
 
 
 class Keys:

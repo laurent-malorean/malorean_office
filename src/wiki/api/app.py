@@ -26,6 +26,7 @@ from wiki.api.schemas import (
     PageOut,
     PageSummaryOut,
     PageTreeOut,
+    ImportIn,
     AttachmentOut,
     PropertiesOut,
     PropertyIn,
@@ -44,6 +45,8 @@ from wiki.application.ports import Accounts, ApiKey, ApiKeys, AttachmentTooLarge
 from wiki.application.use_cases import (
     CreateChildPage,
     AttachFile,
+    ImportPdf,
+    ImportPdfAtEnd,
     CreateWorkspace,
     DeletePage,
     GetBacklinks,
@@ -92,10 +95,12 @@ def create_app(
     secure_cookies: bool = False,
     revoked_sessions: RevokedSessions | None = None,
     max_attachment_bytes: int = DEFAULT_MAX_ATTACHMENT_BYTES,
+    pdf_import: ImportPdf | None = None,
     clock: Clock = time.time,
 ) -> FastAPI:
     revoked = revoked_sessions or InMemoryRevokedSessions()
-    mcp_routes, mcp_sessions = create_mcp(repository)
+    pdf_import_at_end = ImportPdfAtEnd(pdf_import, repository) if pdf_import else None
+    mcp_routes, mcp_sessions = create_mcp(repository, pdf_import_at_end)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -239,6 +244,14 @@ def create_app(
         child = create_child_page(workspace, parse_page_id(page_id), body.title, body.position, body.version)
         return PageSummaryOut.of(child)
 
+    @app.post("/api/workspaces/{workspace}/imports/{page_id:path}", status_code=201)
+    def import_pdf(workspace: str, page_id: str, body: ImportIn) -> PageSummaryOut:
+        """Page « source, Raw, Transcript » créée depuis l'adresse d'un PDF, à un endroit de la page."""
+        if pdf_import is None:
+            raise HTTPException(status_code=503, detail="L'import de PDF n'est pas disponible.")
+        child = pdf_import(workspace, parse_page_id(page_id), body.url, body.title, body.position, body.version)
+        return PageSummaryOut.of(child)
+
     @app.delete("/api/workspaces/{workspace}/pages/{page_id:path}")
     def delete(workspace: str, page_id: str) -> TrashEntryOut:
         return TrashEntryOut.of(delete_page(workspace, parse_page_id(page_id)))
@@ -310,7 +323,7 @@ def create_app(
         return TitleOut(title=open_page(workspace, parse_page_id(page_id)).page.title, version=source.version)
 
     # Routes pour un GPT de ChatGPT (Actions), sous la même protection.
-    app.mount("/api/gpt", create_gpt_app(repository, public_url))
+    app.mount("/api/gpt", create_gpt_app(repository, public_url, pdf_import_at_end))
 
     # Serveur MCP (plugin ChatGPT, Claude…), sous la même protection.
     app.router.routes.extend(mcp_routes)

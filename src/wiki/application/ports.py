@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any, BinaryIO
 from typing import Protocol
 
@@ -63,6 +63,18 @@ class Download:
 
     def __exit__(self, *exc: object) -> None:
         self.content.close()
+
+
+class Transcriber(Protocol):
+    def transcribe(self, path: Any) -> str:
+        """Le texte du document en Markdown ; une erreur si le fichier ne peut pas être lu."""
+        ...
+
+
+class Background(Protocol):
+    """Lance une tâche longue sans faire attendre la personne (ou l'IA) qui l'a demandée."""
+
+    def run(self, task: Callable[[], None]) -> None: ...
 
 
 class Fetcher(Protocol):

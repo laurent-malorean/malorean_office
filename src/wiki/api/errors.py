@@ -12,10 +12,12 @@ from wiki.application.ports import (
     PropertyNotFound,
     AttachmentNotFound,
     AttachmentTooLarge,
+    FetchError,
     TrashEntryNotFound,
     VersionConflict,
     WorkspaceNotFound,
 )
+from wiki.application.use_cases import NotAPdf
 from wiki.domain.editing import InvalidBlockPosition
 from wiki.domain.model import CannotDeleteMainPage, InvalidAttachment, InvalidPageId, InvalidProperty, InvalidTitle, PageId
 
@@ -28,6 +30,8 @@ _ERRORS: list[tuple[type[Exception], int, str]] = [
     (AttachmentNotFound, 404, "fichier introuvable : {error}"),
     (AttachmentTooLarge, 413, "« {error} » est trop gros pour être joint."),
     (InvalidAttachment, 422, "pièce jointe refusée : {error}"),
+    (NotAPdf, 422, "{error}"),
+    (FetchError, 422, "Document non récupéré : {error}"),
     (VersionConflict, 409, "La page a été modifiée entre-temps : rechargez-la avant d'enregistrer."),
     (AlreadyExists, 409, "« {error} » existe déjà à cet endroit."),
     (InvalidTitle, 422, "titre invalide : {error}"),

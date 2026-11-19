@@ -311,6 +311,13 @@ class ChildPageIn(BaseModel):
     version: str
 
 
+class ImportIn(BaseModel):
+    url: str
+    title: str
+    position: int
+    version: str
+
+
 class BlockEditIn(BaseModel):
     action: Literal["insert", "replace", "delete", "move"]
     position: int
