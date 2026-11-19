@@ -58,10 +58,11 @@ def test_changes_apart_make_separate_versions_and_workspaces_are_separate():
 
     asyncio.run(feed(VersionRecorder(history, authors, calm=0.1), [
         change("doc", "accueil"), 0.3, change("doc", "accueil"), change("notes", "index"),
-    ]))
+    ], then_wait=0.5))
 
-    assert history.records == [
-        ("doc", "laurent", "Modifié : accueil"),
+    assert history.records[0] == ("doc", "laurent", "Modifié : accueil")
+    # Les deux suivantes arrivent en même temps, dans deux workspaces : leur ordre n'importe pas.
+    assert sorted(history.records[1:]) == [
         ("doc", OUTSIDE_THE_WIKI, "Modifié : accueil"),
         ("notes", OUTSIDE_THE_WIKI, "Modifié : index"),
     ]
