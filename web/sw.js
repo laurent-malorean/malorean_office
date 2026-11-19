@@ -18,6 +18,7 @@ const SHELL = [
   "callout-icons.js",
   "config.js",
   "confirm.js",
+  "card-gestures.js",
   "confirm-typing.js",
   "dates.js",
   "due.js",

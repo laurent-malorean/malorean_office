@@ -10,6 +10,7 @@ import { notify } from "./notify.js";
 import { closeModal, modalDialog, openModal } from "./modal.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
+import { cardGestures } from "./card-gestures.js";
 import { checklistsSection, commentsSection } from "./kanban-view.js";
 import * as checklists from "./kanban-board.js";
 import { actionLine, changeLabel, initialStatus, isOpen } from "./crm-model.js";
@@ -145,23 +146,10 @@ const dialogFoot = ({ isNew, confirmRemove, submit }) =>
     el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer l'action", onclick: submit }, ["Enregistrer"]),
   ]);
 
-// Les gestes sur les checklists d'une action (ceux de la carte d'un Kanban) ; again(changement) l'applique puis redessine,
-// setEditing(ce qu'on modifie) dit ce qui est en saisie.
-function checklistActs(a, again, setEditing) {
-  const done = (change) => again(() => (change(), setEditing(null)));
-  return {
-    edit: (what) => again(() => setEditing(what)),
-    addChecklist: (name) => done(() => checklists.addChecklist(a, name)),
-    renameChecklist: (k, name) => done(() => checklists.renameChecklist(a, k, name)),
-    deleteChecklist: (k) => again(() => checklists.deleteChecklist(a, k)),
-    addItem: (k, text) => again(() => checklists.addItem(a, k, text)),
-    setDone: (k, n, isDone) => again(() => checklists.setDone(a, k, n, isDone)),
-    deleteItem: (k, n) => again(() => checklists.deleteItem(a, k, n)),
-    comment: (text) => again(() => checklists.addComment(a, login(), dateTime(), text)), // signé et daté à nouveau par le wiki
-    editComment: (n, text) => again(() => checklists.editComment(a, n, text) && setEditing(null)),
-    deleteComment: (n) => again(() => checklists.deleteComment(a, n)),
-  };
-}
+// Les gestes sur les checklists et les commentaires d'une action (ceux de la carte d'un Kanban, card-gestures.js) ; again(changement)
+// l'applique puis redessine, setEditing(ce qu'on modifie) dit ce qui est en saisie.
+const checklistActs = (a, again, setEditing) =>
+  ({ edit: (what) => again(() => setEditing(what)), ...cardGestures({ target: () => a, apply: again, setEditing, login }) });
 
 const login = () => document.getElementById("session-login").textContent;
 

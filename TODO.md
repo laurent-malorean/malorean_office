@@ -155,7 +155,7 @@ Décidé le 2 novembre 2026 ; un commit par tâche. Détail : `spec/spec-fonctio
 - [x] 22. CRM — ordre des cartes à la main dans une colonne, qui passe avant l'ordre par date
 - [x] 23. Mutualiser entre Kanban et CRM : les repères d'une carte (description, checklists, commentaires) écrits dans `kanban-view.js` et `crm-cards.js`
 - [x] 24. Mutualiser : la pastille d'échéance (« En retard de N jours », « À faire aujourd'hui », la date) construite à part par le Kanban et le CRM
-- [ ] 25. Mutualiser : les gestes sur les checklists et les commentaires (`kanban.js`, `checklistActs` de `crm-parts.js`) ; raccourcit aussi `attachKanban`
+- [x] 25. Mutualiser : les gestes sur les checklists et les commentaires (`kanban.js`, `checklistActs` de `crm-parts.js`) ; raccourcit aussi `attachKanban`
 - [ ] 26. Mutualiser : le squelette d'une colonne (titre et compteur, liste de cartes, bouton d'ajout) de `kanban-view.js` et `crm-board.js`
 
 ## CRM — retard des actions

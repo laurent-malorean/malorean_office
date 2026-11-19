@@ -8,7 +8,8 @@
 import { pageUrl } from "./api-client.js";
 import { notify } from "./notify.js";
 import { el } from "./dom.js";
-import { dateTime, today } from "./dates.js";
+import { today } from "./dates.js";
+import { cardGestures } from "./card-gestures.js";
 import { kanbanFilter } from "./kanban-filter.js";
 import { closeModal, modalDialog, openModal } from "./modal.js";
 import { confirmDialog } from "./confirm.js";
@@ -151,19 +152,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
       editing = null;
       save({ reload: true }); // relue : le serveur la donne mise en forme
     },
-    addChecklist: (name) => (model.addChecklist(card(), name), (editing = null), save()),
-    renameChecklist: (k, name) => (model.renameChecklist(card(), k, name), (editing = null), save()),
-    deleteChecklist: (k) => (model.deleteChecklist(card(), k), save()),
-    addItem: (k, text) => (model.addItem(card(), k, text), save()),
-    setDone: (k, n, done) => (model.setDone(card(), k, n, done), save()),
-    deleteItem: (k, n) => (model.deleteItem(card(), k, n), save()),
-    comment: (text) => model.addComment(card(), login, dateTime(), text) && save({ reload: true }), // relu : signé par le wiki
-    editComment: (n, text) => {
-      if (!model.editComment(card(), n, text)) return;
-      editing = null;
-      save();
-    },
-    deleteComment: (n) => (model.deleteComment(card(), n), save()),
+    ...cardGestures({ target: card, apply: (change, options) => change() !== false && save(options), setEditing: (what) => (editing = what), login: () => login }),
   };
 
   function closeCard() {

@@ -107,7 +107,7 @@ def long_files(roots: list[Path], max_lines: int) -> list[str]:
 # les aggrave pas (elles ne grandissent pas) et on les réduit en y touchant ; suivies dans TODO.md (« Qualité du code »).
 JS_TOLERATED = {
     "block-editor.js:attachBlockEditor": 406, "mindmap.js:attachMindMap": 387, "block-editor.js:edit": 303,
-    "kanban.js:attachKanban": 155, "page-tools.js:createPageTools": 133, "block-create.js:blockCreation": 125,
+    "kanban.js:attachKanban": 142, "page-tools.js:createPageTools": 133, "block-create.js:blockCreation": 125,
     "block-handle.js:attachBlockHandle": 116, "offline-ui.js:createOfflineUi": 115, "sidebar-tree.js:createSidebarTree": 113,
     "sidebar.js:createSidebar": 111, "properties.js:renderProperties": 97, "trash-view.js:renderTrash": 94,
     "dictation-button.js:dictatable": 87, "crm-sheets.js:attachCrmPerson": 85, "source-editor.js:openSourceEditor": 81,
