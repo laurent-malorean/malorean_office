@@ -73,3 +73,19 @@ def test_a_taken_name_at_the_destination_puts_the_block_back(repo, tmp_path):
         MovePage(repo)("doc", PageId.parse("accueil/b"), PageId.parse("accueil/c"))
 
     assert sources(repo, "accueil") == before
+
+
+def test_a_move_stopped_before_its_new_link_leaves_the_page_reachable_from_its_old_parent(repo):
+    """Le wiki arrêté entre deux écritures : la page déplacée a toujours un lien qui mène à elle."""
+
+    class StopsBeforeTheNewLink(type(repo)):
+        def write_blocks(self, workspace, page_id, chunks, expected_version):
+            if page_id == PageId.parse("accueil/c"):
+                raise SystemExit("arrêt du wiki")
+            return super().write_blocks(workspace, page_id, chunks, expected_version)
+
+    repo.__class__ = StopsBeforeTheNewLink
+    with pytest.raises(SystemExit):
+        MovePage(repo)("doc", PageId.parse("accueil/b"), PageId.parse("accueil/c"))
+
+    assert "[B](accueil/c/b.md)" in sources(repo, "accueil")

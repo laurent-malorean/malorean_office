@@ -205,9 +205,14 @@ class InMemoryWorkspaceRepository:
     def typed_of(self, page_type: str, markdown: str):
         return PAGE_FORMATS[page_type].read(markdown)
 
+    def typed_text(self, page_type: str, content) -> str:
+        return PAGE_FORMATS[page_type].write("", content)
+
     def read_typed(self, workspace: str, page_id: PageId, page_type: str):
         page = self.get_page(workspace, page_id)
-        return self._typed.get((workspace, page_id), PAGE_FORMATS[page_type].read("")), page.version
+        if (workspace, page_id) in self._typed:
+            return self._typed[(workspace, page_id)], page.version
+        return PAGE_FORMATS[page_type].read(self._sources.get((workspace, page_id), "")), page.version
 
     def write_typed(self, workspace: str, page_id: PageId, page_type: str, content, expected_version: str) -> str:
         if self.get_page(workspace, page_id).version != expected_version:

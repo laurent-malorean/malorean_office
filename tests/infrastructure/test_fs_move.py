@@ -107,3 +107,61 @@ def test_only_the_pages_that_cite_the_moved_page_are_read_again(root, monkeypatc
 
     assert "sans-lien.md" not in reads
     assert links(repo, "accueil") == {"accueil/a", "accueil/a/b", "accueil/a/b/sous-b", "accueil/a/b/doc.pdf"}
+
+
+def journal(root):
+    return list((root / "doc").glob(".operation-en-cours*"))
+
+
+def test_a_move_stopped_after_moving_the_files_is_finished_at_the_next_start(root, repo, monkeypatch):
+    def stop(*args):
+        raise SystemExit("arrêt du wiki")
+
+    monkeypatch.setattr(repo, "_rebase_links_to", stop)
+    with pytest.raises(SystemExit):
+        repo.move_page("doc", PageId.parse("accueil/b"), PageId.parse("accueil/a"))
+    assert journal(root)
+
+    restarted = FileSystemWorkspaceRepository(root)
+    restarted.prepare("doc")
+
+    assert links(restarted, "accueil") == {"accueil/a", "accueil/a/b", "accueil/a/b/sous-b", "accueil/a/b/doc.pdf"}
+    assert links(restarted, "accueil/a") == {"accueil/a/b"}
+    assert links(restarted, "accueil/a/b") == {"accueil/a", "accueil/a/b/sous-b", "accueil/a/b/doc.pdf"}
+    assert links(restarted, "accueil/a/b/sous-b") == {"accueil/a/b"}
+    assert not journal(root)
+
+
+def test_a_move_stopped_between_the_page_and_its_folder_is_finished_at_the_next_start(root, repo, monkeypatch):
+    import os
+
+    from wiki.infrastructure.markdown_fs import moves
+
+    real_replace, done = os.replace, []
+
+    def replace_once(origin, destination):
+        """Le journal, puis la page, sont mis en place ; le wiki s'arrête avant son dossier."""
+        if len(done) == 2:
+            raise SystemExit("arrêt du wiki")
+        done.append(origin)
+        real_replace(origin, destination)
+
+    monkeypatch.setattr(moves.os, "replace", replace_once)
+    with pytest.raises(SystemExit):
+        repo.move_page("doc", PageId.parse("accueil/b"), PageId.parse("accueil/a"))
+    monkeypatch.undo()
+    assert (root / "doc/wiki/accueil/a/b.md").is_file() and (root / "doc/wiki/accueil/b").is_dir()
+
+    restarted = FileSystemWorkspaceRepository(root)
+    restarted.prepare("doc")
+
+    assert (root / "doc/wiki/accueil/a/b/sous-b.md").is_file() and not (root / "doc/wiki/accueil/b").exists()
+    assert links(restarted, "accueil/a/b") == {"accueil/a", "accueil/a/b/sous-b", "accueil/a/b/doc.pdf"}
+    assert links(restarted, "accueil/a/b/sous-b") == {"accueil/a/b"}
+    assert not journal(root)
+
+
+def test_a_finished_move_leaves_no_journal(root, repo):
+    repo.move_page("doc", PageId.parse("accueil/b"), PageId.parse("accueil/a"))
+
+    assert not journal(root)

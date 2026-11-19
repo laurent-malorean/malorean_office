@@ -171,6 +171,14 @@ def test_a_typed_page_is_read_back_and_checks_its_version(repo):
         repo.write_typed("doc", NOTES, KANBAN_TYPE, board, version)
 
 
+def test_a_page_created_with_the_text_of_a_typed_content_reads_it_back(repo):
+    board = repo.typed_of(KANBAN_TYPE, "## À faire\n\n### Écrire\n")
+
+    repo.create_page("doc", PageId.parse("doc/tableau"), "Tableau", repo.typed_text(KANBAN_TYPE, board))
+
+    assert repo.read_typed("doc", PageId.parse("doc/tableau"), KANBAN_TYPE)[0] == board
+
+
 # --- Titres, liens, texte ---
 
 

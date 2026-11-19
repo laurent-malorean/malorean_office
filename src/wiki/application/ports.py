@@ -384,6 +384,10 @@ class TypedPages(Protocol):
         """Ce Markdown (le corps d'une page) lu dans le format de ce type."""
         ...
 
+    def typed_text(self, page_type: str, content: Any) -> str:
+        """Le corps d'une page qui a ce contenu (l'inverse de typed_of) : une page créée avec lui l'a dès sa naissance."""
+        ...
+
     def read_typed(self, workspace: str, page_id: PageId, page_type: str) -> tuple[Any, str]:
         """Le contenu de la page dans le format de son type, et sa version."""
         ...

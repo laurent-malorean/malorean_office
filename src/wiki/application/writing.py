@@ -196,7 +196,10 @@ class LinkToPage:
 
 class MovePage:
     """Range une page sous une autre page, comme dans Notion : son bloc quitte l'ancienne page parente et
-    apparaît à la fin de la nouvelle ; ses sous-pages, ses pièces jointes et les liens suivent."""
+    apparaît à la fin de la nouvelle ; ses sous-pages, ses pièces jointes et les liens suivent.
+
+    Dans cet ordre, pour qu'un arrêt du wiki entre deux écritures laisse toujours un lien qui mène à la page :
+    déplacer (le lien de l'ancienne page parente suit), ajouter le lien à la nouvelle, retirer celui de l'ancienne."""
 
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
@@ -207,22 +210,15 @@ class MovePage:
         check_can_have_sub_pages(self._repository.get_page(workspace, new_parent))  # inconnue : PageNotFound
         if page_id.parent == new_parent:
             return page.summary
-        old_parent = self._repository.get_page(workspace, page_id.parent)
-        kept = tuple(
-            source for block, source in zip(old_parent.blocks, old_parent.block_sources, strict=True)
-            if not is_page_block(block, page_id)
-        )
-        if kept != old_parent.block_sources:
-            self._repository.write_blocks(workspace, page_id.parent, kept, old_parent.version)
-        try:
-            moved = self._repository.move_page(workspace, page_id, new_parent)
-        except Exception:
-            # Déplacement refusé (nom pris…) : le bloc revient dans l'ancienne page parente.
-            current = self._repository.get_page(workspace, page_id.parent)
-            if kept != old_parent.block_sources:
-                self._repository.write_blocks(workspace, page_id.parent, old_parent.block_sources, current.version)
-            raise
+        moved = self._repository.move_page(workspace, page_id, new_parent)
         destination = self._repository.get_page(workspace, new_parent)
         link = self._repository.link_markdown(new_parent, moved, page.title)
         self._repository.write_blocks(workspace, new_parent, (*destination.block_sources, link), destination.version)
+        old_parent = self._repository.get_page(workspace, page_id.parent)
+        kept = tuple(
+            source for block, source in zip(old_parent.blocks, old_parent.block_sources, strict=True)
+            if not is_page_block(block, moved)
+        )
+        if kept != old_parent.block_sources:
+            self._repository.write_blocks(workspace, page_id.parent, kept, old_parent.version)
         return PageSummary(moved, page.title)

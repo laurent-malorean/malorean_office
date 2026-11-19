@@ -83,10 +83,22 @@ class Wiki:
         return self.page.locator(f'.blocks [data-block="{position}"]')
 
 
+def effacer(entry: Path) -> None:
+    """Le serveur, partagé entre les tests, peut encore enregistrer une version du test précédent (commit git dans le
+    workspace) : on réessaie le temps qu'il finisse."""
+    for _ in range(50):
+        try:
+            shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+            return
+        except OSError:
+            time.sleep(0.1)
+    shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+
+
 @pytest.fixture
 def wiki(serveur: str, racine: Path, page: Page):
     for entry in racine.iterdir():
-        shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+        effacer(entry)
     # Les fichiers cachés ajoutés par le système (.DS_Store du Finder…) ne font pas partie des données.
     shutil.copytree(DONNEES, racine, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".*"))
     page.set_viewport_size({"width": 1200, "height": 900})

@@ -39,6 +39,19 @@ def test_a_board_is_created_under_a_page_with_three_columns(repo):
     assert OpenBoard(repo)("doc", TABLEAU).board == new_board()
 
 
+def test_a_board_is_born_with_its_columns_in_a_single_write(repo):
+    """Le wiki arrêté juste après la création : jamais de tableau vide."""
+
+    class StopsAfterCreating(type(repo)):
+        def write_typed(self, *args, **kwargs):
+            raise SystemExit("arrêt du wiki")
+
+    repo.__class__ = StopsAfterCreating
+    create(repo)
+
+    assert OpenBoard(repo)("doc", TABLEAU).board == new_board()
+
+
 def test_a_board_is_saved_then_opened_again(repo):
     create(repo)
     board = Board((Column("À faire", (Card("Préparer la démo"),)),))

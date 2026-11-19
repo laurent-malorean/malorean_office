@@ -100,6 +100,7 @@ workspaces/
           api.md
       .corbeille/             ← corbeille du wiki
         20261012T170102…-api/ ← une entrée : api.md, api/, entry.json
+    .operation-en-cours.json  ← déplacement en cours (journal), effacé une fois fini
 ```
 
 - Au démarrage, un workspace à l'ancien rangement (pages à sa racine) est rangé dans `wiki/` avec tout son contenu, `.git` compris (`markdown_fs/layout.py`) : les chemins des pages ne changent pas pour git, l'historique est intact.
@@ -147,8 +148,8 @@ workspaces/
 ## Déplacer une page
 
 - `check_move` (domaine) : ni la page principale, ni sous elle-même ou une de ses sous-pages.
-- `MovePage` (cas d'usage) : retire le bloc de la page (`is_page_block` : paragraphe fait du seul lien vers elle) de l'ancienne page parente, déplace, puis ajoute son lien à la fin de la nouvelle ; si le déplacement est refusé (nom pris), le bloc revient.
-- `move_page` (dépôt) : déplace le fichier et le dossier (sous-pages, pièces jointes) ; récrit les liens de la page et de ses sous-pages (`_rebase_links`) et ceux de toutes les autres pages du workspace vers elle (`_rebase_links_to`, via `rebase_links` qui suit aussi les pièces jointes).
+- `MovePage` (cas d'usage) : déplace, ajoute le lien de la page à la fin de la nouvelle page parente, puis retire son bloc (`is_page_block` : paragraphe fait du seul lien vers elle) de l'ancienne. Dans cet ordre, un arrêt du wiki entre deux écritures laisse toujours un lien qui mène à la page (celui de l'ancienne page parente suit le déplacement) ; un déplacement refusé (nom pris) n'a rien écrit.
+- `move_page` (dépôt) : note d'abord le déplacement et les nouveaux textes de la page et de ses sous-pages (`_rebased`) dans le journal du workspace (`<workspace>/.operation-en-cours.json`, hors du wiki et de son historique) ; puis déplace le fichier et le dossier (sous-pages, pièces jointes), écrit ces textes, récrit les liens de toutes les autres pages du workspace vers elle (`_rebase_links_to`, via `rebase_links` qui suit aussi les pièces jointes) et efface le journal. Un déplacement interrompu est terminé au lancement suivant (`prepare`) : chaque étape peut être refaite sans dommage.
 - Routes : `POST /api/workspaces/{ws}/move/{page}` `{parent}` ; MCP `move_page`. Front : bouton « Déplacer… », choix de la page de destination avec recherche (sans la page, ses sous-pages ni sa page parente actuelle).
 
 ## Historique (git)
@@ -267,6 +268,6 @@ Codes d'erreur : 401 connexion requise ou identifiants incorrects, 429 trop d'es
 - Domaine `domain/kanban.py` : `Board(columns)`, `Column(title, cards)`, `Card(title, description, checklists, comments, color)`, `Checklist(name, items)`, `ChecklistItem(text, done)`, `Comment(author, date, text)` ; `is_kanban`, `new_board` (trois colonnes). Type de page et couleurs communs (`TYPE_PROPERTY`, `CANVAS_COLORS`) et `check_can_have_sub_pages` (toute page d'un type) dans `domain/model.py`.
 - Format `markdown_fs/kanban_format.py` : `##` colonne, `###` carte (couleur en commentaire), description, `#### Checklist : …`, `#### Commentaires` (`- **auteur** · date · texte`, suite en retrait). Dépôt : `read_typed` / `write_typed` avec `KANBAN_TYPE` (version vérifiée), `typed_of` (un Markdown lu comme un tableau).
 - Commentaires signés par le wiki (`domain/kanban.py` `sign_comments`) : un commentaire déjà là reste tel quel (même carte déplacée) ; un nouveau prend l'auteur connecté (session ou « clé <nom> ») et l'heure du wiki ; l'auteur modifie (date gardée) ou supprime les siens ; celui d'un autre ne change ni ne disparaît, sauf avec sa carte (`ForeignComment`, 422). Appliqué par `SaveBoard` (interface) et, sur une page Kanban, par `SavePageSource`, `ReplacePage`, `ReplaceSection`, `AppendToPage` (IA, auteur passé par le serveur MCP) : le tableau signé est alors écrit par `write_typed`.
-- Cas d'usage `application/kanbans.py` : `CreateBoard`, `OpenBoard` (descriptions en blocs, pages absentes), `SaveBoard`. Routes `api/kanbans.py` : `POST /api/workspaces/{ws}/kanbans/{parent}`, `GET|PUT /api/workspaces/{ws}/kanban/{page}`. `PageOut.kanban`.
+- Cas d'usage `application/kanbans.py` : `CreateBoard` (la page naît avec ses trois colonnes, en une écriture : `typed_text`), `OpenBoard` (descriptions en blocs, pages absentes), `SaveBoard`. Routes `api/kanbans.py` : `POST /api/workspaces/{ws}/kanbans/{parent}`, `GET|PUT /api/workspaces/{ws}/kanban/{page}`. `PageOut.kanban`.
 - Front Kanban en trois parties : `web/kanban-board.js` (le modèle : toutes les opérations sur le tableau, sans écran, testé par `node --test`), `web/kanban-view.js` (l'affichage : tableau et carte ouverte construits d'après l'état, chaque geste appelle une action), `web/kanban.js` (l'écran : état de la saisie, gestes → opérations du modèle, enregistrement) : glisser-déposer HTML (cartes, colonnes), fenêtre de la carte (`<dialog>`), tableau enregistré entier après chaque changement, par `web/synced-document.js` comme la carte.
 

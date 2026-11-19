@@ -14,6 +14,9 @@ class TypedPageFiles(WikiFiles):
     def typed_of(self, page_type: str, markdown: str) -> Any:
         return page_formats.PAGE_FORMATS[page_type].read(markdown)
 
+    def typed_text(self, page_type: str, content: Any) -> str:
+        return page_formats.PAGE_FORMATS[page_type].write("", content)
+
     def read_typed(self, workspace: str, page_id: PageId, page_type: str) -> tuple[Any, str]:
         raw = self._page_file(workspace, page_id).read_bytes()
         return page_formats.PAGE_FORMATS[page_type].read(raw.decode("utf-8")), _version(raw)

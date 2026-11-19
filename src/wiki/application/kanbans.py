@@ -25,17 +25,16 @@ class BoardView:
 
 
 class CreateBoard:
-    """Crée un tableau sous une page, à un endroit de celle-ci (son lien y apparaît), avec ses trois colonnes."""
+    """Crée un tableau sous une page, à un endroit de celle-ci (son lien y apparaît), avec ses trois colonnes : écrites
+    en même temps que la page, jamais de tableau vide si le wiki s'arrête entre-temps."""
 
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
         self._create = CreateChildPage(repository)
 
     def __call__(self, workspace: str, parent_id: PageId, title: str, position: int, version: str) -> PageSummary:
-        page = self._create(workspace, parent_id, title, position, version, "", {TYPE_PROPERTY: KANBAN_TYPE})
-        _, created = self._repository.read_typed(workspace, page.id, KANBAN_TYPE)
-        self._repository.write_typed(workspace, page.id, KANBAN_TYPE, new_board(), created)
-        return page
+        board = self._repository.typed_text(KANBAN_TYPE, new_board())
+        return self._create(workspace, parent_id, title, position, version, board, {TYPE_PROPERTY: KANBAN_TYPE})
 
 
 class OpenBoard:
