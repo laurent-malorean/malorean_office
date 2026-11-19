@@ -1,6 +1,7 @@
 // Fenêtre de confirmation (modale) : rend true si l'action est confirmée, false sinon (Annuler, Échap, clic à côté).
 
 import { el } from "./dom.js";
+import { closeModal, modalDialog, openModal } from "./modal.js";
 import { typedWord } from "./confirm-typing.js";
 
 // Avec `type` (un mot à taper, « OUI »), le bouton de confirmation reste inactif tant que le mot n'est pas saisi.
@@ -15,23 +16,22 @@ export function confirmDialog({ title, message, confirm, type }) {
       input.addEventListener("keydown", (event) => event.key === "Enter" && !confirmButton.disabled && close(true));
     }
     const typing = input ? [el("p", { class: "confirm-type" }, [`Pour confirmer, tapez ${type} :`]), input] : [];
-    const dialog = el("dialog", { class: "confirm", "aria-labelledby": "confirm-title" }, [
+    const dialog = modalDialog({ class: "confirm", "aria-labelledby": "confirm-title" }, [
       el("h2", { id: "confirm-title" }, [title]),
       el("p", {}, [message]),
       ...typing,
       el("div", { class: "confirm-actions" }, [cancelButton, confirmButton]),
-    ]);
+    ], () => close(false)); // un clic sur le fond annule
     const close = (confirmed) => {
-      dialog.close();
+      closeModal(dialog);
       dialog.remove();
       resolve(confirmed);
     };
     cancelButton.addEventListener("click", () => close(false));
     confirmButton.addEventListener("click", () => close(true));
     dialog.addEventListener("cancel", (event) => (event.preventDefault(), close(false)));
-    dialog.addEventListener("click", (event) => event.target === dialog && close(false)); // clic sur le fond
     document.body.append(dialog);
-    dialog.showModal();
+    openModal(dialog);
     (input ?? cancelButton).focus(); // sans saisie, action irréversible : le choix par défaut est d'annuler
   });
 }

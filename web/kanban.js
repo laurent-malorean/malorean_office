@@ -9,6 +9,7 @@ import { pageUrl } from "./api-client.js";
 import { notify } from "./notify.js";
 import { el } from "./dom.js";
 import { dateTime } from "./dates.js";
+import { closeModal, modalDialog, openModal } from "./modal.js";
 import { confirmDialog } from "./confirm.js";
 import { syncedDocument } from "./synced-document.js";
 import { mergeBoard } from "./merge-board.js";
@@ -26,7 +27,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
   let dragging = null; // { kind: "card", column, index } ou { kind: "column", index }
 
   const board = el("div", { class: "kanban", role: "region", "aria-label": "Tableau Kanban" });
-  const dialog = el("dialog", { class: "kanban-dialog", "aria-label": "Carte" });
+  const dialog = modalDialog({ class: "kanban-dialog", "aria-label": "Carte" }, [], () => closeCard());
   container.replaceChildren(board, dialog);
 
   // --- Enregistrement : le tableau entier, un enregistrement à la fois (synced-document.js) ---
@@ -118,7 +119,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
       opened = [i, j];
       editing = null;
       renderCard();
-      if (!dialog.open) dialog.showModal();
+      openModal(dialog);
     },
     closeCard,
 
@@ -157,7 +158,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
   function closeCard() {
     opened = null;
     editing = null;
-    if (dialog.open) dialog.close();
+    closeModal(dialog);
     doc.resume();
   }
 
@@ -165,7 +166,6 @@ export async function attachKanban({ container, workspace, pageId, api, login })
     if (opened) closeCard();
     render();
   });
-  dialog.addEventListener("click", (event) => event.target === dialog && closeCard()); // clic sur le fond
 
   render();
   return { refresh: () => doc.refresh() };

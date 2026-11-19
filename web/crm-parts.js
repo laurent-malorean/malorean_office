@@ -7,6 +7,7 @@ import { PROJECT_COLORS } from "./crm-colors.js";
 import { dictatable } from "./dictation-button.js";
 import { settleOnce } from "./inline-edit.js";
 import { notify } from "./notify.js";
+import { closeModal, modalDialog, openModal } from "./modal.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
 import { checklistsSection, commentsSection } from "./kanban-view.js";
@@ -82,8 +83,7 @@ export function actionOpener({ dialog, api, workspace, reload, lists }) {
 // --- La fenêtre d'une action ---
 
 export function actionDialog() {
-  const dialog = el("dialog", { class: "crm-dialog", "aria-label": "Action" });
-  dialog.addEventListener("click", (event) => event.target === dialog && dialog.close()); // clic sur le fond
+  const dialog = modalDialog({ class: "crm-dialog", "aria-label": "Action" }, [], () => closeModal(dialog));
   return dialog;
 }
 
@@ -173,7 +173,7 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
   const isNew = !a.id;
   let editing = null; // ce qu'on modifie dans les checklists et les commentaires (comme dans la carte d'un Kanban)
   Object.assign(a, { checklists: structuredClone(a.checklists ?? []), comments: structuredClone(a.comments ?? []) }); // modifiés ici, envoyés avec « Enregistrer »
-  const close = () => dialog.open && dialog.close();
+  const close = () => closeModal(dialog);
   const copy = copyEmail(email);
   const historyPart = !isNew && history ? [historyBlock(history)] : []; // sous les boutons : le formulaire et ses boutons restent ensemble
 
@@ -226,7 +226,7 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
   }
 
   draw();
-  if (!dialog.open) dialog.showModal();
+  openModal(dialog);
   dialog.querySelector(".crm-action-title").focus();
 }
 
