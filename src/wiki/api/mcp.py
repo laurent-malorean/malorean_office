@@ -338,7 +338,7 @@ def create_mcp(
                  "e-mail, rendez-vous, courrier, salon, réseau social, autre) et une description facultatifs. Une action "
                  f"IN naît en TODO ; une action OUT au statut donné, Done par défaut ({STATUS_FIELD}) Signée par la clé.",
                  annotations=WRITE)
-    def add_crm_action(
+    def add_crm_action(  # noqa: PLR0913 — un paramètre par champ : c'est le contrat de l'outil, lu par l'IA
         workspace: str, person: str, direction: str, title: str, ctx: Context, date: str | None = None,
         status: str | None = None, channel: str = "", description: str = "",
     ) -> PageRef:
@@ -351,7 +351,7 @@ def create_mcp(
     @server.tool(description=f"Modifie une action d'un CRM (page donnée par read_crm ou read_crm_person) : seulement "
                  f"ce qui est donné (statut : {STATUS_FIELD} titre, date, canal, description, direction). Son auteur, sa "
                  "personne et son entreprise ne changent pas.", annotations=WRITE)
-    def update_crm_action(
+    def update_crm_action(  # noqa: PLR0913 — un paramètre par champ : c'est le contrat de l'outil, lu par l'IA
         workspace: str, action: str, ctx: Context, status: str | None = None, title: str | None = None,
         date: str | None = None, channel: str | None = None, description: str | None = None, direction: str | None = None,
     ) -> Saved:

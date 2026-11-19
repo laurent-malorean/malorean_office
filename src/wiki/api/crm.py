@@ -15,6 +15,7 @@ from wiki.api.schemas import BlockOut, ChildPageIn, PageSummaryOut, block_out
 from wiki.application.crm import (
     ActionEntry,
     AddAction,
+    NewAction,
     ChangeCompany,
     CompanyPerson,
     CompanyView,
@@ -31,7 +32,7 @@ from wiki.application.crm import (
     UpdateAction,
 )
 from wiki.application.ports import WorkspaceRepository
-from wiki.domain.crm import CHANNELS, STATUSES
+from wiki.domain.crm import CHANNELS, STATUSES, Action
 
 
 def _id(page_id) -> str | None:
@@ -262,15 +263,16 @@ def crm_routes(repository: WorkspaceRepository) -> APIRouter:
     def new_action(workspace: str, page_id: str, body: NewActionIn, request: Request) -> PageSummaryOut:
         """Une action de la personne : une page du dossier des actions, signée par la personne connectée."""
         return PageSummaryOut.of(add_action(
-            workspace, parse_page_id(page_id), direction=body.direction, status=body.status, date=body.date,
-            title=body.title, channel=body.channel, description=body.description, author=request.state.login,
+            workspace, parse_page_id(page_id),
+            NewAction(body.direction, body.title, body.date, body.status, body.channel, body.description),
+            request.state.login,
         ))
 
     @router.put("/api/workspaces/{workspace}/crm-action/{page_id:path}")
     def put_action(workspace: str, page_id: str, body: ActionIn) -> SavedOut:
         return SavedOut(version=update_action(
-            workspace, parse_page_id(page_id), body.version, direction=body.direction, status=body.status,
-            date=body.date, title=body.title, channel=body.channel, description=body.description,
+            workspace, parse_page_id(page_id), body.version,
+            Action(body.direction, body.status, body.date, body.title, body.channel, body.description),
         ))
 
     @router.delete("/api/workspaces/{workspace}/crm-action/{page_id:path}", status_code=204)

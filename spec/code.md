@@ -35,7 +35,7 @@ Une donnée gardée (mémoire, index, fichier) sert un besoin et ne contient que
 ## 4. Code propre
 
 - **Nommer avec l'ontologie** : les mots de `docs/ontology.md`, partout. Pas de synonyme, pas de mot pour deux choses.
-- **Fonctions courtes** : 60 lignes au plus ; complexité (branches) 10 au plus ; 6 paramètres au plus. Au-delà : regrouper les paramètres dans un objet, ou découper. *Vérifié par : `ruff` (C901, PLR0912, PLR0913).*
+- **Fonctions courtes** : 60 lignes au plus ; complexité (branches) 10 au plus ; 6 paramètres au plus (sans `self`). Au-delà : regrouper les paramètres dans un objet (`NewAction`, `Action`), ou découper. Seule exception : l'outil MCP ou la route dont les paramètres sont le contrat lu par l'IA ou le client, marqué `noqa` avec sa raison. *Vérifié par : `ruff` (C901, PLR0912, PLR0913).*
 - **Fichiers** : 400 lignes au plus ; au-delà, découper par sujet.
 - **Assemblages** (routes, outils MCP) : une fonction par sujet (`kanban_routes`, `crm_routes`), pas une fonction géante qui déclare tout.
 - **Immutabilité** : les objets du domaine ne se modifient pas ; on en fabrique un nouveau.

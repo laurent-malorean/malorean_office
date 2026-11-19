@@ -11,6 +11,7 @@ from wiki.application.ai_writing import CreatePageAtEnd
 from wiki.application.crm import (
     ActionEntry,
     AddAction,
+    NewAction,
     ChangeAction,
     ChangeCompany,
     CreateCompany,
@@ -168,7 +169,7 @@ class AiCrmTools:
         return self._change_company(workspace, person, company, day)
 
     def add_action(self, workspace: str, person: PageId, author: str, **fields) -> PageSummary:
-        return self._add_action(workspace, person, author=author, **fields)
+        return self._add_action(workspace, person, NewAction(**fields), author)
 
     def update_action(self, workspace: str, action: PageId, **changes) -> str:
         return self._change_action(workspace, action, **changes)

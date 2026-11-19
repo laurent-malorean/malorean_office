@@ -19,6 +19,7 @@ from wiki.application.crm import (
     DeleteAction,
     DeleteCompany,
     FinishIntents,
+    NewAction,
     OpenCompany,
     OpenCrm,
     OpenPerson,
@@ -66,7 +67,7 @@ def jean(repo, **fields):
 
 def add(repo, author="laurent", person=JEAN, **fields):
     base = {"direction": "IN", "date": "2026-10-26", "title": "Demande de devis"}
-    return AddAction(repo)("doc", person, author=author, **{**base, **fields})
+    return AddAction(repo)("doc", person, NewAction(**{**base, **fields}), author)
 
 
 def test_a_crm_is_created_under_a_page_where_its_link_appears(repo, root):
@@ -158,8 +159,8 @@ def test_an_action_is_updated_its_author_and_person_kept(repo):
     jean(repo)
     add(repo)
 
-    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), direction="OUT", status="Cancel", date="2026-10-27",
-                       title="Démo annulée", channel="appel", description="Plus tard.")
+    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS),
+                       Action("OUT", "Cancel", "2026-10-27", "Démo annulée", "appel", "Plus tard."))
 
     assert OpenPerson(repo)("doc", JEAN).actions[0].action == (
         Action("OUT", "Cancel", "2026-10-27", "Démo annulée", "appel", "Plus tard.", "laurent", "NODATA", "jean-dupont")
@@ -170,10 +171,10 @@ def test_an_action_changed_meanwhile_is_not_overwritten(repo):
     jean(repo)
     add(repo)
     stale = version(repo, DEVIS)
-    UpdateAction(repo)("doc", DEVIS, stale, direction="IN", status="Progress", date="2026-10-26", title="Devis")
+    UpdateAction(repo)("doc", DEVIS, stale, Action("IN", "Progress", "2026-10-26", "Devis"))
 
     with pytest.raises(VersionConflict):
-        UpdateAction(repo)("doc", DEVIS, stale, direction="IN", status="Done", date="2026-10-26", title="Devis")
+        UpdateAction(repo)("doc", DEVIS, stale, Action("IN", "Done", "2026-10-26", "Devis"))
 
 
 def test_an_action_is_sent_to_the_trash(repo):
@@ -245,7 +246,7 @@ def test_only_a_person_opens_as_a_person_and_an_action_as_an_action(repo):
     with pytest.raises(NotACrm):
         OpenCrm(repo)("doc", ACCUEIL)
     with pytest.raises(NotAnAction):
-        UpdateAction(repo)("doc", JEAN, version(repo, JEAN), direction="IN", status="TODO", date="2026-10-26", title="X")
+        UpdateAction(repo)("doc", JEAN, version(repo, JEAN), Action("IN", "TODO", "2026-10-26", "X"))
 
 
 # --- Entreprises (livrable 48) ---
@@ -485,7 +486,7 @@ def test_only_an_action_can_be_changed_as_an_action(repo):
 def test_an_action_added_without_a_date_is_dated_by_the_clock(repo):
     jean(repo)
 
-    added = AddAction(repo, FixedClock("2026-10-27"))("doc", JEAN, author="laurent", direction="OUT", title="Appel")
+    added = AddAction(repo, FixedClock("2026-10-27"))("doc", JEAN, NewAction("OUT", "Appel"), "laurent")
 
     assert OpenPerson(repo)("doc", JEAN).actions[0].action.date == "2026-10-27"
     assert added.id.segments[-1] == "2026-10-27-appel"

@@ -297,6 +297,19 @@ class OpenPerson:
         )
 
 
+@dataclass(frozen=True)
+class NewAction:
+    """Ce qu'on donne d'une action à créer ; l'auteur, l'entreprise et la personne sont fixés par le wiki. date :
+    aujourd'hui par défaut ; status : celui de sa naissance (voir initial_status)."""
+
+    direction: str
+    title: str
+    date: str | None = None
+    status: str | None = None
+    channel: str = ""
+    description: str = ""
+
+
 class AddAction:
     """Ajoute une action à une personne : une page du dossier des actions. Une action IN naît en TODO, une action OUT
     au statut choisi (Done par défaut). Elle est signée author et porte l'entreprise de la personne à ce moment, fixées
@@ -306,14 +319,10 @@ class AddAction:
         self._repository = repository
         self._clock = clock
 
-    def __call__(
-        self, workspace: str, person_id: PageId, *, direction: str, title: str, date: str | None = None,
-        status: str | None = None, channel: str = "", description: str = "", author: str = "",
-    ) -> PageSummary:
-        """date : aujourd'hui par défaut."""
+    def __call__(self, workspace: str, person_id: PageId, given: NewAction, author: str = "") -> PageSummary:
         page = _person_page(self._repository, workspace, person_id)
-        action = Action(direction, initial_status(direction, status), date or self._clock.today(), title, channel, description, author,
-                        company_of(page), person_id.segments[-1])
+        action = Action(given.direction, initial_status(given.direction, given.status), given.date or self._clock.today(),
+                        given.title, given.channel, given.description, author, company_of(page), person_id.segments[-1])
         folder = _folder(self._repository, workspace, _crm_of(person_id), ACTIONS_FOLDER)
         name = page_name(f"{action.date} {action.title}")
         for number in range(1, 1000):
@@ -332,14 +341,13 @@ class UpdateAction:
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
 
-    def __call__(
-        self, workspace: str, action_id: PageId, version: str, *, direction: str, status: str, date: str, title: str,
-        channel: str = "", description: str = "",
-    ) -> str:
+    def __call__(self, workspace: str, action_id: PageId, version: str, fields: Action) -> str:
+        """fields : sens, statut, date, titre, canal et description ; l'auteur, l'entreprise et la personne sont ceux de
+        l'action."""
         page = self._repository.get_page(workspace, action_id)
         if not is_action(page):
             raise NotAnAction(f"« {page.title} » n'est pas une action d'un CRM")
-        after = updated(action_of(page), Action(direction, status, date, title, channel, description))
+        after = updated(action_of(page), fields)
         return self._repository.write_typed(workspace, action_id, ACTION_TYPE, after, version)
 
 
@@ -360,7 +368,7 @@ class ChangeAction:
         current = action_of(page)
         given = {name: value for name, value in changes.items() if value is not None}
         fields = {name: getattr(current, name) for name in self._FIELDS}
-        return self._update(workspace, action_id, page.version, **(fields | given))
+        return self._update(workspace, action_id, page.version, Action(**(fields | given)))
 
 
 class DeleteAction:
