@@ -94,3 +94,17 @@ export function makeLink({ value, start, end }) {
   const before = value.slice(0, start) + `[${text}](`;
   return { value: `${before}url)${value.slice(end)}`, start: before.length, end: before.length + 3 };
 }
+
+// Une adresse internet collée seule devient un lien : « <adresse> », ou « [texte](adresse) » sur un texte sélectionné.
+// null : le texte se colle tel quel (pas une adresse seule ; dans du code ; là où un lien s'écrit déjà).
+const WEB_ADDRESS = /^https?:\/\/[^\s<>]+$/i;
+
+export function pastedLink({ value, start, end }, pasted) {
+  const url = pasted.trim();
+  const before = value.slice(0, start);
+  const inCode = (before.match(/```/g) ?? []).length % 2 === 1 || (before.split("\n").pop().match(/`/g) ?? []).length % 2 === 1;
+  if (!WEB_ADDRESS.test(url) || inCode || /(\]\(|<)$/.test(before)) return null;
+  const text = value.slice(start, end);
+  const link = text ? `[${text}](${url})` : `<${url}>`;
+  return { value: before + link + value.slice(end), start: start + link.length, end: start + link.length };
+}

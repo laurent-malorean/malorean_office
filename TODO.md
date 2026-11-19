@@ -295,6 +295,10 @@ Saisir à la voix dans les champs de texte (description d'une action CRM, notes,
 
 - [x] Bloc image : une image jointe s'affiche dans la page (en grand au clic), enregistrée comme image (Obsidian l'affiche) ; un ancien lien vers une image s'affiche de même ; une autre pièce jointe est une bande sur toute la largeur ; fichiers glissés depuis l'ordinateur (entre deux blocs, sinon à la fin) ou collés
 
+## Liens collés
+
+- [x] Une adresse internet collée dans un bloc devient un lien cliquable (`<adresse>`, ou `[texte](adresse)` sur un texte sélectionné) ; pas dans du code ni là où un lien s'écrit déjà
+
 ## Plus tard
 
 - [x] Mise en ligne : Tailscale Funnel + `.env` (WIKI_SECURE_COOKIES) — voir docs/chatgpt.md

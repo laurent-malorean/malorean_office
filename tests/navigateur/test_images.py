@@ -142,3 +142,22 @@ def test_an_image_pasted_on_the_page_goes_to_the_end(wiki):
 
     expect(page.locator(".block-image img")).to_have_count(1)
     assert wiki.corps(PAGE).rstrip().endswith("![capture.png](glossaire-metier/capture.png)")
+
+
+def test_a_pasted_web_address_becomes_a_clickable_link(wiki):
+    page = wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
+    page.click(".blocks-end")
+    page.keyboard.type("Voir ")
+
+    page.locator(".block-textarea").evaluate(
+        """(node) => {
+            const data = new DataTransfer();
+            data.setData("text/plain", "https://exemple.fr/doc");
+            node.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+        }"""
+    )
+    expect(page.locator(".block-textarea")).to_have_value("Voir <https://exemple.fr/doc>")
+    page.keyboard.press("Enter")
+
+    expect(page.locator(".blocks a.link-external")).to_have_attribute("href", "https://exemple.fr/doc")
+    assert "Voir <https://exemple.fr/doc>" in wiki.corps("accueil/glossaire-metier.md")

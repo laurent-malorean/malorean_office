@@ -124,7 +124,7 @@ Projet
 - italique
 - barré
 - code dans la ligne
-- lien vers une adresse externe
+- lien vers une adresse externe : une adresse (http, https) **collée** dans un bloc devient directement un lien cliquable ; collée sur un texte sélectionné, c'est ce texte qui devient le lien. Dans du code, ou là où un lien s'écrit déjà, elle reste telle quelle
 - lien vers une autre page du même workspace
 
 Pas de soulignement.

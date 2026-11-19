@@ -11,7 +11,7 @@ import { dictatable, micPressed } from "./dictation-button.js";
 import { el } from "./dom.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
-import { currentLine, indent, makeLink, outdent, toggleWrap } from "./text-editing.js";
+import { currentLine, indent, makeLink, outdent, pastedLink, toggleWrap } from "./text-editing.js";
 import * as rules from "./block-model.js";
 import { blockEdits } from "./block-edits.js";
 import { attachBlockHandle } from "./block-handle.js";
@@ -333,8 +333,12 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
         else send({ action: "delete", position });
       }
     });
-    // Coller des fichiers : à la place d'un nouveau bloc vide, sinon après le bloc, enregistré d'abord.
+    // Coller une adresse : un lien. Coller des fichiers : à la place d'un nouveau bloc vide, sinon après le bloc,
+    // enregistré d'abord.
     textarea.addEventListener("paste", async (event) => {
+      const state = { value: textarea.value, start: textarea.selectionStart, end: textarea.selectionEnd };
+      const link = pastedLink(state, event.clipboardData?.getData("text/plain") ?? "");
+      if (link) return event.preventDefault(), transform(link);
       const files = pastedFiles(event);
       if (!files) return;
       const replacing = insert && !textarea.value.trim();
