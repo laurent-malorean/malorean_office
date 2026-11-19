@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from wiki.application.ports import WorkspaceRepository
 from wiki.domain.model import Page, PageId, PageSummary, Workspace, page_links
+from wiki.domain.search import SearchMatch, match_page, query_words
 
 
 @dataclass(frozen=True)
@@ -72,3 +73,28 @@ class OpenPage:
                 target for target in page_links(page.blocks) if not self._repository.page_exists(workspace, target)
             ),
         )
+
+
+class SearchPages:
+    """Recherche dans toutes les pages d'un workspace, meilleurs résultats d'abord."""
+
+    LIMIT = 20
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, query: str) -> list[SearchMatch]:
+        main_page = self._repository.get_workspace(workspace).main_page
+        words = query_words(query)
+        if not words:
+            return []
+        pages = (self._repository.get_page(workspace, page_id) for page_id in self._all_pages(workspace, main_page))
+        matches = [match for page in pages if (match := match_page(page, words))]
+        matches.sort(key=lambda m: (-m.score, m.page.title.casefold()))
+        return matches[: self.LIMIT]
+
+    def _all_pages(self, workspace: str, page_id: PageId) -> list[PageId]:
+        pages = [page_id]
+        for child in self._repository.list_children(workspace, page_id):
+            pages.extend(self._all_pages(workspace, child.id))
+        return pages

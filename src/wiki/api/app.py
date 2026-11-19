@@ -8,9 +8,9 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from wiki.api.schemas import PageOut, PageTreeOut, WorkspaceOut
+from wiki.api.schemas import PageOut, PageTreeOut, SearchResultOut, WorkspaceOut
 from wiki.application.ports import InvalidWorkspace, PageNotFound, WorkspaceNotFound, WorkspaceRepository
-from wiki.application.use_cases import GetPageTree, GetWorkspace, ListWorkspaces, OpenPage
+from wiki.application.use_cases import GetPageTree, GetWorkspace, ListWorkspaces, OpenPage, SearchPages
 from wiki.domain.model import InvalidPageId, PageId
 
 
@@ -20,6 +20,7 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     get_workspace = GetWorkspace(repository)
     open_page = OpenPage(repository)
     get_page_tree = GetPageTree(repository)
+    search_pages = SearchPages(repository)
 
     @app.exception_handler(WorkspaceNotFound)
     @app.exception_handler(PageNotFound)
@@ -37,6 +38,10 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     @app.get("/api/workspaces/{workspace}")
     def workspace(workspace: str) -> WorkspaceOut:
         return WorkspaceOut.of(get_workspace(workspace))
+
+    @app.get("/api/workspaces/{workspace}/search")
+    def search(workspace: str, q: str = "") -> list[SearchResultOut]:
+        return [SearchResultOut.of(m) for m in search_pages(workspace, q)]
 
     @app.get("/api/workspaces/{workspace}/tree")
     def tree(workspace: str) -> PageTreeOut:

@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from wiki.application.use_cases import PageTree, PageView
+from wiki.domain.search import SearchMatch
 from wiki.domain.model import (
     Block,
     BulletItem,
@@ -77,6 +78,16 @@ def link_out(link: Link, missing: frozenset[PageId]) -> LinkOut:
         case PageLink(target=target):
             return PageLinkOut(page=str(target), exists=target not in missing)
     raise TypeError(f"lien non exposé : {type(link).__name__}")
+
+
+class SearchResultOut(BaseModel):
+    id: str
+    title: str
+    snippet: str
+
+    @classmethod
+    def of(cls, match: SearchMatch) -> SearchResultOut:
+        return cls(id=str(match.page.id), title=match.page.title, snippet=match.snippet)
 
 
 class SpanOut(BaseModel):

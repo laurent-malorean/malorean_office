@@ -208,3 +208,14 @@ def test_page_link_serialization_tells_whether_the_page_exists(repo, client):
         {"type": "page", "page": "accueil/architecture", "exists": True},
         {"type": "page", "page": "accueil/absente", "exists": False},
     ]
+
+
+def test_search(repo, client):
+    response = client.get("/api/workspaces/doc/search", params={"q": "archi"})
+
+    assert response.status_code == 200
+    assert response.json() == [{"id": "accueil/architecture", "title": "Architecture", "snippet": ""}]
+
+
+def test_search_in_unknown_workspace_is_404(client):
+    assert client.get("/api/workspaces/inconnu/search", params={"q": "x"}).status_code == 404

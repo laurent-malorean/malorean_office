@@ -2,7 +2,7 @@ import pytest
 
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.ports import PageNotFound, WorkspaceNotFound
-from wiki.application.use_cases import GetPageTree, ListWorkspaces, OpenPage, PageTree
+from wiki.application.use_cases import GetPageTree, ListWorkspaces, OpenPage, PageTree, SearchPages
 from wiki.domain.model import PageId, PageLink, PageSummary, Paragraph, Span
 
 
@@ -83,3 +83,22 @@ def test_open_page_reports_links_to_missing_pages(repo):
     view = OpenPage(repo)("doc", PageId.parse("accueil"))
 
     assert view.missing_pages == frozenset({PageId.parse("accueil/absente")})
+
+
+def test_search_covers_every_page_of_the_workspace_best_first(repo):
+    repo.add_page("doc", "accueil/architecture/api/routes", "Routes", "Les routes de l'API.")
+
+    results = SearchPages(repo)("doc", "api")
+
+    assert [r.page.title for r in results] == ["API", "Routes"]
+
+
+def test_search_with_empty_query_returns_nothing(repo):
+    assert SearchPages(repo)("doc", "   ") == []
+
+
+def test_search_results_are_limited(repo):
+    for i in range(30):
+        repo.add_page("doc", f"accueil/p{i}", f"Page {i}", "commun")
+
+    assert len(SearchPages(repo)("doc", "commun")) == SearchPages.LIMIT
