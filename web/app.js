@@ -14,8 +14,10 @@ const workspaceMenu = $("workspace-menu");
 const markTags = { bold: "strong", italic: "em" };
 
 // Rendu des blocs : un type de bloc = une fonction.
+// Le titre de la page occupe <h1> : un titre de niveau n dans le contenu devient <h(n+1)>.
 const blockRenderers = {
   paragraph: (block) => el("p", { class: "block-paragraph" }, renderSpans(block.spans)),
+  heading: (block) => el(`h${block.level + 1}`, { class: `block-heading level-${block.level}` }, renderSpans(block.spans)),
 };
 
 function el(tag, attrs = {}, children = []) {
@@ -150,7 +152,7 @@ workspaceButton.addEventListener("click", (event) => {
   setMenuOpen(workspaceMenu.hidden);
 });
 document.addEventListener("click", (event) => {
-  if (!event.target.closest(".workspace-menu, .crumb-menu")) closeMenus();
+  if (!event.target.closest(".workspace-menu, .crumb-menu, .outline")) closeMenus();
 });
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") {
@@ -222,6 +224,7 @@ function renderBreadcrumb(workspace, items, root) {
 
 function closeMenus() {
   setMenuOpen(false);
+  setOutlineOpen(false);
   for (const menu of breadcrumb.querySelectorAll(".crumb-menu")) menu.hidden = true;
   for (const button of breadcrumb.querySelectorAll("button.crumb")) button.setAttribute("aria-expanded", "false");
 }
@@ -238,7 +241,76 @@ function renderPage(workspace, page, root) {
       ]
     : [];
   content.replaceChildren(el("h1", {}, [page.title]), ...page.blocks.map(renderBlock), ...children);
+  renderOutline();
 }
+
+// --- Table des matières : tous les titres de la page, toujours dépliés ---
+
+const outline = $("outline");
+const outlineList = $("outline-list");
+const outlineButton = $("outline-button");
+let outlineHeadings = [];
+
+function renderOutline() {
+  outlineHeadings = [...content.querySelectorAll(".block-heading")];
+  outlineHeadings.forEach((heading, i) => (heading.id = `titre-${i + 1}`));
+  const empty = outlineHeadings.length === 0;
+  outline.hidden = empty;
+  outlineButton.hidden = empty;
+  setOutlineOpen(false);
+  const minLevel = Math.min(...outlineHeadings.map(levelOf));
+  outlineList.replaceChildren(
+    ...outlineHeadings.map((heading) =>
+      el(
+        "a",
+        {
+          href: `#${heading.id}`,
+          style: `padding-left:${8 + (levelOf(heading) - minLevel) * 14}px`,
+          title: heading.textContent,
+          onclick: (event) => {
+            event.preventDefault(); // le hash sert à la navigation entre pages
+            heading.scrollIntoView({ behavior: "smooth", block: "start" });
+            setOutlineOpen(false);
+          },
+        },
+        [heading.textContent],
+      ),
+    ),
+  );
+  highlightOutline();
+}
+
+function levelOf(heading) {
+  return Number(heading.className.match(/level-(\d)/)[1]);
+}
+
+// Le titre actif est le dernier passé sous la barre du haut.
+function highlightOutline() {
+  let active = -1;
+  outlineHeadings.forEach((heading, i) => {
+    if (heading.getBoundingClientRect().top <= 80) active = i;
+  });
+  [...outlineList.children].forEach((link, i) => link.classList.toggle("active", i === active));
+}
+
+function setOutlineOpen(open) {
+  outline.classList.toggle("open", open);
+  outlineButton.setAttribute("aria-expanded", String(open));
+}
+
+let scrollPending = false;
+window.addEventListener("scroll", () => {
+  if (scrollPending) return;
+  scrollPending = true;
+  requestAnimationFrame(() => {
+    scrollPending = false;
+    highlightOutline();
+  });
+});
+outlineButton.addEventListener("click", (event) => {
+  event.stopPropagation();
+  setOutlineOpen(!outline.classList.contains("open"));
+});
 
 function renderError(message) {
   breadcrumb.replaceChildren();

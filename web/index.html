@@ -26,8 +26,15 @@
       <header class="topbar">
         <button id="menu-button" class="menu-button" type="button" aria-label="Afficher la navigation">☰</button>
         <nav id="breadcrumb" class="breadcrumb" aria-label="Fil d'Ariane"></nav>
+        <button id="outline-button" class="outline-button" type="button" aria-controls="outline" aria-expanded="false" hidden>Sommaire</button>
       </header>
-      <main id="content" class="content"></main>
+      <div class="page-area">
+        <main id="content" class="content"></main>
+        <aside id="outline" class="outline" aria-label="Table des matières" hidden>
+          <div class="outline-title">Table des matières</div>
+          <nav id="outline-list" class="outline-list"></nav>
+        </aside>
+      </div>
     </div>
   </div>
   <script type="module" src="app.js"></script>
