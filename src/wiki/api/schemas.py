@@ -342,6 +342,11 @@ class WebImportOut(BaseModel):
     pending: bool
 
 
+class MoveIn(BaseModel):
+    # Page sous laquelle ranger la page.
+    parent: str
+
+
 class ImportIn(BaseModel):
     url: str
     title: str

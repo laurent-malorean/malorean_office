@@ -39,6 +39,7 @@ from wiki.application.use_cases import (
     ImportPageAtEnd,
     ImportPdfAtEnd,
     GetPageTree,
+    MovePage,
     ReadPage,
     SavePageSource,
     SearchEverywhere,
@@ -153,6 +154,20 @@ def create_mcp(
         ))
 
     set_transcript_now = SetTranscript(repository)
+    move = MovePage(repository)
+
+    @server.tool(name="move_page", description="Range une page sous une autre page (avec ses sous-pages et ses pièces "
+                 "jointes) ; son lien passe de l'ancienne page parente à la fin de la nouvelle, et tous les liens du wiki "
+                 "qui la concernent sont corrigés. Refusé pour la page principale, sous elle-même ou une de ses sous-pages, "
+                 "ou si le nom est déjà pris.", annotations=WRITE)
+    def move_page_tool(page: str, parent: str, ctx: Context, workspace: str | None = None) -> PageRef:
+        name = target(ctx, workspace)
+
+        def run_move() -> PageRef:
+            moved = move(name, parse(page), parse(parent))
+            return PageRef(workspace=name, page=str(moved.id), title=moved.title)
+
+        return run(run_move)
 
     @server.tool(name="set_transcript", description="Quand le wiki n'a pas pu récupérer le contenu d'une page "
                  "importée (content_imported à false) : donner son texte, lu par soi-même, le plus complet possible. "

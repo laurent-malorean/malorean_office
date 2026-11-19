@@ -20,6 +20,7 @@ from wiki.application.use_cases import (
     ImportPdfAtEnd,
     GetPageTree,
     ListWorkspaces,
+    MovePage,
     OpenPage,
     PageReading,
     PageTree,
@@ -144,6 +145,12 @@ class TranscriptIn(BaseModel):
     markdown: str = Field(description="Le texte de la page, en Markdown, le plus complet possible.")
 
 
+class PageMove(BaseModel):
+    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    page: str = Field(description="Chemin de la page à déplacer.")
+    parent: str = Field(description="Chemin de la page sous laquelle la ranger.")
+
+
 class PropertyChange(BaseModel):
     workspace: str | None = Field(None, description=WORKSPACE_FIELD)
     page: str
@@ -207,6 +214,7 @@ def create_gpt_app(
     create_at_end = CreatePageAtEnd(repository)
     change_property = ChangePropertyNow(repository)
     set_transcript = SetTranscript(repository)
+    move_page = MovePage(repository)
     append = AppendToPage(repository)
 
     def target(request: Request, workspace: str | None) -> str:
@@ -355,6 +363,19 @@ def create_gpt_app(
         parent = parse_page_id(body.parent) if body.parent else None
         child = import_pdf(workspace, body.url, body.title, parent)
         return PageRef(workspace=workspace, page=str(child.id), title=child.title)
+
+    @app.post(
+        "/move",
+        operation_id="movePage",
+        description="Range une page sous une autre page (avec ses sous-pages et ses pièces jointes) ; son lien passe de "
+        "l'ancienne page parente à la fin de la nouvelle, et tous les liens du wiki qui la concernent sont corrigés. "
+        "Refusé pour la page principale, sous elle-même ou une de ses sous-pages, ou si le nom est déjà pris.",
+        openapi_extra=WRITE,
+    )
+    def move_page_route(request: Request, body: PageMove) -> PageRef:
+        workspace = target(request, body.workspace)
+        moved = move_page(workspace, parse_page_id(body.page), parse_page_id(body.parent))
+        return PageRef(workspace=workspace, page=str(moved.id), title=moved.title)
 
     @app.post(
         "/property",

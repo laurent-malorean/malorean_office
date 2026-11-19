@@ -28,6 +28,7 @@ from wiki.api.schemas import (
     PageOut,
     PageSummaryOut,
     PageTreeOut,
+    MoveIn,
     OldPageOut,
     RestoreIn,
     VersionOut,
@@ -67,6 +68,7 @@ from wiki.application.use_cases import (
     ListTrash,
     LinkToPage,
     ListWorkspaces,
+    MovePage,
     OpenPage,
     RemoveProperty,
     RenamePage,
@@ -223,6 +225,7 @@ def create_app(
     save_page_source = SavePageSource(repository)
     rename_page = RenamePage(repository)
     set_property = SetProperty(repository)
+    move_page = MovePage(repository)
     remove_property = RemoveProperty(repository)
     create_workspace = CreateWorkspace(repository)
     edit_blocks = EditBlocks(repository)
@@ -333,6 +336,11 @@ def create_app(
         if history is None:
             raise HTTPException(status_code=404, detail="Pas d'historique.")
         return SourceOut.of(RestoreVersion(repository, history)(workspace, parse_page_id(page_id), version_id, body.version))
+
+    @app.post("/api/workspaces/{workspace}/move/{page_id:path}")
+    def move(workspace: str, page_id: str, body: MoveIn) -> PageSummaryOut:
+        """Range la page sous une autre ; son bloc passe à la fin de la nouvelle page parente."""
+        return PageSummaryOut.of(move_page(workspace, parse_page_id(page_id), parse_page_id(body.parent)))
 
     @app.delete("/api/workspaces/{workspace}/pages/{page_id:path}")
     def delete(workspace: str, page_id: str) -> TrashEntryOut:

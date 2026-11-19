@@ -20,7 +20,7 @@ from wiki.application.ports import (
 )
 from wiki.application.use_cases import NotAPdf, NotAWebPage
 from wiki.domain.editing import InvalidBlockPosition
-from wiki.domain.model import CannotDeleteMainPage, InvalidAttachment, InvalidPageId, InvalidProperty, InvalidTitle, PageId
+from wiki.domain.model import CannotDeleteMainPage, CannotMovePage, InvalidAttachment, InvalidPageId, InvalidProperty, InvalidTitle, PageId
 
 # (erreur, code HTTP, message) ; {error} est remplacé par le détail de l'erreur.
 _ERRORS: list[tuple[type[Exception], int, str]] = [
@@ -40,6 +40,7 @@ _ERRORS: list[tuple[type[Exception], int, str]] = [
     (InvalidTitle, 422, "titre invalide : {error}"),
     (InvalidProperty, 422, "propriété refusée : {error}"),
     (CannotDeleteMainPage, 422, "La page principale ne peut pas être supprimée."),
+    (CannotMovePage, 422, "Déplacement impossible : {error}."),
     (InvalidBlockPosition, 422, "{error}"),
     (InvalidWorkspace, 422, "workspace invalide : {error}"),
 ]
