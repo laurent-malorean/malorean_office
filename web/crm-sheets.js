@@ -154,7 +154,7 @@ export async function attachCrmCompany({ container, workspace, pageId, api }) {
         ? el("div", { class: "crm-company-people-list" }, company.people.map(personBlock))
         : el("p", { class: "crm-empty" }, ["Aucune personne dans cette entreprise."]),
       ...(company.former.length ? [el("details", { class: "crm-former" }, [
-        el("summary", {}, [`Anciens contacts (${company.former.length})`]),
+        el("summary", {}, [`Anciennes personnes (${company.former.length})`]),
         ...company.former.map(personBlock),
       ])] : []),
     );

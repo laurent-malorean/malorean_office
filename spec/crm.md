@@ -131,7 +131,7 @@ CRM (un ou plusieurs par workspace)
 - La **liste des personnes** de l'entreprise, par ordre alphabétique. Pour chacune, ses **10 dernières actions**, de la plus récente à la plus ancienne, au format :
   `2026-10-26 · OUT · Done · Appel téléphonique pour proposer une démo`
   et un lien « Toutes les actions » vers la fiche de la personne.
-- Une section repliée **« Anciens contacts »** : les personnes passées par l'entreprise, avec leurs actions faites pendant ce temps.
+- Une section repliée **« Anciennes personnes »** : les personnes passées par l'entreprise, avec leurs actions faites pendant ce temps.
 - Bouton « Nouvelle personne » (déjà rattachée à l'entreprise).
 
 ### 2.2 Fiche personne

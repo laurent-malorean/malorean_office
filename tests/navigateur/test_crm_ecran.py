@@ -343,7 +343,7 @@ def test_the_company_sheet_shows_its_people_their_actions_and_former_contacts(wi
     page.locator(".crm-company-people-list .crm-action").first.click()
     expect(page.get_by_label("Titre de l'action")).to_have_value("Demande de devis")
     page.get_by_role("button", name="Fermer").click()
-    page.get_by_text("Anciens contacts (1)").click()
+    page.get_by_text("Anciennes personnes (1)").click()
     expect(page.locator(".crm-former .crm-company-person-name")).to_have_text(["Marie"])
 
 

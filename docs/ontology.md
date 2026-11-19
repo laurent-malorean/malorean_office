@@ -70,7 +70,7 @@ Code : `Board`, `Column`, `Card`, `Checklist`, `Comment`.
 | **Statut** | TODO, Progress, WaitingFor, Done, Cancel. On passe librement de l'un à l'autre. |
 | **Date** (d'une action) | Pour une action en cours, la date où elle est à faire (la date butoir) ; pour une action terminée, le jour où elle a été faite. | `Action.date` |
 | **En retard** | Une action **en cours** dont la date est passée, à partir du jour qui suit sa date. Une action terminée (Done) ou annulée (Cancel) n'est jamais en retard. | `isLate` (interface), `late_days` (domaine, pour les IA) |
-| **Arbre des entreprises** | L'onglet Entreprises : trois niveaux qui se déplient, l'**entreprise**, ses **personnes**, puis les **actions en cours** de chaque personne (une par ligne, la plus en retard d'abord). Chaque niveau replié dit combien d'actions sont en retard et à faire aujourd'hui. | `renderCompanies` (interface) |
+| **Arbre des entreprises** | L'onglet Entreprises : trois niveaux qui se déplient, l'**entreprise**, ses **personnes**, puis les **actions en cours** de chaque personne (une par ligne, la plus en retard d'abord). Chaque niveau replié dit combien d'actions sont en retard et à faire aujourd'hui. | `companiesPanel` (interface) |
 | **Ma journée** | Une vue du workspace : les actions **en retard** et **à faire aujourd'hui** de **tous les CRM** du workspace, regroupées par CRM, la plus en retard d'abord. | `OpenDay` (application), `renderDay` (interface) |
 | **Ma semaine** | Un onglet **d'un CRM** : les actions **en cours** de ce CRM rangées par jour, du **lundi au dimanche**, plus une colonne **« En retard »** pour celles d'avant la semaine affichée. Un seul CRM : les CRM sont isolés. | `weekColumns` (interface) |
 | **Historique d'une action** | La liste des changements de **statut** et de **date** d'une action, du plus récent au plus ancien : quand, par qui, de quelle valeur à quelle valeur ; la première ligne dit sa création. Tiré des versions de la page de l'action (l'historique du wiki). | `action_changes` (domaine), `ActionHistory` (application) |
@@ -99,7 +99,7 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 
 | Concept | Définition | Dans le code |
 |---|---|---|
-| **Dictée** | Saisir un texte à la voix dans un champ de texte : le texte s'insère à la position du curseur, comme une frappe. Une seule à la fois. | `attachDictation` (interface) |
+| **Dictée** | Saisir un texte à la voix dans un champ de texte : le texte s'insère à la position du curseur, comme une frappe. Une seule à la fois. | `dictatable` (interface) |
 | **Moteur de dictée** | Ce qui transforme la voix en texte. Interchangeable : la reconnaissance du navigateur aujourd'hui ; plus tard, peut-être, Whisper sur le serveur. | `dictation-engines.js` (interface) |
 | **Texte provisoire** | Le texte que le moteur propose pendant qu'on parle ; il est remplacé par le texte définitif et n'est jamais enregistré. | — |
 | **Texte définitif** | Ce que le moteur a fini de reconnaître : c'est lui qui s'insère dans le champ. | — |
@@ -140,9 +140,21 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 - **Clé** : la clé d'API d'une IA **≠** la clé secrète de signature des sessions.
 - **Ma journée ≠ Ma semaine** : « Ma journée » est une vue du workspace (tous ses CRM, en retard et du jour) ; « Ma semaine » est un onglet d'un seul CRM (les sept jours).
 
+### Mots refusés dans l'interface
+
+Un test lit ce tableau : aucun de ces mots ne doit apparaître dans l'interface (`web/`), car l'ontologie en a choisi un autre.
+
+| Mot refusé | Mot du wiki |
+|---|---|
+| Contact | Personne |
+| Société | Entreprise |
+| Opportunité | Action |
+| Tâche | Action |
+
 ## 9. Tenir ce document à jour
 
 1. Avant de coder un concept nouveau : l'ajouter ici (définition, nom dans le code).
 2. Avant de renommer : changer ici d'abord, puis le code, les specs, l'interface et `docs/mcp.md` ensemble.
 3. Deux mots pour la même chose, ou un mot pour deux choses : le noter en section 8 et le résoudre.
-4. Les définitions disent **ce que c'est**, pas comment c'est enregistré (cela va dans `spec/technique/`).
+4. Un mot refusé se note dans le tableau « Mots refusés dans l'interface » ; un nom de la colonne « Dans le code » doit exister dans le code : un test le vérifie à chaque commit (`tests/test_ontologie.py`).
+5. Les définitions disent **ce que c'est**, pas comment c'est enregistré (cela va dans `spec/technique/`).
