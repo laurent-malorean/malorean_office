@@ -187,6 +187,16 @@ def test_secure_cookies_when_served_over_https(clock):
     assert "Secure" in login(TestClient(app)).headers["set-cookie"]
 
 
+def test_secure_cookies_whenever_the_request_came_over_https_even_without_the_setting(clock):
+    """Oublier le réglage ne fait plus partir le cookie en clair : une connexion reçue en HTTPS (directement, ou par un
+    relais qui le dit) donne un cookie réservé au HTTPS."""
+    app = create_app(InMemoryWorkspaceRepository(), accounts=InMemoryAccounts({"laurent": "s3cret"}), secret_key="k",
+                     clock=clock)
+
+    assert "Secure" in login(TestClient(app, base_url="https://wiki.exemple.ts.net")).headers["set-cookie"]
+    assert "Secure" not in login(TestClient(app)).headers["set-cookie"]  # HTTP simple (réseau local) : la connexion marche
+
+
 class Keys:
     def identify(self, key: str):
         return ApiKey("chatgpt", "doc") if key == "wiki_bonne-cle" else None

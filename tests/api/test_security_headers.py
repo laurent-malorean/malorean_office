@@ -46,6 +46,14 @@ def test_over_https_the_browser_is_told_to_stay_on_https(tmp_path):
     assert "max-age=" in app_for(tmp_path, secure=True).get("/").headers["strict-transport-security"]
 
 
+def test_over_https_without_the_setting_the_browser_is_still_told_to_stay_on_https(tmp_path):
+    repo = InMemoryWorkspaceRepository()
+    (tmp_path / "index.html").write_text("<p>wiki</p>", encoding="utf-8")
+    app = create_app(repo, web_dir=tmp_path, accounts=InMemoryAccounts({}), secret_key="k")
+
+    assert "max-age=" in TestClient(app, base_url="https://wiki.exemple.ts.net").get("/").headers["strict-transport-security"]
+
+
 def test_a_write_from_another_site_is_refused(tmp_path):
     client = app_for(tmp_path)
     body = {"name": "Notes"}

@@ -5,7 +5,7 @@ Configuration (variables d'environnement, ou fichier .env à la racine du projet
     WIKI_ACCOUNTS        fichier des comptes (défaut : _SECRET/comptes.txt)
     WIKI_API_KEYS        fichier des clés d'API, pour les IA (défaut : _SECRET/cles-api.txt)
     WIKI_SECRET_KEY      clé de signature des sessions (créée dans .env au premier lancement)
-    WIKI_SECURE_COOKIES  1 quand le site est servi en HTTPS
+    WIKI_SECURE_COOKIES  1 : cookie réservé au HTTPS même pour une requête reçue en HTTP (sans lui, seulement en HTTPS)
     WIKI_HOST            adresse d'écoute (défaut : 127.0.0.1)
     WIKI_MAX_ATTACHMENT_MB  taille maximale d'une pièce jointe, en Mo (défaut : 200)
     WIKI_PDF_LAYOUT      1 : transcription des PDF avec le modèle de mise en page (meilleurs titres, ~500 Mo

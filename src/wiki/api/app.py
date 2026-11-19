@@ -187,14 +187,20 @@ def create_app(
         "X-Frame-Options": "DENY",
         "Referrer-Policy": "no-referrer",
         "X-Content-Type-Options": "nosniff",
-        **({"Strict-Transport-Security": "max-age=31536000"} if secure_cookies else {}),
     }
+
+    def over_https(request: Request) -> bool:
+        """Reçue en HTTPS (directement, ou par le relais local qui le dit : X-Forwarded-Proto), ou le réglage
+        WIKI_SECURE_COOKIES : le cookie est réservé au HTTPS et le navigateur y reste, sans dépendre d'un oubli."""
+        return secure_cookies or request.url.scheme == "https"
 
     @app.middleware("http")
     async def add_security_headers(request: Request, call_next):
         response = await call_next(request)
         for name, value in security_headers.items():
             response.headers.setdefault(name, value)
+        if over_https(request):
+            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         return response
 
     def session_login(request: Request) -> str | None:
@@ -235,7 +241,7 @@ def create_app(
             max_age=SESSION_DURATION,
             httponly=True,
             samesite="lax",
-            secure=secure_cookies,
+            secure=over_https(request),
         )
         return SessionOut(login=body.login)
 
@@ -245,7 +251,7 @@ def create_app(
         session = sessions.read(request.cookies.get(SESSION_COOKIE))
         if session is not None:
             revoked.revoke(session.id, session.expires)
-        response.delete_cookie(SESSION_COOKIE, httponly=True, samesite="lax", secure=secure_cookies)
+        response.delete_cookie(SESSION_COOKIE, httponly=True, samesite="lax", secure=over_https(request))
 
     @app.get("/api/session")
     def session(request: Request) -> SessionOut:
