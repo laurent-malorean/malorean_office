@@ -34,8 +34,19 @@ def _heading(chunk: str) -> tuple[int, str] | None:
 
 
 def section_end(chunks: Chunks, title: str) -> int:
-    """La position qui suit le dernier bloc de la section de ce titre : avant le titre suivant de même niveau ou
-    de niveau supérieur, sinon la fin de la page. Titre comparé sans les dièses, espaces ni majuscules."""
+    """La position qui suit le dernier bloc de la section de ce titre."""
+    return section_range(chunks, title)[1]
+
+
+def replace_section(chunks: Chunks, title: str, markdown: str) -> Chunks:
+    """Remplace le contenu d'une section (pas son titre) ; un texte vide la vide."""
+    start, end = section_range(chunks, title)
+    return (*chunks[:start], *((markdown.strip("\n"),) if markdown.strip() else ()), *chunks[end:])
+
+
+def section_range(chunks: Chunks, title: str) -> tuple[int, int]:
+    """(début, fin) des blocs d'une section : après son titre, jusqu'au titre suivant de même niveau ou de niveau
+    supérieur, sinon la fin de la page. Titre comparé sans les dièses, espaces ni majuscules."""
     wanted = title.strip().lstrip("#").strip().casefold()
     found = [(n, h[0]) for n, chunk in enumerate(chunks) if (h := _heading(chunk)) and h[1].casefold() == wanted]
     if not found:
@@ -43,9 +54,8 @@ def section_end(chunks: Chunks, title: str) -> int:
     if len(found) > 1:
         raise AmbiguousSection(f"plusieurs titres « {title.strip()} » dans la page")
     start, level = found[0]
-    return next(
-        (n for n in range(start + 1, len(chunks)) if (h := _heading(chunks[n])) and h[0] <= level), len(chunks)
-    )
+    end = next((n for n in range(start + 1, len(chunks)) if (h := _heading(chunks[n])) and h[0] <= level), len(chunks))
+    return start + 1, end
 
 
 def insert_block(chunks: Chunks, position: int, markdown: str) -> Chunks:

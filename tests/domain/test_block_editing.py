@@ -3,7 +3,9 @@ import pytest
 from wiki.domain.editing import (
     AmbiguousSection,
     SectionNotFound,
+    replace_section,
     section_end,
+    section_range,
     DeleteBlock,
     InsertBlock,
     InvalidBlockPosition,
@@ -129,3 +131,18 @@ def test_a_missing_section_is_refused():
 def test_an_ambiguous_section_is_refused():
     with pytest.raises(AmbiguousSection, match="FR"):
         section_end(("## FR", "a", "## FR", "b"), "FR")
+
+
+@pytest.mark.parametrize(("title", "blocks"), [("FR", (2, 5)), ("Annexe", (8, 9)), ("Notes", (4, 5))])
+def test_a_section_is_the_blocks_between_its_heading_and_its_end(title, blocks):
+    assert section_range(PAGE, title) == blocks
+
+
+def test_the_content_of_a_section_is_replaced_and_its_heading_kept():
+    assert replace_section(PAGE, "FR", "Nouveau texte") == (
+        "Intro.", "## FR", "Nouveau texte", "## EN", "Text 1", "# Annexe", "a",
+    )
+
+
+def test_an_empty_text_empties_the_section():
+    assert replace_section(PAGE, "EN", "") == PAGE[:6] + PAGE[7:]
