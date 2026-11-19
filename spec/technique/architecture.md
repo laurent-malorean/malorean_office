@@ -16,8 +16,8 @@ Référence fonctionnelle : `spec/spec-fonctionnelles.md`. Périmètre et décis
 - Python 3.13, environnement géré par **uv** (venv + lockfile). Pas de Docker.
 - Lancement : `uv run wiki` → serveur uvicorn sur le port **8090**.
 - Développement : `uv run uvicorn wiki.main:build_app --factory --reload --reload-dir src --port 8090`.
-- Variables d'environnement, ou fichier `.env` à la racine (exclu de git) : `WIKI_WORKSPACES` (racine des workspaces, défaut `workspaces/`), `WIKI_ACCOUNTS` (comptes, défaut `_SECRET/comptes.txt`), `WIKI_SECRET_KEY` (signature des sessions, créée dans `.env` au premier lancement), `WIKI_SECURE_COOKIES=1` (en HTTPS), `WIKI_WEB` (front), `WIKI_HOST` (défaut 127.0.0.1).
-- Comptes : `uv run wiki-compte ajouter <login>` (voir `docs/connexion.md`).
+- Variables d'environnement, ou fichier `.env` à la racine (exclu de git) : `WIKI_WORKSPACES` (racine des workspaces, défaut `workspaces/`), `WIKI_ACCOUNTS` (comptes, défaut `_SECRET/comptes.txt`), `WIKI_SECRET_KEY` (signature des sessions, créée dans `.env` au premier lancement), `WIKI_SECURE_COOKIES=1` (en HTTPS), `WIKI_API_KEYS` (clés d'API, défaut `_SECRET/cles-api.txt`), `WIKI_PUBLIC_URL` (adresse publique annoncée à ChatGPT), `WIKI_WEB` (front), `WIKI_HOST` (défaut 127.0.0.1).
+- Comptes : `uv run wiki-compte ajouter <login>` (voir `docs/connexion.md`). Clés d'API : `uv run wiki-cle creer <nom>` (voir `docs/chatgpt.md`).
 - Tests : `uv run pytest` (tout) ; `uv run pytest -m "not navigateur"` (rapides, sans navigateur).
 - Première installation du navigateur de test : `uv run playwright install chromium` (téléchargé dans le cache de la machine, hors du projet).
 
@@ -89,7 +89,15 @@ workspaces/
 - Session : cookie `wiki_session` signé HMAC-SHA256 (`login|expiration`), HttpOnly, SameSite=Lax, Secure si `WIKI_SECURE_COOKIES=1`, valable 12 h. Rien n'est stocké côté serveur hormis la clé ; la changer déconnecte tout le monde. La déconnexion efface le cookie du navigateur.
 - Un intergiciel refuse (401) toute route `/api/` sans session valide, sauf connexion et déconnexion. Le front statique est public : il ne contient aucune donnée.
 - Après 5 échecs en 5 minutes depuis une même adresse : refus (429) jusqu'à la fin de la fenêtre.
-- Un compte voit tous les workspaces. Plus tard, pour le MCP : jetons personnels acceptés par la même vérification.
+- Un compte voit tous les workspaces.
+- Clés d'API (accès des IA) : `_SECRET/cles-api.txt`, une ligne `nom:empreinte SHA-256` (la clé, longue et aléatoire, n'est montrée qu'à sa création). Envoyée en `Authorization: Bearer <clé>`, elle ouvre l'API comme une session. Commande `wiki-cle` (voir `docs/chatgpt.md`).
+
+## ChatGPT (GPT personnalisé avec Actions)
+
+- `src/wiki/api/gpt.py`, monté sous `/api/gpt` : sept opérations simples pour une IA (listWorkspaces, searchPages, getPageTree, readPage, createPage, appendToPage, replacePage), paramètres en clair, descriptions destinées au modèle. Mêmes cas d'usage que l'API principale.
+- `/api/gpt/openapi.json` est public (ChatGPT l'importe par son adresse) et annonce `WIKI_PUBLIC_URL` comme serveur. Les écritures portent `x-openai-isConsequential: false` (« Toujours autoriser » possible).
+- Pas de MCP pour l'instant : ChatGPT n'accepte, pour un serveur MCP, que l'absence d'authentification ou OAuth 2.1, et l'offre Plus n'y autorise pas l'écriture.
+- Exposition : Tailscale Funnel (HTTPS public vers `127.0.0.1:8090`), `WIKI_SECURE_COOKIES=1`.
 
 ## API
 
@@ -110,6 +118,9 @@ workspaces/
 | PUT | `/api/workspaces/{ws}/title/{page}` | renommer `{title, version}` |
 | POST | `/api/workspaces/{ws}/children/{page}` | créer une page enfant `{title, position, version}` |
 | GET | `/api/workspaces/{ws}/trash` | corbeille |
+| GET | `/api/workspaces/{ws}/backlinks/{page}` | pages qui pointent vers la page |
+| GET | `/api/workspaces/{ws}/link/{page}?target=` | Markdown d'un lien de page vers target |
+| — | `/api/gpt/…` | opérations pour ChatGPT (voir ci-dessus) |
 | POST | `/api/workspaces/{ws}/trash/{entrée}/restore` | restaurer |
 
 Codes d'erreur : 401 connexion requise ou identifiants incorrects, 429 trop d'essais, 404 introuvable, 409 version périmée ou nom déjà pris, 422 donnée invalide (titre vide, position de bloc, page principale non supprimable, workspace invalide). Documentation interactive : `/docs` (OpenAPI).

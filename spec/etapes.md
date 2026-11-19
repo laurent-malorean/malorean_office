@@ -166,6 +166,12 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Après 5 essais ratés, les essais sont refusés pendant 5 minutes.
     - Connexion par Google : abandonnée.
 
+21. **ChatGPT** : un GPT personnalisé lit et écrit dans le wiki. — *terminée*
+    - Pas de MCP : avec l'offre ChatGPT Plus, un connecteur MCP ne peut que lire ; les Actions d'un GPT personnalisé, elles, peuvent écrire.
+    - Accès par clé d'API (`uv run wiki-cle creer chatgpt`), révocable ; mode d'emploi complet dans `docs/chatgpt.md` (clé, tunnel Tailscale Funnel, création du GPT).
+    - Sept opérations : lister les workspaces, chercher partout, arborescence, lire, créer une page (avec contenu), ajouter à la fin d'une page, remplacer une page (avec contrôle de version).
+    - Les écritures peuvent être « toujours autorisées » dans ChatGPT.
+
 ### À part
 
-- **MCP** : à faire plus tard (accès des IA par jeton personnel).
+- **MCP** : plus tard, si besoin (par exemple pour Claude, ou si ChatGPT ouvre l'écriture aux connecteurs).

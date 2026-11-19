@@ -45,3 +45,20 @@
   - Lister les pages supprimées d'un workspace.
 - Restaurer une page
   - Remettre une page et ses enfants à leur place, ou sous la page principale.
+
+## Pour ChatGPT (GPT personnalisé)
+
+- Lister les workspaces
+  - Connaître les workspaces et le titre de leur page principale.
+- Chercher partout
+  - Trouver des pages dans tous les workspaces, ou un seul, avec un extrait.
+- Arborescence
+  - Voir toutes les pages d'un workspace et leur niveau.
+- Lire une page
+  - Obtenir son Markdown, son chemin et ses pages enfants.
+- Créer une page
+  - Créer une page sous une autre, avec son contenu ; le lien s'ajoute à la fin de la page parente.
+- Ajouter à une page
+  - Ajouter du contenu à la fin d'une page.
+- Remplacer une page
+  - Réécrire tout le contenu, refusé si la page a changé depuis sa lecture.

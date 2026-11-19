@@ -32,6 +32,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 18. Tab / Maj+Tab, raccourcis ⌘B ⌘I ⌘K, lien « [[ » ou « @ », types de callout, pages qui pointent ici
 - [x] 19. Lignes vides
 - [x] 20. Connexion par identifiant et mot de passe
+- [x] 21. ChatGPT : GPT personnalisé avec Actions, clé d'API (docs/chatgpt.md)
 
 ## Finitions
 
@@ -41,5 +42,5 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 
 ## Plus tard
 
-- [ ] MCP pour les IA (jetons personnels)
-- [ ] HTTPS au moment de la mise en ligne
+- [ ] MCP (plus tard, si besoin)
+- [ ] Mise en ligne : Tailscale Funnel + `.env` (WIKI_PUBLIC_URL, WIKI_SECURE_COOKIES) — voir docs/chatgpt.md
