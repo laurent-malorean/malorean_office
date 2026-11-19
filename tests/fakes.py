@@ -202,6 +202,11 @@ class InMemoryWorkspaceRepository:
         self.get_workspace(workspace)
         return [entry for (ws, _), (entry, _) in self._trash.items() if ws == workspace]
 
+    def purge_trash(self, workspace: str, entry_id: str) -> None:
+        if (workspace, entry_id) not in self._trash:
+            raise TrashEntryNotFound(entry_id)
+        del self._trash[(workspace, entry_id)]
+
     def restore_page(self, workspace: str, entry_id: str, parent_id: PageId) -> PageId:
         if (workspace, entry_id) not in self._trash:
             raise TrashEntryNotFound(entry_id)

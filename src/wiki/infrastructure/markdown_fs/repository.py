@@ -314,6 +314,16 @@ class FileSystemWorkspaceRepository:
         entries = [self._trash_entry(d) for d in trash.iterdir() if (d / _TRASH_META).is_file()]
         return sorted(entries, key=lambda e: e.id, reverse=True)
 
+    def purge_trash(self, workspace: str, entry_id: str) -> None:
+        """Supprime pour de bon une entrée de la corbeille : la page, ses enfants et leurs pièces jointes."""
+        entry_dir = self._workspace_dir(workspace) / _TRASH / entry_id
+        if not entry_id or entry_id.startswith(".") or "/" in entry_id:
+            raise TrashEntryNotFound(entry_id)
+        with self._write_lock:
+            if not (entry_dir / _TRASH_META).is_file():
+                raise TrashEntryNotFound(entry_id)
+            shutil.rmtree(entry_dir)
+
     def restore_page(self, workspace: str, entry_id: str, parent_id: PageId) -> PageId:
         entry_dir = self._workspace_dir(workspace) / _TRASH / entry_id
         if not entry_id or entry_id.startswith(".") or "/" in entry_id:

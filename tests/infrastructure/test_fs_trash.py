@@ -317,3 +317,38 @@ def test_a_stray_file_in_a_bin_entry_does_not_break_its_restoration(root, repo):
 
     assert (root / "doc/accueil/api.md").read_text(encoding="utf-8") == "[G](glossaire.md)"
     assert not (root / f"doc/.corbeille/{api_entry.id}").exists()
+
+
+# --- Suppression définitive ---
+
+
+def test_a_trash_entry_is_deleted_for_good_with_its_children_and_attachments(root, repo):
+    write(root, "doc/accueil/architecture/schema.png", "image")
+    entry = repo.trash_page("doc", ARCHI)
+
+    repo.purge_trash("doc", entry.id)
+
+    assert repo.list_trash("doc") == []
+    assert not (root / "doc" / ".corbeille" / entry.id).exists()
+    with pytest.raises(TrashEntryNotFound):
+        repo.restore_page("doc", entry.id, PageId.parse("accueil"))
+
+
+def test_deleting_one_entry_keeps_the_others(root, repo):
+    write(root, "doc/accueil/glossaire.md", "---\ntitle: Glossaire\n---\n")
+    first = repo.trash_page("doc", ARCHI)
+    second = repo.trash_page("doc", PageId.parse("accueil/glossaire"))
+
+    repo.purge_trash("doc", first.id)
+
+    assert [e.id for e in repo.list_trash("doc")] == [second.id]
+
+
+@pytest.mark.parametrize("entry_id", ["inconnue", "", "..", ".", "../doc", "a/b"])
+def test_deleting_an_unknown_or_invalid_entry_is_refused(root, repo, entry_id):
+    repo.trash_page("doc", ARCHI)
+
+    with pytest.raises(TrashEntryNotFound):
+        repo.purge_trash("doc", entry_id)
+    assert len(repo.list_trash("doc")) == 1
+    assert (root / "doc" / "accueil.md").exists()

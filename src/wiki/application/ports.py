@@ -277,6 +277,10 @@ class WorkspaceRepository(Protocol):
 
     def list_trash(self, workspace: str) -> list[TrashEntry]: ...
 
+    def purge_trash(self, workspace: str, entry_id: str) -> None:
+        """Supprime pour de bon une entrée de la corbeille ; TrashEntryNotFound si elle n'y est pas."""
+        ...
+
     def restore_page(self, workspace: str, entry_id: str, parent_id: PageId) -> PageId:
         """Range la page (et ses enfants) sous parent_id ; AlreadyExists si le nom y est pris."""
         ...
