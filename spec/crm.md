@@ -1,0 +1,165 @@
+# Spécification fonctionnelle — CRM (« /crm »)
+
+Un CRM simple dans le wiki, pour une TPE : **5 personnes au plus** le consultent et le remplissent. On suit des **entreprises**, les **personnes** qui y travaillent et les **actions** échangées avec elles. Tout est enregistré en **Markdown**, lisible dans Obsidian et par les IA, comme le reste du wiki.
+
+Principe directeur : la simplicité. Pas de pipeline de vente, pas de montants, pas de droits par fiche.
+
+---
+
+## 1. Les objets
+
+```
+CRM (un ou plusieurs par workspace)
+ ├── Entreprises
+ │    ├── NODATA (toujours présente)
+ │    └── Entreprise …
+ └── Personnes
+      └── Personne …
+           └── Actions (IN / OUT)
+```
+
+### 1.1 CRM
+
+- Un **type de page** du wiki, comme la carte mentale et le Kanban.
+- La commande **« /crm »** demande un nom et crée le CRM sous la page, à l'endroit de la commande (son lien y apparaît), avec l'entreprise **NODATA** ; le fichier porte le nom en kebab-case.
+- Un workspace peut avoir **plusieurs CRM** (ex. « Clients », « Partenaires »). Ils sont **indépendants** : chacun a ses entreprises, ses personnes, ses actions et son NODATA.
+- Le CRM est la porte d'entrée : la liste des entreprises, la liste des personnes, une recherche par nom, et les boutons « Nouvelle entreprise », « Nouvelle personne ».
+- Les entreprises et les personnes sont rangées sous le CRM ; on n'y crée pas d'autres pages.
+
+### 1.2 Entreprise
+
+- Champs : **nom** (obligatoire) ; facultatifs : site web, secteur, adresse, téléphone, **notes** libres (Markdown).
+- Dans un CRM, deux entreprises ne portent pas le même nom (mêmes règles que les pages : majuscules, accents et ponctuation ne comptent pas).
+- **NODATA** est l'entreprise des personnes qui n'en ont pas. Elle existe toujours, ne se renomme pas et ne se supprime pas.
+
+### 1.3 Personne
+
+- Champs : **prénom et nom** (obligatoires) ; facultatifs : fonction, e-mail, téléphone, LinkedIn, **notes** libres (Markdown).
+- Une personne appartient à **une entreprise à la fois** ; sans entreprise, elle appartient à **NODATA**.
+- Elle peut **changer d'entreprise** : on choisit la nouvelle entreprise et la date du changement. L'ancienne est gardée dans son **parcours** (entreprise, du … au …).
+- Dans un CRM, deux personnes ne portent pas le même nom ; un **e-mail déjà connu** est signalé à la saisie (risque de doublon), sans bloquer.
+
+### 1.4 Action
+
+- Un échange entre nous et une personne. Elle est toujours rattachée à **une personne précise** (jamais à une entreprise seule).
+- Champs :
+  - **sens** : **IN** (elle vient de la personne vers nous : elle nous contacte, répond, demande un devis…) ou **OUT** (elle vient de nous vers la personne : appel, envoi d'un livre blanc, relance…) ;
+  - **date** : au format `2026-10-26`, aujourd'hui par défaut, modifiable ;
+  - **titre** : une ligne (ex. « Appel téléphonique pour proposer une démo ») ;
+  - **canal** : appel, e-mail, rendez-vous, courrier, salon, réseau social, autre ;
+  - **description** : Markdown, facultative ;
+  - **auteur** : la personne connectée (ou la clé d'API d'une IA), fixé par le wiki ;
+  - **entreprise** : celle de la personne au moment de l'action, fixée par le wiki. Une action passée reste ainsi attachée à l'ancienne entreprise quand la personne change.
+- On **modifie** et **supprime** une action (confirmation pour la suppression). Tout le monde peut modifier toutes les actions : l'équipe est petite.
+
+---
+
+## 2. Les fiches
+
+### 2.1 Fiche entreprise
+
+- Le détail de l'entreprise (champs modifiables en cliquant dessus, comme les propriétés d'une page).
+- La **liste des personnes** de l'entreprise, par ordre alphabétique. Pour chacune, ses **10 dernières actions**, de la plus récente à la plus ancienne, au format :
+  `2026-10-26 · OUT · Appel téléphonique pour proposer une démo`
+  et un lien « Toutes les actions » vers la fiche de la personne.
+- Une section repliée **« Anciens contacts »** : les personnes passées par l'entreprise, avec leurs actions faites pendant ce temps.
+- Bouton « Nouvelle personne » (déjà rattachée à l'entreprise).
+
+### 2.2 Fiche personne
+
+- Le détail de la personne, son entreprise (lien vers sa fiche) et son **parcours**.
+- La **liste de toutes ses actions**, de la plus récente à la plus ancienne :
+  `2026-10-26 · IN · Demande de devis pour 3 postes`
+- Bouton **« Nouvelle action »**, avec le choix IN / OUT bien visible.
+- Bouton « Changer d'entreprise ».
+
+### 2.3 Fiche action
+
+- S'ouvre dans une fenêtre depuis la fiche personne ou la fiche entreprise (comme une carte Kanban).
+- Montre : sens (IN/OUT), date, titre, canal, description (affichée mise en forme), auteur, entreprise au moment de l'action, et un lien vers la personne.
+- Tout est modifiable sauf l'auteur et l'entreprise.
+
+---
+
+## 3. Règles communes avec le reste du wiki
+
+- **Mise à jour en direct** : une fiche ouverte se met à jour quand elle change ailleurs (autre onglet, autre personne, IA, Obsidian), sauf pendant une saisie.
+- **Historique** : chaque modification d'une fiche est une version, restaurable.
+- **Recherche** : la recherche du wiki trouve les entreprises, les personnes et le texte des actions.
+- **Corbeille** :
+  - une personne supprimée part à la corbeille avec ses actions ;
+  - une entreprise supprimée part à la corbeille ; ses personnes passent à **NODATA** (leur parcours garde l'ancienne entreprise) ;
+  - restaurer une entreprise ne rattache pas automatiquement les personnes passées à NODATA.
+- **IA (API, MCP)** : une IA lit le CRM, crée et modifie entreprises, personnes et actions (ex. : après un rendez-vous, ajouter l'action avec son résumé). Elle ne supprime rien définitivement. La documentation MCP est mise à jour en même temps.
+- **Indépendance** : rien n'est partagé entre deux CRM, ni entre deux workspaces.
+
+---
+
+## 4. Enregistrement en Markdown
+
+Les listes affichées sur les fiches (personnes d'une entreprise, dernières actions) sont **calculées** à l'affichage, jamais recopiées dans les fichiers : chaque information n'est écrite qu'à un endroit.
+
+```
+clients.md                          type: crm
+clients/entreprises/nodata.md       type: crm-entreprise
+clients/entreprises/acme.md         type: crm-entreprise
+clients/personnes/jean-dupont.md    type: crm-personne
+```
+
+**Entreprise** — les champs en propriétés, les notes en contenu :
+
+```markdown
+---
+title: Acme
+type: crm-entreprise
+site: https://acme.fr
+secteur: Industrie
+telephone: 01 23 45 67 89
+---
+Notes libres sur l'entreprise.
+```
+
+**Personne** — les champs en propriétés, puis notes, parcours et actions dans le même fichier (une personne et son historique se lisent d'un coup, dans Obsidian aussi) :
+
+```markdown
+---
+title: Jean Dupont
+type: crm-personne
+entreprise: "[[Globex]]"
+fonction: Responsable maintenance
+email: jean.dupont@globex.fr
+telephone: 06 12 34 56 78
+---
+Notes libres sur la personne.
+
+## Parcours
+
+- [[Acme]] · 2024-01-10 → 2026-03-01
+- [[Globex]] · 2026-03-01 →
+
+## Actions
+
+### 2026-10-26 · OUT · Appel téléphonique pour proposer une démo
+<!-- canal: appel · auteur: Laurent · entreprise: Globex -->
+Intéressé, rappeler après le 15 novembre.
+
+### 2026-10-02 · IN · Demande de devis pour 3 postes
+<!-- canal: e-mail · auteur: Marie · entreprise: Globex -->
+```
+
+- Une action = un titre `###` « date · sens · titre », ses informations en commentaire (invisible dans Obsidian en lecture), sa description dessous.
+- Les actions sont rangées de la plus récente à la plus ancienne.
+- Une personne sans entreprise porte `entreprise: "[[NODATA]]"`.
+
+---
+
+## 5. Hors périmètre de cette version
+
+- Opportunités, devis, montants, étapes de vente
+- Relances, rappels et tâches datées (« relancer le … »)
+- Import / export CSV, synchronisation avec une messagerie ou un agenda
+- Actions qui concernent plusieurs personnes à la fois (une action par personne)
+- Droits différents selon les fiches
+- Fonction dédiée aux données personnelles (RGPD) : le CRM n'est pas sur internet ; une demande d'effacement arrive par e-mail et se traite par la suppression habituelle
+- Pièces jointes sur une action (on joint le fichier à la fiche personne)
+
