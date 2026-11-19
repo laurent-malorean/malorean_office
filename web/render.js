@@ -3,28 +3,38 @@
 import { el } from "./dom.js";
 
 // Mises en forme en ligne : une marque = une balise.
-const markTags = { bold: "strong", italic: "em" };
+const markTags = { bold: "strong", italic: "em", strike: "s", code: "code" };
 
-export function renderSpans(spans) {
-  return spans.map((span) =>
-    span.marks.reduce((node, mark) => (markTags[mark] ? el(markTags[mark], {}, [node]) : node), document.createTextNode(span.text)),
-  );
+// Liens : un type de lien = une fonction qui habille le texte.
+const linkRenderers = {
+  external: (link, node) => el("a", { class: "link-external", href: link.url, target: "_blank", rel: "noopener noreferrer" }, [node]),
+};
+
+export function renderSpans(spans, ctx = {}) {
+  return spans.map((span) => {
+    const node = span.marks.reduce(
+      (inner, mark) => (markTags[mark] ? el(markTags[mark], { class: `mark-${mark}` }, [inner]) : inner),
+      document.createTextNode(span.text),
+    );
+    const render = span.link && linkRenderers[span.link.type];
+    return render ? render(span.link, node, ctx) : node;
+  });
 }
 
 // Blocs : un type de bloc = une fonction.
 // Le titre de la page occupe <h1> : un titre de niveau n dans le contenu devient <h(n+1)>.
 const blockRenderers = {
-  paragraph: (block) => el("p", { class: "block-paragraph" }, renderSpans(block.spans)),
-  heading: (block) => el(`h${block.level + 1}`, { class: `block-heading level-${block.level}` }, renderSpans(block.spans)),
+  paragraph: (block, ctx) => el("p", { class: "block-paragraph" }, renderSpans(block.spans, ctx)),
+  heading: (block, ctx) => el(`h${block.level + 1}`, { class: `block-heading level-${block.level}` }, renderSpans(block.spans, ctx)),
   bullet: renderListItem,
   numbered: renderListItem,
-  todo: (block) =>
+  todo: (block, ctx) =>
     el("div", { class: `block-todo${block.checked ? " checked" : ""}` }, [
       el("input", { type: "checkbox", checked: block.checked, disabled: true, "aria-label": block.checked ? "Fait" : "À faire" }),
-      el("span", { class: "todo-text" }, renderSpans(block.spans)),
+      el("span", { class: "todo-text" }, renderSpans(block.spans, ctx)),
     ]),
   callout: renderCallout,
-  quote: (block) => el("blockquote", { class: "block-quote" }, renderSpans(block.spans)),
+  quote: (block, ctx) => el("blockquote", { class: "block-quote" }, renderSpans(block.spans, ctx)),
   code: (block) => el("pre", { class: "block-code" }, [el("code", {}, [block.text])]),
   divider: () => el("hr", { class: "block-divider" }),
 };
@@ -46,14 +56,14 @@ const callouts = {
   quote: ["❝", "Citation"],
 };
 
-function renderCallout(block) {
+function renderCallout(block, ctx) {
   const [icon, label] = callouts[block.kind] ?? callouts.note;
   return el("div", { class: `block-callout callout-${block.kind}` }, [
     el("div", { class: "callout-title" }, [
       el("span", { class: "callout-icon", "aria-hidden": "true" }, [icon]),
-      el("span", {}, block.title.length ? renderSpans(block.title) : [label]),
+      el("span", {}, block.title.length ? renderSpans(block.title, ctx) : [label]),
     ]),
-    ...(block.spans.length ? [el("div", { class: "callout-body" }, renderSpans(block.spans))] : []),
+    ...(block.spans.length ? [el("div", { class: "callout-body" }, renderSpans(block.spans, ctx))] : []),
   ]);
 }
 
@@ -62,7 +72,7 @@ const listTags = { bullet: "ul", numbered: "ol" };
 
 function renderListItem(block, ctx) {
   return el("li", { class: `block-${block.type}` }, [
-    el("div", { class: "list-text" }, renderSpans(block.spans)),
+    el("div", { class: "list-text" }, renderSpans(block.spans, ctx)),
     ...renderBlocks(block.children, ctx, { nested: true }),
   ]);
 }

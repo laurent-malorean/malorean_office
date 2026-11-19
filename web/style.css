@@ -9,7 +9,8 @@
   --menu-bg: #ffffff;
   --shadow: 0 4px 16px rgba(15, 15, 15, 0.12), 0 0 0 1px rgba(15, 15, 15, 0.06);
   --link: #37352f;
-  --code-bg: #f7f6f3;
+  --code-bg: #f1f1ef;
+  --code-fg: #eb5757;
   --error: #c4473a;
   --sidebar-width: 260px;
   color-scheme: light;
@@ -27,7 +28,8 @@
     --menu-bg: #252525;
     --shadow: 0 4px 16px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
     --link: #e6e6e4;
-    --code-bg: #262626;
+    --code-bg: #2a2a2a;
+    --code-fg: #ff7369;
     --error: #e5786b;
     color-scheme: dark;
   }
@@ -249,6 +251,19 @@ h1 { font-size: 40px; line-height: 1.2; margin: 0 0 24px; overflow-wrap: anywher
 .block-heading.level-3 { font-size: 20px; }
 .block-heading.level-4 { font-size: 17px; }
 .block-heading.level-5 { font-size: 16px; color: var(--muted); }
+
+/* Texte en ligne */
+
+.mark-code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  font: 0.88em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.blocks a { color: var(--fg); text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 2px; }
+.blocks a:hover { text-decoration-color: var(--fg); }
+.link-external::after { content: "↗"; font-size: 0.75em; margin-left: 1px; color: var(--muted); }
 
 /* Listes */
 
