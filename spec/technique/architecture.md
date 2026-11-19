@@ -20,7 +20,8 @@ Extension prévue : un nouveau type de bloc = un type dans `domain`, une règle 
 
 - Python 3.13, environnement géré par **uv** (venv + lockfile).
 - Serveur sur le port **8090**.
-- **Dockerfile** pour le déploiement serveur.
+- Lancement : `uv run wiki` (serveur web Python uvicorn). Pas de Docker.
+- Variables d'environnement : `WIKI_WORKSPACES` (racine des workspaces), `WIKI_HOST` (127.0.0.1 par défaut).
 
 ## Couches
 
