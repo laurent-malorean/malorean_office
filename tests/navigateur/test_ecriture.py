@@ -115,8 +115,8 @@ def test_create_a_child_page_with_a_taken_name_is_refused(wiki):
     page = wiki.ouvrir("accueil", "Accueil")
     before = wiki.fichier("accueil.md")
 
-    page.click(".new-page")
-    page.fill(".page-create-input", "ARCHITECTURE !")
+    page.click(".blocks-end")
+    page.keyboard.type("/page ARCHITECTURE !")
     page.keyboard.press("Enter")
 
     expect(page.locator(".toast.error")).to_contain_text("existe déjà")

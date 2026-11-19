@@ -367,17 +367,15 @@ function renderPage(workspace, page, root) {
       .catch((error) => renderError(error.message));
   renderBreadcrumb(workspace, page.breadcrumb, root);
   const blocks = el("div", { class: "blocks" }, renderBlocks(page.blocks, { workspace, page }));
-  const newPage = el("button", { type: "button", class: "new-page" }, ["+ Nouvelle page"]);
   // Une page enfant est un bloc comme un autre, à l'endroit de son lien. Celles qui n'ont pas de lien
   // (fichiers ajoutés à la main) s'affichent de la même façon, à la fin de la page.
   const children = el("div", { class: "children" }, [
     ...page.unlinked_children.map((p) =>
       el("p", { class: "block-paragraph" }, [el("a", { class: "link-page", href: pageHref(workspace, p.id) }, [p.title])]),
     ),
-    newPage,
   ]);
   content.replaceChildren(editableTitle(workspace, page), blocks, children);
-  const editor = attachBlockEditor({
+  attachBlockEditor({
     container: blocks,
     page,
     workspace,
@@ -386,8 +384,6 @@ function renderPage(workspace, page, root) {
     onChange: (updated) => renderPage(workspace, updated, root),
   });
   renderBacklinks(workspace, page, children);
-  // Depuis le bas de la page : la nouvelle page et son lien vont à la fin.
-  newPage.addEventListener("click", () => editor.askPageTitle(page.sources.length));
   renderOutline();
 }
 

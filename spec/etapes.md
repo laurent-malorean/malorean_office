@@ -191,6 +191,7 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Plus de liste « Pages » en bas de page : une page enfant est un bloc comme un autre, à l'endroit de son lien, déplaçable parmi les paragraphes, callouts, etc.
     - Une page enfant sans lien dans sa page parente (fichier ajouté à la main) s'affiche de la même façon, à la fin de la page.
     - Les pages d'exemple reçoivent les liens qui leur manquaient.
+    - Plus de bouton « + Nouvelle page » en bas : une page se crée comme un bloc (« + », « / », menu du bloc).
 
 ### À part
 
