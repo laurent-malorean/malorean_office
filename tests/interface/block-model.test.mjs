@@ -1,0 +1,60 @@
+// Éditeur de blocs : les règles de la saisie, sans écran.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as blocks from "../../web/block-model.js";
+
+test("le menu « / » trouve les commandes par leur nom ou leurs mots-clés, sans accents ni majuscules", () => {
+  assert.deepEqual(blocks.slashQuery("/tit"), "tit");
+  assert.equal(blocks.slashQuery("texte /tit"), null);
+  assert.deepEqual(blocks.matchingCommands("titre 2").map((c) => c.label), ["Titre 2"]);
+  assert.deepEqual(blocks.matchingCommands("carte").map((c) => c.label), ["MindMapping", "Kanban"]);
+  assert.ok(blocks.matchingCommands("ECHEC").some((c) => c.label === "Callout Échec"));
+});
+
+test("« [[ » ou « @ » en début de mot ouvrent le choix d'une page ; pas une adresse électronique", () => {
+  assert.deepEqual(blocks.linkQuery("Voir [[rout"), { start: 5, text: "[[rout", query: "rout" });
+  assert.deepEqual(blocks.linkQuery("@arch"), { start: 0, text: "@arch", query: "arch" });
+  assert.equal(blocks.linkQuery("contact@example"), null);
+});
+
+test("« /page Titre » crée une page", () => {
+  assert.equal(blocks.pageCommand(" /page Mon plan "), "Mon plan");
+  assert.equal(blocks.pageCommand("/pages"), null);
+});
+
+test("Entrée continue une liste avec le même marqueur (case décochée, numéro 1) ; sur un élément vide, on en sort", () => {
+  assert.equal(blocks.continuation("- [x] fait"), "- [ ] ");
+  assert.equal(blocks.continuation("  3. trois"), "  1. ");
+  assert.equal(blocks.continuation("Un paragraphe"), "");
+  assert.ok(blocks.isEmptyListItem("- [ ] "));
+  assert.ok(!blocks.isEmptyListItem("- a"));
+});
+
+test("Tab sur la première ligne : la puce rejoint, en sous-élément, la puce du bloc précédent", () => {
+  assert.equal(blocks.underPrevious("- a", "- b\n  - c"), "- a\n  - b\n    - c");
+  assert.equal(blocks.underPrevious("Un paragraphe", "- b"), null);
+  assert.equal(blocks.underPrevious(undefined, "- b"), null);
+});
+
+test("une case cochée ou décochée dans son Markdown", () => {
+  assert.equal(blocks.toggleCheckbox("- [ ] Slides", true), "- [x] Slides");
+  assert.equal(blocks.toggleCheckbox("  * [X] Micro", false), "  * [ ] Micro");
+});
+
+test("le contenu à enregistrer : un « / » seul ne crée rien ; une ligne vide s'ouvre vide", () => {
+  assert.equal(blocks.toSave(" / "), "");
+  assert.equal(blocks.shownFor(blocks.EMPTY_LINE), "");
+  assert.ok(blocks.isCode("```\nx") && blocks.isCode("    x") && !blocks.isCode("x"));
+});
+
+test("glisser un bloc : le déplacement d'après la place où il est lâché", () => {
+  assert.equal(blocks.dropOffset(1, 4), 2); // lâché avant le bloc 4 : il passe après le bloc 3
+  assert.equal(blocks.dropOffset(3, 0), -3);
+  assert.equal(blocks.dropOffset(2, 3), 0); // juste après lui-même : rien ne change
+});
+
+test("après un enregistrement, le bloc suivant d'après le nombre de blocs que le bloc saisi a produits", () => {
+  assert.equal(blocks.nextPosition(2, false, 5, 6), 4); // un bloc devenu deux
+  assert.equal(blocks.nextPosition(2, true, 5, 6), 3); // un bloc inséré
+  assert.equal(blocks.nextPosition(2, false, 5, 4), 2); // un bloc supprimé
+});

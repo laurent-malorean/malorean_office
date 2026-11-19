@@ -64,7 +64,10 @@ src/wiki/
 web/               front statique, modules ES sans build
   app.js           navigation, barre latérale, fil d'Ariane, table des matières, corbeille
   render.js        rendu des blocs (un type = une fonction) et du texte (une marque = une balise)
-  block-editor.js  édition bloc par bloc
+  block-editor.js  édition bloc par bloc : la saisie d'un bloc (menu « / », lien « [[ », raccourcis) ; s'appuie sur
+                   block-model.js (règles de la saisie, sans écran, testées par node --test), block-edits.js (envoi des
+                   opérations, refaites si la page a changé ailleurs), block-handle.js (poignée : menu du bloc,
+                   glisser-déposer), block-create.js (page, carte, tableau, pièce jointe, PDF créés à l'endroit d'un bloc)
   source-editor.js édition de tout le Markdown
   search.js, notify.js, dom.js, save-queue.js, synced-document.js, rebase-edit.js, merge-board.js
                    barre latérale (app.js) : seulement les pages qui ont des sous-pages ; déplier une page demande sa
