@@ -10,7 +10,7 @@ from wiki.main import build_app, load_env, secret_key
 @pytest.fixture
 def setup(tmp_path: Path, monkeypatch) -> Path:
     monkeypatch.chdir(tmp_path)
-    for name in ("WIKI_SECRET_KEY", "WIKI_ACCOUNTS", "WIKI_SECURE_COOKIES"):
+    for name in ("WIKI_SECRET_KEY", "WIKI_ACCOUNTS", "WIKI_SECURE_COOKIES", "WIKI_API_KEYS", "WIKI_PUBLIC_URL"):
         monkeypatch.delenv(name, raising=False)
     (tmp_path / "ws/doc/accueil").mkdir(parents=True)
     (tmp_path / "ws/doc/accueil.md").write_text("---\ntitle: Accueil\n---\nDu **gras**.", encoding="utf-8")
@@ -74,3 +74,15 @@ def test_load_env_reads_simple_assignments_without_overriding_the_environment(se
     import os
 
     assert (os.environ["WIKI_A"], os.environ["WIKI_B"], os.environ["WIKI_C"]) == ("deja", "deux", "trois")
+
+
+def test_api_keys_and_public_address_are_wired(setup, monkeypatch):
+    from wiki.infrastructure.api_keys import FileApiKeys
+
+    key = FileApiKeys(setup / "cles.txt").create("chatgpt")
+    monkeypatch.setenv("WIKI_API_KEYS", str(setup / "cles.txt"))
+    monkeypatch.setenv("WIKI_PUBLIC_URL", "https://wiki.exemple.ts.net")
+    client = app_for(setup)
+
+    assert client.get("/api/gpt/workspaces", headers={"Authorization": f"Bearer {key}"}).status_code == 200
+    assert client.get("/api/gpt/openapi.json").json()["servers"] == [{"url": "https://wiki.exemple.ts.net/api/gpt"}]

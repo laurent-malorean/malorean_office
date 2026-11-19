@@ -3,6 +3,8 @@
 Configuration (variables d'environnement, ou fichier .env à la racine du projet) :
     WIKI_WORKSPACES      racine des workspaces (défaut : workspaces/)
     WIKI_ACCOUNTS        fichier des comptes (défaut : _SECRET/comptes.txt)
+    WIKI_API_KEYS        fichier des clés d'API, pour les IA (défaut : _SECRET/cles-api.txt)
+    WIKI_PUBLIC_URL      adresse publique du site (ex. https://machine.tailnet.ts.net), annoncée à ChatGPT
     WIKI_SECRET_KEY      clé de signature des sessions (créée dans .env au premier lancement)
     WIKI_SECURE_COOKIES  1 quand le site est servi en HTTPS
     WIKI_HOST            adresse d'écoute (défaut : 127.0.0.1)
@@ -19,11 +21,13 @@ from fastapi import FastAPI
 
 from wiki.api.app import create_app
 from wiki.infrastructure.accounts import FileAccounts
+from wiki.infrastructure.api_keys import FileApiKeys
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_WORKSPACES_ROOT = PROJECT_DIR / "workspaces"
 DEFAULT_ACCOUNTS_FILE = PROJECT_DIR / "_SECRET" / "comptes.txt"
+DEFAULT_API_KEYS_FILE = PROJECT_DIR / "_SECRET" / "cles-api.txt"
 ENV_FILE = PROJECT_DIR / ".env"
 WEB_DIR = PROJECT_DIR / "web"
 PORT = 8090
@@ -57,6 +61,10 @@ def accounts_file() -> Path:
     return Path(os.environ.get("WIKI_ACCOUNTS", DEFAULT_ACCOUNTS_FILE))
 
 
+def api_keys_file() -> Path:
+    return Path(os.environ.get("WIKI_API_KEYS", DEFAULT_API_KEYS_FILE))
+
+
 def build_app(
     workspaces_root: Path | None = None, accounts_path: Path | None = None, env_file: Path = ENV_FILE
 ) -> FastAPI:
@@ -69,6 +77,8 @@ def build_app(
         FileSystemWorkspaceRepository(root),
         web_dir=Path(os.environ.get("WIKI_WEB", WEB_DIR)),
         accounts=accounts,
+        api_keys=FileApiKeys(api_keys_file()),
+        public_url=os.environ.get("WIKI_PUBLIC_URL"),
         secret_key=key,
         secure_cookies=os.environ.get("WIKI_SECURE_COOKIES") == "1",
     )
