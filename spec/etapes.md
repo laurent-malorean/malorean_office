@@ -43,7 +43,9 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 **Décisions prises pendant l'étape**
 - Un titre de niveau 6 s'affiche en texte brut.
 - La table des matières n'apparaît que si la page contient au moins un titre.
-- Sur écran étroit, elle se replie derrière un bouton *Sommaire* en haut à droite.
+- Elle est fermée par défaut et s'ouvre par un bouton en haut à droite de la page.
+- Sur grand écran, une fois ouverte, elle le reste d'une page à l'autre (choix mémorisé dans le navigateur).
+- Sur écran étroit, elle s'ouvre par-dessus la page et se referme dès qu'un titre est choisi.
 
 ---
 

@@ -61,7 +61,9 @@ Les entrées suivantes du menu sont les **pages enfants** de cet élément. Cell
 
 ## La table des matières
 
-La *table des matières* occupe la droite de l'écran. Elle liste **tous les titres** de la page, dans l'ordre, avec un retrait selon leur niveau.
+La *table des matières* s'ouvre à droite de l'écran avec le bouton en haut à droite de la page. Elle est **fermée par défaut**. Elle liste **tous les titres** de la page, dans l'ordre, avec un retrait selon leur niveau.
+
+Une fois ouverte, elle le reste d'une page à l'autre, jusqu'à ce qu'on la referme avec le même bouton.
 
 ### Aller à un titre
 
@@ -73,7 +75,7 @@ Pendant la lecture, l'entrée du titre en cours est **mise en évidence**.
 
 #### Sur un petit écran
 
-Quand l'écran est trop étroit, la table des matières se replie derrière un bouton *Sommaire*, en haut à droite.
+Quand l'écran est trop étroit, la table des matières s'ouvre par-dessus la page, et se referme dès qu'on a choisi un titre.
 
 # Organisation des pages
 
@@ -153,7 +155,7 @@ C'est probablement un titre de **niveau 6**, qui n'existe pas dans le wiki.
 
 ## Raccourcis
 
-La touche *Échap* ferme les menus ouverts : sélecteur de workspace, menu du fil d'Ariane, sommaire sur petit écran.
+La touche *Échap* ferme les menus ouverts : sélecteur de workspace, menu du fil d'Ariane, table des matières sur petit écran.
 
 ## Historique du manuel
 
