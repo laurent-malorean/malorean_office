@@ -1,0 +1,126 @@
+"""Routes destinées à un GPT de ChatGPT (Actions) : simples, décrites pour une IA, protégées par clé d'API."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.fakes import InMemoryAccounts, InMemoryWorkspaceRepository
+from wiki.api.app import create_app
+from wiki.domain.model import PageId
+
+KEY = {"Authorization": "Bearer wiki_cle"}
+WRITES = {"createPage", "appendToPage", "replacePage"}
+
+
+class Keys:
+    def identify(self, key: str):
+        return "chatgpt" if key == "wiki_cle" else None
+
+
+@pytest.fixture
+def repo() -> InMemoryWorkspaceRepository:
+    repo = InMemoryWorkspaceRepository()
+    repo.add_page("doc", "accueil", "Accueil")
+    repo.add_page("doc", "accueil/architecture", "Architecture", "Les couches du système.")
+    repo.add_page("notes", "index", "Notes")
+    repo.add_page("notes", "index/archi", "Notes d'architecture")
+    return repo
+
+
+@pytest.fixture
+def client(repo) -> TestClient:
+    app = create_app(
+        repo, accounts=InMemoryAccounts({}), api_keys=Keys(), secret_key="k", public_url="https://wiki.exemple.ts.net"
+    )
+    return TestClient(app)
+
+
+def test_the_schema_for_chatgpt_is_public_and_points_to_the_public_address(client):
+    schema = client.get("/api/gpt/openapi.json").json()
+
+    assert schema["servers"] == [{"url": "https://wiki.exemple.ts.net/api/gpt"}]
+    operations = {op["operationId"]: op for path in schema["paths"].values() for op in path.values()}
+    assert set(operations) == {"listWorkspaces", "searchPages", "getPageTree", "readPage"} | WRITES
+    assert all(op.get("description") for op in operations.values())
+    # Les écritures peuvent être « toujours autorisées » dans ChatGPT.
+    assert all(operations[name]["x-openai-isConsequential"] is False for name in WRITES)
+
+
+def test_everything_else_requires_the_key(client):
+    assert client.get("/api/gpt/workspaces").status_code == 401
+    assert client.get("/api/gpt/workspaces", headers=KEY).status_code == 200
+
+
+def test_list_workspaces(client):
+    assert client.get("/api/gpt/workspaces", headers=KEY).json() == [
+        {"workspace": "doc", "main_page": "accueil", "title": "Accueil"},
+        {"workspace": "notes", "main_page": "index", "title": "Notes"},
+    ]
+
+
+def test_search_everywhere_and_in_one_workspace(client):
+    everywhere = client.get("/api/gpt/search", params={"q": "archi"}, headers=KEY).json()
+    assert [(r["workspace"], r["page"], r["title"]) for r in everywhere] == [
+        ("doc", "accueil/architecture", "Architecture"),
+        ("notes", "index/archi", "Notes d'architecture"),
+    ]
+    only = client.get("/api/gpt/search", params={"q": "archi", "workspace": "notes"}, headers=KEY).json()
+    assert [r["workspace"] for r in only] == ["notes"]
+
+
+def test_page_tree_is_a_flat_list_with_depth(client):
+    assert client.get("/api/gpt/tree", params={"workspace": "doc"}, headers=KEY).json() == {
+        "workspace": "doc",
+        "pages": [
+            {"page": "accueil", "title": "Accueil", "depth": 0},
+            {"page": "accueil/architecture", "title": "Architecture", "depth": 1},
+        ],
+    }
+
+
+def test_read_page_gives_its_markdown_path_and_children(repo, client):
+    repo._sources[("doc", PageId.parse("accueil/architecture"))] = "Les couches du système."
+
+    page = client.get("/api/gpt/page", params={"workspace": "doc", "page": "accueil/architecture"}, headers=KEY).json()
+
+    assert page["title"] == "Architecture"
+    assert page["markdown"] == "Les couches du système."
+    assert page["path"] == ["Accueil", "Architecture"]
+    assert page["children"] == []
+    assert page["version"]
+
+
+def test_create_page_with_content(repo, client):
+    response = client.post(
+        "/api/gpt/pages",
+        json={"workspace": "doc", "parent": "accueil", "title": "Python 3.14", "markdown": "## Nouveautés\\n\\n- a"},
+        headers=KEY,
+    )
+
+    assert response.status_code == 201
+    assert response.json() == {"workspace": "doc", "page": "accueil/python-3-14", "title": "Python 3.14"}
+    assert repo.read_source("doc", PageId.parse("accueil/python-3-14")).markdown == "## Nouveautés\\n\\n- a"
+    assert repo.read_source("doc", PageId.parse("accueil")).markdown.endswith("[Python 3.14](accueil/python-3-14)")
+
+
+def test_append_to_page(repo, client):
+    repo.set_chunks("doc", "accueil", ("a",))
+
+    response = client.post("/api/gpt/append", json={"workspace": "doc", "page": "accueil", "markdown": "b"}, headers=KEY)
+
+    assert response.status_code == 200
+    assert repo.get_page("doc", PageId.parse("accueil")).block_sources == ("a", "b")
+
+
+def test_replace_page_checks_the_version(client):
+    page = client.get("/api/gpt/page", params={"workspace": "doc", "page": "accueil"}, headers=KEY).json()
+    body = {"workspace": "doc", "page": "accueil", "markdown": "Nouveau.", "version": page["version"]}
+
+    assert client.put("/api/gpt/page", json=body, headers=KEY).status_code == 200
+    assert client.put("/api/gpt/page", json=body, headers=KEY).status_code == 409
+
+
+def test_errors_are_explained(client):
+    response = client.get("/api/gpt/page", params={"workspace": "doc", "page": "accueil/absente"}, headers=KEY)
+
+    assert response.status_code == 404
+    assert "introuvable" in response.json()["detail"]
