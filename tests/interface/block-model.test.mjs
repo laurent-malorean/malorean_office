@@ -69,3 +69,21 @@ test("les types de callout du menu sont ceux du serveur ; un type sans libellé 
   assert.deepEqual(blocks.slashCommands().filter((c) => c.label.startsWith("Callout")).map((c) => c.label), ["Callout Note", "Callout nouveau"]);
   config.calloutKinds = saved;
 });
+
+test("« /task_monthly » propose le planning mensuel, qui crée une page", () => {
+  const [command] = blocks.matchingCommands("task_monthly");
+  assert.equal(command.label, "Planning mensuel");
+  assert.equal(command.page, "monthly");
+});
+
+test("le mois proposé par défaut est le mois à venir", () => {
+  assert.equal(blocks.nextMonth(new Date(2026, 9, 30)), "2026-11");
+  assert.equal(blocks.nextMonth(new Date(2026, 11, 15)), "2027-01");
+});
+
+test("une case vide s'ouvre avec une espace après le crochet, pour écrire à sa suite", () => {
+  assert.equal(blocks.shownFor("- [ ]"), "- [ ] ");
+  assert.equal(blocks.shownFor("- [x]"), "- [x] ");
+  assert.equal(blocks.shownFor("- [ ] déjà écrit"), "- [ ] déjà écrit");
+  assert.equal(blocks.shownFor("&nbsp;"), "");
+});

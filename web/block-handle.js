@@ -25,7 +25,7 @@ export function attachBlockHandle(container, blockElement, act) {
   let hovered = null;
 
   const topLevelBlocks = () =>
-    [...container.querySelectorAll(":scope > [data-block], :scope > .block-list > [data-block]")].sort(
+    [...container.querySelectorAll("[data-block]")].sort(
       (a, b) => a.dataset.block - b.dataset.block,
     );
 

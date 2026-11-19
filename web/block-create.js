@@ -5,6 +5,7 @@
 // show(page) (la redessiner), send(action) (une opération sur un bloc, block-edits.js) }.
 
 import { pageUrl } from "./api-client.js";
+import { nextMonth } from "./block-model.js";
 import { el, pageHref } from "./dom.js";
 import { notify } from "./notify.js";
 
@@ -13,6 +14,8 @@ const NEW_PAGE = {
   mindmap: { route: "mindmaps", icon: "🧠", label: "Nom de la carte mentale", created: "Carte mentale" },
   kanban: { route: "kanbans", icon: "▦", label: "Nom du tableau", created: "Tableau" },
   crm: { route: "crms", icon: "👥", label: "Nom du CRM", created: "CRM" },
+  // Le planning d'un mois : on choisit le mois (« AAAA-MM »), le titre de la page en découle.
+  monthly: { route: "monthly-plans", icon: "🗓", label: "Mois du planning", created: "Planning", field: "month", input: () => ({ type: "month", value: nextMonth() }) },
 };
 
 export function blockCreation(ctx) {
@@ -22,7 +25,7 @@ export function blockCreation(ctx) {
     try {
       const child = await api(pageUrl(workspace, NEW_PAGE[kind].route, ctx.page().id), {
         method: "POST",
-        body: { title, position, version: ctx.page().version },
+        body: { [NEW_PAGE[kind].field ?? "title"]: title, position, version: ctx.page().version },
       });
       ctx.setEditor(null);
       notify(`${NEW_PAGE[kind].created} « ${child.title} » créée.`);
@@ -116,7 +119,7 @@ export function blockCreation(ctx) {
   // Le titre de la nouvelle page (ou carte, ou tableau), demandé à l'endroit où elle se crée.
   function askPageTitle(position, kind = "page") {
     const { icon, label } = NEW_PAGE[kind];
-    const input = el("input", { class: "page-create-input", type: "text", placeholder: label, "aria-label": label });
+    const input = el("input", { class: "page-create-input", type: "text", placeholder: label, "aria-label": label, ...NEW_PAGE[kind].input?.() });
     const row = el("div", { class: "block-editing page-create" }, [el("span", { "aria-hidden": "true" }, [icon]), input]);
     ctx.insertEditorAt(position, row);
     let done = false;

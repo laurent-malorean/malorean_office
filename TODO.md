@@ -182,7 +182,7 @@ Décidées avec toi ; pas retenues pour l'instant : actions récurrentes, projet
 Une commande « /task_monthly » du menu « / » de l'éditeur, dans n'importe quelle page : elle crée une **nouvelle page** (sous la page courante) titrée « AAAA-MM. Task » (ex. « 2026-11. Task »), après avoir demandé le mois (par défaut le mois à venir). Si la page existe déjà, on ne l'écrase pas.
 
 - [x] 73. Colonnes dans une page : un séparateur propre au wiki (`:::colonnes` / `::: colonne Titre` / `:::`), lu et écrit par le wiki, repli en listes à la suite hors du wiki et sur petit écran
-- [ ] 74. « /task_monthly » : page « AAAA-MM. Task » : « Month » (niveau 2) avec 3 colonnes (Début mois, Fin mois, Sans récurrence) ; « Week » avec une sous-section par semaine qui touche le mois, même à cheval, 5 colonnes lundi à vendredi ; « Days » et « Tasks » avec 5 cases vides chacun ; aucune tâche par défaut
+- [x] 74. « /task_monthly » : page « AAAA-MM. Task » : « Month » (niveau 2) avec 3 colonnes (Début mois, Fin mois, Sans récurrence) ; « Week » avec une sous-section par semaine qui touche le mois, même à cheval, 5 colonnes lundi à vendredi ; « Days » et « Tasks » avec 5 cases vides chacun ; aucune tâche par défaut
 
 ## Dictée vocale
 

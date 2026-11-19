@@ -351,7 +351,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
   }
 
   function blockElement(position) {
-    return container.querySelector(`:scope > [data-block="${position}"], :scope > .block-list > [data-block="${position}"]`);
+    return container.querySelector(`[data-block="${position}"]`); // un bloc de premier niveau, même dans une colonne
   }
 
   // Place un éditeur de nouveau bloc avant le bloc à cette position (ou à la fin).
@@ -408,7 +408,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
   // --- Cases à cocher : un clic coche ou décoche ---
 
   // (Celles d'un callout se cochent en modifiant le callout.)
-  [...container.querySelectorAll(":scope > [data-block] input[type=checkbox], :scope > .block-list > [data-block] input[type=checkbox]")].filter((box) => !box.closest(".callout")).forEach((box) => {
+  [...container.querySelectorAll("[data-block] input[type=checkbox]")].filter((box) => !box.closest(".callout")).forEach((box) => {
     box.disabled = false;
     box.addEventListener("change", () => {
       const position = Number(box.closest("[data-block]").dataset.block);

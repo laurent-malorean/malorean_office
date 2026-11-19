@@ -30,6 +30,7 @@ from wiki.domain.crm import (
     NotAProject,
 )
 from wiki.domain.kanban import InvalidBoard, NotABoard
+from wiki.domain.planning import InvalidMonth
 from wiki.domain.mindmap import InvalidMindMap, NodeNotFound, NotAMindMap
 from wiki.domain.editing import AmbiguousSection, InvalidBlockPosition, SectionNotFound
 from wiki.domain.model import PageHasNoSubPages, CannotDeleteMainPage, CannotMovePage, InvalidAttachment, InvalidPageId, InvalidProperty, InvalidTitle, PageId
@@ -50,6 +51,7 @@ _ERRORS: list[tuple[type[Exception], int, str]] = [
     (VersionConflict, 409, "La page a été modifiée entre-temps : rechargez-la avant d'enregistrer."),
     (AlreadyExists, 409, "« {error} » existe déjà à cet endroit."),
     (InvalidTitle, 422, "titre invalide : {error}"),
+    (InvalidMonth, 422, "mois refusé : {error}"),
     (InvalidProperty, 422, "propriété refusée : {error}"),
     (CannotDeleteMainPage, 422, "La page principale ne peut pas être supprimée."),
     (CannotMovePage, 422, "Déplacement impossible : {error}."),

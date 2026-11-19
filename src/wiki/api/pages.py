@@ -16,6 +16,7 @@ from wiki.api.schemas import (
     BlockEditIn,
     BranchOut,
     ChildPageIn,
+    MonthlyPlanIn,
     FoundPageOut,
     ImportIn,
     LinkMarkdownOut,
@@ -39,6 +40,7 @@ from wiki.application.ports import WorkspaceRepository
 from wiki.domain.model import CALLOUT_KINDS, CANVAS_COLORS
 from wiki.domain.search import query_words
 from wiki.application.imports import ImportPage, ImportPdf
+from wiki.application.planning import CreateMonthlyPlan
 from wiki.application.reading import (
     GetBranch,
     FindPages,
@@ -167,6 +169,7 @@ def _structure_routes(repository: WorkspaceRepository) -> APIRouter:
     move_page = MovePage(repository)
     remove_property = RemoveProperty(repository)
     create_child_page = CreateChildPage(repository)
+    create_monthly_plan = CreateMonthlyPlan(repository)
     get_backlinks = GetBacklinks(repository)
     link_to_page = LinkToPage(repository)
 
@@ -174,6 +177,12 @@ def _structure_routes(repository: WorkspaceRepository) -> APIRouter:
     def new_child_page(workspace: str, page_id: str, body: ChildPageIn) -> PageSummaryOut:
         child = create_child_page(workspace, parse_page_id(page_id), body.title, body.position, body.version)
         return PageSummaryOut.of(child)
+
+    @router.post("/api/workspaces/{workspace}/monthly-plans/{page_id:path}", status_code=201)
+    def new_monthly_plan(workspace: str, page_id: str, body: MonthlyPlanIn) -> PageSummaryOut:
+        """La page d'un mois (« AAAA-MM. Task »), créée sous la page à un endroit de celle-ci."""
+        plan = create_monthly_plan(workspace, parse_page_id(page_id), body.month, body.position, body.version)
+        return PageSummaryOut.of(plan)
 
     @router.post("/api/workspaces/{workspace}/move/{page_id:path}")
     def move(workspace: str, page_id: str, body: MoveIn) -> PageSummaryOut:

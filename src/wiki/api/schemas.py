@@ -412,6 +412,12 @@ class ChildPageIn(BaseModel):
     version: str
 
 
+class MonthlyPlanIn(BaseModel):
+    month: str  # « AAAA-MM »
+    position: int
+    version: str
+
+
 class WebImportOut(BaseModel):
     id: str
     title: str

@@ -20,6 +20,7 @@ const BLOCK_COMMANDS = [
   { icon: "📄", label: "Page", keys: "sous-page enfant nouvelle", page: "page" },
   { icon: "🧠", label: "MindMapping", keys: "carte mentale mind map mindmap", page: "mindmap" },
   { icon: "▦", label: "Kanban", keys: "tableau trello taches colonnes cartes", page: "kanban" },
+  { icon: "🗓", label: "Planning mensuel", keys: "task_monthly task mois semaines planning", page: "monthly" },
   { icon: "👥", label: "CRM", keys: "crm clients contacts personnes prospects actions", page: "crm" },
   { icon: "📎", label: "Pièce jointe", keys: "fichier image document attachment upload", attach: true },
   { icon: "📑", label: "PDF depuis une adresse", keys: "pdf import adresse url source lien", importPdf: true },
@@ -33,6 +34,12 @@ const BLOCK_COMMANDS = [
   { icon: "</>", label: "Bloc de code", keys: "code", template: "```\n\n```", caret: 4 },
   { icon: "—", label: "Séparateur", keys: "ligne divider hr", template: "---", immediate: true },
 ];
+
+// Le mois à venir (« AAAA-MM »), proposé par défaut pour un planning mensuel.
+export function nextMonth(now = new Date()) {
+  const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
+}
 
 // Les types de callout viennent du serveur (config.js) ; leur libellé et leur icône (ceux d'Obsidian) sont ici, dans
 // l'ordre du menu. Un type inconnu de cette liste garde son nom.
@@ -112,8 +119,8 @@ export function toggleCheckbox(markdown, checked) {
 
 // Ce qui est enregistré : un « / » seul (menu ouvert puis abandonné) ne crée pas de bloc.
 export const toSave = (value) => (value.trim() === "/" ? "" : value);
-// Ce qui s'affiche dans la saisie : une ligne vide s'ouvre vide.
-export const shownFor = (markdown) => (markdown === EMPTY_LINE ? "" : markdown);
+// Ce qui s'affiche dans la saisie : une ligne vide s'ouvre vide, une case vide s'ouvre avec son espace (le texte vient après).
+export const shownFor = (markdown) => (markdown === EMPTY_LINE ? "" : markdown.replace(/^(\s*[-*+] \[[ xX]\])$/, "$1 "));
 
 // Un bloc lâché avant le bloc dropAt : son déplacement (une fois retiré, la place d'en dessous remonte d'un cran).
 export function dropOffset(dragged, dropAt) {
