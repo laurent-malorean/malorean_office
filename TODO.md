@@ -7,7 +7,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 3. Puces et listes numérotées, imbricables
 - [x] 4. Cases à cocher, citations, séparateurs, blocs de code
 - [x] 5. Callouts au format Obsidian
-- [ ] 6. Barré, code dans la ligne, liens externes
+- [x] 6. Barré, code dans la ligne, liens externes
 - [ ] 7. Liens vers une page du workspace (lien cassé si la page n'existe pas)
 - [ ] 8. Recherche dans un workspace
 

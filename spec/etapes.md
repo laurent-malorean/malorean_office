@@ -66,7 +66,10 @@ Historique et plan des versions successives. Référence fonctionnelle complète
    - Les 13 types d'Obsidian et leurs alias sont reconnus, sans distinction de majuscules ; un type inconnu s'affiche comme une note.
    - Sans titre, le callout affiche le nom de son type en français (Note, Astuce, Avertissement…).
    - Le marqueur de repli d'Obsidian est ignoré : un callout n'est jamais replié.
-6. **Mises en forme en ligne** : barré, code dans la ligne, liens externes.
+6. **Mises en forme en ligne** : barré, code dans la ligne, liens externes. — *terminée*
+   - Seuls les liens web (http, https) et mail sont des liens externes ; un lien d'un autre type s'affiche en texte simple (précaution de sécurité).
+   - Un lien externe s'ouvre dans un nouvel onglet et porte une petite flèche.
+   - Une image s'affiche par son texte alternatif ; une balise HTML dans le texte est ignorée et seul son texte reste.
 7. **Liens vers une page du workspace** ; un lien vers une page absente s'affiche comme cassé.
 8. **Recherche** dans un workspace.
 
