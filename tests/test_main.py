@@ -124,6 +124,7 @@ def test_local_proxy_forwards_the_real_client_address_even_on_a_dual_stack_socke
     """Avec WIKI_HOST=::, Tailscale Funnel arrive par « ::ffff:127.0.0.1 » : l'adresse réelle du visiteur
     (X-Forwarded-For) doit quand même être retenue, sinon tout Internet partage un seul compteur d'essais."""
     import asyncio
+    from concurrent.futures import ThreadPoolExecutor
 
     from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
@@ -137,6 +138,8 @@ def test_local_proxy_forwards_the_real_client_address_even_on_a_dual_stack_socke
     config = server_config(app, "::")
     middleware = ProxyHeadersMiddleware(app, trusted_hosts=config.forwarded_allow_ips)
     scope = {"type": "http", "client": (proxy, 1234), "headers": [(b"x-forwarded-for", b"203.0.113.7")]}
-    asyncio.run(middleware(scope, None, None))
+    # Dans son propre fil : les tests du navigateur laissent une boucle asyncio active dans celui-ci.
+    with ThreadPoolExecutor() as executor:
+        executor.submit(asyncio.run, middleware(scope, None, None)).result()
 
     assert seen["client"][0] == "203.0.113.7"
