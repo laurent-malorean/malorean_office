@@ -19,6 +19,8 @@ def move_old_workspaces_into_wiki(root: Path) -> list[str]:
             continue
         if not any(f.suffix == ".md" and f.is_file() and not f.name.startswith(".") for f in directory.iterdir()):
             continue  # déjà rangé, ou pas un workspace
+        if (directory / WIKI).is_dir() and not (directory / f"{WIKI}.md").is_file():
+            continue  # déjà rangé : un .md à la racine y a été posé après coup (à la main, par un autre outil)
         # Dossier provisoire : la page principale peut s'appeler « wiki » (wiki.md, et ses sous-pages dans wiki/).
         provisional = directory / f".{WIKI}-migration"
         provisional.mkdir(exist_ok=True)

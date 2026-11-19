@@ -44,3 +44,14 @@ def test_migrated_workspaces_and_other_folders_are_left_alone(tmp_path):
 
     assert move_old_workspaces_into_wiki(tmp_path) == []
     assert (tmp_path / "neuf/autre-outil/x.md").is_file() and (tmp_path / "vide/notes.txt").is_file()
+
+
+def test_a_page_file_left_at_the_root_of_a_migrated_workspace_moves_nothing(tmp_path):
+    """Un fichier .md posé à la racine (à la main, par Obsidian, par un autre outil) ne range pas le wiki dans lui-même."""
+    write(tmp_path, "doc/wiki/accueil.md")
+    write(tmp_path, "doc/wiki/accueil/notes.md")
+    write(tmp_path, "doc/notes.md")
+
+    assert move_old_workspaces_into_wiki(tmp_path) == []
+    assert (tmp_path / "doc/wiki/accueil.md").is_file() and (tmp_path / "doc/wiki/accueil/notes.md").is_file()
+    assert (tmp_path / "doc/notes.md").is_file()

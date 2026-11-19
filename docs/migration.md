@@ -16,7 +16,7 @@
 
 ## Migrations faites au démarrage
 
-- **Un dossier par outil dans chaque workspace** : les pages d'un workspace passent de `workspaces/<ws>/` à `workspaces/<ws>/wiki/`, avec leurs pièces jointes, la corbeille et l'historique. Le journal du wiki affiche « Workspace « <ws> » rangé dans son dossier wiki/. » pour chacun.
+- **Un dossier par outil dans chaque workspace** : les pages d'un workspace passent de `workspaces/<ws>/` à `workspaces/<ws>/wiki/`, avec leurs pièces jointes, la corbeille et l'historique. Le journal du wiki affiche « Workspace « <ws> » rangé dans son dossier wiki/. » pour chacun. Un workspace qui a déjà son dossier `wiki/` n'est pas touché, même si un fichier `.md` a été posé à sa racine (sauf un fichier nommé `wiki.md` : c'est l'ancien rangement d'une page principale nommée « wiki »).
 
 ## Actions à faire à la main
 
