@@ -230,6 +230,15 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
       updateSlashMenu();
     });
     textarea.addEventListener("keydown", async (event) => {
+      const pageCommand = insert && event.key === "Enter" && !event.shiftKey && textarea.value.trim().match(PAGE_COMMAND);
+      if (pageCommand) {
+        // « /page Titre » : crée directement une page enfant à cet endroit.
+        event.preventDefault();
+        finished = true;
+        slashMenu.hidden = true;
+        if (!(await createPage(position, pageCommand[1].trim()))) cancel();
+        return;
+      }
       if (!slashMenu.hidden) {
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault();
@@ -258,13 +267,6 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
         finish({ save: true });
       } else if (event.key === "Enter" && !event.shiftKey && !code) {
         event.preventDefault();
-        const command = insert && textarea.value.trim().match(PAGE_COMMAND);
-        if (command) {
-          // « /page Titre » : crée une page enfant à cet endroit.
-          finished = true;
-          if (!(await createPage(position, command[1]))) cancel();
-          return;
-        }
         if (ONLY_MARKER.test(textarea.value)) {
           // Entrée sur un élément de liste vide : on sort de la liste.
           textarea.value = "";
@@ -326,7 +328,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
 
   const handle = el("div", { class: "block-handle", hidden: true }, [
     el("button", { type: "button", class: "handle-button", title: "Ajouter un bloc ou une page en dessous", "aria-label": "Ajouter un bloc ou une page en dessous" }, ["+"]),
-    el("button", { type: "button", class: "handle-button", title: "Actions du bloc", "aria-label": "Actions du bloc" }, ["⋮⋮"]),
+    el("button", { type: "button", class: "handle-button drag", draggable: "true", title: "Glisser pour déplacer, cliquer pour les actions", "aria-label": "Actions du bloc" }, ["⋮⋮"]),
   ]);
   const [addButton, menuButton] = handle.children;
   const menu = el("div", { class: "block-menu", role: "menu", hidden: true });
@@ -381,6 +383,62 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
     menu.hidden = false;
     openMenu = menu;
   });
+
+  // --- Glisser-déposer avec la poignée ⋮⋮ ---
+
+  const dropLine = el("div", { class: "drop-line", hidden: true });
+  container.append(dropLine);
+  let dragged = null;
+  let dropAt = null; // position d'insertion : avant le bloc dropAt (ou à la fin)
+
+  const topLevelBlocks = () =>
+    [...container.querySelectorAll(":scope > [data-block], :scope > .block-list > [data-block]")].sort(
+      (a, b) => a.dataset.block - b.dataset.block,
+    );
+
+  menuButton.addEventListener("dragstart", (event) => {
+    dragged = hovered;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", String(dragged));
+    const block = blockElement(dragged);
+    if (block) event.dataTransfer.setDragImage(block, 0, 0);
+    requestAnimationFrame(() => block?.classList.add("dragging"));
+  });
+
+  container.addEventListener("dragover", (event) => {
+    if (dragged === null) return;
+    event.preventDefault();
+    const blocks = topLevelBlocks();
+    const index = blocks.findIndex((b) => {
+      const box = b.getBoundingClientRect();
+      return event.clientY < box.top + box.height / 2;
+    });
+    dropAt = index === -1 ? blocks.length : index;
+    const origin = container.getBoundingClientRect();
+    const reference = blocks[Math.min(dropAt, blocks.length - 1)].getBoundingClientRect();
+    const y = dropAt < blocks.length ? reference.top : reference.bottom;
+    dropLine.style.top = `${y - origin.top - 1}px`;
+    dropLine.hidden = false;
+  });
+
+  container.addEventListener("drop", (event) => {
+    if (dragged === null || dropAt === null) return;
+    event.preventDefault();
+    // Insérer avant dropAt revient, une fois le bloc retiré, à la position dropAt (ou dropAt - 1 s'il était au-dessus).
+    const offset = (dropAt > dragged ? dropAt - 1 : dropAt) - dragged;
+    const position = dragged;
+    endDrag();
+    if (offset !== 0) send({ action: "move", position, offset });
+  });
+
+  const endDrag = () => {
+    blockElement(dragged ?? -1)?.classList.remove("dragging");
+    dragged = null;
+    dropAt = null;
+    dropLine.hidden = true;
+    handle.hidden = true;
+  };
+  menuButton.addEventListener("dragend", endDrag);
 
   // --- Clic sur un bloc : on le modifie ---
 

@@ -546,6 +546,11 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
   padding: 0;
 }
 .handle-button:hover { background: var(--hover); color: var(--fg); }
+.handle-button.drag { cursor: grab; }
+.handle-button.drag:active { cursor: grabbing; }
+.blocks .dragging { opacity: 0.4; }
+.drop-line { position: absolute; left: 64px; right: 0; height: 3px; border-radius: 2px; background: #2383e2; pointer-events: none; z-index: 5; }
+.drop-line[hidden] { display: none; }
 .block-menu {
   position: absolute;
   left: 34px;
@@ -571,6 +576,7 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 
 @media (max-width: 760px) {
   .blocks { margin-left: 0; padding-left: 0; }
+  .drop-line { left: 0; }
   .block-handle { left: auto; right: 0; }
   .block-menu { left: auto; right: 0; }
 }
