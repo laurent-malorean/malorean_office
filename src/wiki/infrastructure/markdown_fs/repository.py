@@ -40,6 +40,8 @@ from wiki.infrastructure.watched_file import file_stamp
 _EXTENSION = ".md"
 _TRASH = ".corbeille"
 _TRASH_META = "entry.json"
+# Au-delà, la mémoire des pages lues est vidée (pages supprimées ou déplacées hors du wiki, très gros wiki).
+_MAX_CACHED_PAGES = 5000
 
 
 class FileSystemWorkspaceRepository:
@@ -78,8 +80,17 @@ class FileSystemWorkspaceRepository:
         if stamp is None:
             self._pages.pop((path, page_id), None)
         else:
+            if len(self._pages) >= _MAX_CACHED_PAGES:
+                self._pages.clear()
             self._pages[(path, page_id)] = (stamp, page)
         return page
+
+    def _forget(self, path: Path) -> None:
+        """Oublie la page de ce fichier et celles de ses enfants (envoyées à la corbeille, supprimées)."""
+        folder = path.with_suffix("")
+        # list() : instantané, les lectures (hors verrou) peuvent ajouter des pages en même temps.
+        for key in [key for key in list(self._pages) if key[0] == path or folder in key[0].parents]:
+            self._pages.pop(key, None)
 
     def read_source(self, workspace: str, page_id: PageId) -> PageSource:
         raw = self._page_file(workspace, page_id).read_bytes()
@@ -124,6 +135,7 @@ class FileSystemWorkspaceRepository:
         path = self._page_file(workspace, page_id)
         with self._write_lock:
             path.unlink()
+            self._forget(path)
             folder = path.parent
             if not any(folder.iterdir()):
                 folder.rmdir()
@@ -162,6 +174,7 @@ class FileSystemWorkspaceRepository:
                 raise
             if not any(path.parent.iterdir()):  # dossier des enfants devenu vide
                 path.parent.rmdir()
+            self._forget(path)
         return self._trash_entry(entry_dir)
 
     def list_trash(self, workspace: str) -> list[TrashEntry]:

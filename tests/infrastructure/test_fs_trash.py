@@ -1,4 +1,5 @@
 import os
+import time
 from pathlib import Path
 
 import pytest
@@ -220,3 +221,30 @@ def test_restoring_elsewhere_skips_hidden_and_unreadable_files(root, repo):
     assert (root / "doc/accueil/api/v1.md").read_text(encoding="utf-8") == "[G](../glossaire.md)"
     assert (root / "doc/accueil/api/.assets/notes.md").read_text(encoding="utf-8") == "[G](../../../glossaire.md)"
     assert (root / "doc/accueil/api/latin1.md").read_bytes() == "[G](../../glossaire.md) é".encode("latin-1")
+
+
+def test_pages_sent_to_the_trash_are_forgotten_from_memory(root, repo):
+    old = time.time() - 60
+    for page in root.rglob("*.md"):
+        os.utime(page, (old, old))
+    repo.get_page("doc", ARCHI)
+    repo.get_page("doc", API)
+    repo.get_page("doc", PageId.parse("accueil"))
+
+    repo.trash_page("doc", ARCHI)
+
+    assert [page_id for _, page_id in repo._pages] == [PageId.parse("accueil")]
+
+
+def test_memory_of_pages_is_bounded(root, repo, monkeypatch):
+    from wiki.infrastructure.markdown_fs import repository
+
+    monkeypatch.setattr(repository, "_MAX_CACHED_PAGES", 2)
+    old = time.time() - 60
+    for page in root.rglob("*.md"):
+        os.utime(page, (old, old))
+
+    for page_id in ("accueil", "accueil/architecture", "accueil/architecture/api"):
+        repo.get_page("doc", PageId.parse(page_id))
+
+    assert len(repo._pages) <= 2
