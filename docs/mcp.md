@@ -21,7 +21,7 @@ Sans clé valable : refus (« Connexion requise »).
 
 ## Règles
 
-- **Les workspaces de la clé** : une clé donne accès à un ou plusieurs workspaces ; les autres sont « introuvables ». Le paramètre `workspace` des outils est facultatif : par défaut, le **premier** workspace de la clé. `list_workspaces` les liste ; `search_pages` sans `workspace` cherche dans tous.
+- **Les workspaces de la clé** : une clé donne accès à un ou plusieurs workspaces ; les autres sont « introuvables ». Les workspaces sont **indépendants** : chaque outil (sauf `list_workspaces`, qui les liste) exige le paramètre `workspace`, et rien ne les traverse, pas même la recherche.
 - Les **consignes d'utilisation** sont envoyées par le serveur à la connexion : chercher puis lire avant de répondre, citer les pages, modifier une section plutôt que la page entière, ne remplacer une page que sur demande, ne mettre une page à la corbeille que sur demande explicite, indiquer la **source** d'un contenu venu d'internet, et pour une adresse (page web ou PDF), toujours `import_page` (jamais `create_page` avec un lien), puis `set_transcript` si le wiki n'a pas pu récupérer le contenu.
 - Une erreur métier (page introuvable, titre déjà pris, page modifiée entre-temps…) revient à l'IA sous forme de message lisible.
 - **Liens entre pages** : le chemin d'une page dans les outils (`accueil/livre/texte`) n'est pas son lien Markdown. Un lien s'écrit relativement au dossier de la page qui le contient : depuis `accueil/livre`, la sous-page `accueil/livre/texte` s'écrit `[Texte](livre/texte.md)`. `create_page`, `append_to_page` et `replace_page` corrigent un lien écrit avec le chemin complet, et signalent les liens vers des pages absentes (voir « Liens vérifiés » ci-dessous).
@@ -30,8 +30,8 @@ Sans clé valable : refus (« Connexion requise »).
 
 | Outil | Rôle | Paramètres |
 |---|---|---|
-| `list_workspaces` | Les workspaces accessibles avec la clé, avec leur page principale ; `default` : celui utilisé quand `workspace` est omis. | — |
-| `search_pages` | Cherche les pages contenant tous les mots (sans tenir compte des majuscules ni des accents), dans un workspace ou, à défaut, dans tous ceux de la clé ; meilleurs résultats d'abord, avec un extrait et le workspace de chaque page. | `query` |
+| `list_workspaces` | Les workspaces accessibles avec la clé, avec leur page principale. | — |
+| `search_pages` | Cherche les pages du workspace contenant tous les mots (sans tenir compte des majuscules ni des accents) ; meilleurs résultats d'abord, avec un extrait. | `query` |
 | `get_page_tree` | Une page (la page principale par défaut) puis ses sous-pages directes, dans l'ordre, avec leur profondeur ; `has_children` dit si une sous-page a elle-même des sous-pages : rappeler avec `page` pour descendre. Rien d'autre n'est lu, quelle que soit la taille du wiki. | `page` (facultatif) |
 | `read_page` | Lit une page : titre, Markdown, version, chemin depuis la page principale, pages enfants, **propriétés** ; et ce qui est à réparer (voir « Diagnostic de lecture » ci-dessous). | `page` |
 | `create_page` | Crée une page sous une page existante ; son lien s'ajoute à la fin de la page parente, ou à la fin d'une de ses sections. Contenu et propriétés sont écrits en même temps que la page. Refusé si une page voisine porte déjà ce titre, ou si la section est absente ou en double (rien n'est créé). | `parent`, `title`, `markdown` (facultatif), `properties` (facultatif, ex. `{"source": "https://…"}`), `section` (facultatif : un titre de la page parente, ex. `FR` ; le lien va à la fin de cette section, avant le titre suivant de même niveau ou de niveau supérieur) |
@@ -47,7 +47,7 @@ Sans clé valable : refus (« Connexion requise »).
 | `move_page` | Range une page sous une autre page, avec ses sous-pages et ses pièces jointes ; son lien passe de l'ancienne page parente à la fin de la nouvelle, et tous les liens du workspace qui la concernent sont corrigés. Refusé pour la page principale, sous elle-même ou une de ses sous-pages, ou si le nom est déjà pris à la destination. | `page`, `parent` |
 | `import_pdf` | Crée une page à partir de l'adresse d'un PDF : la source en propriété, le PDF joint sous « Raw », sa transcription en Markdown sous « Transcript ». La page est créée tout de suite ; la transcription arrive quelques instants plus tard (en arrière-plan) : relire la page pour l'obtenir. Seulement les PDF ; refusé si une page voisine porte déjà ce titre, ou si l'adresse mène au réseau local. | `url`, `title`, `parent` (facultatif : la page principale par défaut) |
 
-Les outils qui portent sur une page acceptent aussi `workspace`, facultatif avec une clé d'API (par défaut, le premier de la clé). Les outils de lecture sont marqués « lecture seule » ; `replace_page`, `replace_section` et `delete_page` sont marqués « destructifs ».
+Tous les outils sauf `list_workspaces` exigent aussi `workspace`. Les outils de lecture sont marqués « lecture seule » ; `replace_page`, `replace_section` et `delete_page` sont marqués « destructifs ».
 
 **Pages** : une page se désigne par son chemin dans le workspace, par exemple `accueil/architecture` (donné par `search_pages`, `get_page_tree` ou `read_page`).
 
@@ -133,9 +133,9 @@ H='Accept: application/json, text/event-stream'
 curl -s -X POST $U -H "Authorization: Bearer $K" -H 'Content-Type: application/json' -H "$H" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 
-# Arborescence du workspace par défaut de la clé
+# Page principale d'un workspace de la clé et ses sous-pages (remplacer <workspace>)
 curl -s -X POST $U -H "Authorization: Bearer $K" -H 'Content-Type: application/json' -H "$H" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_page_tree","arguments":{}}}'
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_page_tree","arguments":{"workspace":"<workspace>"}}}'
 ```
 
 ## Brancher une IA

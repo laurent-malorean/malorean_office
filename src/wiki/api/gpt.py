@@ -10,7 +10,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from wiki.api.errors import install_error_handlers, parse_page_id
-from wiki.api.scope import check_workspace, key_workspace, key_workspaces
+from wiki.api.scope import check_workspace, key_workspaces
 from wiki.application.ports import LinkFix, PageNotFound, WorkspaceRepository
 from wiki.domain.model import PageId
 from wiki.application.use_cases import (
@@ -32,14 +32,14 @@ from wiki.application.use_cases import (
     PageTree,
     ReadPage,
     ReplacePage,
-    SearchEverywhere,
+    SearchPages,
     SetTranscript,
 )
 
 DESCRIPTION = """Wiki de documentation organisé en workspaces. Chaque workspace a une page principale ;
 les autres pages sont rangées les unes sous les autres. Une page est identifiée par son workspace
-et son chemin (ex. workspace « doc », page « accueil/architecture »). Avec une clé d'API, seul le
-workspace de la clé est accessible et il peut être omis dans les requêtes. Le contenu est du Markdown :
+et son chemin (ex. workspace « doc », page « accueil/architecture »). Les workspaces sont indépendants :
+chaque requête précise le sien ; avec une clé d'API, seuls ses workspaces sont accessibles. Le contenu est du Markdown :
 titres (# à #####), puces, listes numérotées, cases à cocher (- [ ]), citations, callouts Obsidian
 (> [!note] Titre), blocs de code, séparateurs, gras, italique, barré, code, liens. Une page peut aussi
 porter des propriétés texte (nom → valeur), comme dans Obsidian ; quand le contenu vient d'internet,
@@ -55,7 +55,7 @@ SECTION_FIELD = (
     "Titre de la page parente sous lequel ranger le lien de la nouvelle page (ex. « FR ») : à la fin de cette "
     "section. Facultatif : à la fin de la page parente par défaut. Refusé si le titre est absent ou en double."
 )
-WORKSPACE_FIELD = "Workspace ; facultatif : par défaut, celui de la clé d'API."
+WORKSPACE_FIELD = "Workspace sur lequel porte l'opération (les workspaces sont indépendants)."
 PROPERTIES_FIELD = (
     "Propriétés texte de la page (nom → valeur), facultatives. Quand le contenu vient d'internet, "
     'donner son adresse : {"source": "https://…"}.'
@@ -122,7 +122,7 @@ class PageContent(BaseModel):
 
 
 class NewPage(BaseModel):
-    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    workspace: str = Field(description=WORKSPACE_FIELD)
     parent: str = Field(description="Chemin de la page sous laquelle ranger la nouvelle page.")
     title: str
     markdown: str = Field("", description="Contenu Markdown de la page (facultatif).")
@@ -137,7 +137,7 @@ class PageRef(BaseModel):
 
 
 class Append(BaseModel):
-    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    workspace: str = Field(description=WORKSPACE_FIELD)
     page: str
     markdown: str = Field(description="Markdown à ajouter à la fin de la page (ou de la section).")
     section: str | None = Field(None, description="Titre de la page sous lequel ajouter (à la fin de sa section), "
@@ -145,44 +145,44 @@ class Append(BaseModel):
 
 
 class SectionReplace(BaseModel):
-    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    workspace: str = Field(description=WORKSPACE_FIELD)
     page: str
     section: str = Field(description="Titre de la section, ex. « FR ».")
     markdown: str = Field(description="Nouveau contenu de la section, sans son titre ; vide : la section est vidée.")
 
 
 class Rename(BaseModel):
-    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    workspace: str = Field(description=WORKSPACE_FIELD)
     page: str
     title: str
 
 
 class PageToTrash(BaseModel):
-    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    workspace: str = Field(description=WORKSPACE_FIELD)
     page: str
 
 
 class Restore(BaseModel):
-    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    workspace: str = Field(description=WORKSPACE_FIELD)
     trash_id: str = Field(description="Donné par trashPage.")
 
 
 class Replace(BaseModel):
-    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    workspace: str = Field(description=WORKSPACE_FIELD)
     page: str
     markdown: str = Field(description="Nouveau contenu complet de la page (sans le titre).")
     version: str = Field(description="Version obtenue par readPage juste avant.")
 
 
 class PdfImport(BaseModel):
-    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    workspace: str = Field(description=WORKSPACE_FIELD)
     url: str = Field(description="Adresse (http ou https) du PDF.")
     title: str = Field(description="Titre de la page à créer.")
     parent: str | None = Field(None, description="Page sous laquelle ranger la nouvelle page ; par défaut la page principale.")
 
 
 class PageImport(BaseModel):
-    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    workspace: str = Field(description=WORKSPACE_FIELD)
     url: str = Field(description="Adresse (http ou https) de la page web ou du PDF.")
     title: str = Field(description="Titre de la page à créer.")
     parent: str | None = Field(None, description="Page sous laquelle ranger la nouvelle page ; par défaut la page principale.")
@@ -198,19 +198,19 @@ class ImportedPage(BaseModel):
 
 
 class TranscriptIn(BaseModel):
-    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    workspace: str = Field(description=WORKSPACE_FIELD)
     page: str
     markdown: str = Field(description="Le texte de la page, en Markdown, le plus complet possible.")
 
 
 class PageMove(BaseModel):
-    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    workspace: str = Field(description=WORKSPACE_FIELD)
     page: str = Field(description="Chemin de la page à déplacer.")
     parent: str = Field(description="Chemin de la page sous laquelle la ranger.")
 
 
 class PropertyChange(BaseModel):
-    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    workspace: str = Field(description=WORKSPACE_FIELD)
     page: str
     name: str = Field(description="Nom de la propriété, par exemple « source ».")
     value: str | None = Field(description="Nouvelle valeur (texte sur une ligne) ; null pour retirer la propriété.")
@@ -322,7 +322,7 @@ def create_gpt_app(
     list_workspaces = ListWorkspaces(repository)
     open_page = OpenPage(repository)
     get_tree = GetPageTree(repository)
-    search = SearchEverywhere(repository)
+    search = SearchPages(repository)
     read = ReadPage(repository)
     replace = ReplacePage(repository)
     create_at_end = CreatePageAtEnd(repository)
@@ -335,12 +335,8 @@ def create_gpt_app(
     delete = DeletePage(repository)
     restore = RestorePage(repository)
 
-    def target(request: Request, workspace: str | None) -> str:
-        """Le workspace visé : celui de la clé d'API s'il n'est pas précisé."""
-        if not workspace:
-            workspace = key_workspace(request)
-            if workspace is None:
-                raise HTTPException(status_code=422, detail="Préciser le workspace.")
+    def target(request: Request, workspace: str) -> str:
+        """Le workspace visé, s'il est accessible avec la clé d'API ; les workspaces sont indépendants."""
         check_workspace(request, workspace)
         return workspace
 
@@ -365,14 +361,13 @@ def create_gpt_app(
         "/search",
         operation_id="searchPages",
         description="Cherche des pages contenant tous les mots donnés (sans tenir compte des majuscules ni des "
-        "accents), dans un workspace, ou à défaut dans tous ceux de la clé d'API. Meilleurs résultats d'abord.",
+        "accents), dans le workspace donné. Meilleurs résultats d'abord.",
     )
-    def search_pages(request: Request, q: str, workspace: str | None = None) -> list[SearchResult]:
-        if workspace:
-            workspace = target(request, workspace)
+    def search_pages(request: Request, q: str, workspace: str) -> list[SearchResult]:
+        workspace = target(request, workspace)
         return [
-            SearchResult(workspace=name, page=str(m.page.id), title=m.page.title, snippet=m.snippet)
-            for name, m in search(q, workspace, key_workspaces(request))
+            SearchResult(workspace=workspace, page=str(m.page.id), title=m.page.title, snippet=m.snippet)
+            for m in search(workspace, q)
         ]
 
     @app.get(
@@ -381,7 +376,7 @@ def create_gpt_app(
         description="Une page (la page principale si page est omis) puis ses sous-pages directes, dans l'ordre ; "
         "has_children dit si une sous-page a elle-même des sous-pages : redemander avec page pour descendre.",
     )
-    def tree(request: Request, workspace: str | None = None, page: str | None = None) -> Tree:
+    def tree(request: Request, workspace: str, page: str | None = None) -> Tree:
         workspace = target(request, workspace)
         return branch_out(workspace, parse_page_id(page) if page else None, get_tree)
 
@@ -391,7 +386,7 @@ def create_gpt_app(
         description="Lit une page : son titre, son contenu Markdown, son chemin depuis la page principale et "
         "ses pages enfants.",
     )
-    def read_page(request: Request, page: str, workspace: str | None = None) -> PageContent:
+    def read_page(request: Request, page: str, workspace: str) -> PageContent:
         workspace = target(request, workspace)
         return page_content(workspace, page, read(workspace, parse_page_id(page)))
 

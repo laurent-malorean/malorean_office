@@ -463,27 +463,6 @@ class LinkToPage:
         return self._repository.link_markdown(source, target, title)
 
 
-class SearchEverywhere:
-    """Recherche dans tous les workspaces (ou un seul) : chaque résultat dit de quel workspace il vient."""
-
-    LIMIT = 20
-
-    def __init__(self, repository: WorkspaceRepository) -> None:
-        self._repository = repository
-        self._search = SearchPages(repository)
-
-    def __call__(
-        self, query: str, workspace: str | None = None, among: Collection[str] | None = None
-    ) -> list[tuple[str, SearchMatch]]:
-        """workspace : un seul ; sinon tous, ou seulement ceux de among."""
-        names = [workspace] if workspace else [
-            w.name for w in self._repository.list_workspaces() if among is None or w.name in among
-        ]
-        found = [(name, match) for name in names for match in self._search(name, query)]
-        found.sort(key=lambda item: (-item[1].score, item[1].page.title.casefold()))
-        return found[: self.LIMIT]
-
-
 # --- Écriture par une IA : ses liens écrits avec le chemin d'une page sont corrigés, les liens cassés signalés ---
 
 

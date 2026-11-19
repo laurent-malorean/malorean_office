@@ -36,7 +36,7 @@ from wiki.api.gpt import (
     saved,
     branch_out,
 )
-from wiki.api.scope import check_workspace, key_workspace, key_workspaces
+from wiki.api.scope import check_workspace, key_workspaces
 from wiki.application.ports import WorkspaceNotFound, WorkspaceRepository
 from wiki.application.use_cases import (
     AppendToPage,
@@ -50,7 +50,7 @@ from wiki.application.use_cases import (
     MovePage,
     ReadPage,
     ReplacePage,
-    SearchEverywhere,
+    SearchPages,
     SetTranscript,
     DeletePage,
     RenamePageNow,
@@ -62,12 +62,8 @@ from wiki.domain.model import InvalidPageId, PageId
 MCP_PATH = "/api/mcp"
 
 
-class KeyWorkspace(WorkspaceItem):
-    default: bool = Field(description="Workspace utilisé quand le paramètre workspace est omis.")
-
-
 class WorkspaceList(BaseModel):
-    workspaces: list[KeyWorkspace]
+    workspaces: list[WorkspaceItem]
 
 READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, open_world_hint=False)
@@ -99,7 +95,7 @@ def create_mcp(
     """Les routes du serveur MCP, et le gestionnaire de sessions à faire tourner pendant la vie de l'application."""
     server = MCPServer(name="Wiki", instructions=INSTRUCTIONS)
     get_tree = GetPageTree(repository)
-    search = SearchEverywhere(repository)
+    search = SearchPages(repository)
     read = ReadPage(repository)
     replace = ReplacePage(repository)
     create_at_end = CreatePageAtEnd(repository)
@@ -109,29 +105,22 @@ def create_mcp(
     @server.tool(description="Cherche les pages contenant tous les mots donnés (sans tenir compte des majuscules "
                  "ni des accents), dans un workspace, ou à défaut dans tous les workspaces accessibles. Meilleurs "
                  "résultats d'abord, avec un extrait et le workspace de chaque page.", annotations=READ)
-    def search_pages(query: str, ctx: Context, workspace: str | None = None) -> list[SearchResult]:
-        name = target(ctx, workspace) if workspace else None
-        allowed = allowed_workspaces(ctx)
-        if name is None and allowed is None:
-            raise ToolError("Préciser le workspace.")
+    def search_pages(workspace: str, query: str, ctx: Context) -> list[SearchResult]:
+        name = target(ctx, workspace)
         return run(lambda: [
-            SearchResult(workspace=w, page=str(m.page.id), title=m.page.title, snippet=m.snippet)
-            for w, m in search(query, name, allowed)
+            SearchResult(workspace=name, page=str(m.page.id), title=m.page.title, snippet=m.snippet)
+            for m in search(name, query)
         ])
 
     list_all = ListWorkspaces(repository)
     open_page = OpenPage(repository)
 
-    @server.tool(description="Les workspaces accessibles, avec leur page principale ; default : celui utilisé quand "
-                 "le paramètre workspace des autres outils est omis.", annotations=READ)
+    @server.tool(description="Les workspaces accessibles, avec leur page principale. Les workspaces sont "
+                 "indépendants : chaque autre outil porte sur celui donné en paramètre.", annotations=READ)
     def list_workspaces(ctx: Context) -> WorkspaceList:
         allowed = allowed_workspaces(ctx)
-        default = allowed[0] if allowed else None
         return run(lambda: WorkspaceList(workspaces=[
-            KeyWorkspace(
-                workspace=w.name, main_page=str(w.main_page),
-                title=open_page(w.name, w.main_page).page.title, default=w.name == default,
-            )
+            WorkspaceItem(workspace=w.name, main_page=str(w.main_page), title=open_page(w.name, w.main_page).page.title)
             for w in list_all()
             if allowed is None or w.name in allowed
         ]))
@@ -139,7 +128,7 @@ def create_mcp(
     @server.tool(description="Une page (la page principale si page est omis) puis ses sous-pages directes, dans "
                  "l'ordre ; has_children dit si une sous-page a elle-même des sous-pages : rappeler avec page pour "
                  "descendre. Pour trouver une page, search_pages est plus direct.", annotations=READ)
-    def get_page_tree(ctx: Context, workspace: str | None = None, page: str | None = None) -> Tree:
+    def get_page_tree(workspace: str, ctx: Context, page: str | None = None) -> Tree:
         name = target(ctx, workspace)
         return run(lambda: branch_out(name, parse(page) if page else None, get_tree))
 
@@ -147,7 +136,7 @@ def create_mcp(
                  "Markdown, version, chemin depuis la page principale, pages enfants, propriétés ; et ce qui est à "
                  "réparer : liens à corriger (links_to_fix), liens cassés (broken_links), sous-pages sans lien dans le "
                  "contenu, affichées en bas de la page (unlinked_children).", annotations=READ)
-    def read_page(page: str, ctx: Context, workspace: str | None = None) -> PageContent:
+    def read_page(workspace: str, page: str, ctx: Context) -> PageContent:
         name = target(ctx, workspace)
         return run(lambda: page_content(name, page, read(name, parse(page))))
 
@@ -158,13 +147,13 @@ def create_mcp(
                  "PDF), utiliser import_page à la place.",
                  annotations=WRITE)
     def create_page(
+        workspace: str,
         parent: str,
         title: str,
         ctx: Context,
         markdown: str = "",
         properties: dict[str, str] | None = None,
         section: str | None = None,
-        workspace: str | None = None,
     ) -> CreatedPage:
         name = target(ctx, workspace)
 
@@ -179,7 +168,7 @@ def create_mcp(
     @server.tool(description="Ajoute du Markdown à la fin d'une page existante, ou à la fin d'une de ses sections "
                  "(section : un titre de la page, ex. « FR »), sans toucher au reste.", annotations=WRITE)
     def append_to_page(
-        page: str, markdown: str, ctx: Context, section: str | None = None, workspace: str | None = None
+        workspace: str, page: str, markdown: str, ctx: Context, section: str | None = None
     ) -> Saved:
         name = target(ctx, workspace)
         return run(lambda: saved(name, page, append(name, parse(page), markdown, section)))
@@ -190,14 +179,14 @@ def create_mcp(
                  "titre suivant de même niveau ou de niveau supérieur) ; le titre et le reste de la page ne changent pas. "
                  "À préférer à replace_page pour modifier une partie de page. Un texte vide vide la section. Refusé si "
                  "le titre est absent ou en double.", annotations=OVERWRITE)
-    def replace_section(page: str, section: str, markdown: str, ctx: Context, workspace: str | None = None) -> Saved:
+    def replace_section(workspace: str, page: str, section: str, markdown: str, ctx: Context) -> Saved:
         name = target(ctx, workspace)
         return run(lambda: saved(name, page, replace_in_section(name, parse(page), section, markdown)))
 
     @server.tool(description="Remplace tout le contenu d'une page (sans le titre). Lire la page d'abord (read_page) "
                  "et donner sa version : si la page a changé entre-temps, c'est refusé et il faut la relire.",
                  annotations=OVERWRITE)
-    def replace_page(page: str, markdown: str, version: str, ctx: Context, workspace: str | None = None) -> Saved:
+    def replace_page(workspace: str, page: str, markdown: str, version: str, ctx: Context) -> Saved:
         name = target(ctx, workspace)
         return run(lambda: saved(name, page, replace(name, parse(page), markdown, version)))
 
@@ -205,7 +194,7 @@ def create_mcp(
                  "d'où vient le contenu), ou la retire avec value à null. Le reste de la page ne change pas.",
                  annotations=WRITE)
     def set_page_property(
-        page: str, name: str, value: str | None, ctx: Context, workspace: str | None = None
+        workspace: str, page: str, name: str, value: str | None, ctx: Context
     ) -> Saved:
         target_workspace = target(ctx, workspace)
         return run(lambda: Saved(
@@ -222,7 +211,7 @@ def create_mcp(
 
     @server.tool(name="rename_page", description="Change le titre d'une page ; elle garde sa place et son chemin, ses "
                  "liens restent valables.", annotations=WRITE)
-    def rename_page_tool(page: str, title: str, ctx: Context, workspace: str | None = None) -> PageRef:
+    def rename_page_tool(workspace: str, page: str, title: str, ctx: Context) -> PageRef:
         name = target(ctx, workspace)
 
         def run_rename() -> PageRef:
@@ -235,7 +224,7 @@ def create_mcp(
                  "jointes ; restaurable avec restore_page (trash_id de la réponse) ou depuis la corbeille du wiki. Les "
                  "liens vers elle ne mènent plus nulle part tant qu'elle y est. Seulement sur demande explicite. "
                  "La page principale ne peut pas être supprimée.", annotations=OVERWRITE)
-    def delete_page_tool(page: str, ctx: Context, workspace: str | None = None) -> Trashed:
+    def delete_page_tool(workspace: str, page: str, ctx: Context) -> Trashed:
         name = target(ctx, workspace)
 
         def run_delete() -> Trashed:
@@ -247,7 +236,7 @@ def create_mcp(
     @server.tool(name="restore_page", description="Restaure une page mise à la corbeille (trash_id donné par "
                  "delete_page), avec ses sous-pages : à sa place, ou sous la page principale si sa page parente n'existe "
                  "plus.", annotations=WRITE)
-    def restore_page_tool(trash_id: str, ctx: Context, workspace: str | None = None) -> PageRef:
+    def restore_page_tool(workspace: str, trash_id: str, ctx: Context) -> PageRef:
         name = target(ctx, workspace)
 
         def run_restore() -> PageRef:
@@ -260,7 +249,7 @@ def create_mcp(
                  "jointes) ; son lien passe de l'ancienne page parente à la fin de la nouvelle, et tous les liens du wiki "
                  "qui la concernent sont corrigés. Refusé pour la page principale, sous elle-même ou une de ses sous-pages, "
                  "ou si le nom est déjà pris.", annotations=WRITE)
-    def move_page_tool(page: str, parent: str, ctx: Context, workspace: str | None = None) -> PageRef:
+    def move_page_tool(workspace: str, page: str, parent: str, ctx: Context) -> PageRef:
         name = target(ctx, workspace)
 
         def run_move() -> PageRef:
@@ -273,7 +262,7 @@ def create_mcp(
                  "importée (content_imported à false) : donner son texte, lu par soi-même, le plus complet possible. "
                  "Il remplace la section « Transcript » de la page, marquée comme transcrite par une IA.",
                  annotations=WRITE)
-    def set_transcript_tool(page: str, markdown: str, ctx: Context, workspace: str | None = None) -> Saved:
+    def set_transcript_tool(workspace: str, page: str, markdown: str, ctx: Context) -> Saved:
         name = target(ctx, workspace)
         return run(lambda: Saved(workspace=name, page=page, version=set_transcript_now(name, parse(page), markdown).version))
 
@@ -287,7 +276,7 @@ def create_mcp(
                      "set_transcript. Refusé si une page voisine porte déjà ce titre. parent : page sous laquelle la "
                      "ranger (la page principale par défaut).", annotations=WRITE)
         def import_page_tool(
-            url: str, title: str, ctx: Context, parent: str | None = None, workspace: str | None = None
+            workspace: str, url: str, title: str, ctx: Context, parent: str | None = None
         ) -> ImportedPage:
             name = target(ctx, workspace)
 
@@ -308,7 +297,7 @@ def create_mcp(
                      "porte déjà ce titre. parent : page sous laquelle la ranger (la page principale par défaut).",
                      annotations=WRITE)
         def import_pdf_tool(
-            url: str, title: str, ctx: Context, parent: str | None = None, workspace: str | None = None
+            workspace: str, url: str, title: str, ctx: Context, parent: str | None = None
         ) -> PageRef:
             name = target(ctx, workspace)
 
@@ -335,13 +324,9 @@ def allowed_workspaces(ctx: Context) -> tuple[str, ...] | None:
     return key_workspaces(ctx.request_context.request)  # type: ignore[arg-type]
 
 
-def target(ctx: Context, workspace: str | None) -> str:
-    """Le workspace visé : par défaut, le premier de la clé d'API."""
+def target(ctx: Context, workspace: str) -> str:
+    """Le workspace visé, s'il est accessible avec la clé d'API ; les workspaces sont indépendants."""
     request: Request = ctx.request_context.request  # type: ignore[assignment]
-    if not workspace:
-        workspace = key_workspace(request)
-        if workspace is None:
-            raise ToolError("Préciser le workspace.")
     try:
         check_workspace(request, workspace)
     except WorkspaceNotFound as error:

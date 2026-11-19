@@ -39,6 +39,8 @@ def rpc(client, method, params=None, path="/api/mcp", headers=KEY):
 
 
 def call(client, tool, path="/api/mcp", headers=KEY, **arguments):
+    if tool != "list_workspaces":
+        arguments.setdefault("workspace", "doc")  # les workspaces sont indépendants : toujours précisé
     response = rpc(client, "tools/call", {"name": tool, "arguments": arguments}, path, headers)
     assert response.status_code == 200, response.text
     return response.json()["result"]
@@ -55,6 +57,20 @@ def test_initialize_announces_the_wiki(client):
     result = rpc(client, "initialize", params).json()["result"]
     assert result["serverInfo"]["name"] == "Wiki"
     assert "search_pages" in result["instructions"]
+
+
+def test_every_tool_on_pages_requires_the_workspace(client):
+    """Les workspaces sont indépendants : l'IA dit toujours dans lequel elle travaille."""
+    tools = {t["name"]: t for t in rpc(client, "tools/list").json()["result"]["tools"]}
+
+    assert [name for name, t in tools.items() if "workspace" not in t["inputSchema"].get("required", [])] == ["list_workspaces"]
+    assert "default" not in str(tools["list_workspaces"]["outputSchema"])
+
+
+def test_search_without_workspace_is_refused(client):
+    result = rpc(client, "tools/call", {"name": "search_pages", "arguments": {"query": "archi"}}).json()["result"]
+
+    assert result["isError"] is True
 
 
 def test_lists_the_tools_with_read_and_write_hints(client):
@@ -122,12 +138,11 @@ def test_replace_with_an_old_version_is_refused(client):
     assert "modifiée entre-temps" in result["content"][0]["text"]
 
 
-def test_logged_in_person_must_name_the_workspace(client):
+def test_logged_in_person_works_in_the_workspace_named(client):
     client.post("/api/connexion", json={"login": "laurent", "password": "s3cret"})
-    result = call(client, "get_page_tree", headers={})
-    assert result["isError"] is True
-    assert "Préciser le workspace" in result["content"][0]["text"]
+
     tree = call(client, "get_page_tree", headers={}, workspace="notes")["structuredContent"]
+
     assert tree["workspace"] == "notes"
 
 

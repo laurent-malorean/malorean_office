@@ -93,7 +93,7 @@ def test_import_errors_are_explained(client, url, status, message):
 
 def test_import_by_chatgpt(client, repo):
     client.cookies.clear()  # seulement la clé d'API : le workspace est celui de la clé
-    response = client.post("/api/gpt/import-pdf", json={"url": URL, "title": "Rapport"}, headers={**KEY})
+    response = client.post("/api/gpt/import-pdf", json={"workspace": "doc", "url": URL, "title": "Rapport"}, headers={**KEY})
 
     assert response.status_code == 201
     assert response.json()["page"] == "accueil/rapport"
@@ -102,7 +102,7 @@ def test_import_by_chatgpt(client, repo):
 def test_import_by_mcp(client, repo):
     client.cookies.clear()
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-            "params": {"name": "import_pdf", "arguments": {"url": URL, "title": "Rapport", "parent": "accueil"}}}
+            "params": {"name": "import_pdf", "arguments": {"workspace": "doc", "url": URL, "title": "Rapport", "parent": "accueil"}}}
     response = client.post("/api/mcp", json=body, headers={**MCP_HEADERS, **KEY})
 
     assert response.status_code == 200

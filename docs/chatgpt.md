@@ -78,10 +78,10 @@ WIKI_SECURE_COOKIES=1
 K=wiki_...                                         # la clé de l'étape 1
 U=https://<machine>.<tailnet>.ts.net/api/mcp/$K
 curl -s -X POST $U -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_page_tree","arguments":{}}}'
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_page_tree","arguments":{"workspace":"<workspace>"}}}'
 ```
 
-La réponse doit lister les pages du workspace par défaut de la clé (le premier). « Connexion requise » : clé fausse ou supprimée, ou wiki pas encore mis à jour (le serveur MCP est arrivé avec l'étape 27 ; voir *Mettre à jour* dans [installation.md](installation.md)).
+La réponse doit donner la page principale du workspace (un workspace de la clé, à mettre à la place de `<workspace>`) et ses sous-pages. « Connexion requise » : clé fausse ou supprimée, ou wiki pas encore mis à jour (le serveur MCP est arrivé avec l'étape 27 ; voir *Mettre à jour* dans [installation.md](installation.md)).
 
 ## 3. Activer le mode développeur dans ChatGPT
 

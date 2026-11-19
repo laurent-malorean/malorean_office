@@ -66,18 +66,19 @@ def test_list_workspaces_shows_only_the_workspace_of_the_key(client):
 
 
 def test_search_stays_in_the_workspace_of_the_key(client):
-    found = client.get("/api/gpt/search", params={"q": "archi"}, headers=KEY).json()
+    found = client.get("/api/gpt/search", params={"q": "archi", "workspace": "doc"}, headers=KEY).json()
     assert [(r["workspace"], r["page"], r["title"]) for r in found] == [
         ("doc", "accueil/architecture", "Architecture"),
     ]
     assert client.get("/api/gpt/search", params={"q": "archi", "workspace": "notes"}, headers=KEY).status_code == 404
 
 
-def test_the_workspace_can_be_left_out_with_a_key(client):
-    tree = client.get("/api/gpt/tree", headers=KEY).json()
-    assert tree["workspace"] == "doc"
-    page = client.get("/api/gpt/page", params={"page": "accueil"}, headers=KEY).json()
-    assert page["title"] == "Accueil"
+@pytest.mark.parametrize(
+    "url, params", [("/api/gpt/tree", {}), ("/api/gpt/page", {"page": "accueil"}), ("/api/gpt/search", {"q": "archi"})]
+)
+def test_the_workspace_must_always_be_given(client, url, params):
+    """Les workspaces sont indépendants : l'IA dit toujours dans lequel elle travaille."""
+    assert client.get(url, params=params, headers=KEY).status_code == 422
 
 
 @pytest.mark.parametrize(
@@ -102,8 +103,8 @@ def test_a_logged_in_person_sees_every_workspace_but_must_name_it(client):
     client.post("/api/connexion", json={"login": "laurent", "password": "s3cret"})
 
     assert [w["workspace"] for w in client.get("/api/gpt/workspaces").json()] == ["doc", "notes"]
-    found = client.get("/api/gpt/search", params={"q": "archi"}).json()
-    assert [r["workspace"] for r in found] == ["doc", "notes"]
+    found = client.get("/api/gpt/search", params={"q": "archi", "workspace": "notes"}).json()
+    assert [r["workspace"] for r in found] == ["notes"]
     assert client.get("/api/gpt/tree", params={"workspace": "notes"}).status_code == 200
     assert client.get("/api/gpt/tree").status_code == 422
 
@@ -180,23 +181,23 @@ def test_errors_are_explained(client):
 
 
 def test_create_a_page_with_its_source_then_read_it(client):
-    body = {"parent": "accueil", "title": "Python 3.14", "markdown": "Résumé.", "properties": {"source": "https://python.org"}}
+    body = {"workspace": "doc", "parent": "accueil", "title": "Python 3.14", "markdown": "Résumé.", "properties": {"source": "https://python.org"}}
     page = client.post("/api/gpt/pages", json=body, headers=KEY).json()["page"]
 
-    read = client.get("/api/gpt/page", params={"page": page}, headers=KEY).json()
+    read = client.get("/api/gpt/page", params={"workspace": "doc", "page": page}, headers=KEY).json()
 
     assert read["properties"] == {"source": "https://python.org"}
 
 
 def test_set_then_remove_a_page_property(client):
-    body = {"page": "accueil", "name": "source", "value": "https://a.b"}
+    body = {"workspace": "doc", "page": "accueil", "name": "source", "value": "https://a.b"}
     assert client.post("/api/gpt/property", json=body, headers=KEY).status_code == 200
-    assert client.get("/api/gpt/page", params={"page": "accueil"}, headers=KEY).json()["properties"] == {
+    assert client.get("/api/gpt/page", params={"workspace": "doc", "page": "accueil"}, headers=KEY).json()["properties"] == {
         "source": "https://a.b"
     }
 
     client.post("/api/gpt/property", json={**body, "value": None}, headers=KEY)
-    assert client.get("/api/gpt/page", params={"page": "accueil"}, headers=KEY).json()["properties"] == {}
+    assert client.get("/api/gpt/page", params={"workspace": "doc", "page": "accueil"}, headers=KEY).json()["properties"] == {}
 
 
 def test_property_of_another_workspace_does_not_exist(client):

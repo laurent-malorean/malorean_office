@@ -65,6 +65,7 @@ def logged_in(client):
 
 
 def mcp(client, tool, **arguments):
+    arguments.setdefault("workspace", "doc")  # les workspaces sont indépendants : toujours précisé
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments}}
     return client.post("/api/mcp", json=body, headers={**MCP_HEADERS, **KEY}).json()["result"]
 
@@ -83,7 +84,7 @@ def test_web_api_import(client, repo):
 
 
 def test_chatgpt_import_says_why_the_content_is_missing(client):
-    response = client.post("/api/gpt/import-page", json={"url": "https://exemple.org/app", "title": "App"}, headers=KEY)
+    response = client.post("/api/gpt/import-page", json={"workspace": "doc", "url": "https://exemple.org/app", "title": "App"}, headers=KEY)
 
     assert response.status_code == 201
     body = response.json()
@@ -91,9 +92,9 @@ def test_chatgpt_import_says_why_the_content_is_missing(client):
 
 
 def test_chatgpt_gives_its_own_transcript(client, repo):
-    client.post("/api/gpt/import-page", json={"url": "https://exemple.org/prive", "title": "Privé"}, headers=KEY)
+    client.post("/api/gpt/import-page", json={"workspace": "doc", "url": "https://exemple.org/prive", "title": "Privé"}, headers=KEY)
 
-    response = client.post("/api/gpt/transcript", json={"page": "accueil/prive", "markdown": "Ce que j'ai lu."}, headers=KEY)
+    response = client.post("/api/gpt/transcript", json={"workspace": "doc", "page": "accueil/prive", "markdown": "Ce que j'ai lu."}, headers=KEY)
 
     assert response.status_code == 200
     assert "## Transcript\n\nCe que j'ai lu." in repo.read_source("doc", PageId.parse("accueil/prive")).markdown
