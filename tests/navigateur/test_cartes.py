@@ -267,3 +267,35 @@ def test_right_click_colors_a_node_and_offers_the_other_actions(wiki):
     node.click(button="right")
     page.keyboard.press("Escape")
     expect(page.get_by_role("menu", name="Nœud")).to_be_hidden()
+
+
+def test_a_long_press_opens_the_node_menu_on_a_touch_screen(wiki):
+    page = new_mindmap(wiki)
+    add_root(page, 150, 120, "Objectifs")
+    node = page.locator(".mindmap-node", has_text="Objectifs")
+    box = node.bounding_box()
+    touch = {"pointerType": "touch", "pointerId": 7, "isPrimary": True, "button": 0, "bubbles": True,
+             "clientX": box["x"] + 10, "clientY": box["y"] + 10}
+
+    node.dispatch_event("pointerdown", touch)
+    page.wait_for_timeout(700)
+    node.dispatch_event("pointerup", touch)
+
+    expect(page.get_by_role("menu", name="Nœud")).to_be_visible()
+    page.get_by_role("menuitem", name="Cyan").click()
+    saved(wiki, "- Objectifs <!-- couleur: cyan -->\n")
+
+
+def test_a_short_touch_does_not_open_the_menu(wiki):
+    page = new_mindmap(wiki)
+    add_root(page, 150, 120, "Objectifs")
+    node = page.locator(".mindmap-node", has_text="Objectifs")
+    box = node.bounding_box()
+    touch = {"pointerType": "touch", "pointerId": 7, "isPrimary": True, "button": 0, "bubbles": True,
+             "clientX": box["x"] + 10, "clientY": box["y"] + 10}
+
+    node.dispatch_event("pointerdown", touch)
+    node.dispatch_event("pointerup", touch)
+    page.wait_for_timeout(700)
+
+    expect(page.get_by_role("menu", name="Nœud")).to_be_hidden()

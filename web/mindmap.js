@@ -6,7 +6,8 @@
 //   double-clic sur le vide : nouvelle racine ; double-clic sur un nœud (ou F2) : modifier son texte
 //   nœud choisi : Tab = un enfant, Entrée = un frère, Suppr = le supprimer avec sa branche
 //   pendant la saisie : Maj+Entrée = une ligne de plus ; les lignes sous le titre sont la note du nœud (Markdown)
-//   clic droit sur un nœud : sa couleur (celles des canevas Obsidian ; elle ne vaut que pour lui), et les actions
+//   clic droit (ou appui long sur écran tactile) sur un nœud : sa couleur (celles des canevas Obsidian ; elle ne
+//   vaut que pour lui), et les actions
 //   glisser un nœud sur un autre : il en devient l'enfant ; sur le vide : il devient une racine
 //   glisser le fond : déplacer la vue ; Ctrl + molette (ou pincer) : zoomer ; molette : déplacer la vue
 
@@ -22,6 +23,7 @@ const ZOOM_STEP = 1.2;
 const ZOOM_MIN = 0.2;
 const ZOOM_MAX = 3;
 const DRAG_THRESHOLD = 4;
+const LONG_PRESS = 500; // ms : un appui tactile maintenu ouvre le menu du nœud
 const COLORS = [
   ["rouge", "Rouge"],
   ["orange", "Orange"],
@@ -389,7 +391,21 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     gesture = element
       ? { node: element, path: element.dataset.path.split(".").map(Number), startX: event.clientX, startY: event.clientY, moved: false }
       : { pan: true, startX: event.clientX, startY: event.clientY, viewX: view.x, viewY: view.y };
-    surface.setPointerCapture(event.pointerId);
+    if (element && event.pointerType !== "mouse") {
+      // Écran tactile : pas de clic droit ; un appui maintenu sans bouger ouvre le menu du nœud.
+      const pressed = gesture;
+      pressed.longPress = setTimeout(() => {
+        if (gesture !== pressed || pressed.moved) return;
+        gesture = null;
+        select(pressed.path);
+        openMenu(pressed.path, pressed.startX, pressed.startY);
+      }, LONG_PRESS);
+    }
+    try {
+      surface.setPointerCapture(event.pointerId);
+    } catch {
+      /* pointeur déjà relâché : rien à suivre */
+    }
   });
 
   surface.addEventListener("pointermove", (event) => {
@@ -410,6 +426,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     }
     if (!gesture.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
     gesture.moved = true;
+    clearTimeout(gesture.longPress);
     gesture.node.classList.add("dragging");
     gesture.node.style.transform = `translate(${dx / view.scale}px, ${dy / view.scale}px)`;
     gesture.target = dropTarget(event.clientX, event.clientY, gesture.path);
@@ -419,6 +436,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     pointers.delete(event.pointerId);
     const done = gesture;
     gesture = null;
+    clearTimeout(done?.longPress);
     if (!done || done.pan || done.pinch) return;
     if (!done.moved) return select(done.path);
     const box = boxes.get(done.path.join("."));

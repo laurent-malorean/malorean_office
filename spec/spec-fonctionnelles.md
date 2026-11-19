@@ -183,7 +183,7 @@ Pas de soulignement.
 - Une racine a une **bordure 3 fois plus épaisse** que les autres nœuds.
 - **Taille selon le niveau** : racine (niveau 1) 20 % plus grande que le niveau 2 ; niveau 3 20 % plus petit que le niveau 2 ; niveau 4 et au-delà 20 % plus petits que le niveau 3.
 - **Double-clic sur le vide** : nouvelle racine à cet endroit. **Double-clic sur un nœud** (ou F2) : modifier son texte.
-- **Clic droit sur un nœud** : un menu pour sa **couleur** (celles des canevas Obsidian : rouge, orange, jaune, vert, cyan, violet, ou sans couleur ; elle ne vaut que pour ce nœud), et pour ajouter un enfant, ajouter un frère, modifier, supprimer.
+- **Clic droit sur un nœud** (sur écran tactile : **appui long**) : un menu pour sa **couleur** (celles des canevas Obsidian : rouge, orange, jaune, vert, cyan, violet, ou sans couleur ; elle ne vaut que pour ce nœud), et pour ajouter un enfant, ajouter un frère, modifier, supprimer.
 - Pendant la saisie, **Maj+Entrée** ajoute une ligne : les lignes sous le titre forment la **note** du nœud (Markdown : puces, gras, liens…), affichée sous le titre, en plus petit. Entrée valide.
 - Nœud choisi : **Tab** ajoute un enfant, **Entrée** un frère, **Suppr** le supprime avec sa branche (confirmation si elle a des nœuds en dessous).
 - **Glisser un nœud** sur un autre : il en devient l'enfant, avec sa branche (pas dans sa propre branche) ; sur le vide : il devient une racine.
