@@ -93,3 +93,37 @@ def test_unknown_entry(repo):
 def test_trashing_an_unknown_page(repo):
     with pytest.raises(PageNotFound):
         repo.trash_page("doc", PageId.parse("accueil/absente"))
+
+
+class _OtherRequestFirst:
+    """Verrou d'écriture qui laisse passer une requête concurrente juste avant d'être pris."""
+
+    def __init__(self, other) -> None:
+        self._other = other
+
+    def __enter__(self):
+        other, self._other = self._other, lambda: None
+        other()
+
+    def __exit__(self, *exc):
+        return False
+
+
+def test_trashing_a_page_already_trashed_by_a_concurrent_request_leaves_no_ghost_entry(repo):
+    repo._write_lock = _OtherRequestFirst(lambda: FileSystemWorkspaceRepository(repo._root).trash_page("doc", API))
+
+    with pytest.raises(PageNotFound):
+        repo.trash_page("doc", API)
+
+    assert len(repo.list_trash("doc")) == 1
+
+
+def test_restoring_an_entry_already_restored_by_a_concurrent_request_is_not_found(repo):
+    entry = repo.trash_page("doc", API)
+    other = FileSystemWorkspaceRepository(repo._root)
+    repo._write_lock = _OtherRequestFirst(lambda: other.restore_page("doc", entry.id, ARCHI))
+
+    with pytest.raises(TrashEntryNotFound):
+        repo.restore_page("doc", entry.id, ARCHI)
+
+    assert repo.page_exists("doc", API)

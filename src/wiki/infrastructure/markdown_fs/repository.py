@@ -121,17 +121,20 @@ class FileSystemWorkspaceRepository:
         folder = path.with_suffix("")
         title = _title(_read_meta(path), path)
         with self._write_lock:
+            if not path.is_file():  # déjà supprimée par une requête simultanée
+                raise PageNotFound(str(page_id))
             deleted_at = datetime.now(UTC)
             entry_id = f"{deleted_at:%Y%m%dT%H%M%S%f}-{page_id.segments[-1]}"
             entry_dir = self._workspace_dir(workspace) / _TRASH / entry_id
             entry_dir.mkdir(parents=True)
+            os.replace(path, entry_dir / path.name)
+            if folder.is_dir():
+                os.replace(folder, entry_dir / folder.name)
+            # En dernier : une entrée n'existe dans la corbeille qu'avec sa fiche.
             (entry_dir / _TRASH_META).write_text(
                 json.dumps({"original": str(page_id), "title": title, "deleted_at": deleted_at.isoformat()}),
                 encoding="utf-8",
             )
-            os.replace(path, entry_dir / path.name)
-            if folder.is_dir():
-                os.replace(folder, entry_dir / folder.name)
             if not any(path.parent.iterdir()):  # dossier des enfants devenu vide
                 path.parent.rmdir()
         return self._trash_entry(entry_dir)
@@ -150,6 +153,8 @@ class FileSystemWorkspaceRepository:
         name = self._trash_entry(entry_dir).original.segments[-1]
         folder = self._page_file(workspace, parent_id).with_suffix("")
         with self._write_lock:
+            if not (entry_dir / _TRASH_META).is_file():  # déjà restaurée par une requête simultanée
+                raise TrashEntryNotFound(entry_id)
             if folder.is_dir() and any(
                 entry.name.lower() in (name.lower(), f"{name}{_EXTENSION}".lower()) for entry in folder.iterdir()
             ):
