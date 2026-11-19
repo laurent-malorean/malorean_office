@@ -81,6 +81,9 @@ et vérifier dans la réponse les blocs disparus (removed_blocks) et les sous-pa
 (unlinked_children). Ne mettre une page à la corbeille (delete_page) que sur demande explicite. Quand le contenu vient d'internet, indiquer son adresse dans la propriété « source »
 (paramètre properties de create_page, ou set_page_property).
 
+Une page lue avec mindmap à true est une carte mentale : n'y écrire qu'une liste à puces (les idées et leurs
+sous-idées), et ne pas lui créer de sous-pages.
+
 Ajouter une page à partir d'une adresse (page web ou PDF : « ajoute une page avec ce lien / ce PDF ») : toujours
 import_page, jamais create_page avec un lien. import_page récupère le contenu complet de la page (ou du PDF, joint
 et transcrit en arrière-plan). Si sa réponse indique content_imported à false, lire la page soi-même et donner

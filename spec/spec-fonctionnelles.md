@@ -169,6 +169,18 @@ Pas de soulignement.
 
 ---
 
+### 2.9 Carte mentale
+
+- Un **type de page** du wiki. La commande **« /mindmapping »** demande un nom et crée la carte comme une sous-page, à l'endroit de la commande (son lien y apparaît) ; le fichier porte le nom en kebab-case.
+- Une carte a **plusieurs racines**, placées librement ; chaque nœud peut avoir des enfants, à toute profondeur. Les enfants se rangent d'eux-mêmes à droite de leur parent.
+- **Double-clic sur le vide** : nouvelle racine à cet endroit. **Double-clic sur un nœud** (ou F2) : modifier son texte.
+- Nœud choisi : **Tab** ajoute un enfant, **Entrée** un frère, **Suppr** le supprime avec sa branche (confirmation si elle a des nœuds en dessous).
+- **Glisser un nœud** sur un autre : il en devient l'enfant, avec sa branche (pas dans sa propre branche) ; sur le vide : il devient une racine.
+- **Glisser le fond** déplace la vue ; **zoom** : boutons, Ctrl + molette, pincement ; bouton « Tout afficher ».
+- Chaque changement est enregistré aussitôt ; si la carte a changé ailleurs entre-temps, elle est rechargée.
+- Une carte **n'a pas de sous-pages** (création et déplacement d'une page sous elle refusés).
+- Fichier : une liste à puces (l'arbre), la place des racines dans l'en-tête (`racines`) et `type: mindmapping`. Lisible dans Obsidian et par les IA, qui savent qu'une page est une carte.
+
 ## 3. Suppression et corbeille
 
 - Chaque workspace a **sa propre corbeille**.

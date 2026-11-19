@@ -33,7 +33,7 @@ Sans clé valable : refus (« Connexion requise »).
 | `list_workspaces` | Les workspaces accessibles avec la clé, avec leur page principale. | — |
 | `search_pages` | Cherche les pages du workspace contenant tous les mots (sans tenir compte des majuscules ni des accents) ; meilleurs résultats d'abord, avec un extrait. | `query` |
 | `get_page_tree` | Une page (la page principale par défaut) puis ses sous-pages directes, dans l'ordre, avec leur profondeur ; `has_children` dit si une sous-page a elle-même des sous-pages : rappeler avec `page` pour descendre. Rien d'autre n'est lu, quelle que soit la taille du wiki. | `page` (facultatif) |
-| `read_page` | Lit une page : titre, Markdown, version, chemin depuis la page principale, pages enfants, **propriétés** ; et ce qui est à réparer (voir « Diagnostic de lecture » ci-dessous). | `page` |
+| `read_page` | Lit une page : titre, Markdown, version, chemin depuis la page principale, pages enfants, **propriétés**, `mindmap` (la page est une carte mentale) ; et ce qui est à réparer (voir « Diagnostic de lecture » ci-dessous). | `page` |
 | `create_page` | Crée une page sous une page existante ; son lien s'ajoute à la fin de la page parente, ou à la fin d'une de ses sections. Contenu et propriétés sont écrits en même temps que la page. Refusé si une page voisine porte déjà ce titre, ou si la section est absente ou en double (rien n'est créé). | `parent`, `title`, `markdown` (facultatif), `properties` (facultatif, ex. `{"source": "https://…"}`), `section` (facultatif : un titre de la page parente, ex. `FR` ; le lien va à la fin de cette section, avant le titre suivant de même niveau ou de niveau supérieur) |
 | `append_to_page` | Ajoute du Markdown à la fin d'une page, ou à la fin d'une de ses sections, sans toucher au reste. Refusé si la section est absente ou en double. | `page`, `markdown`, `section` (facultatif : un titre de la page, ex. `FR`) |
 | `replace_section` | Remplace le contenu d'une seule section : les blocs sous un titre, jusqu'au titre suivant de même niveau ou de niveau supérieur. Le titre et le reste de la page ne changent pas ; un texte vide vide la section. Refusé si le titre est absent ou en double. | `page`, `section`, `markdown` |
@@ -119,6 +119,8 @@ transcript: wiki
 ```
 
 Un PDF scanné (des images sans texte) donne « Aucun texte trouvé » : pas de reconnaissance de caractères.
+
+**Cartes mentales** : une page dont `read_page` dit `mindmap: true` est une carte mentale. Son contenu n'est qu'une liste à puces : une puce de premier niveau par idée racine, les sous-puces pour ses enfants. L'IA n'y écrit rien d'autre (ni titres, ni paragraphes, ni tableaux) et ne lui crée pas de sous-pages (refusé). La place des racines sur la carte est dans la propriété `racines`, gérée par le wiki.
 
 **Propriétés** : comme dans Obsidian, un nom et une valeur texte sur une ligne, enregistrés dans l'en-tête de la page. Les propriétés d'un autre genre (listes, dates…) sont lues mais ne se modifient pas.
 

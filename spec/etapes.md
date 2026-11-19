@@ -291,3 +291,10 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 43. **Un dossier par outil dans chaque workspace** — *terminée*
     - Le wiki d'un workspace est dans `workspaces/<ws>/wiki/` (pages, pièces jointes, corbeille, historique git) ; d'autres outils viendront à côté, chacun avec son historique.
     - Migration faite par le wiki au démarrage ; vérifiée sur les données réelles (LDE-CONTEXT, anglais, scrapy : pages, versions et corbeille identiques).
+
+44. **Cartes mentales** — *terminée (première version)*
+    - Un type de page du wiki (et non un outil à part, comme d'abord essayé) : « /mindmapping » crée une carte sous la page.
+    - Éditeur : racines au double-clic, Tab/Entrée/Suppr, renommer, glisser un nœud vers un autre parent ou en racine, déplacer la vue, zoom.
+    - Format : liste à puces + place des racines dans l'en-tête ; ChatGPT sait qu'une page est une carte.
+    - Plus tard : replier une branche, liens vers des pages dans un nœud, annuler, couleurs, export en image, outils MCP dédiés.
+

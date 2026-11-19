@@ -10,6 +10,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from wiki.api.errors import install_error_handlers, parse_page_id
+from wiki.domain.mindmap import is_mindmap
 from wiki.api.scope import check_workspace, key_workspaces
 from wiki.application.ports import LinkFix, PageNotFound, WorkspaceRepository
 from wiki.domain.model import PageId
@@ -54,6 +55,10 @@ pas est signalé (broken_links) : le corriger."""
 SECTION_FIELD = (
     "Titre de la page parente sous lequel ranger le lien de la nouvelle page (ex. « FR ») : à la fin de cette "
     "section. Facultatif : à la fin de la page parente par défaut. Refusé si le titre est absent ou en double."
+)
+MINDMAP_FIELD = (
+    "La page est une carte mentale : son contenu n'est qu'une liste à puces (une puce de premier niveau par idée "
+    "racine, les sous-puces pour ses enfants), sans titres, paragraphes ni tableaux ; elle n'a pas de sous-pages."
 )
 WORKSPACE_FIELD = "Workspace sur lequel porte l'opération (les workspaces sont indépendants)."
 PROPERTIES_FIELD = (
@@ -110,6 +115,7 @@ class PageContent(BaseModel):
     path: list[str] = Field(description="Titres de la page principale jusqu'à cette page.")
     children: list[ChildPage]
     properties: dict[str, str] = Field(description="Propriétés de la page (nom → valeur), par exemple sa source.")
+    mindmap: bool = Field(False, description=MINDMAP_FIELD)
     links_to_fix: list[FixedLink] = Field(
         [], description="Liens écrits avec le chemin de la page dans le workspace : ils ne mènent nulle part ; "
         "fixed est le bon lien. Les réécrire, par exemple avec replacePage (le wiki les corrige à l'écriture)."
@@ -297,6 +303,7 @@ def page_content(workspace: str, page: str, reading: PageReading) -> PageContent
         path=[s.title for s in view.breadcrumb],
         children=[ChildPage(page=str(c.id), title=c.title) for c in view.children],
         properties={p.name: p.value for p in view.page.properties},
+        mindmap=is_mindmap(view.page),
         links_to_fix=[FixedLink(written=w, fixed=f) for w, f in reading.links.fixed] if reading.links else [],
         broken_links=list(reading.links.broken) if reading.links else [],
         unlinked_children=[ChildPage(page=str(c.id), title=c.title) for c in view.unlinked_children],

@@ -258,3 +258,12 @@ def test_the_main_page_cannot_be_trashed(client):
     result = call(client, "delete_page", page="accueil")
 
     assert result["isError"] is True and "principale" in result["content"][0]["text"]
+
+
+def test_reading_a_mindmap_says_it_is_one(client, repo):
+    from wiki.domain.model import Property
+
+    repo.set_properties("doc", "accueil/architecture", (Property("type", "mindmapping"),))
+
+    assert call(client, "read_page", page="accueil/architecture")["structuredContent"]["mindmap"] is True
+    assert call(client, "read_page", page="accueil")["structuredContent"]["mindmap"] is False
