@@ -170,7 +170,7 @@ Chaque tâche est un commit, tests d'abord, sans changer ce que voit l'utilisate
 - [x] 6. Saisie d'un texte sur une ligne (Entrée valide, Échap annule) : un seul composant (`inlineInput`, `nameInput`, ligne d'ajout rapide)
 - [x] 7. Texte mis en forme qu'on modifie, avec la dictée : un seul composant (description d'une carte, notes d'une fiche)
 - [x] 8. « Ma semaine » : utiliser le squelette de colonne partagé
-- [ ] 9. Doublons du serveur relevés par la revue (contrôle du type d'une page, suppressions en plusieurs étapes…) : les revérifier un par un avant d'y toucher
+- [x] 9. Doublons du serveur relevés par la revue (contrôle du type d'une page, suppressions en plusieurs étapes…) : les revérifier un par un avant d'y toucher : le contrôle « n'est pas une action » (4 copies), la page du projet d'une action, le type d'une page, les modèles de checklist et de commentaire de l'API (2 copies) et la suppression en plusieurs étapes (2 copies) étaient réels et sont faits ; le nettoyage d'un texte (`" ".join(x.split())`) n'est pas une vraie copie (un idiome d'une ligne), laissé tel quel
 
 ## CRM — retard des actions
 

@@ -55,7 +55,7 @@ from wiki.domain.model import (
 
 from wiki.application.crm_common import (
     ActionEntry, ProjectLine, action_page, actions_of, clean_fields, company_in, company_page, company_ref, crm_of, crm_page, folder_of, pages_of,
-    person_page, project_id_of, project_in, project_lines, property_of, titles_of,
+    person_page, project_id_of, project_in, project_lines, property_of, run_intent, titles_of,
 )
 from wiki.application.crm_projects import DELETE_PROJECT, delete_project
 
@@ -396,10 +396,7 @@ class DeleteCompany:
     def __call__(self, workspace: str, company_id: PageId) -> TrashEntry:
         company_page(self._repository, workspace, company_id)
         intent = {"geste": DELETE_COMPANY, "entreprise": str(company_id), "jour": self._clock.today()}
-        intent_id = self._repository.note_intent(workspace, intent)
-        entry = _delete_company(self._repository, workspace, intent)
-        self._repository.clear_intent(workspace, intent_id)
-        return entry
+        return run_intent(self._repository, workspace, intent, _delete_company)
 
 
 class FinishIntents:
@@ -410,11 +407,8 @@ class FinishIntents:
 
     def __call__(self, workspace: str) -> None:
         for intent_id, intent in self._repository.pending_intents(workspace):
-            if intent.get("geste") == DELETE_COMPANY:
-                _delete_company(self._repository, workspace, intent)
-                self._repository.clear_intent(workspace, intent_id)
-            elif intent.get("geste") == DELETE_PROJECT:
-                delete_project(self._repository, workspace, intent)
+            if steps := _INTENT_STEPS.get(intent.get("geste", "")):
+                steps(self._repository, workspace, intent)
                 self._repository.clear_intent(workspace, intent_id)
 
 
@@ -434,6 +428,10 @@ def _delete_company(repository: WorkspaceRepository, workspace: str, intent: Map
     if repository.page_exists(workspace, company_id):
         return repository.trash_page(workspace, company_id)
     return None
+
+
+# Chaque geste interrompu se termine par ses étapes : le nom du geste → ses étapes.
+_INTENT_STEPS = {DELETE_COMPANY: _delete_company, DELETE_PROJECT: delete_project}
 
 
 class SaveNotes:

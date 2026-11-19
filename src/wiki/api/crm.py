@@ -11,7 +11,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
 
 from wiki.api.errors import parse_page_id
-from wiki.api.schemas import BlockOut, ChildPageIn, PageSummaryOut, SavedOut, block_out
+from wiki.api.schemas import BlockOut, ChecklistIO, ChildPageIn, CommentIO, PageSummaryOut, SavedOut, block_out
 from wiki.application.crm import (
     ActionEntry,
     AddAction,
@@ -36,7 +36,7 @@ from wiki.application.crm_order import OrderActions
 from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
 from wiki.application.ports import WorkspaceRepository
 from wiki.domain.crm import CHANNELS, PROJECT_COLORS, STATUSES, Action
-from wiki.domain.kanban import Checklist, ChecklistItem, Comment
+from wiki.domain.kanban import Checklist
 
 
 def _id(page_id) -> str | None:
@@ -51,39 +51,7 @@ class PersonLineOut(BaseModel):
     function: str
 
 
-class ChecklistItemModel(BaseModel):
-    text: str
-    done: bool = False
-
-
-class ChecklistModel(BaseModel):
-    """Une checklist d'une action : un nom et ses éléments (la même que celle d'une carte de Kanban)."""
-
-    name: str
-    items: list[ChecklistItemModel] = []
-
-    @classmethod
-    def of(cls, checklist: Checklist) -> ChecklistModel:
-        return cls(name=checklist.name, items=[ChecklistItemModel(text=i.text, done=i.done) for i in checklist.items])
-
-    def to_domain(self) -> Checklist:
-        return Checklist(self.name, tuple(ChecklistItem(i.text, i.done) for i in self.items))
-
-
-class CommentModel(BaseModel):
-    """Un commentaire : à l'enregistrement, le wiki le signe et le date lui-même (auteur et date reçus sont ignorés
-    pour un nouveau commentaire)."""
-
-    author: str = ""
-    date: str = ""
-    text: str
-
-    @classmethod
-    def of(cls, comment: Comment) -> CommentModel:
-        return cls(author=comment.author, date=comment.date, text=comment.text)
-
-
-def _domain_checklists(models: list[ChecklistModel]) -> tuple[Checklist, ...]:
+def _domain_checklists(models: list[ChecklistIO]) -> tuple[Checklist, ...]:
     return tuple(m.to_domain() for m in models)
 
 
@@ -102,8 +70,8 @@ class ActionOut(BaseModel):
     company: str  # le titre de l'entreprise du moment (ou NODATA)
     person: PageSummaryOut | None = None
     project_id: str | None = None  # la page de son projet ; None : sans projet
-    checklists: list[ChecklistModel] = []
-    comments: list[CommentModel] = []
+    checklists: list[ChecklistIO] = []
+    comments: list[CommentIO] = []
     rank: int | None = None  # sa place choisie à la main dans la colonne de son statut ; None : classée par date
 
     @classmethod
@@ -114,7 +82,7 @@ class ActionOut(BaseModel):
                    title=a.title, channel=a.channel, description=a.description, author=a.author,
                    company=titles.get(a.company, a.company), person=PageSummaryOut.of(person) if person else None,
                    project_id=str(project_id_of(entry.id, a.project)) if a.project else None,
-                   checklists=[ChecklistModel.of(c) for c in a.checklists], comments=[CommentModel.of(c) for c in a.comments], rank=a.rank)
+                   checklists=[ChecklistIO.of(c) for c in a.checklists], comments=[CommentIO.of(c) for c in a.comments], rank=a.rank)
 
 
 class ProjectOut(BaseModel):
@@ -251,7 +219,7 @@ class NewActionIn(BaseModel):
     channel: str = ""
     description: str = ""
     project: str | None = None  # la page de son projet ; sans elle, sans projet
-    checklists: list[ChecklistModel] = []
+    checklists: list[ChecklistIO] = []
 
 
 class ActionIn(BaseModel):
@@ -263,8 +231,8 @@ class ActionIn(BaseModel):
     channel: str = ""
     description: str = ""
     project: str | None = None  # la page de son projet ; sans elle (ou None), l'action n'a pas de projet
-    checklists: list[ChecklistModel] | None = None  # sans elles, celles de l'action restent
-    comments: list[CommentModel] | None = None  # sans eux, ceux de l'action restent
+    checklists: list[ChecklistIO] | None = None  # sans elles, celles de l'action restent
+    comments: list[CommentIO] | None = None  # sans eux, ceux de l'action restent
 
 
 class OrderIn(BaseModel):
@@ -364,7 +332,7 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
             Action(body.direction, body.status, body.date, body.title, body.channel, body.description,
                    project=parse_page_id(body.project).segments[-1] if body.project else ""),
             None if body.checklists is None else _domain_checklists(body.checklists),
-            None if body.comments is None else tuple(Comment(c.author, c.date, c.text) for c in body.comments),
+            None if body.comments is None else tuple(c.to_domain() for c in body.comments),
             request.state.login,
         ))
 

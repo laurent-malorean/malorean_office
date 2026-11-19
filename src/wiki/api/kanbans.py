@@ -6,26 +6,10 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from wiki.api.errors import parse_page_id
-from wiki.api.schemas import BlockOut, ChildPageIn, PageSummaryOut, SavedOut, block_out
+from wiki.api.schemas import BlockOut, ChecklistIO, ChildPageIn, CommentIO, PageSummaryOut, SavedOut, block_out
 from wiki.application.kanbans import BoardView, CreateBoard, OpenBoard, SaveBoard
 from wiki.application.ports import WorkspaceRepository
-from wiki.domain.kanban import Board, Card, Checklist, ChecklistItem, Column, Comment
-
-
-class ChecklistItemIO(BaseModel):
-    text: str
-    done: bool = False
-
-
-class ChecklistIO(BaseModel):
-    name: str
-    items: list[ChecklistItemIO] = []
-
-
-class CommentIO(BaseModel):
-    author: str
-    date: str
-    text: str
+from wiki.domain.kanban import Board, Card, Column
 
 
 class CardIO(BaseModel):
@@ -42,8 +26,8 @@ class CardIO(BaseModel):
         return Card(
             self.title,
             self.description,
-            tuple(Checklist(k.name, tuple(ChecklistItem(i.text, i.done) for i in k.items)) for k in self.checklists),
-            tuple(Comment(c.author, c.date, c.text) for c in self.comments),
+            tuple(k.to_domain() for k in self.checklists),
+            tuple(c.to_domain() for c in self.comments),
             self.color,
             self.due,
             tuple(self.tags),
@@ -67,9 +51,8 @@ class BoardOut(BaseModel):
             blocks = view.descriptions.get(at)
             return CardIO(
                 title=c.title, description=c.description, color=c.color, due=c.due, tags=list(c.tags),
-                checklists=[ChecklistIO(name=k.name, items=[ChecklistItemIO(text=i.text, done=i.done) for i in k.items])
-                            for k in c.checklists],
-                comments=[CommentIO(author=m.author, date=m.date, text=m.text) for m in c.comments],
+                checklists=[ChecklistIO.of(k) for k in c.checklists],
+                comments=[CommentIO.of(m) for m in c.comments],
                 description_blocks=[block_out(b, view.missing_pages) for b in blocks] if blocks else None,
             )
 

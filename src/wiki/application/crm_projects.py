@@ -22,7 +22,7 @@ from wiki.domain.model import (
     clean_title,
     page_name,
 )
-from wiki.application.crm_common import actions_of, crm_of, crm_page, folder_of, project_page, project_pages
+from wiki.application.crm_common import actions_of, crm_of, crm_page, folder_of, project_page, project_pages, run_intent
 
 
 
@@ -67,10 +67,7 @@ class DeleteProject:
     def __call__(self, workspace: str, project_id: PageId) -> TrashEntry:
         project_page(self._repository, workspace, project_id)
         intent = {"geste": DELETE_PROJECT, "projet": str(project_id)}
-        intent_id = self._repository.note_intent(workspace, intent)
-        entry = delete_project(self._repository, workspace, intent)
-        self._repository.clear_intent(workspace, intent_id)
-        return entry
+        return run_intent(self._repository, workspace, intent, delete_project)
 
 
 DELETE_PROJECT = "supprimer-projet"

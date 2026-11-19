@@ -14,7 +14,7 @@ from wiki.application.reading import BranchView, PageTree, PageView
 from wiki.domain.editing import BlockEdit, DeleteBlock, InsertBlock, MoveBlock, ReplaceBlock
 from wiki.domain.search import SearchMatch, marked
 from wiki.domain.crm import is_action, is_company, is_crm, is_person
-from wiki.domain.kanban import is_kanban
+from wiki.domain.kanban import Checklist, ChecklistItem, Comment, is_kanban
 from wiki.domain.mindmap import is_mindmap
 from wiki.domain.model import (
     Block,
@@ -59,6 +59,41 @@ class PageSummaryOut(BaseModel):
     @classmethod
     def of(cls, summary: PageSummary) -> PageSummaryOut:
         return cls(id=str(summary.id), title=summary.title)
+
+
+class ChecklistItemIO(BaseModel):
+    text: str
+    done: bool = False
+
+
+class ChecklistIO(BaseModel):
+    """Une checklist : un nom et ses éléments (celle d'une carte de Kanban comme celle d'une action du CRM)."""
+
+    name: str
+    items: list[ChecklistItemIO] = []
+
+    @classmethod
+    def of(cls, checklist: Checklist) -> ChecklistIO:
+        return cls(name=checklist.name, items=[ChecklistItemIO(text=i.text, done=i.done) for i in checklist.items])
+
+    def to_domain(self) -> Checklist:
+        return Checklist(self.name, tuple(ChecklistItem(i.text, i.done) for i in self.items))
+
+
+class CommentIO(BaseModel):
+    """Un commentaire : à l'enregistrement, le wiki le signe et le date lui-même (auteur et date reçus sont ignorés pour
+    un commentaire neuf)."""
+
+    author: str = ""
+    date: str = ""
+    text: str
+
+    @classmethod
+    def of(cls, comment: Comment) -> CommentIO:
+        return cls(author=comment.author, date=comment.date, text=comment.text)
+
+    def to_domain(self) -> Comment:
+        return Comment(self.author, self.date, self.text)
 
 
 class SavedOut(BaseModel):
