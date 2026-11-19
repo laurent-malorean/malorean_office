@@ -37,15 +37,12 @@ def delete_block(chunks: Chunks, position: int) -> Chunks:
 
 
 def move_block(chunks: Chunks, position: int, offset: int) -> Chunks:
-    """Monte (-1) ou descend (+1) un bloc d'un cran ; au bord de la page, rien ne bouge."""
+    """Déplace un bloc de offset crans (négatif : vers le haut), comme un glisser-déposer ;
+    un déplacement qui dépasse le bord s'arrête au bord."""
     _check(position, len(chunks))
-    if offset not in (-1, 1):
-        raise InvalidBlockPosition("un bloc se déplace d'un cran à la fois")
-    target = position + offset
-    if not 0 <= target < len(chunks):
-        return chunks
+    target = max(0, min(len(chunks) - 1, position + offset))
     moved = list(chunks)
-    moved[position], moved[target] = moved[target], moved[position]
+    moved.insert(target, moved.pop(position))
     return tuple(moved)
 
 

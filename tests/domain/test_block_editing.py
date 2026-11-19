@@ -54,6 +54,16 @@ def test_moving_beyond_the_edges_changes_nothing():
     assert move_block(CHUNKS, 2, +1) == CHUNKS
 
 
+def test_move_several_steps_like_a_drag_and_drop():
+    assert move_block(CHUNKS, 0, 2) == ("b", "c", "a")
+    assert move_block(CHUNKS, 2, -2) == ("c", "a", "b")
+
+
+def test_moving_too_far_stops_at_the_edge():
+    assert move_block(CHUNKS, 0, 10) == ("b", "c", "a")
+    assert move_block(CHUNKS, 2, -10) == ("c", "a", "b")
+
+
 @pytest.mark.parametrize(
     "operation",
     [
@@ -62,7 +72,6 @@ def test_moving_beyond_the_edges_changes_nothing():
         lambda: replace_block(CHUNKS, 3, "x"),
         lambda: delete_block(CHUNKS, 3),
         lambda: move_block(CHUNKS, 5, 1),
-        lambda: move_block(CHUNKS, 0, 2),
     ],
 )
 def test_invalid_positions_are_refused(operation):
