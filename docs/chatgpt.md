@@ -2,7 +2,7 @@
 
 Un GPT personnalisé (« Mon wiki ») appelle le wiki par ses **Actions** : il peut chercher, lire, créer des pages et y écrire, **dans un seul workspace** : celui de sa clé. Pour brancher deux workspaces, créer deux clés et deux GPT. Il faut trois choses : une **clé d'API**, un **tunnel** qui rend le wiki joignable depuis internet en HTTPS, et le **GPT** lui-même.
 
-Prérequis : un abonnement ChatGPT qui permet de créer des GPT (Plus suffit), et Tailscale installé et connecté sur la machine du wiki, avec un compte administrateur du tailnet.
+Prérequis : le wiki installé, avec son environnement virtuel rempli (voir [installation.md](installation.md)), un abonnement ChatGPT qui permet de créer des GPT (Plus suffit), et Tailscale installé et connecté sur la machine du wiki, avec un compte administrateur du tailnet.
 
 ## 1. Créer la clé d'API
 

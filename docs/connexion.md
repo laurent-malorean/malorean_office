@@ -4,7 +4,7 @@ Le wiki est réservé aux comptes déclarés. Sans connexion, l'API refuse tout 
 
 ## Créer un compte
 
-À la racine du projet :
+L'environnement virtuel doit d'abord être rempli (voir [installation.md](installation.md)). Puis, à la racine du projet :
 
 ```sh
 uv run wiki-compte ajouter laurent
