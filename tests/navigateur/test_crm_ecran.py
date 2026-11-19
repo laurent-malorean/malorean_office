@@ -669,3 +669,25 @@ def test_an_action_added_from_a_day_has_that_date_and_is_todo(wiki):
     day_column(page, monday + timedelta(days=2)).get_by_role("button", name="Ajouter une action").click()
     expect(page.get_by_label("Date")).to_have_value((monday + timedelta(days=2)).isoformat())
     expect(page.get_by_label("Statut")).to_have_value("TODO")
+
+
+def test_a_long_history_scrolls_inside_the_side_panel(wiki):
+    from wiki.infrastructure.git_history import GitHistory
+    history = GitHistory(wiki.racine)
+    page = open_jean(wiki, DEVIS)
+    path = f"{ACTIONS}/devis.md"
+    history.record("exemple1", "laurent", "Créée")
+    for i in range(8):
+        wiki.ecrire(path, wiki.fichier(path).replace(f"date: '2026-10-{20 + i}'", f"date: '2026-10-{21 + i}'"))
+        history.record("exemple1", "laurent", f"Reportée {i}")
+    page.set_viewport_size({"width": 1200, "height": 500})
+    page.reload()
+
+    page.get_by_role("button", name=re.compile("Demande de devis")).click()
+    expect(page.locator(".crm-history-line")).to_have_count(9)
+
+    panel = page.locator("dialog.crm-dialog")
+    assert panel.evaluate("el => el.scrollHeight > el.clientHeight")  # il y a de quoi défiler
+    page.locator(".crm-history-line").last.scroll_into_view_if_needed()
+    last = page.locator(".crm-history-line").last.bounding_box()
+    assert last["y"] + last["height"] <= 500  # la dernière ligne est atteinte, dans l'écran
