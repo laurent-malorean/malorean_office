@@ -148,6 +148,15 @@ Détail : `spec/crm.md` (§ 1.6, § 2.0). Un projet : un nom et une couleur parm
 - [x] 54. Filtre du Kanban par projets — « Tous les projets » et un bouton arrondi par projet, cumulables ; la nouvelle action reprend le projet filtré (s'il n'y en a qu'un)
 - [ ] 55. Projets — outils MCP pour les IA (créer un projet, rattacher une action) ; `docs/mcp.md` à jour dans le même commit
 
+## CRM — retours d'usage
+
+Ordre voulu : du plus simple au plus gros. Chaque tâche : ontologie, test, code, un commit.
+
+- [ ] 56. Kanban — le plus en retard en haut de chaque colonne (puis les « à faire aujourd'hui », puis les autres par date)
+- [ ] 57. Onglet Entreprises — le bouton « Ajouter une entreprise » à droite (comme « Ajouter une personne »), et une recherche d'entreprise, sur le modèle de l'onglet Personnes
+- [ ] 58. Fenêtre de l'action — 30 % plus large, description une fois et demie plus haute
+- [ ] 59. Onglet Entreprises en arbre dépliable : niveau 1 l'entreprise, niveau 2 ses personnes, niveau 3 les actions en cours de chaque personne (une par ligne), avec les actions en retard et à faire aujourd'hui mises en avant
+
 ## Dictée vocale
 
 Saisir à la voix dans les champs de texte (description d'une action CRM, notes, carte et commentaires Kanban, Markdown d'une page, bloc de page) ; sur Mac, iPhone et iPad, dans Safari comme depuis l'écran d'accueil. Premier moteur : la reconnaissance du navigateur, texte en direct. Essai : `poc/` (non commité).
