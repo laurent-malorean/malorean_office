@@ -12,6 +12,7 @@ KEY = {"Authorization": "Bearer wiki_cle"}
 WRITES = {
     "createPage", "appendToPage", "replacePage", "setPageProperty", "importPdf", "importPage", "setTranscript", "movePage",
     "replaceSection", "renamePage", "restorePage",
+    "createMindMap", "addMindMapNode", "updateMindMapNode", "moveMindMapNode", "deleteMindMapNode",
 }
 
 
@@ -47,7 +48,7 @@ def test_the_schema_for_chatgpt_is_public_and_points_to_the_public_address(clien
 
     assert schema["servers"] == [{"url": "https://wiki.exemple.ts.net/api/gpt"}]
     operations = {op["operationId"]: op for path in schema["paths"].values() for op in path.values()}
-    assert set(operations) == {"listWorkspaces", "searchPages", "getPageTree", "readPage", "trashPage"} | WRITES
+    assert set(operations) == {"listWorkspaces", "searchPages", "getPageTree", "readPage", "trashPage", "readMindMap"} | WRITES
     assert all(op.get("description") for op in operations.values())
     # Les écritures peuvent être « toujours autorisées » dans ChatGPT ; la mise à la corbeille se confirme à chaque fois.
     assert all(operations[name]["x-openai-isConsequential"] is False for name in WRITES)

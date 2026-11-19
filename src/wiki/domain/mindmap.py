@@ -113,6 +113,11 @@ def add_node(mindmap: MindMap, parent: Path | None, text: str, note: str = "", c
     node = Node(text, (), note, color)
     if parent is None:
         return MindMap((*mindmap.roots, _new_root(mindmap, node))), (len(mindmap.roots),)
+    return _append_node(mindmap, parent, node)
+
+
+def _append_node(mindmap: MindMap, parent: Path, node: Node) -> tuple[MindMap, Path]:
+    """Range un nœud déjà fait (avec sa branche) à la fin des enfants de parent ; rend aussi son chemin."""
     count = len(node_at(mindmap, parent).children)
     return _with(mindmap, parent, lambda p: replace(p, children=(*p.children, node))), (*parent, count)
 
@@ -126,8 +131,9 @@ def update_node(
     return _with(mindmap, path, lambda node: replace(node, **changes))
 
 
-def move_node(mindmap: MindMap, path: Path, new_parent: Path | None) -> MindMap:
-    """Range un nœud, avec sa branche, à la fin des enfants de new_parent, ou en racine (new_parent None)."""
+def move_node(mindmap: MindMap, path: Path, new_parent: Path | None) -> tuple[MindMap, Path]:
+    """Range un nœud, avec sa branche, à la fin des enfants de new_parent, ou en racine (new_parent None) ; rend
+    aussi son nouveau chemin."""
     node = node_at(mindmap, path)
     if new_parent is not None:
         node_at(mindmap, new_parent)
@@ -135,13 +141,13 @@ def move_node(mindmap: MindMap, path: Path, new_parent: Path | None) -> MindMap:
             raise InvalidMindMap("un nœud ne peut pas aller dans sa propre branche")
     without = delete_node(mindmap, path)
     if new_parent is None:
-        return MindMap((*without.roots, _new_root(without, node)))
+        return MindMap((*without.roots, _new_root(without, node))), (len(without.roots),)
     # Le nœud retiré peut décaler le chemin du nouveau parent (un frère placé avant lui, ou avant un ancêtre).
     level = len(path) - 1
     target = list(new_parent)
     if target[:level] == list(path[:level]) and len(target) > level and target[level] > path[level]:
         target[level] -= 1
-    return _with(without, tuple(target), lambda p: replace(p, children=(*p.children, node)))
+    return _append_node(without, tuple(target), node)
 
 
 def delete_node(mindmap: MindMap, path: Path) -> MindMap:

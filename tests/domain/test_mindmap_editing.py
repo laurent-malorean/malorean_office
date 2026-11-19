@@ -54,19 +54,28 @@ def test_only_the_given_fields_of_a_node_change():
 
 
 def test_a_node_moves_with_its_branch_under_another_parent_or_as_a_root():
-    under = move_node(MAP, (0, 0), (1,))
+    under, path = move_node(MAP, (0, 0), (1,))
     assert under.roots[0].node.children == (Node("Partenaires"),)
     assert under.roots[1].node.children == (Node("Clients", (Node("PME"),)),)
+    assert path == (1, 0)
 
-    root = move_node(MAP, (0, 1), None)
-    assert root.roots[2] == Root(Node("Partenaires"), 100, 560)
+    root, path = move_node(MAP, (0, 1), None)
+    assert root.roots[2] == Root(Node("Partenaires"), 100, 560) and path == (2,)
 
 
 def test_a_root_moved_under_a_node_leaves_the_roots():
-    changed = move_node(MAP, (1,), (0, 1))
+    changed, path = move_node(MAP, (1,), (0, 1))
 
     assert len(changed.roots) == 1
     assert changed.roots[0].node.children[1] == Node("Partenaires", (Node("Risques"),))
+    assert path == (0, 1, 0)
+
+
+def test_the_path_of_a_moved_node_follows_the_shift_of_its_new_parent():
+    changed, path = move_node(MAP, (0,), (1,))  # « Risques » devient la première racine
+
+    assert changed.roots[0].node == Node("Risques", (MAP.roots[0].node,))
+    assert path == (0, 0)
 
 
 def test_a_node_cannot_go_into_its_own_branch():

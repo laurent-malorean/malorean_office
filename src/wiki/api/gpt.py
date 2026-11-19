@@ -10,6 +10,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from wiki.api.errors import install_error_handlers, parse_page_id
+from wiki.api.ai_mindmaps import COLOR_FIELD, NODE_FIELD, AiMindMap, AiMindMaps, AiNodeChange
 from wiki.domain.mindmap import is_mindmap
 from wiki.api.scope import check_workspace, key_workspaces
 from wiki.application.ports import LinkFix, PageNotFound, WorkspaceRepository
@@ -59,7 +60,8 @@ SECTION_FIELD = (
 MINDMAP_FIELD = (
     "La page est une carte mentale : son contenu n'est qu'une liste à puces (une puce de premier niveau par idée "
     "racine, les sous-puces pour ses enfants ; la note d'une idée est une citation « > … » juste sous sa puce), "
-    "sans titres, paragraphes ni tableaux ; elle n'a pas de sous-pages."
+    "sans titres, paragraphes ni tableaux ; elle n'a pas de sous-pages. La lire et la modifier plutôt avec readMindMap "
+    "et les actions *MindMapNode, nœud par nœud."
 )
 WORKSPACE_FIELD = "Workspace sur lequel porte l'opération (les workspaces sont indépendants)."
 PROPERTIES_FIELD = (
@@ -239,6 +241,41 @@ class LinkReport(BaseModel):
         }
 
 
+class MindMapRef(BaseModel):
+    workspace: str = Field(description=WORKSPACE_FIELD)
+    page: str = Field(description="Chemin de la carte mentale.")
+
+
+class NewMindMap(BaseModel):
+    workspace: str = Field(description=WORKSPACE_FIELD)
+    parent: str = Field(description="Chemin de la page sous laquelle créer la carte.")
+    title: str
+    section: str | None = Field(None, description=SECTION_FIELD)
+
+
+class NewMindMapNode(MindMapRef):
+    text: str
+    parent_node: str | None = Field(None, description="Chemin du nœud parent ; sans lui, une nouvelle racine.")
+    note: str | None = Field(None, description="Note sous le titre, en Markdown.")
+    color: str | None = Field(None, description=COLOR_FIELD)
+
+
+class MindMapNodeChange(MindMapRef):
+    node: str = Field(description=NODE_FIELD)
+    text: str | None = None
+    note: str | None = Field(None, description="Note sous le titre, en Markdown ; « » pour la retirer.")
+    color: str | None = Field(None, description=COLOR_FIELD)
+
+
+class MindMapNodeMove(MindMapRef):
+    node: str = Field(description=NODE_FIELD)
+    new_parent_node: str | None = Field(None, description="Chemin du nouveau parent ; sans lui, le nœud devient une racine.")
+
+
+class MindMapNode(MindMapRef):
+    node: str = Field(description=NODE_FIELD)
+
+
 class Saved(LinkReport):
     workspace: str
     page: str
@@ -337,6 +374,7 @@ def create_gpt_app(
     change_property = ChangePropertyNow(repository)
     set_transcript = SetTranscript(repository)
     move_page = MovePage(repository)
+    mindmaps = AiMindMaps(repository)
     append = AppendToPage(repository)
     replace_in_section = ReplaceSection(repository)
     rename = RenamePageNow(repository)
@@ -535,6 +573,48 @@ def create_gpt_app(
         parent = parse_page_id(body.parent) if body.parent else None
         child = import_pdf(workspace, body.url, body.title, parent)
         return PageRef(workspace=workspace, page=str(child.id), title=child.title)
+
+    # --- Cartes mentales : nœud par nœud, sans réécrire la carte ---
+
+    @app.get("/mindmap", operation_id="readMindMap", response_model_exclude_none=True,
+             description="Lit une carte mentale (page dont readPage dit mindmap à true) : ses nœuds en arbre, chacun avec "
+             "son chemin (node : « 0 » la première racine, « 0.1 » son deuxième enfant), son texte, sa note et sa couleur.")
+    def read_mindmap(request: Request, workspace: str, page: str) -> AiMindMap:
+        return mindmaps.read(target(request, workspace), parse_page_id(page))
+
+    @app.post("/mindmaps", status_code=201, operation_id="createMindMap", openapi_extra=WRITE,
+              description="Crée une carte mentale vide sous une page (son lien à la fin de la page parente, ou de la "
+              "section donnée). Puis y ajouter des nœuds avec addMindMapNode.")
+    def create_mindmap(request: Request, body: NewMindMap) -> PageRef:
+        workspace = target(request, body.workspace)
+        summary = mindmaps.create(workspace, parse_page_id(body.parent), body.title, body.section)
+        return PageRef(workspace=workspace, page=str(summary.id), title=summary.title)
+
+    @app.post("/mindmap/nodes", operation_id="addMindMapNode", openapi_extra=WRITE, response_model_exclude_none=True,
+              description="Ajoute un nœud à une carte mentale : à la fin des enfants de parent_node, ou une nouvelle "
+              "racine. Rend la carte et le chemin du nouveau nœud.")
+    def add_mindmap_node(request: Request, body: NewMindMapNode) -> AiNodeChange:
+        workspace = target(request, body.workspace)
+        return mindmaps.add(workspace, parse_page_id(body.page), body.text, body.parent_node, body.note, body.color)
+
+    @app.post("/mindmap/node", operation_id="updateMindMapNode", openapi_extra=WRITE, response_model_exclude_none=True,
+              description="Change le texte, la note ou la couleur d'un nœud (seulement ce qui est donné).")
+    def update_mindmap_node(request: Request, body: MindMapNodeChange) -> AiNodeChange:
+        workspace = target(request, body.workspace)
+        return mindmaps.update(workspace, parse_page_id(body.page), body.node, body.text, body.note, body.color)
+
+    @app.post("/mindmap/node/move", operation_id="moveMindMapNode", openapi_extra=WRITE, response_model_exclude_none=True,
+              description="Déplace un nœud avec sa branche : sous new_parent_node, ou en racine. Les chemins peuvent "
+              "changer : utiliser ceux de la réponse.")
+    def move_mindmap_node(request: Request, body: MindMapNodeMove) -> AiNodeChange:
+        workspace = target(request, body.workspace)
+        return mindmaps.move(workspace, parse_page_id(body.page), body.node, body.new_parent_node)
+
+    @app.post("/mindmap/node/delete", operation_id="deleteMindMapNode", openapi_extra=WRITE, response_model_exclude_none=True,
+              description="Supprime un nœud avec sa branche. Seulement sur demande.")
+    def delete_mindmap_node(request: Request, body: MindMapNode) -> AiNodeChange:
+        workspace = target(request, body.workspace)
+        return mindmaps.delete(workspace, parse_page_id(body.page), body.node)
 
     @app.post(
         "/move",

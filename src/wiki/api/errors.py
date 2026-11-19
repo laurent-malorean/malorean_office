@@ -19,7 +19,7 @@ from wiki.application.ports import (
     WorkspaceNotFound,
 )
 from wiki.application.use_cases import NotAPdf, NotAWebPage
-from wiki.domain.mindmap import InvalidMindMap, MindMapHasNoSubPages, NotAMindMap
+from wiki.domain.mindmap import InvalidMindMap, MindMapHasNoSubPages, NodeNotFound, NotAMindMap
 from wiki.domain.editing import AmbiguousSection, InvalidBlockPosition, SectionNotFound
 from wiki.domain.model import CannotDeleteMainPage, CannotMovePage, InvalidAttachment, InvalidPageId, InvalidProperty, InvalidTitle, PageId
 
@@ -44,6 +44,7 @@ _ERRORS: list[tuple[type[Exception], int, str]] = [
     (CannotMovePage, 422, "Déplacement impossible : {error}."),
     (InvalidBlockPosition, 422, "{error}"),
     (InvalidMindMap, 422, "carte refusée : {error}"),
+    (NodeNotFound, 404, "nœud introuvable : {error}"),
     (NotAMindMap, 422, "{error}"),
     (MindMapHasNoSubPages, 422, "{error}."),
     (SectionNotFound, 422, "Section introuvable : {error}."),

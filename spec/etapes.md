@@ -297,4 +297,4 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Éditeur : racines au double-clic, Tab/Entrée/Suppr, renommer, glisser un nœud vers un autre parent ou en racine, déplacer la vue, zoom.
     - Format : liste à puces + place des racines dans l'en-tête ; ChatGPT sait qu'une page est une carte.
     - Plus tard : replier une branche, liens vers des pages dans un nœud, annuler, couleurs, export en image, outils MCP dédiés.
-
+    - IA : outils dédiés (MCP et API du GPT) pour lire, créer et modifier une carte nœud par nœud ; la place des racines est protégée.
