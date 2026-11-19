@@ -153,6 +153,12 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Le menu « / » propose chaque type de callout (Note, Astuce, Info, Succès, Question, Avertissement, Danger, Échec, Bug, Exemple, Citation, Résumé, À faire).
     - En bas de chaque page, « Pages qui pointent ici » liste les pages qui contiennent un lien vers elle (absente s'il n'y en a pas).
 
+19. **Lignes vides**, comme dans Notion. — *terminée*
+    - Entrée sur un bloc vide crée une ligne vide et ouvre un nouveau bloc en dessous.
+    - Dans le fichier, une ligne vide s'écrit `&nbsp;` (espace insécable seul) : le Markdown ignore les lignes blanches, mais pas ce caractère. Obsidian l'affiche aussi comme une ligne vide.
+    - Une ligne vide s'ouvre vide ; Retour arrière sur un bloc vide le supprime ; quitter une ligne vide sans rien taper la garde.
+    - Un bloc vide qu'on quitte sans appuyer sur Entrée n'ajoute rien.
+
 ### À part
 
 - **Connexion et sécurité de l'API** : obligatoires avant toute mise en ligne sur un serveur accessible, au plus tard avant d'y ouvrir l'écriture.
