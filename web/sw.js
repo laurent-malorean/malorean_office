@@ -24,6 +24,7 @@ const SHELL = [
   "due.js",
   "inline-edit.js",
   "kanban-filter.js",
+  "line-input.js",
   "modal.js",
   "search-box.js",
   "selection.js",

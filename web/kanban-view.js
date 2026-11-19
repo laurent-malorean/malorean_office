@@ -5,6 +5,7 @@
 
 import { dictatable } from "./dictation-button.js";
 import { settleOnce } from "./inline-edit.js";
+import { lineInput } from "./line-input.js";
 import { el } from "./dom.js";
 import { colorLabel, config } from "./config.js";
 import { renderBlocks } from "./render.js";
@@ -86,25 +87,20 @@ function renameInPlace(title, value, onRename, onCancel) {
 
 // Une saisie sur une ligne : Entrée valide (et reste ouverte si keepOpen), Échap ferme.
 function inlineInput({ label, value = "", onEnter, onClose, keepOpen }) {
-  const input = el("input", { class: "kanban-inline", "aria-label": label, placeholder: label, value });
   let closed = false;
   const close = () => {
     if (closed) return;
     closed = true;
     onClose();
   };
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && input.value.trim()) {
-      event.preventDefault();
-      const text = input.value.trim();
+  const input = lineInput({
+    className: "kanban-inline", label, value, stopEscape: true, // dans la fenêtre d'une carte : seule la saisie se ferme
+    onEnter: (text, field) => {
       if (!keepOpen) closed = true;
-      input.value = "";
+      field.value = "";
       onEnter(text);
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation(); // dans la fenêtre d'une carte : seule la saisie se ferme
-      close();
-    }
+    },
+    onEscape: close,
   });
   input.addEventListener("blur", () => setTimeout(() => !input.isConnected || document.activeElement === input || close(), 0));
   return input;

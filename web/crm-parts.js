@@ -11,6 +11,7 @@ import { closeModal, modalDialog, openModal } from "./modal.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
 import { cardGestures } from "./card-gestures.js";
+import { lineInput } from "./line-input.js";
 import { checklistsSection, commentsSection } from "./kanban-view.js";
 import * as checklists from "./kanban-board.js";
 import { actionLine, changeLabel, initialStatus, isOpen } from "./crm-model.js";
@@ -288,19 +289,18 @@ export function notesEditor({ workspace, pageId, sheet, save, redraw }) {
 export function nameInput({ workspace, button, label, create, created, navigate = true, onCreated }) {
   const row = el("div", { class: "crm-adding" });
   const open = () => {
-    const input = el("input", { class: "crm-input", type: "text", placeholder: label, "aria-label": label });
-    input.addEventListener("keydown", async (event) => {
-      if (event.key === "Escape") row.replaceChildren();
-      if (event.key !== "Enter" || !input.value.trim()) return;
-      event.preventDefault();
-      try {
-        const page = await create(input.value);
-        notify(created(page.title));
-        if (navigate) location.hash = pageHref(workspace, page.id);
-        else (row.replaceChildren(), await onCreated?.());
-      } catch (error) {
-        notify(error.message, "error");
-      }
+    const input = lineInput({
+      className: "crm-input", label, onEscape: () => row.replaceChildren(),
+      onEnter: async (text) => {
+        try {
+          const page = await create(text);
+          notify(created(page.title));
+          if (navigate) location.hash = pageHref(workspace, page.id);
+          else (row.replaceChildren(), await onCreated?.());
+        } catch (error) {
+          notify(error.message, "error");
+        }
+      },
     });
     row.replaceChildren(input);
     input.focus();
