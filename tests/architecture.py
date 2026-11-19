@@ -76,3 +76,15 @@ def _handles(handler: ast.ExceptHandler, line: str) -> bool:
     return any(isinstance(n, ast.Raise) for n in nodes) or any(
         isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in LOGGING for n in nodes
     )
+
+
+def long_functions(source_root: Path, max_lines: int) -> list[str]:
+    """Les fonctions de plus de max_lines lignes : « fichier:ligne : nom fait N lignes (max_lines au plus) »."""
+    found = []
+    for path in sorted(source_root.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                length = node.end_lineno - node.lineno + 1
+                if length > max_lines:
+                    found.append(f"{path.relative_to(source_root).as_posix()}:{node.lineno} : {node.name} fait {length} lignes ({max_lines} au plus)")
+    return found

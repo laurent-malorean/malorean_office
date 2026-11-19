@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from tests.architecture import import_violations, silenced_errors
+from tests.architecture import import_violations, long_functions, silenced_errors
 
 SRC = Path(__file__).parents[1] / "src" / "wiki"
 
@@ -112,3 +112,14 @@ def test_a_broad_except_marked_with_its_reason_is_fine(tmp_path):
 def test_a_narrow_except_is_not_concerned(tmp_path):
     root = _tree(tmp_path, {"a.py": "try:\n    f()\nexcept FileNotFoundError:\n    pass\n"})
     assert silenced_errors(root) == []
+
+
+def test_no_function_is_longer_than_sixty_lines():
+    assert long_functions(SRC, 60) == []
+
+
+def test_a_function_longer_than_the_limit_is_reported_with_its_length(tmp_path):
+    body = "".join(f"    x{i} = {i}\n" for i in range(5))
+    root = _tree(tmp_path, {"a.py": f"def short():\n    return 1\n\n\ndef long():\n{body}", "b.py": "class C:\n    def method(self):\n" + body.replace("    x", "        x")})
+
+    assert long_functions(root, 5) == ["a.py:5 : long fait 6 lignes (5 au plus)", "b.py:2 : method fait 6 lignes (5 au plus)"]

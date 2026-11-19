@@ -63,28 +63,16 @@ from wiki.application.writing import (
 )
 
 
-def page_routes(
-    repository: WorkspaceRepository, hub: ChangeHub, pdf_import: ImportPdf | None, page_import: ImportPage | None
-) -> APIRouter:
+def _navigation_routes(repository: WorkspaceRepository) -> APIRouter:
+    """Les workspaces, la recherche et l'arborescence : comment on s'y retrouve."""
     router = APIRouter()
     list_workspaces = ListWorkspaces(repository)
     get_workspace = GetWorkspace(repository)
-    open_page = OpenPage(repository)
     get_page_tree = GetPageTree(repository)
     get_branch = GetBranch(repository)
     search_pages = SearchPages(repository)
     find_pages = FindPages(repository)
-    get_page_source = GetPageSource(repository)
-    save_page_source = SavePageSource(repository)
-    rename_page = RenamePage(repository)
-    set_property = SetProperty(repository)
-    move_page = MovePage(repository)
-    remove_property = RemoveProperty(repository)
     create_workspace = CreateWorkspace(repository)
-    edit_blocks = EditBlocks(repository)
-    create_child_page = CreateChildPage(repository)
-    get_backlinks = GetBacklinks(repository)
-    link_to_page = LinkToPage(repository)
 
     @router.get("/api/workspaces")
     def workspaces(request: Request) -> list[WorkspaceOut]:
@@ -129,6 +117,18 @@ def page_routes(
         sous-pages. Déplier une page ne demande que sa branche."""
         return BranchOut.of(get_branch(workspace, parse_page_id(page_id)))
 
+    return router
+
+
+
+def _reading_routes(repository: WorkspaceRepository) -> APIRouter:
+    """Lire une page et remplacer son Markdown, ou la modifier bloc par bloc."""
+    router = APIRouter()
+    open_page = OpenPage(repository)
+    get_page_source = GetPageSource(repository)
+    save_page_source = SavePageSource(repository)
+    edit_blocks = EditBlocks(repository)
+
     @router.get("/api/workspaces/{workspace}/pages/{page_id:path}", response_model_exclude_none=True)
     def page(workspace: str, page_id: str) -> PageOut:
         return PageOut.of(open_page(workspace, parse_page_id(page_id)))
@@ -155,39 +155,25 @@ def page_routes(
     def edit_page_blocks(workspace: str, page_id: str, body: BlockEditIn) -> PageOut:
         return PageOut.of(edit_blocks(workspace, parse_page_id(page_id), body.version, body.command()))
 
+    return router
+
+
+def _structure_routes(repository: WorkspaceRepository) -> APIRouter:
+    """Le rangement et les liens d'une page : sous-pages, déplacement, pages qui pointent ici, propriétés, titre."""
+    router = APIRouter()
+    open_page = OpenPage(repository)
+    rename_page = RenamePage(repository)
+    set_property = SetProperty(repository)
+    move_page = MovePage(repository)
+    remove_property = RemoveProperty(repository)
+    create_child_page = CreateChildPage(repository)
+    get_backlinks = GetBacklinks(repository)
+    link_to_page = LinkToPage(repository)
+
     @router.post("/api/workspaces/{workspace}/children/{page_id:path}", status_code=201)
     def new_child_page(workspace: str, page_id: str, body: ChildPageIn) -> PageSummaryOut:
         child = create_child_page(workspace, parse_page_id(page_id), body.title, body.position, body.version)
         return PageSummaryOut.of(child)
-
-    @router.post("/api/workspaces/{workspace}/imports/{page_id:path}", status_code=201)
-    def import_pdf(workspace: str, page_id: str, body: ImportIn) -> PageSummaryOut:
-        """Page « source, Raw, Transcript » créée depuis l'adresse d'un PDF, à un endroit de la page."""
-        if pdf_import is None:
-            raise HTTPException(status_code=503, detail="L'import de PDF n'est pas disponible.")
-        child = pdf_import(workspace, parse_page_id(page_id), body.url, body.title, body.position, body.version)
-        return PageSummaryOut.of(child)
-
-    @router.post("/api/workspaces/{workspace}/web-imports/{page_id:path}", status_code=201)
-    def import_web_page(workspace: str, page_id: str, body: ImportIn) -> WebImportOut:
-        """Page créée depuis une adresse (page web, ou PDF reconnu), à un endroit de la page ; dit si son contenu
-        a pu être récupéré."""
-        if page_import is None:
-            raise HTTPException(status_code=503, detail="L'import de pages n'est pas disponible.")
-        result = page_import(workspace, parse_page_id(page_id), body.url, body.title, body.position, body.version)
-        return WebImportOut(
-            id=str(result.page.id), title=result.page.title,
-            content_imported=result.content_imported, reason=result.reason, pending=result.pending,
-        )
-
-    @router.get("/api/workspaces/{workspace}/events")
-    def events(workspace: str, request: Request) -> StreamingResponse:
-        """Les pages du workspace qui changent, au fur et à mesure (« server-sent events »)."""
-        return StreamingResponse(
-            page_events(hub, workspace, request),
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-        )
 
     @router.post("/api/workspaces/{workspace}/move/{page_id:path}")
     def move(workspace: str, page_id: str, body: MoveIn) -> PageSummaryOut:
@@ -218,4 +204,64 @@ def page_routes(
         source = rename_page(workspace, parse_page_id(page_id), body.title, body.version)
         return TitleOut(title=open_page(workspace, parse_page_id(page_id)).page.title, version=source.version)
 
+    return router
+
+
+
+def _imports_routes(pdf_import: ImportPdf | None, page_import: ImportPage | None) -> APIRouter:
+    """Les pages créées depuis une adresse (PDF, page web)."""
+    router = APIRouter()
+
+    @router.post("/api/workspaces/{workspace}/imports/{page_id:path}", status_code=201)
+    def import_pdf(workspace: str, page_id: str, body: ImportIn) -> PageSummaryOut:
+        """Page « source, Raw, Transcript » créée depuis l'adresse d'un PDF, à un endroit de la page."""
+        if pdf_import is None:
+            raise HTTPException(status_code=503, detail="L'import de PDF n'est pas disponible.")
+        child = pdf_import(workspace, parse_page_id(page_id), body.url, body.title, body.position, body.version)
+        return PageSummaryOut.of(child)
+
+    @router.post("/api/workspaces/{workspace}/web-imports/{page_id:path}", status_code=201)
+    def import_web_page(workspace: str, page_id: str, body: ImportIn) -> WebImportOut:
+        """Page créée depuis une adresse (page web, ou PDF reconnu), à un endroit de la page ; dit si son contenu
+        a pu être récupéré."""
+        if page_import is None:
+            raise HTTPException(status_code=503, detail="L'import de pages n'est pas disponible.")
+        result = page_import(workspace, parse_page_id(page_id), body.url, body.title, body.position, body.version)
+        return WebImportOut(
+            id=str(result.page.id), title=result.page.title,
+            content_imported=result.content_imported, reason=result.reason, pending=result.pending,
+        )
+
+    return router
+
+
+
+def _live_routes(repository: WorkspaceRepository, hub: ChangeHub) -> APIRouter:
+    """La mise à jour en direct : les pages qui changent, au fur et à mesure."""
+    router = APIRouter()
+
+    @router.get("/api/workspaces/{workspace}/events")
+    def events(workspace: str, request: Request) -> StreamingResponse:
+        """Les pages du workspace qui changent, au fur et à mesure (« server-sent events »)."""
+        return StreamingResponse(
+            page_events(hub, workspace, request),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    return router
+
+
+def page_routes(
+    repository: WorkspaceRepository, hub: ChangeHub, pdf_import: ImportPdf | None, page_import: ImportPage | None
+) -> APIRouter:
+    router = APIRouter()
+    for part in (
+        _navigation_routes(repository),
+        _reading_routes(repository),
+        _structure_routes(repository),
+        _imports_routes(pdf_import, page_import),
+        _live_routes(repository, hub),
+    ):
+        router.include_router(part)
     return router

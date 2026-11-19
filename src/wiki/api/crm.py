@@ -208,7 +208,8 @@ class SavedOut(BaseModel):
     version: str
 
 
-def crm_routes(repository: WorkspaceRepository) -> APIRouter:
+def _fiche_routes(repository: WorkspaceRepository) -> APIRouter:
+    """Le CRM, ses entreprises et ses personnes : créer, lire, parcours, notes."""
     router = APIRouter()
     create_crm = CreateCrm(repository)
     open_crm = OpenCrm(repository)
@@ -217,9 +218,6 @@ def crm_routes(repository: WorkspaceRepository) -> APIRouter:
     create_person = CreatePerson(repository)
     open_person = OpenPerson(repository)
     change_company = ChangeCompany(repository)
-    add_action = AddAction(repository)
-    update_action = UpdateAction(repository)
-    delete_action = DeleteAction(repository)
     save_notes = SaveNotes(repository)
 
     def company_id(raw: str | None):
@@ -259,6 +257,16 @@ def crm_routes(repository: WorkspaceRepository) -> APIRouter:
     def put_notes(workspace: str, page_id: str, body: NotesIn) -> SavedOut:
         return SavedOut(version=save_notes(workspace, parse_page_id(page_id), body.notes, body.version))
 
+    return router
+
+
+def _action_routes(repository: WorkspaceRepository) -> APIRouter:
+    """Les actions d'une personne : créer, modifier, envoyer à la corbeille."""
+    router = APIRouter()
+    add_action = AddAction(repository)
+    update_action = UpdateAction(repository)
+    delete_action = DeleteAction(repository)
+
     @router.post("/api/workspaces/{workspace}/crm-actions/{page_id:path}", status_code=201)
     def new_action(workspace: str, page_id: str, body: NewActionIn, request: Request) -> PageSummaryOut:
         """Une action de la personne : une page du dossier des actions, signée par la personne connectée."""
@@ -281,4 +289,11 @@ def crm_routes(repository: WorkspaceRepository) -> APIRouter:
         delete_action(workspace, parse_page_id(page_id))
         return Response(status_code=204)
 
+    return router
+
+
+def crm_routes(repository: WorkspaceRepository) -> APIRouter:
+    router = APIRouter()
+    router.include_router(_fiche_routes(repository))
+    router.include_router(_action_routes(repository))
     return router

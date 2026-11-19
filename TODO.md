@@ -124,7 +124,7 @@ Audit du 28 octobre 2026 ; règles dans `spec/code.md`, vocabulaire dans `docs/o
 - [x] 3. Horloge injectée (port) : fin de `today()` / `now()` en dur dans l'application et l'API (`application/crm.py`, `application/kanban_comments.py`, `api/ai_crm.py`)
 - [x] 4. `AddAction` et `UpdateAction` : paramètres regroupés (`NewAction`, `Action`) ; plus aucune fonction à plus de 6 paramètres, sauf `create_app` (tâche 6) et les deux outils MCP dont les paramètres sont le contrat
 - [x] 5. 10 `except Exception` / `BaseException` : tous justifiés (6 nettoient puis relèvent, 4 sont des frontières qui journalisent ou écrivent l'échec) ; un test d'architecture interdit désormais d'avaler une erreur en silence
-- [ ] 6. Découper les assemblages géants : `create_mcp` (371 lignes), `create_app` (195 lignes, 14 paramètres), `page_routes` (156 lignes)
+- [x] 6. Découper les assemblages géants : `create_mcp` (outils rangés par sujet), `create_app` (connexion, en-têtes de sécurité, vie de l'application à part), `page_routes` et `crm_routes` ; plus aucune fonction de plus de 60 lignes, vérifié par le test d'architecture
 - [ ] 7. Complexité : 29 alertes `ruff` (seuil 10), surtout `restore_page`, `read_board`, `fetch` ; ajouter C901 / PLR0912 / PLR0913 au pré-commit sans nouvelle alerte
 - [ ] 8. `web/app.js` (1 083 lignes) : découper par sujet
 - [ ] 9. Refaire `docs/rapport_archi.md` : il parle de `use_cases.py` et des routes GPT, qui n'existent plus

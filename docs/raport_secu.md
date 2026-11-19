@@ -51,7 +51,7 @@ Aucun problème critique n'a été trouvé : aucun accès aux données sans comp
 - Refuser tout corps de requête trop gros avant de le lire, en vérifiant `Content-Length` puis en comptant ce qui est reçu : par exemple 64 Ko pour la connexion, quelques Mo pour les autres routes JSON. Les pièces jointes gardent leur propre limite.
 - Borner la longueur du login (64) et du mot de passe (par exemple 1 024) dans le schéma de la connexion.
 
-Où : [app.py](../src/wiki/api/app.py) (connexion, `require_login`) et [schemas.py](../src/wiki/api/schemas.py) (`LoginIn`).
+Où : [login.py](../src/wiki/api/login.py) (connexion, `require_login`) et [schemas.py](../src/wiki/api/schemas.py) (`LoginIn`).
 
 ## 2. Élevée — Mots de passe peu protégés contre les essais en masse
 
@@ -76,7 +76,7 @@ Ce test passait par l'entête `X-Forwarded-For`, que le wiki croit quand la requ
 5. Exiger une longueur minimale (12 caractères ou plus) dans la commande de création de compte.
 6. Purger régulièrement les entrées expirées de la liste des échecs.
 
-Où : [security.py](../src/wiki/api/security.py) (`LoginThrottle`), [app.py](../src/wiki/api/app.py) (connexion), [accounts.py](../src/wiki/infrastructure/accounts.py) et [accounts_cli.py](../src/wiki/accounts_cli.py).
+Où : [security.py](../src/wiki/api/security.py) (`LoginThrottle`), [login.py](../src/wiki/api/login.py) (connexion), [accounts.py](../src/wiki/infrastructure/accounts.py) et [accounts_cli.py](../src/wiki/accounts_cli.py).
 
 ## 3. Moyenne — Une IA trompée par un contenu importé peut faire fuir ou abîmer des pages
 
