@@ -49,7 +49,7 @@ def page_href(source: PageId, target: PageId) -> str:
 # « [texte](lien) » et définition « [1]: lien » ; le lien est le groupe « href ».
 _INLINE_HREF = re.compile(r"(?<=\]\()(?P<href>[^)\s]+)")
 _DEFINITION_HREF = re.compile(r"^(?P<lead> {0,3}\[[^\]]+\]:[ \t]*)(?P<href>\S+)")
-_CODE_SPAN = re.compile(r"(`+).*?(?<!`)\1(?!`)")
+_BACKTICKS = re.compile(r"`+")
 _md = MarkdownIt("commonmark")
 _SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
@@ -84,9 +84,9 @@ def rebase_links(markdown: str, old: PageId, new: PageId, moved: tuple[PageId, P
     def rebase_line(line: str) -> str:
         """Hors du code dans la ligne (`…`)."""
         parts, start = [], 0
-        for span in _CODE_SPAN.finditer(line):
-            parts += [rebase_text(line[start : span.start()]), span.group()]
-            start = span.end()
+        for begin, end in _code_spans(line):
+            parts += [rebase_text(line[start:begin]), line[begin:end]]
+            start = end
         parts.append(rebase_text(line[start:]))
         return _DEFINITION_HREF.sub(lambda m: m["lead"] + rebase(m["href"]), "".join(parts))
 
@@ -99,3 +99,25 @@ def rebase_links(markdown: str, old: PageId, new: PageId, moved: tuple[PageId, P
     }
     lines = markdown.split("\n")
     return "\n".join(line if n in code else rebase_line(line) for n, line in enumerate(lines))
+
+
+def _code_spans(line: str) -> list[tuple[int, int]]:
+    """Le code dans la ligne, selon CommonMark : une suite d'accents graves ouvre du code seulement si une suite
+    de même longueur la ferme plus loin ; un accent grave précédé de « \\ » est un simple caractère."""
+    spans = []
+    i = 0
+    while i < len(line):
+        if line[i] == "\\":
+            i += 2
+            continue
+        if line[i] != "`":
+            i += 1
+            continue
+        opened = len(line) - len(line[i:].lstrip("`"))  # fin de la suite d'accents graves
+        closing = next((m for m in _BACKTICKS.finditer(line, opened) if len(m.group()) == opened - i), None)
+        if closing is None:
+            i = opened  # sans fermeture : de simples caractères
+        else:
+            spans.append((i, closing.end()))
+            i = closing.end()
+    return spans

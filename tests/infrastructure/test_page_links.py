@@ -63,3 +63,19 @@ def test_rebasing_keeps_absolute_links_absolute_and_follows_the_moved_pages():
     markdown = "[C](/accueil/a/b/c.md) [G](/accueil/glossaire.md)"
 
     assert rebase_links(markdown, old, new, (old, new)) == "[C](/accueil/b/c.md) [G](/accueil/glossaire.md)"
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("``voir [doc](../a.md) puis `x`", "``voir [doc](a.md) puis `x`"),  # `` sans fermeture : pas du code
+        ("\\`[doc](../a.md)`", "\\`[doc](a.md)`"),  # accent grave échappé : pas du code
+        ("`` [doc](../a.md) ` ``", "`` [doc](../a.md) ` ``"),  # code fermé par `` : intact
+    ],
+)
+def test_rebasing_recognises_code_in_a_line_like_the_display(line, expected):
+    from wiki.infrastructure.markdown_fs.page_links import rebase_links
+
+    old, new = PageId.parse("accueil/a/b"), PageId.parse("accueil/b")
+
+    assert rebase_links(line, old, new, (old, new)) == expected
