@@ -10,6 +10,7 @@ from wiki.domain.crm import (
     InvalidAction,
     InvalidCompanyChange,
     InvalidProject,
+    action_changes,
     is_due_today,
     late_days,
     Project,
@@ -203,3 +204,13 @@ def test_an_open_action_dated_today_is_due_today():
     assert is_due_today(action("TODO", "2026-10-26"), "2026-10-26")
     assert not is_due_today(action("Done", "2026-10-26"), "2026-10-26")
     assert not is_due_today(action("TODO", "2026-10-25"), "2026-10-26")
+
+
+def test_action_changes_names_only_a_changed_status_or_date():
+    def action(status, day, title="t"):
+        return Action(title=title, direction="IN", status=status, date=day)
+
+    assert action_changes(action("TODO", "2026-10-20"), action("Progress", "2026-10-20", "autre")) == [("status", "TODO", "Progress")]
+    assert action_changes(action("TODO", "2026-10-20"), action("Done", "2026-10-27")) == [
+        ("status", "TODO", "Done"), ("date", "2026-10-20", "2026-10-27")]
+    assert action_changes(action("TODO", "2026-10-20"), action("TODO", "2026-10-20", "autre")) == []

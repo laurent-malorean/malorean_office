@@ -366,3 +366,25 @@ def test_my_day_lists_the_late_and_due_today_actions_of_the_workspace_crms(clien
     assert [(c["id"], c["title"]) for c in day["crms"]] == [("accueil/clients", "Clients")]
     assert [(a["title"], a["late_days"], a["due_today"], a["person"]["title"]) for a in day["crms"][0]["actions"]] == [
         ("Vieille", 4, False, "Jean Dupont"), ("Du jour", 0, True, "Jean Dupont")]
+
+
+def test_an_action_history_by_the_api(root):
+    from tests.application.test_crms import FakeHistory
+    app = create_app(FileSystemWorkspaceRepository(root), accounts=InMemoryAccounts({"laurent": "x"}), secret_key="k", history=FakeHistory())
+    with TestClient(app) as client:
+        client.post("/api/connexion", json={"login": "laurent", "password": "x"})
+        create_jean(client)
+        add(client)
+
+        lines = client.get("/api/workspaces/doc/crm-action-history/accueil/clients/actions/2026-10-26-demande-de-devis").json()
+
+        assert [(c["author"], c["field"], c["before"], c["after"]) for c in lines][:2] == [
+            ("clé chatgpt", "status", "Progress", "Done"), ("clé chatgpt", "date", "2026-10-20", "2026-10-27")]
+        assert lines[0]["when"] == "2026-10-27T11:00:00Z"
+        assert client.get("/api/workspaces/doc/crm-action-history/accueil/clients/personnes/jean-dupont").status_code == 422
+
+
+def test_without_a_history_an_action_has_no_history_lines(client):
+    create_jean(client)
+    add(client)
+    assert client.get("/api/workspaces/doc/crm-action-history/accueil/clients/actions/2026-10-26-demande-de-devis").json() == []

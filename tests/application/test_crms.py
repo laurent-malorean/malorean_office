@@ -26,9 +26,12 @@ from wiki.application.crm import (
     SaveNotes,
     UpdateAction,
 )
+from datetime import datetime, timezone
+
 from wiki.application.crm_day import OpenDay
+from wiki.application.crm_history import ActionHistory
 from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
-from wiki.application.ports import AlreadyExists, VersionConflict
+from wiki.application.ports import AlreadyExists, Version, VersionConflict
 from wiki.application.reading import OpenPage
 from wiki.application.trash import DeletePage, RestorePage
 from wiki.application.writing import CreateChildPage
@@ -735,3 +738,48 @@ def test_my_day_lists_late_then_due_today_actions_of_every_crm_and_nothing_else(
         ("Fournisseurs", [("Relance", 2)]),
     ]
     assert [a.entry.action.title for c in day.crms for a in c.actions if a.due_today] == ["Du jour"]
+
+
+# --- Historique d'une action : les changements de statut et de date, tirés des versions de sa page ---
+
+
+class FakeHistory:
+    """Trois versions de la page de l'action : créée en TODO, passée en Progress, puis Done et reportée."""
+
+    def __init__(self):
+        head = "---\ntitle: Demande de devis\ntype: crm-action\npersonne: '[[jean-dupont]]'\nsens: IN\nstatut: {}\ndate: '{}'\nauteur: {}\n---\n{}"
+        self.texts = {
+            "v1": head.format("TODO", "2026-10-20", "laurent", ""),
+            "v2": head.format("Progress", "2026-10-20", "laurent", "Description ajoutée.\n"),
+            "v3": head.format("Done", "2026-10-27", "laurent", "Description ajoutée.\n"),
+        }
+        at = lambda h: datetime(2026, 10, 27, h, 0, tzinfo=timezone.utc)  # noqa: E731
+        self.list = [Version("v3", at(11), "clé chatgpt", "m"), Version("v2", at(10), "laurent", "m"), Version("v1", at(9), "laurent", "m")]
+
+    def versions(self, workspace, page_id, limit=100):
+        return self.list
+
+    def page_at(self, workspace, page_id, version_id):
+        return self.texts[version_id]
+
+
+def test_an_action_history_lists_creation_then_each_status_or_date_change_most_recent_first(repo):
+    jean(repo)
+    add(repo)
+
+    lines = ActionHistory(repo, FakeHistory())("doc", DEVIS)
+
+    assert [(c.author, c.field, c.before, c.after) for c in lines] == [
+        ("clé chatgpt", "status", "Progress", "Done"),
+        ("clé chatgpt", "date", "2026-10-20", "2026-10-27"),
+        ("laurent", "status", "TODO", "Progress"),
+        ("laurent", "created", "", "TODO · 2026-10-20"),
+    ]
+    assert lines[0].when == datetime(2026, 10, 27, 11, 0, tzinfo=timezone.utc)
+
+
+def test_the_history_of_a_page_that_is_not_an_action_is_refused(repo):
+    jean(repo)
+
+    with pytest.raises(NotAnAction):
+        ActionHistory(repo, FakeHistory())("doc", JEAN)

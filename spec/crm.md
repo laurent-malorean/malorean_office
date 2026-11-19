@@ -91,6 +91,11 @@ CRM (un ou plusieurs par workspace)
 - Sans action en retard ni à faire aujourd'hui : « Rien en retard, rien à faire aujourd'hui. »
 - Les actions terminées ou annulées n'y sont jamais.
 
+### 2.01 Historique d'une action
+
+- La fenêtre d'une action **existante** montre, en bas, un bloc **« Historique »** : une ligne par changement de **statut** ou de **date**, du plus récent au plus ancien, avec le jour et l'heure, **qui** l'a fait (la personne connectée ou la clé d'une IA) et « Statut : TODO → Progress » ou « Date : 2026-10-20 → 2026-10-27 ». La plus ancienne ligne est la création : « Créée (TODO, 2026-10-20) ».
+- Les autres champs (titre, description, canal…) n'y figurent pas. Sans historique enregistré (version jamais prise), le bloc est absent.
+
 ### 2.0 Page du CRM : quatre onglets
 
 - **Onglet Kanban** (ouvert d'office) : les actions du CRM, une colonne par statut, TODO, Progress, WaitingFor, Done, Cancel.

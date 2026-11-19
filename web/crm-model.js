@@ -69,6 +69,12 @@ export function boardColumns(actions) {
   });
 }
 
+// Une ligne de l'historique d'une action.
+export function changeLabel({ field, before, after }) {
+  if (field === "created") return `Créée (${after})`;
+  return `${field === "status" ? "Statut" : "Date"} : ${before} → ${after}`;
+}
+
 // Les actions d'une personne (celles du CRM qui la nomment), dans l'ordre du serveur.
 export const actionsOf = (actions, personId) => actions.filter((a) => a.person?.id === personId);
 

@@ -198,6 +198,13 @@ def late_days(action: Action, today: str) -> int:
     return max(0, (calendar.fromisoformat(today) - calendar.fromisoformat(action.date)).days)
 
 
+def action_changes(before: Action, after: Action) -> list[tuple[str, str, str]]:
+    """Ce qui change d'une version de l'action à la suivante, pour son historique : le statut et la date seulement,
+    chacun (champ, avant, après)."""
+    return [(field, getattr(before, field), getattr(after, field)) for field in ("status", "date")
+            if getattr(before, field) != getattr(after, field)]
+
+
 def is_due_today(action: Action, today: str) -> bool:
     """Une action en cours datée du jour : pas encore en retard, mais c'est le dernier jour."""
     return is_open(action.status) and action.date == today

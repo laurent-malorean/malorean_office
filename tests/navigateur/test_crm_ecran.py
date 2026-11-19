@@ -554,3 +554,23 @@ def test_my_day_says_so_when_nothing_is_late_or_due(wiki):
     page = wiki.ouvrir("accueil", "Accueil")
     page.click("#day-link")
     expect(page.locator(".day-empty")).to_have_text("Rien en retard, rien à faire aujourd'hui.")
+
+
+def test_the_action_window_shows_the_history_of_its_status_and_date(wiki):
+    from wiki.infrastructure.git_history import GitHistory
+    history = GitHistory(wiki.racine)
+    page = open_jean(wiki, DEVIS)
+    path = f"{ACTIONS}/devis.md"
+    history.record("exemple1", "laurent", "Créée")
+    wiki.ecrire(path, wiki.fichier(path).replace("statut: TODO", "statut: Progress"))
+    history.record("exemple1", "clé chatgpt", "Passée en cours")
+    page.reload()
+
+    page.get_by_role("button", name=re.compile("Demande de devis")).click()
+
+    lines = page.locator(".crm-history-line")
+    expect(lines).to_have_count(2)
+    expect(lines.first).to_contain_text("Statut : TODO → Progress")
+    expect(lines.first).to_contain_text("clé chatgpt")
+    expect(lines.last).to_contain_text("Créée (TODO · 2026-10-20)")
+    expect(lines.last).to_contain_text("laurent")

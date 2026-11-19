@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionLine, actionsOf, allOfStatus, boardColumns, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, openLabel,
+  actionLine, actionsOf, allOfStatus, boardColumns, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, openLabel,
   keptProjects, projectForNewAction, splitActions, toggleProject, today, visibleActions,
 } from "../../web/crm-model.js";
 
@@ -210,4 +210,10 @@ test("l'urgence d'un groupe d'actions : combien en retard, combien à faire aujo
     { status: "TODO", date: "2026-10-26" }, { status: "Done", date: "2026-10-01" }, { status: "TODO", date: "2026-10-30" },
   ];
   assert.deepEqual(urgencyOf(actions, "2026-10-26"), { late: 2, today: 1 });
+});
+
+test("une ligne de l'historique d'une action", () => {
+  assert.equal(changeLabel({ field: "status", before: "TODO", after: "Progress" }), "Statut : TODO → Progress");
+  assert.equal(changeLabel({ field: "date", before: "2026-10-20", after: "2026-10-27" }), "Date : 2026-10-20 → 2026-10-27");
+  assert.equal(changeLabel({ field: "created", before: "", after: "TODO · 2026-10-20" }), "Créée (TODO · 2026-10-20)");
 });

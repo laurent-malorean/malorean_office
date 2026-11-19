@@ -1,14 +1,14 @@
 // CRM : ce que partagent la page du CRM et les fiches (personne, entreprise). Un geste envoyé puis l'écran relu, une
 // liste d'actions, la fenêtre d'une action, un champ modifiable d'un clic, les notes, la saisie d'un nom.
 
-import { pageUrl } from "./api-client.js";
+import { pageUrl, workspaceUrl } from "./api-client.js";
 import { el, pageHref } from "./dom.js";
 import { PROJECT_COLORS } from "./crm-colors.js";
 import { dictatable } from "./dictation-button.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
-import { actionLine, initialStatus, isDueToday, lateDays, lateLabel, today } from "./crm-model.js";
+import { actionLine, changeLabel, initialStatus, isDueToday, lateDays, lateLabel, today } from "./crm-model.js";
 
 // Un geste envoyé au serveur, puis l'écran relu (reload). Changé ailleurs entre-temps (409) : relu aussi, le geste
 // est à refaire. Rend true si le geste est fait.
@@ -65,6 +65,7 @@ export function actionOpener({ dialog, api, workspace, reload, lists }) {
     openActionDialog(dialog, { ...a }, {
       ...lists(),
       workspace,
+      history: () => api(workspaceUrl(workspace, `crm-action-history/${a.id}`)),
       save: (body) => send(() => api(url, { method: "PUT", body: { ...body, version: a.version } }), "Action enregistrée.", reload),
       remove: () => send(() => api(url, { method: "DELETE" }), "Action envoyée à la corbeille.", reload),
     });
@@ -82,7 +83,7 @@ export function actionDialog() {
 // a : l'action saisie (id null : nouvelle). save(corps) et remove() l'envoient et rendent true si c'est fait. Une
 // action existante a des liens vers sa page (pièces jointes…) et, dans le Kanban, vers sa personne. people : pour une
 // nouvelle action du Kanban, la personne à choisir (a.personId) ; columnStatus : le statut de sa colonne.
-export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, people = null, columnStatus, projects = [] }) {
+export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, history = null, people = null, columnStatus, projects = [] }) {
   const isNew = !a.id;
   const close = () => dialog.open && dialog.close();
 
@@ -144,11 +145,27 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       field("Titre", title),
       field("Description", dictatable(description)),
       ...(isNew ? [] : [el("p", { class: "crm-meta" }, [`Saisie par ${a.author || "inconnu"} · entreprise : ${a.company || "NODATA"}`])]),
+      ...(isNew || !history ? [] : [historyBlock]),
       el("div", { class: "crm-dialog-foot" }, [
         ...(isNew ? [] : [el("button", { type: "button", class: "button danger", "aria-label": "Supprimer l'action", onclick: confirmRemove }, ["Supprimer"])]),
         el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer l'action", onclick: submit }, ["Enregistrer"]),
       ]),
     );
+  }
+
+  // L'historique (statut, date) : lu à l'ouverture ; absent s'il n'y a rien d'enregistré.
+  const historyBlock = el("div", { class: "crm-history", hidden: true });
+  if (!isNew && history) {
+    history().then((changes) => {
+      if (!changes.length) return;
+      historyBlock.replaceChildren(
+        el("h3", {}, ["Historique"]),
+        el("ul", {}, changes.map((c) => el("li", { class: "crm-history-line" }, [
+          `${changeLabel(c)} · ${c.author} · ${new Date(c.when).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`,
+        ]))),
+      );
+      historyBlock.hidden = false;
+    }).catch(() => {}); // l'historique est un plus : sans lui, la fenêtre reste utilisable
   }
 
   render();
