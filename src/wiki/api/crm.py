@@ -31,6 +31,7 @@ from wiki.application.crm import (
     SaveNotes,
     UpdateAction,
 )
+from wiki.application.crm_common import ProjectLine
 from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
 from wiki.application.ports import WorkspaceRepository
 from wiki.domain.crm import CHANNELS, PROJECT_COLORS, PROJECTS_FOLDER, STATUSES, Action
@@ -80,6 +81,10 @@ class ProjectOut(BaseModel):
     color: str  # vide si le fichier a été modifié à la main
     version: str
 
+    @classmethod
+    def of(cls, line: ProjectLine) -> ProjectOut:
+        return cls(id=str(line.page.id), title=line.page.title, color=line.color, version=line.version)
+
 
 class CrmOut(BaseModel):
     id: str
@@ -99,7 +104,7 @@ class CrmOut(BaseModel):
             people=[PersonLineOut(id=str(p.page.id), title=p.page.title, company=p.company, company_id=_id(p.company_id),
                                   function=p.function) for p in view.people],
             actions=[ActionOut.of(a, view.company_titles) for a in view.actions],
-            projects=[ProjectOut(id=str(p.page.id), title=p.page.title, color=p.color, version=p.version) for p in view.projects],
+            projects=[ProjectOut.of(p) for p in view.projects],
         )
 
 
@@ -124,6 +129,7 @@ class PersonOut(BaseModel):
     career: list[CareerStepOut]
     companies: list[PageSummaryOut]
     same_email: list[PageSummaryOut]
+    projects: list[ProjectOut]
     statuses: list[str] = list(STATUSES)
     channels: list[str] = list(CHANNELS)
 
@@ -136,7 +142,7 @@ class PersonOut(BaseModel):
             actions=[ActionOut.of(a, view.company_titles) for a in view.actions],
             career=[CareerStepOut(company=s.company, company_id=_id(s.company_id), start=s.start, end=s.end) for s in view.career],
             companies=[PageSummaryOut.of(c) for c in view.companies],
-            same_email=[PageSummaryOut.of(p) for p in view.same_email],
+            same_email=[PageSummaryOut.of(p) for p in view.same_email], projects=[ProjectOut.of(p) for p in view.projects],
         )
 
 
@@ -158,6 +164,7 @@ class CompanyOut(BaseModel):
     notes_blocks: list[BlockOut]
     people: list[CompanyPersonOut]
     former: list[CompanyPersonOut]
+    projects: list[ProjectOut]
     statuses: list[str] = list(STATUSES)
     channels: list[str] = list(CHANNELS)
 
@@ -173,6 +180,7 @@ class CompanyOut(BaseModel):
             id=str(view.page.id), title=view.page.title, version=view.version, crm=PageSummaryOut.of(view.crm),
             fields=dict(view.fields), notes=view.notes, notes_blocks=[block_out(b) for b in view.notes_blocks],
             people=[person(p) for p in view.people], former=[person(p) for p in view.former],
+            projects=[ProjectOut.of(p) for p in view.projects],
         )
 
 
@@ -200,6 +208,7 @@ class NewActionIn(BaseModel):
     title: str
     channel: str = ""
     description: str = ""
+    project: str | None = None  # la page de son projet ; sans elle, sans projet
 
 
 class ActionIn(BaseModel):
@@ -210,6 +219,7 @@ class ActionIn(BaseModel):
     title: str
     channel: str = ""
     description: str = ""
+    project: str | None = None  # la page de son projet ; sans elle (ou None), l'action n'a pas de projet
 
 
 class ProjectIn(BaseModel):
@@ -296,7 +306,8 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
         """Une action de la personne : une page du dossier des actions, signée par la personne connectée."""
         return PageSummaryOut.of(add_action(
             workspace, parse_page_id(page_id),
-            NewAction(body.direction, body.title, body.date, body.status, body.channel, body.description),
+            NewAction(body.direction, body.title, body.date, body.status, body.channel, body.description,
+                      parse_page_id(body.project) if body.project else None),
             request.state.login,
         ))
 
@@ -304,7 +315,8 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
     def put_action(workspace: str, page_id: str, body: ActionIn) -> SavedOut:
         return SavedOut(version=update_action(
             workspace, parse_page_id(page_id), body.version,
-            Action(body.direction, body.status, body.date, body.title, body.channel, body.description),
+            Action(body.direction, body.status, body.date, body.title, body.channel, body.description,
+                   project=parse_page_id(body.project).segments[-1] if body.project else ""),
         ))
 
     @router.delete("/api/workspaces/{workspace}/crm-action/{page_id:path}", status_code=204)

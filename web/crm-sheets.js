@@ -29,7 +29,7 @@ function sheetOf({ container, workspace, pageId, api, route }) {
     workspace, pageId, sheet: () => state.data, redraw: () => state.render(),
     save: (text) => send(() => api(pageUrl(workspace, "crm-notes", pageId), { method: "PUT", body: { notes: text, version: state.data.version } }), "Notes enregistrées.", reload),
   });
-  const openAction = actionOpener({ dialog, api, workspace, reload, lists: () => ({ statuses: state.data.statuses, channels: state.data.channels }) });
+  const openAction = actionOpener({ dialog, api, workspace, reload, lists: () => ({ statuses: state.data.statuses, channels: state.data.channels, projects: state.data.projects }) });
   return { url, sheet, dialog, state, reload, fields, notes, openAction };
 }
 
@@ -101,10 +101,11 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
     el("section", { class: `crm-section ${kind}` }, [el("h3", {}, [`${title} (${actions.length})`]), actionItems(actions, s.openAction, empty)]);
 
   function newAction(direction) {
-    const a = { id: null, direction, status: initialStatus(direction), date: today(), title: "", channel: "", description: "" };
+    const a = { id: null, direction, status: initialStatus(direction), date: today(), title: "", channel: "", description: "", project_id: null };
     openActionDialog(s.dialog, a, {
       statuses: s.state.data.statuses,
       channels: s.state.data.channels,
+      projects: s.state.data.projects,
       workspace,
       save: (body) => send(() => api(actionsUrl, { method: "POST", body }), "Action ajoutée.", s.reload),
     });

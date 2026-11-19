@@ -23,7 +23,7 @@ def action_file(title, status, day, project=""):
             f"canal:\nauteur: marie\nentreprise: NODATA\n{link}---\n")
 
 
-def open_crm(wiki, projects=(), actions=()):
+def open_crm(wiki, projects=(), actions=(), tab="Projets"):
     """Le CRM « Clients » avec ses projets (nom de page, titre, couleur) et des actions (nom, titre, statut, date, projet)."""
     wiki.ecrire(CRM, "---\ntitle: Clients\ntype: crm\n---\n")
     wiki.ecrire("accueil/glossaire-metier.md", wiki.fichier("accueil/glossaire-metier.md") + "\n[Clients](glossaire-metier/clients.md)\n")
@@ -38,7 +38,8 @@ def open_crm(wiki, projects=(), actions=()):
     for name, *fields in actions:
         wiki.ecrire(f"{ACTIONS}/{name}.md", action_file(*fields))
     page = wiki.ouvrir("accueil/glossaire-metier/clients", "Clients")
-    page.get_by_role("tab", name="Projets").click()
+    if tab != "Kanban":
+        page.get_by_role("tab", name=tab).click()
     return page
 
 
@@ -143,3 +144,82 @@ def test_deleting_a_project_asks_first_and_frees_its_actions(wiki):
     saved(wiki, f"{ACTIONS}/devis.md", "projet:", present=False)
     assert "Relancer Acme" in wiki.fichier(f"{ACTIONS}/devis.md")  # l'action n'est pas supprimée
     expect(row(page, "Site mobile")).to_be_visible()
+
+
+# --- Le projet d'une action : sur sa carte, et dans une liste déroulante de sa fenêtre ---
+
+
+def card(page, status, title):
+    column = page.locator(".crm-board .kanban-column").filter(has=page.locator(".kanban-column-title", has_text=status))
+    return column.locator(".crm-card", has_text=title)
+
+
+def test_a_card_shows_the_project_of_its_action_in_its_color(wiki):
+    page = open_crm(wiki, [SITE, MOBILE], [
+        ("a", "Relancer Acme", "TODO", TODAY, "refonte-du-site"),
+        ("b", "Appeler Globex", "TODO", TODAY, ""),
+    ], tab="Kanban")
+
+    tag = card(page, "TODO", "Relancer Acme").locator(".crm-card-project")
+    expect(tag).to_have_text("Refonte du site")
+    expect(tag.locator(".crm-project-dot")).to_have_css("background-color", "rgb(220, 38, 38)")  # rouge
+    expect(card(page, "TODO", "Appeler Globex").locator(".crm-card-project")).to_have_count(0)
+
+
+def test_the_project_of_an_action_is_changed_from_a_dropdown_in_its_window(wiki):
+    page = open_crm(wiki, [SITE, MOBILE], [("a", "Relancer Acme", "TODO", TODAY, "refonte-du-site")], tab="Kanban")
+
+    card(page, "TODO", "Relancer Acme").click()
+    project = page.get_by_label("Projet", exact=True)
+    expect(project.locator("option")).to_have_text(["Sans projet", "Refonte du site", "Site mobile"])
+    expect(project).to_have_value("accueil/glossaire-metier/clients/projets/refonte-du-site")
+    project.select_option(label="Site mobile")
+    page.get_by_role("button", name="Enregistrer l'action").click()
+
+    saved(wiki, f"{ACTIONS}/a.md", "projet: '[[site-mobile]]'")
+    expect(card(page, "TODO", "Relancer Acme").locator(".crm-card-project")).to_have_text("Site mobile")
+
+    card(page, "TODO", "Relancer Acme").click()
+    page.get_by_label("Projet", exact=True).select_option(label="Sans projet")
+    page.get_by_role("button", name="Enregistrer l'action").click()
+
+    saved(wiki, f"{ACTIONS}/a.md", "projet:", present=False)
+    expect(card(page, "TODO", "Relancer Acme").locator(".crm-card-project")).to_have_count(0)
+
+
+def test_a_new_action_from_the_kanban_can_be_given_a_project(wiki):
+    page = open_crm(wiki, [SITE], [("a", "Relancer Acme", "TODO", TODAY, "")], tab="Kanban")
+
+    page.locator(".crm-board .kanban-column").first.get_by_role("button", name="Ajouter une action").click()
+    page.get_by_label("Personne", exact=True).select_option(label="Jean Dupont")
+    page.get_by_label("Titre de l'action").fill("Préparer la démo")
+    page.get_by_label("Projet", exact=True).select_option(label="Refonte du site")
+    page.get_by_role("button", name="Enregistrer l'action").click()
+
+    saved_text = None
+    for _ in range(50):
+        found = [f for f in (wiki.racine / "exemple1" / "wiki" / ACTIONS).glob("*preparer-la-demo*.md")]
+        if found:
+            saved_text = found[0].read_text(encoding="utf-8")
+            if "projet:" in saved_text:
+                break
+        page.wait_for_timeout(100)
+    assert saved_text and "projet: '[[refonte-du-site]]'" in saved_text
+
+
+def test_dragging_a_card_to_another_column_keeps_its_project(wiki):
+    page = open_crm(wiki, [SITE], [("a", "Relancer Acme", "TODO", TODAY, "refonte-du-site")], tab="Kanban")
+
+    card(page, "TODO", "Relancer Acme").drag_to(page.locator(".crm-board .kanban-column").nth(2).locator(".kanban-cards"))
+
+    saved(wiki, f"{ACTIONS}/a.md", "statut: WaitingFor")
+    assert "projet: '[[refonte-du-site]]'" in wiki.fichier(f"{ACTIONS}/a.md")
+
+
+def test_the_window_opened_from_a_person_sheet_also_has_the_project_dropdown(wiki):
+    open_crm(wiki, [SITE], [("a", "Relancer Acme", "TODO", TODAY, "")], tab="Kanban")
+    page = wiki.ouvrir("accueil/glossaire-metier/clients/personnes/jean-dupont", "Jean Dupont")
+
+    page.locator(".crm-action", has_text="Relancer Acme").click()
+
+    expect(page.get_by_label("Projet", exact=True).locator("option")).to_have_text(["Sans projet", "Refonte du site"])

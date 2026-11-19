@@ -993,6 +993,8 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 :root { --late: #dc2626; --due: #f59e0b; }
 .crm-card.late { background: color-mix(in srgb, var(--late) 10%, var(--bg)); }
 .crm-card.today { background: color-mix(in srgb, var(--due) 14%, var(--bg)); }
+.crm-card-project { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 1px 9px 1px 7px; border: 1px solid color-mix(in srgb, var(--project) 55%, var(--bg)); border-radius: 999px; background: color-mix(in srgb, var(--project) 18%, var(--bg)); color: var(--fg); font-size: 12px; max-width: 100%; overflow-wrap: anywhere; }
+.crm-project-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--project); }
 .crm-card-badge, .crm-action-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; color: #ffffff; font-size: 12px; font-weight: 600; line-height: 1.5; }
 .crm-card-badge.late, .crm-action-badge.late { background: var(--late); }
 .crm-card-badge.today, .crm-action-badge.today { background: var(--due); color: #1c1202; }

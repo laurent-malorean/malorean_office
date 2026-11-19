@@ -42,7 +42,6 @@ from wiki.domain.crm import (
     is_open,
     is_person,
     ordered,
-    project_color_of,
     updated,
 )
 from wiki.domain.model import (
@@ -56,7 +55,7 @@ from wiki.domain.model import (
 
 from wiki.application.crm_common import (
     ActionEntry, ProjectLine, actions_of, clean_fields, company_in, company_page, company_ref, crm_of, crm_page, folder_of, pages_of,
-    person_page, project_in, project_pages, property_of, titles_of,
+    person_page, project_in, project_lines, property_of, titles_of,
 )
 from wiki.application.crm_projects import DELETE_PROJECT, delete_project
 
@@ -120,6 +119,7 @@ class PersonView:
     companies: tuple[PageSummary, ...] = ()  # celles du CRM, pour en changer
     company_titles: Mapping[str, str] = field(default_factory=dict)
     same_email: tuple[PageSummary, ...] = ()  # les autres personnes du CRM qui ont son e-mail (doublon possible)
+    projects: tuple[ProjectLine, ...] = ()  # ceux du CRM, pour le projet d'une action
 
 
 @dataclass(frozen=True)
@@ -142,6 +142,7 @@ class CompanyView:
     notes_blocks: tuple[Block, ...]
     people: tuple[CompanyPerson, ...]  # ses personnes, par ordre alphabétique
     former: tuple[CompanyPerson, ...]  # les personnes passées par elle
+    projects: tuple[ProjectLine, ...] = ()  # ceux du CRM, pour le projet d'une action
 
 
 class CreateCrm:
@@ -172,8 +173,7 @@ class OpenCrm:
             PersonLine(p.summary, *company_ref(crm_id, company_of(p), titles), property_of(p, "fonction"), open_by_person[name])
             for name, p in people.items()
         )
-        projects = tuple(ProjectLine(p.summary, project_color_of(p), p.version) for p in project_pages(self._repository, workspace, crm_id))
-        return CrmView(page.summary, tuple(c.summary for c in companies), lines, actions, titles, projects)
+        return CrmView(page.summary, tuple(c.summary for c in companies), lines, actions, titles, project_lines(self._repository, workspace, crm_id))
 
 
 class CreateCompany:
@@ -216,7 +216,7 @@ class OpenCompany:
                 former.append(CompanyPerson(person.summary, function, ordered(here), len(here)))
         return CompanyView(
             page.summary, page.version, crm.summary, {n: property_of(page, n) for n in COMPANY_FIELDS},
-            page.markdown.strip("\n"), page.blocks, tuple(people), tuple(former),
+            page.markdown.strip("\n"), page.blocks, tuple(people), tuple(former), project_lines(self._repository, workspace, crm_id),
         )
 
 
@@ -287,6 +287,7 @@ class OpenPerson:
             page.summary, page.version, crm.summary, *company_ref(crm_id, company_of(page), titles),
             {name: property_of(page, name) for name in PERSON_FIELDS}, page.markdown.strip("\n"), page.blocks,
             ordered(mine), steps, tuple(c.summary for c in companies), titles, same,
+            project_lines(self._repository, workspace, crm_id),
         )
 
 

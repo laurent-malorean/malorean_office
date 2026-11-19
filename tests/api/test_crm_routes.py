@@ -300,3 +300,53 @@ def test_delete_a_project_sends_it_to_the_trash(client):
 
     assert [p["title"] for p in projects_of(client)] == ["Site mobile"]
     assert [e["title"] for e in client.get("/api/workspaces/doc/trash").json()] == ["Refonte du site"]
+
+
+# --- Le projet d'une action ---
+
+SITE_ID = "accueil/clients/projets/refonte-du-site"
+MOBILE_ID = "accueil/clients/projets/site-mobile"
+
+
+def project_ids(client):
+    return [a["project_id"] for a in client.get("/api/workspaces/doc/crm/accueil/clients").json()["actions"]]
+
+
+def put_action(client, **fields):
+    body = {"version": action_version(client), "direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", **fields}
+    return client.put(DEVIS, json=body)
+
+
+def test_an_action_is_added_in_a_project_then_moved_to_another_or_freed(client):
+    create_jean(client)
+    client.post(PROJECTS, json={"title": "Refonte du site"})
+    client.post(PROJECTS, json={"title": "Site mobile"})
+
+    assert add(client, project=SITE_ID).status_code == 201
+    assert project_ids(client) == [SITE_ID]
+    assert put_action(client, project=MOBILE_ID).status_code == 200
+    assert project_ids(client) == [MOBILE_ID]
+    assert put_action(client).status_code == 200  # sans projet : l'action est libérée
+    assert project_ids(client) == [None]
+
+
+def test_a_project_that_is_not_a_project_of_the_crm_is_refused_for_an_action(client):
+    create_jean(client)
+
+    refused = add(client, project="accueil/clients/personnes/jean-dupont")
+
+    assert refused.status_code == 422 and "n'est pas un projet de ce CRM" in refused.json()["detail"]
+    assert add(client).status_code == 201
+    assert put_action(client, project="accueil/clients/projets/inconnu").status_code == 422
+
+
+def test_a_person_sheet_and_a_company_sheet_list_the_projects_for_the_dropdown(client):
+    create_jean(client)
+    client.post(PROJECTS, json={"title": "Refonte du site"})
+    client.post("/api/workspaces/doc/crm-companies/accueil/clients", json={"title": "Acme"})
+
+    person = client.get(PERSON).json()
+    company = client.get("/api/workspaces/doc/crm-company/accueil/clients/entreprises/acme").json()
+
+    for sheet in (person, company):
+        assert [(p["id"], p["title"], p["color"]) for p in sheet["projects"]] == [(SITE_ID, "Refonte du site", "rouge")]

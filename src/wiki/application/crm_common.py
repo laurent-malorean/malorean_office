@@ -90,6 +90,11 @@ def project_pages(repository: WorkspaceRepository, workspace: str, crm_id: PageI
     return pages_of(repository, workspace, crm_id, PROJECTS_FOLDER, is_project)
 
 
+def project_lines(repository: WorkspaceRepository, workspace: str, crm_id: PageId) -> tuple[ProjectLine, ...]:
+    """Les projets du CRM, avec leur couleur et leur version : pour les choisir, ou les modifier."""
+    return tuple(ProjectLine(p.summary, project_color_of(p), p.version) for p in project_pages(repository, workspace, crm_id))
+
+
 def check_color_free(others: list[Page], color: str) -> None:
     """ColorTaken si l'un de ces projets a déjà cette couleur."""
     for other in others:

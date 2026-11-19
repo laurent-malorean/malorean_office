@@ -12,7 +12,7 @@ import { cardList, cardTile } from "./board-view.js";
 import {
   actionsOf, boardColumns, filterPeople, initialStatus, isDueToday, lateCount, lateDays, lateLabel, openCount, openLabel, today,
 } from "./crm-model.js";
-import { actionBody, actionDialog, actionItems, actionOpener, nameInput, openActionDialog, send } from "./crm-parts.js";
+import { actionBody, actionDialog, actionItems, actionOpener, nameInput, openActionDialog, projectTag, send } from "./crm-parts.js";
 
 import { projectsPanel } from "./crm-projects.js";
 
@@ -34,7 +34,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     render();
   };
   const dialog = actionDialog();
-  const openAction = actionOpener({ dialog, api, workspace, reload, lists: () => ({ statuses: crm.statuses, channels: crm.channels }) });
+  const openAction = actionOpener({ dialog, api, workspace, reload, lists: () => ({ statuses: crm.statuses, channels: crm.channels, projects: crm.projects }) });
 
   const board = el("div", { class: "kanban crm-board", role: "region", "aria-label": "Kanban des actions" });
   const search = el("input", { class: "crm-search", type: "search", placeholder: "Rechercher une personne", "aria-label": "Rechercher une personne" });
@@ -108,6 +108,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
 
   // Une action en retard porte une pastille rouge à la place de sa date ; celle du jour, une pastille orange.
   function actionCard(a, day) {
+    const project = crm.projects.find((p) => p.id === a.project_id);
     const late = lateDays(a, day);
     const due = isDueToday(a, day);
     const when = late
@@ -121,6 +122,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
         el("div", { class: "crm-card-date" }, [when, ` · ${a.direction === "IN" ? "← IN" : "OUT →"}`]),
         el("div", { class: "kanban-card-title crm-card-title" }, [a.title]),
         el("div", { class: "crm-card-person" }, [`${a.person?.title ?? "?"} · ${a.company || "NODATA"}`]),
+        ...(project ? [projectTag(project)] : []),
       ],
       label: a.title,
       onOpen: () => openAction(a),
@@ -139,12 +141,13 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   // Une nouvelle action, depuis une colonne : à son statut (sauf une action IN, qui naît en TODO), pour une personne
   // choisie dans la fenêtre.
   function newAction(status) {
-    const a = { id: null, person: null, direction: "OUT", status: initialStatus("OUT", status), date: today(), title: "", channel: "", description: "" };
+    const a = { id: null, person: null, direction: "OUT", status: initialStatus("OUT", status), date: today(), title: "", channel: "", description: "", project_id: null };
     openActionDialog(dialog, a, {
       statuses: crm.statuses,
       channels: crm.channels,
       workspace,
       people: crm.people,
+      projects: crm.projects,
       columnStatus: status,
       save: (body) => send(() => api(pageUrl(workspace, "crm-actions", a.personId), { method: "POST", body }), "Action ajoutée.", reload),
     });

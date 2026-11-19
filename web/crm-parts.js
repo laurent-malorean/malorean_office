@@ -3,6 +3,7 @@
 
 import { pageUrl } from "./api-client.js";
 import { el, pageHref } from "./dom.js";
+import { PROJECT_COLORS } from "./crm-colors.js";
 import { dictatable } from "./dictation-button.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
@@ -24,7 +25,16 @@ export async function send(request, message, reload) {
   }
 }
 
-export const actionBody = (a) => ({ direction: a.direction, status: a.status, date: a.date, title: a.title, channel: a.channel, description: a.description });
+export const actionBody = (a) => ({
+  direction: a.direction, status: a.status, date: a.date, title: a.title, channel: a.channel, description: a.description,
+  project: a.project_id ?? null, // la page de son projet ; null : sans projet (toujours envoyé : une action modifiée garde son projet)
+});
+
+// L'étiquette du projet d'une action sur sa carte : un point à la couleur du projet, son nom, un fond léger de cette couleur.
+export function projectTag(project) {
+  const color = PROJECT_COLORS[project.color] ?? "#9ca3af";
+  return el("div", { class: "crm-card-project", style: `--project: ${color}` }, [el("span", { class: "crm-project-dot" }), project.title]);
+}
 
 // Une liste d'actions (fiches, personne dépliée du CRM) : un clic en ouvre une (open). empty : sans action.
 export function actionItems(actions, open, empty) {
@@ -72,7 +82,7 @@ export function actionDialog() {
 // a : l'action saisie (id null : nouvelle). save(corps) et remove() l'envoient et rendent true si c'est fait. Une
 // action existante a des liens vers sa page (pièces jointes…) et, dans le Kanban, vers sa personne. people : pour une
 // nouvelle action du Kanban, la personne à choisir (a.personId) ; columnStatus : le statut de sa colonne.
-export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, people = null, columnStatus }) {
+export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, people = null, columnStatus, projects = [] }) {
   const isNew = !a.id;
   const close = () => dialog.open && dialog.close();
 
@@ -90,8 +100,13 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       el("option", { value: "" }, [people.length ? "— Choisir —" : "Aucune personne : créez-en une d'abord"]),
       ...people.map((p) => el("option", { value: p.id, selected: p.id === a.personId }, [p.title])),
     ]);
+    // Le projet : un seul, ou « Sans projet » ; la liste n'apparaît que si le CRM a des projets.
+    const project = projects.length && el("select", { class: "crm-input", "aria-label": "Projet" }, [
+      el("option", { value: "" }, ["Sans projet"]),
+      ...projects.map((p) => el("option", { value: p.id, selected: p.id === a.project_id }, [p.title])),
+    ]);
     const read = () => Object.assign(a, { status: status.value, date: date.value, channel: channel.value, title: title.value, description: description.value },
-      person ? { personId: person.value } : {});
+      person ? { personId: person.value } : {}, project ? { project_id: project.value || null } : {});
     const direction = (d) =>
       el("button", {
         type: "button", class: `crm-toggle ${d.toLowerCase()}${a.direction === d ? " chosen" : ""}`, "aria-pressed": String(a.direction === d),
@@ -125,6 +140,7 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       ...(person ? [field("Personne", person)] : []),
       el("div", { class: "crm-toggles", role: "group", "aria-label": "Sens" }, [direction("IN"), direction("OUT")]),
       el("div", { class: "crm-row" }, [field("Statut", status), field("Date", date), field("Canal", channel)]),
+      ...(project ? [field("Projet", project)] : []),
       field("Titre", title),
       field("Description", dictatable(description)),
       ...(isNew ? [] : [el("p", { class: "crm-meta" }, [`Saisie par ${a.author || "inconnu"} · entreprise : ${a.company || "NODATA"}`])]),
