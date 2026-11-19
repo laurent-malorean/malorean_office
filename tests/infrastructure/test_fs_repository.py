@@ -1,3 +1,5 @@
+import os
+import time
 from pathlib import Path
 
 import pytest
@@ -156,6 +158,9 @@ def test_a_page_is_read_again_only_once_its_file_has_changed(root, repo, monkeyp
     monkeypatch.setattr(Path, "read_bytes", lambda self: reads.append(self.name) or read_bytes(self))
     monkeypatch.setattr(Path, "read_text", lambda self, *a, **k: reads.append(self.name) or read_text(self, *a, **k))
     accueil = PageId.parse("accueil")
+    old = time.time() - 60
+    for page in root.rglob("*.md"):
+        os.utime(page, (old, old))  # modifiées il y a longtemps
 
     for _ in range(3):
         repo.get_page("exemple1", accueil)
@@ -164,3 +169,15 @@ def test_a_page_is_read_again_only_once_its_file_has_changed(root, repo, monkeyp
 
     write(root, "exemple1/accueil.md", "---\ntitle: Accueil\n---\nModifiée.")
     assert repo.get_page("exemple1", accueil).blocks == (Paragraph((Span("Modifiée."),)),)
+
+
+def test_a_page_changed_just_now_is_always_read_again(repo, monkeypatch):
+    """Une modification rapprochée peut garder date, taille et inode : jamais de contenu ni de version périmés."""
+    reads = []
+    read_bytes = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes", lambda self: reads.append(self.name) or read_bytes(self))
+
+    for _ in range(3):
+        repo.get_page("exemple1", PageId.parse("accueil"))
+
+    assert reads == ["accueil.md"] * 3

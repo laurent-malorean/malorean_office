@@ -5,7 +5,8 @@
     <racine>/<workspace>/.corbeille/<entrée>/   pages supprimées : x.md, x/ et entry.json
 
 Une page lue est gardée en mémoire tant que son fichier ne change pas (même date, taille et inode) :
-une modification faite hors du wiki est vue à l'appel suivant.
+une modification faite hors du wiki est vue à l'appel suivant. Un fichier modifié il y a moins de
+deux secondes est relu à chaque fois (voir watched_file).
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ from wiki.domain.model import Page, PageId, PageSource, PageSummary, TrashEntry,
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
 from wiki.infrastructure.markdown_fs.page_links import page_href, rebase_links, resolve_page_href
+from wiki.infrastructure.watched_file import file_stamp
 
 _EXTENSION = ".md"
 _TRASH = ".corbeille"
@@ -65,16 +67,18 @@ class FileSystemWorkspaceRepository:
         return self._load(self._page_file(workspace, page_id), page_id)
 
     def _load(self, path: Path, page_id: PageId) -> Page:
-        stat = path.stat()
-        stamp = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+        stamp = file_stamp(path.stat())
         cached = self._pages.get((path, page_id))
-        if cached is not None and cached[0] == stamp:
+        if stamp is not None and cached is not None and cached[0] == stamp:
             return cached[1]
         raw = path.read_bytes()
         meta, body = split_front_matter(raw.decode("utf-8"))
         blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_page_href(page_id, href))
         page = Page(page_id, _title(meta, path), blocks, _version(raw), chunks)
-        self._pages[(path, page_id)] = (stamp, page)
+        if stamp is None:
+            self._pages.pop((path, page_id), None)
+        else:
+            self._pages[(path, page_id)] = (stamp, page)
         return page
 
     def read_source(self, workspace: str, page_id: PageId) -> PageSource:
