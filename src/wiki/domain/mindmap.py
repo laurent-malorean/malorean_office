@@ -10,6 +10,8 @@ from wiki.domain.model import Page
 
 TYPE_PROPERTY = "type"
 MINDMAP_TYPE = "mindmapping"
+# Les couleurs des canevas Obsidian, dans leur ordre (1 à 6).
+MINDMAP_COLORS = ("rouge", "orange", "jaune", "vert", "cyan", "violet")
 
 
 class InvalidMindMap(ValueError):
@@ -35,17 +37,21 @@ def check_can_have_sub_pages(page: Page) -> None:
 
 @dataclass(frozen=True)
 class Node:
-    """Un nœud : son titre (une ligne ; mise en forme et liens Markdown permis), ses enfants, et une note
-    facultative sous le titre (du Markdown sur plusieurs lignes : puces, paragraphes…)."""
+    """Un nœud : son titre (une ligne ; mise en forme et liens Markdown permis), ses enfants, une note
+    facultative sous le titre (du Markdown sur plusieurs lignes : puces, paragraphes…) et une couleur facultative
+    (l'une de MINDMAP_COLORS ; elle ne vaut que pour ce nœud)."""
 
     text: str
     children: tuple[Node, ...] = ()
     note: str = ""
+    color: str = ""
 
     def __post_init__(self) -> None:
         text = " ".join(self.text.split())
         if not text:
             raise InvalidMindMap("un nœud doit avoir un texte")
+        if self.color and self.color not in MINDMAP_COLORS:
+            raise InvalidMindMap(f"couleur inconnue : {self.color} (au choix : {', '.join(MINDMAP_COLORS)})")
         object.__setattr__(self, "text", text)
         object.__setattr__(self, "note", "\n".join(line.rstrip() for line in self.note.strip("\n").split("\n")).strip("\n"))
 

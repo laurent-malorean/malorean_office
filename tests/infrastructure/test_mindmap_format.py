@@ -77,3 +77,31 @@ def test_the_note_of_a_node_is_a_quote_under_it():
 
 def test_notes_are_written_back_as_quotes():
     assert mindmap_file(NOTES_FILE, NOTES) == NOTES_FILE
+
+
+COLORS_FILE = """---
+title: Lancement
+type: mindmapping
+racines: [{x: 0, y: 0}]
+---
+- Objectifs <!-- couleur: rouge -->
+  > Une note.
+  - Clients pro <!-- couleur: vert -->
+  - Partenaires
+"""
+
+COLORS = MindMap((
+    Root(Node("Objectifs", (Node("Clients pro", color="vert"), Node("Partenaires")), note="Une note.", color="rouge"), 0, 0),
+))
+
+
+def test_the_color_of_a_node_is_a_comment_at_the_end_of_its_title():
+    assert read_mindmap(COLORS_FILE) == COLORS
+
+
+def test_colors_are_written_back_as_comments():
+    assert mindmap_file(COLORS_FILE, COLORS) == COLORS_FILE
+
+
+def test_an_unknown_color_is_ignored():
+    assert read_mindmap("- A <!-- couleur: fuchsia -->\n").roots[0].node == Node("A")

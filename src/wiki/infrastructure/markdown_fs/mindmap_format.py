@@ -5,7 +5,7 @@
     type: mindmapping
     racines: [{x: 120, y: 80}, {x: 640, y: 300}]
     ---
-    - Objectifs           ← une puce de premier niveau : une racine
+    - Objectifs <!-- couleur: rouge -->  ← une puce de premier niveau : une racine (sa couleur en commentaire)
       > - Gagner 10 clients  ← la note du nœud : une citation juste sous lui (tout Markdown)
       - Clients **pro**   ← une sous-puce : un enfant
     - Risques
@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 
-from wiki.domain.mindmap import MindMap, Node, Root
+from wiki.domain.mindmap import MINDMAP_COLORS, MindMap, Node, Root
 from wiki.infrastructure.markdown_fs.front_matter import with_yaml_property
 from wiki.infrastructure.markdown_fs.markdown_parser import split_front_matter, split_header
 
@@ -26,6 +26,7 @@ ROOTS_PROPERTY = "racines"
 _ROOT_SPACING = 160  # écart vertical entre racines sans place
 _ITEM = re.compile(r"^([ \t]*)[-*+][ \t]+(.*\S)[ \t]*$")
 _QUOTE = re.compile(r"^([ \t]*)>[ ]?(.*)$")
+_COLOR = re.compile(r"\s*<!--\s*couleur\s*:\s*([^\s>]*)\s*-->\s*$")
 _INDENT = "  "
 
 
@@ -72,7 +73,10 @@ def _trees(body: str) -> list[Node]:
         while position < len(items) and items[position][0] > indent:
             own, text, note = items[position]
             position += 1
-            nodes.append(Node(text, tuple(children_of(own)), "\n".join(note)))
+            color = _COLOR.search(text)
+            title = text[: color.start()] if color else text
+            known = color[1] if color and color[1] in MINDMAP_COLORS else ""  # une couleur inconnue est ignorée
+            nodes.append(Node(title, tuple(children_of(own)), "\n".join(note), known))
         return nodes
 
     return children_of(-1)
@@ -82,7 +86,7 @@ def _lines(node: Node, depth: int) -> list[str]:
     quote = _INDENT * (depth + 1) + ">"
     note = [f"{quote} {line}" if line else quote for line in node.note.split("\n")] if node.note else []
     return [
-        f"{_INDENT * depth}- {node.text}",
+        f"{_INDENT * depth}- {node.text}" + (f" <!-- couleur: {node.color} -->" if node.color else ""),
         *note,
         *(line for child in node.children for line in _lines(child, depth + 1)),
     ]

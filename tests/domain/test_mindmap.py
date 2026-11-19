@@ -2,7 +2,7 @@
 
 import pytest
 
-from wiki.domain.mindmap import InvalidMindMap, MindMap, Node, Root, is_mindmap
+from wiki.domain.mindmap import MINDMAP_COLORS, InvalidMindMap, MindMap, Node, Root, is_mindmap
 from wiki.domain.model import Page, PageId, Property
 
 
@@ -35,3 +35,11 @@ def test_a_node_can_have_a_note_under_its_title():
 
     assert node.note == "- Gagner 10 clients\n- Avant **juin**"
     assert Node("Seul").note == ""
+
+
+def test_a_node_can_have_one_of_the_obsidian_canvas_colors():
+    assert Node("Objectifs", color="rouge").color == "rouge"
+    assert Node("Objectifs").color == ""
+    assert MINDMAP_COLORS == ("rouge", "orange", "jaune", "vert", "cyan", "violet")
+    with pytest.raises(InvalidMindMap):
+        Node("Objectifs", color="fuchsia")

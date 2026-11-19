@@ -23,13 +23,14 @@ class NodeIO(BaseModel):
     children: list[NodeIO] = []
     note: str | None = None  # Markdown sous le titre
     note_blocks: list[BlockOut] | None = None  # la note mise en forme, pour l'affichage (en lecture seule)
+    color: str | None = None  # une couleur des canevas Obsidian : rouge, orange, jaune, vert, cyan, violet
 
     @classmethod
     def of(cls, node: Node, path: tuple[int, ...], notes: Notes) -> NodeIO:
         return cls(**_fields(node, path, notes))
 
     def node(self) -> Node:
-        return Node(self.text, tuple(c.node() for c in self.children), self.note or "")
+        return Node(self.text, tuple(c.node() for c in self.children), self.note or "", self.color or "")
 
 
 class RootIO(NodeIO):
@@ -45,6 +46,8 @@ def _fields(node: Node, path: tuple[int, ...], notes: Notes) -> dict:
     fields: dict = {"text": node.text, "children": [NodeIO.of(c, (*path, i), notes) for i, c in enumerate(node.children)]}
     if node.note:
         fields |= {"note": node.note, "note_blocks": [block_out(b) for b in notes.get(path, ())]}
+    if node.color:
+        fields["color"] = node.color
     return fields
 
 

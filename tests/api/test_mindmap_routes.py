@@ -96,3 +96,18 @@ def test_the_note_of_a_node_is_saved_and_given_as_blocks(client):
     assert root["note_blocks"] == [
         {"type": "bullet", "spans": [{"text": "Gagner ", "marks": []}, {"text": "10", "marks": ["bold"]}, {"text": " clients", "marks": []}], "children": []},
     ]
+
+
+def test_the_color_of_a_node_is_saved_and_an_unknown_one_refused(client):
+    create(client)
+    version = client.get("/api/workspaces/doc/mindmap/accueil/lancement-produit").json()["version"]
+    roots = [{"x": 0, "y": 0, "text": "Objectifs", "color": "rouge", "children": [{"text": "Clients", "children": []}]}]
+
+    client.put("/api/workspaces/doc/mindmap/accueil/lancement-produit", json={"version": version, "roots": roots})
+    opened = client.get("/api/workspaces/doc/mindmap/accueil/lancement-produit").json()
+    wrong = client.put("/api/workspaces/doc/mindmap/accueil/lancement-produit",
+                       json={"version": opened["version"], "roots": [{"x": 0, "y": 0, "text": "A", "color": "fuchsia", "children": []}]})
+
+    assert opened["roots"][0]["color"] == "rouge"
+    assert "color" not in opened["roots"][0]["children"][0]
+    assert wrong.status_code == 422
