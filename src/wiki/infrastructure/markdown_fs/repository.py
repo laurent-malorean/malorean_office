@@ -21,6 +21,7 @@ from collections import OrderedDict
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import yaml
 
@@ -45,14 +46,51 @@ _TRASH_META = "entry.json"
 _MAX_CACHED_PAGES = 5000
 
 
+class _FileMemory:
+    """Ce qu'on a tiré d'un fichier (page, titre), gardé tant que le fichier ne change pas ;
+    au-delà de _MAX_CACHED_PAGES, le moins récemment utilisé est oublié."""
+
+    def __init__(self) -> None:
+        self._items: OrderedDict[tuple[Path, PageId], tuple[tuple[int, int, int], Any]] = OrderedDict()
+        self._lock = threading.Lock()  # les lectures, hors verrou d'écriture, se font en parallèle
+
+    def __iter__(self):
+        with self._lock:
+            return iter(list(self._items))
+
+    def get(self, key: tuple[Path, PageId], stamp: tuple[int, int, int] | None) -> Any:
+        with self._lock:
+            item = self._items.get(key)
+            if stamp is None or item is None or item[0] != stamp:
+                return None
+            self._items.move_to_end(key)
+            return item[1]
+
+    def put(self, key: tuple[Path, PageId], stamp: tuple[int, int, int] | None, value: Any) -> None:
+        with self._lock:
+            if stamp is None:  # fichier tout juste modifié : à relire à chaque fois
+                self._items.pop(key, None)
+                return
+            self._items[key] = (stamp, value)
+            self._items.move_to_end(key)
+            while len(self._items) > _MAX_CACHED_PAGES:
+                self._items.popitem(last=False)
+
+    def forget(self, path: Path) -> None:
+        """Oublie ce fichier et ceux de ses enfants."""
+        folder = path.with_suffix("")
+        with self._lock:
+            for key in [key for key in self._items if key[0] == path or folder in key[0].parents]:
+                del self._items[key]
+
+
 class FileSystemWorkspaceRepository:
     def __init__(self, root: Path) -> None:
         self._root = root.resolve()
         # Vérifier la version puis écrire doit être indivisible entre deux requêtes simultanées.
         self._write_lock = threading.Lock()
-        # Pages lues, avec l'empreinte du fichier lu.
-        self._pages: OrderedDict[tuple[Path, PageId], tuple[tuple[int, int, int], Page]] = OrderedDict()
-        self._pages_lock = threading.Lock()  # les lectures, hors verrou d'écriture, se font en parallèle
+        self._pages = _FileMemory()  # pages lues
+        self._titles = _FileMemory()  # titres seuls, pour l'arborescence et les pages enfants
 
     def list_workspaces(self) -> list[Workspace]:
         workspaces = []
@@ -73,31 +111,31 @@ class FileSystemWorkspaceRepository:
 
     def _load(self, path: Path, page_id: PageId) -> Page:
         stamp = file_stamp(path.stat())
-        with self._pages_lock:
-            cached = self._pages.get((path, page_id))
-            if stamp is not None and cached is not None and cached[0] == stamp:
-                self._pages.move_to_end((path, page_id))
-                return cached[1]
-        raw = path.read_bytes()
-        meta, body = split_front_matter(raw.decode("utf-8"))
-        blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_page_href(page_id, href))
-        page = Page(page_id, _title(meta, path), blocks, _version(raw), chunks, body)
-        with self._pages_lock:
-            if stamp is None:
-                self._pages.pop((path, page_id), None)
-            else:
-                self._pages[(path, page_id)] = (stamp, page)
-                self._pages.move_to_end((path, page_id))
-                while len(self._pages) > _MAX_CACHED_PAGES:
-                    self._pages.popitem(last=False)
+        page = self._pages.get((path, page_id), stamp)
+        if page is None:
+            raw = path.read_bytes()
+            meta, body = split_front_matter(raw.decode("utf-8"))
+            blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_page_href(page_id, href))
+            page = Page(page_id, _title(meta, path), blocks, _version(raw), chunks, body)
+            self._pages.put((path, page_id), stamp, page)
         return page
+
+    def _title_of(self, path: Path, page_id: PageId) -> str:
+        """Le titre seul : l'en-tête suffit, sans analyser tout le Markdown de la page."""
+        stamp = file_stamp(path.stat())
+        page = self._pages.get((path, page_id), stamp)
+        if page is not None:
+            return page.title
+        title = self._titles.get((path, page_id), stamp)
+        if title is None:
+            title = _title(_read_meta(path), path)
+            self._titles.put((path, page_id), stamp, title)
+        return title
 
     def _forget(self, path: Path) -> None:
         """Oublie la page de ce fichier et celles de ses enfants (envoyées à la corbeille, supprimées)."""
-        folder = path.with_suffix("")
-        with self._pages_lock:
-            for key in [key for key in self._pages if key[0] == path or folder in key[0].parents]:
-                del self._pages[key]
+        self._pages.forget(path)
+        self._titles.forget(path)
 
     def read_source(self, workspace: str, page_id: PageId) -> PageSource:
         page = self._load(self._page_file(workspace, page_id), page_id)
@@ -291,7 +329,7 @@ class FileSystemWorkspaceRepository:
         if not folder.is_dir():
             return []
         children = [
-            self._load(file, page_id.child(file.stem)).summary
+            PageSummary(page_id.child(file.stem), self._title_of(file, page_id.child(file.stem)))
             for file in folder.iterdir()
             if _is_page_file(file) and self._is_inside_root(file)
         ]

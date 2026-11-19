@@ -197,3 +197,16 @@ def test_markdown_of_a_page_already_read_is_not_read_again(root, repo, monkeypat
 
     assert reads == ["accueil.md"]
     assert (source.markdown, source.version) == ("Bienvenue.", page.version)
+
+
+def test_listing_children_reads_only_their_titles(root, repo, monkeypatch):
+    from wiki.infrastructure.markdown_fs import repository
+
+    parsed = []
+    parse = repository.parse_document
+    monkeypatch.setattr(repository, "parse_document", lambda *a, **k: parsed.append(1) or parse(*a, **k))
+
+    children = repo.list_children("exemple1", PageId.parse("accueil"))
+
+    assert [c.title for c in children] == ["Architecture", "Glossaire métier"]
+    assert parsed == []
