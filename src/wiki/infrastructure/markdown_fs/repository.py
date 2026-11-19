@@ -131,10 +131,11 @@ class FileSystemWorkspaceRepository:
     def trash_page(self, workspace: str, page_id: PageId) -> TrashEntry:
         path = self._page_file(workspace, page_id)
         folder = path.with_suffix("")
-        title = _title(_read_meta(path), path)
         with self._write_lock:
-            if not path.is_file():  # déjà supprimée par une requête simultanée
-                raise PageNotFound(str(page_id))
+            try:
+                title = _title(_read_meta(path), path)
+            except FileNotFoundError:  # déjà supprimée par une requête simultanée
+                raise PageNotFound(str(page_id)) from None
             deleted_at = datetime.now(UTC)
             entry_id = f"{deleted_at:%Y%m%dT%H%M%S%f}-{page_id.segments[-1]}"
             entry_dir = self._workspace_dir(workspace) / _TRASH / entry_id
@@ -168,14 +169,15 @@ class FileSystemWorkspaceRepository:
 
     def restore_page(self, workspace: str, entry_id: str, parent_id: PageId) -> PageId:
         entry_dir = self._workspace_dir(workspace) / _TRASH / entry_id
-        if not entry_id or entry_id.startswith(".") or "/" in entry_id or not (entry_dir / _TRASH_META).is_file():
+        if not entry_id or entry_id.startswith(".") or "/" in entry_id:
             raise TrashEntryNotFound(entry_id)
-        original = self._trash_entry(entry_dir).original
-        name = original.segments[-1]
         folder = self._page_file(workspace, parent_id).with_suffix("")
         with self._write_lock:
-            if not (entry_dir / _TRASH_META).is_file():  # déjà restaurée par une requête simultanée
-                raise TrashEntryNotFound(entry_id)
+            try:
+                original = self._trash_entry(entry_dir).original
+            except FileNotFoundError:  # absente, ou déjà restaurée par une requête simultanée
+                raise TrashEntryNotFound(entry_id) from None
+            name = original.segments[-1]
             if folder.is_dir() and any(
                 entry.name.lower() in (name.lower(), f"{name}{_EXTENSION}".lower()) for entry in folder.iterdir()
             ):

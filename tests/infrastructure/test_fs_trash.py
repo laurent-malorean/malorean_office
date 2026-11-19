@@ -172,3 +172,36 @@ def test_a_trashing_that_fails_halfway_puts_everything_back(root, repo, monkeypa
     assert repo.page_exists("doc", ARCHI) and repo.page_exists("doc", API)
     assert repo.list_trash("doc") == []
     assert not any((root / "doc/.corbeille").iterdir())
+
+
+def test_restoring_while_a_concurrent_request_just_restored_the_entry_is_not_found(repo, monkeypatch):
+    entry = repo.trash_page("doc", API)
+    other = FileSystemWorkspaceRepository(repo._root)
+    read_entry = repo._trash_entry
+
+    def restored_by_the_other_request_first(entry_dir):
+        monkeypatch.setattr(repo, "_trash_entry", read_entry)
+        other.restore_page("doc", entry.id, ARCHI)
+        return read_entry(entry_dir)
+
+    monkeypatch.setattr(repo, "_trash_entry", restored_by_the_other_request_first)
+
+    with pytest.raises(TrashEntryNotFound):
+        repo.restore_page("doc", entry.id, ARCHI)
+
+
+def test_trashing_while_a_concurrent_request_just_trashed_the_page_is_not_found(repo, monkeypatch):
+    from wiki.infrastructure.markdown_fs import repository
+
+    read_meta = repository._read_meta
+
+    def trashed_by_the_other_request_first(path):
+        monkeypatch.setattr(repository, "_read_meta", read_meta)
+        FileSystemWorkspaceRepository(repo._root).trash_page("doc", API)
+        return read_meta(path)
+
+    monkeypatch.setattr(repository, "_read_meta", trashed_by_the_other_request_first)
+
+    with pytest.raises(PageNotFound):
+        repo.trash_page("doc", API)
+    assert len(repo.list_trash("doc")) == 1
