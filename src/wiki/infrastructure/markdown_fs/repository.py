@@ -34,7 +34,7 @@ from wiki.application.ports import (
     VersionConflict,
     WorkspaceNotFound,
 )
-from wiki.domain.model import Page, PageId, PageSource, PageSummary, TrashEntry, Workspace
+from wiki.domain.model import CannotMovePage, Page, PageId, PageSource, PageSummary, TrashEntry, Workspace
 from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_property, with_title, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
@@ -347,6 +347,59 @@ class FileSystemWorkspaceRepository:
             if restored != original:
                 self._rebase_links(folder / f"{name}{_EXTENSION}", original, restored)
         return restored
+
+    def move_page(self, workspace: str, page_id: PageId, new_parent: PageId) -> PageId:
+        """Range la page (avec ses sous-pages et ses pièces jointes) sous new_parent, et récrit les liens du
+        workspace qui la concernent pour qu'ils mènent toujours aux mêmes pages et aux mêmes fichiers."""
+        if page_id.parent is None:
+            raise CannotMovePage("la page principale ne se déplace pas")
+        if new_parent.segments[: len(page_id.segments)] == page_id.segments:
+            raise CannotMovePage("une page ne se range pas sous elle-même ni sous une de ses sous-pages")
+        with self._write_lock:
+            source = self._page_file(workspace, page_id)
+            parent_file = self._page_file(workspace, new_parent)
+            if page_id.parent == new_parent:
+                return page_id
+            name = page_id.segments[-1]
+            folder = parent_file.with_suffix("")
+            if folder.is_dir() and any(
+                entry.name.lower() in (name.lower(), f"{name}{_EXTENSION}".lower()) for entry in folder.iterdir()
+            ):
+                raise AlreadyExists(name)
+            folder.mkdir(exist_ok=True)
+            moves = [(source, folder / source.name), (source.with_suffix(""), folder / name)]
+            for origin, destination in moves:
+                if origin.exists():
+                    os.replace(origin, destination)
+            if not any(source.parent.iterdir()):
+                source.parent.rmdir()
+            self._forget(source)
+            moved = new_parent.child(name)
+            self._rebase_links(folder / source.name, page_id, moved)
+            self._rebase_links_to(workspace, page_id, moved)
+        return moved
+
+    def _rebase_links_to(self, workspace: str, original: PageId, moved: PageId) -> None:
+        """Les autres pages du workspace : leurs liens vers la page déplacée (ou ses sous-pages, ses pièces
+        jointes) sont récrits ; leur propre place ne change pas."""
+        directory = self._workspace_dir(workspace)
+        moved_folder = directory.joinpath(*moved.segments)
+        for file in sorted(directory.rglob(f"*{_EXTENSION}")):
+            relative = file.relative_to(directory)
+            if any(part.startswith(".") for part in relative.parts) or file.is_symlink():
+                continue
+            if file == moved_folder.with_suffix(_EXTENSION) or moved_folder in file.parents:
+                continue  # la page déplacée et ses sous-pages : déjà récrites
+            page_id = PageId(relative.with_suffix("").parts)
+            try:
+                raw = file.read_text(encoding="utf-8")
+                header, body = split_header(raw)
+                rebased = rebase_links(body, page_id, page_id, (original, moved))
+                if rebased != body:
+                    _write_atomically(file, header + rebased)
+                    self._forget(file)
+            except (UnicodeDecodeError, OSError):
+                continue
 
     def _rebase_links(self, path: Path, original: PageId, restored: PageId) -> None:
         """Une page restaurée ailleurs : ses liens, et ceux de ses enfants, sont récrits depuis leur nouvelle place.

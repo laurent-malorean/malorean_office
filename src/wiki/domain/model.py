@@ -348,6 +348,10 @@ class CannotDeleteMainPage(ValueError):
     pass
 
 
+class CannotMovePage(ValueError):
+    """La page principale ne se déplace pas, ni une page sous elle-même ou sous une de ses sous-pages."""
+
+
 @dataclass(frozen=True)
 class TrashEntry:
     """Une page supprimée, avec ses pages enfants, en attente d'une éventuelle restauration."""
