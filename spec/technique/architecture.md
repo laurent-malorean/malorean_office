@@ -57,6 +57,9 @@ web/               front statique, modules ES sans build
   block-editor.js  édition bloc par bloc
   source-editor.js édition de tout le Markdown
   search.js, notify.js, dom.js, save-queue.js, rebase-edit.js, merge-board.js
+                   barre latérale (app.js) : seulement les pages qui ont des sous-pages ; déplier une page demande sa
+                   branche ; aller sur une page relit les branches de son chemin, affichées tout de suite avec celles
+                   déjà reçues ; rien n'est gardé d'une visite à l'autre
 workspaces/        données d'exemple
 ```
 
@@ -200,7 +203,8 @@ workspaces/
 | GET | `/api/workspaces` | workspaces |
 | POST | `/api/workspaces` | créer un workspace `{name}` |
 | GET | `/api/workspaces/{ws}` | workspace et page principale |
-| GET | `/api/workspaces/{ws}/tree` | arborescence des pages |
+| GET | `/api/workspaces/{ws}/tree` | arborescence des pages (`open=` : seules ces pages montrent leurs sous-pages) |
+| GET | `/api/workspaces/{ws}/branch/{page}` | une branche de la barre latérale : les sous-pages de la page qui ont elles-mêmes des sous-pages, chacune avec `has_children` (se déplie) — `GetBranch` ; dossiers regardés, aucun fichier lu (`has_branches`) |
 | GET | `/api/workspaces/{ws}/search?q=` | recherche |
 | GET | `/api/workspaces/{ws}/pages/{page}` | page : titre, version, blocs, Markdown des blocs, fil d'Ariane, enfants, liens (existants ou non) |
 | DELETE | `/api/workspaces/{ws}/pages/{page}` | envoyer dans la corbeille |

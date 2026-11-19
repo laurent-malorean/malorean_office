@@ -376,3 +376,13 @@ def test_a_new_workspace_gets_its_wiki_folder(tmp_path):
 
     assert (tmp_path / "projet/wiki/projet.md").is_file()
     assert repo.get_workspace("projet") == Workspace("projet", PageId.parse("projet"))
+
+
+def test_a_page_has_branches_when_one_of_its_sub_pages_has_sub_pages(root, repo):
+    write(root, "exemple1/wiki/accueil/architecture/api/routes.md", "Routes.")
+    write(root, "exemple1/wiki/accueil/architecture/vide/oublie.md", "Dossier sans sa page : pas une sous-page.")
+
+    assert repo.has_branches("exemple1", PageId.parse("accueil"))  # Architecture a ses sous-pages
+    assert repo.has_branches("exemple1", PageId.parse("accueil/architecture"))  # API a ses sous-pages
+    assert not repo.has_branches("exemple1", PageId.parse("accueil/architecture/api"))  # Routes n'en a pas
+    assert not repo.has_branches("exemple1", PageId.parse("accueil/glossaire-metier"))

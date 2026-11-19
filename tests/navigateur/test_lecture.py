@@ -30,18 +30,25 @@ def test_opening_the_site_lands_on_the_first_workspace_main_page(wiki):
     expect(wiki.page).to_have_url(re.compile(r"#/exemple1/accueil$"))
 
 
-def test_sidebar_tree_shows_the_path_to_the_current_page(wiki):
+def test_the_sidebar_tree_shows_only_the_pages_that_have_sub_pages(wiki):
+    page = wiki.ouvrir("accueil", "Accueil")
+
+    expect(page.locator(".tree-link")).to_have_text(["Accueil", "Architecture", "Guide utilisateur"])
+
+
+def test_the_sidebar_tree_opens_the_path_to_the_current_page(wiki):
     page = wiki.ouvrir("accueil/architecture/api/routes", "Routes")
 
-    expect(page.locator(".tree-row.current")).to_have_text("Routes")
-    expect(page.locator(".tree-link", has_text="Persistance")).to_be_visible()
+    # Routes n'a pas de sous-pages : elle n'est pas dans l'arbre, la page de l'arbre qui la contient est marquée.
+    expect(page.locator(".tree-link")).to_have_text(["Accueil", "Architecture", "API", "Guide utilisateur"])
+    expect(page.locator(".tree-row.current")).to_have_text("API")
 
 
 def test_going_to_another_page_does_not_wait_for_the_whole_tree(wiki):
     """Sur un gros wiki, l'arborescence est la plus lourde des réponses : la page s'affiche sans l'attendre."""
     page = wiki.ouvrir("accueil", "Accueil")
     expect(page.locator(".tree-link", has_text="Architecture")).to_be_visible()
-    page.route("**/tree", lambda route: None)  # l'arborescence ne répond plus
+    page.route("**/branch/**", lambda route: None)  # l'arborescence ne répond plus
 
     page.locator(".tree-link", has_text="Architecture").click()
 
@@ -60,15 +67,28 @@ def test_download_the_page_as_markdown(wiki):
         assert file.read() == wiki.fichier("accueil/glossaire-metier.md")
 
 
-def test_unfolding_a_page_loads_only_its_subpages(wiki):
+def test_unfolding_a_page_asks_only_for_its_branch(wiki):
     page = wiki.ouvrir("accueil", "Accueil")
-    expect(page.locator(".tree-link", has_text="Guide utilisateur")).to_be_visible()
-    expect(page.locator(".tree-link", has_text="Manuel complet")).to_have_count(0)  # branche repliée : pas chargée
+    expect(page.locator(".tree-link", has_text="API")).to_have_count(0)  # branche repliée : pas chargée
+    # Les sous-pages du guide n'ont pas de sous-pages : rien à déplier.
+    expect(page.get_by_role("button", name="Déplier Guide utilisateur")).to_have_count(0)
 
-    with page.expect_request("**/tree?*open=accueil%2Fguide-utilisateur*"):
-        page.get_by_role("button", name="Déplier Guide utilisateur").click()
+    with page.expect_request("**/branch/accueil/architecture"):
+        page.get_by_role("button", name="Déplier Architecture").click()
 
-    expect(page.locator(".tree-link", has_text="Manuel complet")).to_be_visible()
+    expect(page.locator(".tree-link", has_text="API")).to_be_visible()
+
+
+def test_unfolded_branches_are_not_kept_from_one_visit_to_the_next(wiki):
+    page = wiki.ouvrir("accueil", "Accueil")
+    page.get_by_role("button", name="Déplier Architecture").click()
+    expect(page.locator(".tree-link", has_text="API")).to_be_visible()
+
+    page.reload()
+
+    expect(page.locator("h1")).to_have_text("Accueil")
+    expect(page.locator(".tree-link", has_text="Architecture")).to_be_visible()
+    expect(page.locator(".tree-link", has_text="API")).to_have_count(0)
 
 
 def test_workspace_switcher(wiki):

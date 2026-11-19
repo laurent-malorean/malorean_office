@@ -88,11 +88,15 @@ async function showSessionLogin() {
   }
 }
 
-// --- Pages dépliées dans l'arborescence (mémorisées dans ce navigateur seulement) ---
+// --- Arborescence de la barre latérale ---
+// Seulement les pages qui ont des sous-pages, une branche à la fois : déplier une page ne demande que sa branche, et
+// ouvrir une page déplie le chemin qui y mène (ses branches sont relues à chaque page). Rien n'est gardé d'une
+// visite à l'autre : les branches reçues et celles dépliées ou repliées à la main ne durent que le temps de la visite.
 
-const expanded = new Set(load("expanded", []));
-// Dernière arborescence reçue de chaque workspace.
-const trees = new Map();
+const branches = new Map(); // « workspace:page » → la branche reçue
+const asked = new Set(); // « workspace:page » des branches demandées, pas encore reçues
+const toggled = new Map(); // « workspace:page » → dépliée (true) ou repliée (false) à la main pendant la visite
+let shownTree = null; // { workspace, mainId, currentId } : l'arborescence affichée
 
 function load(key, fallback) {
   try {
@@ -110,67 +114,81 @@ function save(key, value) {
   }
 }
 
-function toggleKey(workspace, pageId) {
+function branchKey(workspace, pageId) {
   return `${workspace}:${pageId}`;
 }
 
-// L'arborescence n'est chargée que pour les pages dont on montre les sous-pages : la page affichée, ses parents
-// et les pages dépliées (si leurs parents le sont aussi) ; le reste du wiki n'est pas lu, quelle que soit sa taille.
-function fetchTree(workspace, pageId) {
-  const parts = pageId.split("/");
-  const open = new Set(parts.map((_, i) => parts.slice(0, i + 1).join("/")));
-  const prefix = `${workspace}:`;
-  const unfolded = new Set([...expanded].filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length)));
-  for (const id of unfolded) {
-    const ancestors = id.split("/").slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join("/"));
-    if (ancestors.every((a) => open.has(a) || unfolded.has(a))) open.add(id);
-  }
-  const query = [...open].map((id) => `open=${encodeURIComponent(id)}`).join("&");
-  return api(`/workspaces/${encodeURIComponent(workspace)}/tree?${query}`);
+// Demande une branche (refresh : même déjà reçue, pour la relire) ; l'arbre se redessine quand elle arrive.
+function askBranch(workspace, pageId, refresh = false) {
+  const key = branchKey(workspace, pageId);
+  if (asked.has(key) || (branches.has(key) && !refresh)) return;
+  asked.add(key);
+  api(`/workspaces/${encodeURIComponent(workspace)}/branch/${pageId.split("/").map(encodeURIComponent).join("/")}`)
+    .then((branch) => branches.set(key, branch))
+    .catch((error) => (branches.delete(key), error.status !== 404 && notify(error.message, "error")))
+    .finally(() => {
+      asked.delete(key);
+      if (shownTree?.workspace === workspace) drawTree();
+    });
 }
 
-// --- Barre latérale ---
+// Une page changée ailleurs (créée, déplacée, supprimée…) : les branches de son chemin sont relues.
+function treeChanged(workspace, pageId) {
+  for (const id of pathTo(pageId)) if (branches.has(branchKey(workspace, id))) askBranch(workspace, id, true);
+}
 
-function renderTree(workspace, root, currentId) {
-  // À la première visite d'un workspace, sa page principale est dépliée.
-  const visited = new Set(load("visited", []));
-  if (!visited.has(workspace)) {
-    expanded.add(toggleKey(workspace, root.id));
-    save("visited", [...visited.add(workspace)]);
-  }
-  // La page courante et ses ancêtres sont toujours dépliés.
-  const parts = currentId.split("/");
-  for (let i = 1; i <= parts.length; i++) if (parts[0]) expanded.add(toggleKey(workspace, parts.slice(0, i).join("/")));
-  save("expanded", [...expanded]);
+// Les pages du chemin de la page affichée, de la page principale à elle.
+function pathTo(pageId) {
+  const parts = pageId ? pageId.split("/") : [];
+  return parts.map((_, i) => parts.slice(0, i + 1).join("/"));
+}
+
+// Aller sur une page déplie son chemin, même s'il avait été replié à la main.
+function openPathTo(workspace, pageId) {
+  for (const id of pathTo(pageId)) if (toggled.get(branchKey(workspace, id)) === false) toggled.delete(branchKey(workspace, id));
+}
+
+// Montre l'arborescence d'une page : tout de suite avec les branches déjà reçues, puis à jour quand celles de son
+// chemin, relues, arrivent.
+function renderTree(workspace, mainId, currentId) {
+  shownTree = { workspace, mainId, currentId };
+  for (const id of [mainId, ...pathTo(currentId)]) askBranch(workspace, id, true);
+  drawTree();
+}
+
+function drawTree() {
+  const { workspace, mainId, currentId } = shownTree;
+  const path = pathTo(currentId);
+  const isOpen = (id) => toggled.get(branchKey(workspace, id)) ?? (id === mainId || path.includes(id));
+  const main = branches.get(branchKey(workspace, mainId));
+  if (!main) return; // pas encore reçue : l'arbre précédent reste affiché
+  const nodeOf = (item) => {
+    const branch = branches.get(branchKey(workspace, item.id));
+    const open = item.has_children && isOpen(item.id);
+    if (open && !branch) askBranch(workspace, item.id);
+    return { ...item, open, children: open && branch ? branch.children.map(nodeOf) : [] };
+  };
+  const root = nodeOf({ id: main.id, title: main.title, has_children: main.children.length > 0 });
+
+  // La page affichée, ou, si elle n'a pas de sous-pages, la page de l'arbre qui la contient.
+  const shown = new Set();
+  const collect = (node) => (shown.add(node.id), node.children.forEach(collect));
+  collect(root);
+  const here = [...path].reverse().find((id) => shown.has(id));
 
   const renderNode = (node, depth) => {
-    const key = toggleKey(workspace, node.id);
-    const isOpen = expanded.has(key);
-    const hasChildren = node.has_children;
-    const row = el("div", { class: `tree-row${node.id === currentId ? " current" : ""}`, style: `padding-left:${depth * 14}px` }, [
-      hasChildren
+    const row = el("div", { class: `tree-row${node.id === here ? " current" : ""}`, style: `padding-left:${depth * 14}px` }, [
+      node.has_children
         ? el(
             "button",
             {
               class: "toggle",
               type: "button",
-              "aria-expanded": String(isOpen),
-              "aria-label": `${isOpen ? "Replier" : "Déplier"} ${node.title}`,
-              onclick: async () => {
-                isOpen ? expanded.delete(key) : expanded.add(key);
-                save("expanded", [...expanded]);
-                if (!isOpen && node.children.length === 0) {
-                  // Sous-pages pas encore chargées : seule cette branche est demandée en plus.
-                  const shown = location.hash;
-                  try {
-                    root = await fetchTree(workspace, currentId || root.id);
-                  } catch (error) {
-                    return notify(error.message, "error");
-                  }
-                  trees.set(workspace, root);
-                  if (location.hash !== shown) return;
-                }
-                renderTree(workspace, root, currentId);
+              "aria-expanded": String(node.open),
+              "aria-label": `${node.open ? "Replier" : "Déplier"} ${node.title}`,
+              onclick: () => {
+                toggled.set(branchKey(workspace, node.id), !node.open);
+                drawTree();
               },
             },
             ["▶"],
@@ -179,11 +197,24 @@ function renderTree(workspace, root, currentId) {
       el("a", { class: "tree-link", href: pageHref(workspace, node.id), title: node.title }, [node.title]),
     ]);
     const items = [row];
-    if (hasChildren && isOpen) items.push(el("ul", {}, node.children.map((child) => renderNode(child, depth + 1))));
+    if (node.open) items.push(el("ul", {}, node.children.map((child) => renderNode(child, depth + 1))));
     return el("li", {}, items);
   };
 
   tree.replaceChildren(el("ul", {}, [renderNode(root, 0)]));
+}
+
+// Les mises à jour en direct d'une page affichée, et de l'arborescence.
+function watch(workspace, onPageChanged, onVisible) {
+  watchWorkspace(
+    workspace,
+    (changed) => (treeChanged(workspace, changed), onPageChanged(changed)),
+    () => {
+      // Des pages ont pu changer pendant que l'onglet était caché : les branches affichées sont relues.
+      for (const key of [...branches.keys()]) if (key.startsWith(`${workspace}:`)) askBranch(workspace, key.slice(workspace.length + 1), true);
+      onVisible();
+    },
+  );
 }
 
 function renderSwitcher(workspaces, current) {
@@ -412,7 +443,7 @@ function renderPage(workspace, page, root) {
   watchPendingTranscript(workspace, page);
   // Changée ailleurs (API, IA, Obsidian…) : la page se met à jour, ou un bandeau le signale pendant une saisie.
   const check = () => checkForNewVersion(workspace, page);
-  watchWorkspace(workspace, (changed) => changed === page.id && check(), check);
+  watch(workspace, (changed) => changed === page.id && check(), check);
 }
 
 // Une carte mentale : son titre, puis l'éditeur de carte (module à part) à la place des blocs.
@@ -425,7 +456,7 @@ function renderMindMapPage(workspace, page) {
   attachMindMap({ container: surface, workspace, pageId: page.id, api })
     .then((mindmap) => {
       // Changée ailleurs (une IA, un autre onglet, Obsidian) : la carte se met à jour.
-      watchWorkspace(workspace, (changed) => changed === page.id && mindmap.refresh(), () => mindmap.refresh());
+      watch(workspace, (changed) => changed === page.id && mindmap.refresh(), () => mindmap.refresh());
     })
     .catch((error) => renderError(error.message));
 }
@@ -440,7 +471,7 @@ function renderKanbanPage(workspace, page) {
   attachKanban({ container: surface, workspace, pageId: page.id, api, login: $("session-login").textContent })
     .then((board) => {
       // Changé ailleurs (une IA, un autre onglet, Obsidian) : le tableau se met à jour.
-      watchWorkspace(workspace, (changed) => changed === page.id && board.refresh(), () => board.refresh());
+      watch(workspace, (changed) => changed === page.id && board.refresh(), () => board.refresh());
     })
     .catch((error) => renderError(error.message));
 }
@@ -880,35 +911,23 @@ async function route() {
     trashLink.href = `#/${encodeURIComponent(workspace)}/${TRASH}`;
     if (rest.length === 1 && rest[0] === TRASH) {
       const main = workspaces.find((w) => w.name === workspace)?.main_page ?? "";
-      const root = await fetchTree(workspace, main);
-      trees.set(workspace, root);
       setSearchWorkspace(workspace);
       renderSwitcher(workspaces, workspace);
-      renderTree(workspace, root, "");
+      renderTree(workspace, main, "");
       return await renderTrash(workspace);
     }
     const pageId = rest.join("/");
-    // L'arborescence, la plus lourde des réponses, n'est pas attendue quand on en a déjà une : la page s'affiche
-    // avec celle-ci, puis la barre latérale se met à jour quand la nouvelle arrive.
+    const main = workspaces.find((w) => w.name === workspace)?.main_page ?? rest[0];
+    // L'arborescence n'est pas attendue : la page s'affiche, la barre latérale suit quand ses branches arrivent.
+    openPathTo(workspace, pageId);
+    renderTree(workspace, main, pageId);
     const shown = currentHash;
-    const known = trees.get(workspace);
-    const fresh = fetchTree(workspace, pageId).then((root) => {
-      const changed = JSON.stringify(root) !== JSON.stringify(trees.get(workspace));
-      trees.set(workspace, root);
-      if (known && changed && currentHash === shown) renderTree(workspace, root, pageId);
-      return root;
-    });
-    if (known) fresh.catch(() => {}); // ancienne arborescence gardée ; la prochaine navigation réessaiera
-    const [, page] = await Promise.all([
-      known ?? fresh,
-      api(`/workspaces/${encodeURIComponent(workspace)}/pages/${rest.map(encodeURIComponent).join("/")}`),
-    ]);
-    const root = trees.get(workspace); // la plus récente, si la nouvelle est arrivée avant la page
+    const page = await api(`/workspaces/${encodeURIComponent(workspace)}/pages/${rest.map(encodeURIComponent).join("/")}`);
+    if (currentHash !== shown) return; // on est allé ailleurs entre-temps : cette page n'est plus à afficher
     setSearchWorkspace(workspace);
     clearSearch();
     renderSwitcher(workspaces, workspace);
-    renderTree(workspace, root, pageId);
-    renderPage(workspace, page, root);
+    renderPage(workspace, page, { id: main });
   } catch (error) {
     if (error.status !== 401) renderError(error.message);
   }

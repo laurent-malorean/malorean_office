@@ -114,7 +114,22 @@ class PageFiles(WikiFiles):
         return sorted(children, key=lambda child: child.title.casefold())
 
     def has_children(self, workspace: str, page_id: PageId) -> bool:
+        return self._has_pages(self._page_file(workspace, page_id).with_suffix(""))
+
+    def has_branches(self, workspace: str, page_id: PageId) -> bool:
+        """Une sous-page a-t-elle elle-même des sous-pages ? Les dossiers seuls sont regardés, aucun fichier n'est lu."""
         folder = self._page_file(workspace, page_id).with_suffix("")
+        try:
+            with os.scandir(folder) as entries:
+                subfolders = [Path(e.path) for e in entries if e.is_dir() and not e.name.startswith(".")]
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+        return any(
+            (sub.parent / f"{sub.name}{_EXTENSION}").is_file() and self._is_inside_root(sub) and self._has_pages(sub)
+            for sub in subfolders
+        )
+
+    def _has_pages(self, folder: Path) -> bool:
         try:
             with os.scandir(folder) as entries:
                 return any(

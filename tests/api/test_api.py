@@ -524,3 +524,14 @@ def test_property_errors_are_explained(repo, client):
     assert client.put(url, json={"name": "title", "value": "x", "version": version}).status_code == 422
     assert client.put(url, json={"name": "absente", "value": None, "version": version}).status_code == 404
     assert client.put(url, json={"name": "source", "value": "x", "version": "perimee"}).status_code == 409
+
+
+def test_a_branch_of_the_sidebar_tree(client):
+    assert client.get("/api/workspaces/doc/branch/accueil").json() == {
+        "id": "accueil",
+        "title": "Accueil",
+        # Architecture a une sous-page (API), qui n'en a pas : rien à déplier sous Architecture.
+        "children": [{"id": "accueil/architecture", "title": "Architecture", "has_children": False}],
+    }
+    assert client.get("/api/workspaces/doc/branch/accueil/architecture").json()["children"] == []
+    assert client.get("/api/workspaces/doc/branch/accueil/inconnue").status_code == 404

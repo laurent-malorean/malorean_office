@@ -120,8 +120,7 @@ def test_at_sign_lists_pages_without_accents_and_arrows_choose(wiki):
 
 def test_the_page_list_does_not_need_the_whole_tree(wiki):
     """Sur un gros wiki, l'arborescence complète n'est plus chargée : les pages sont cherchées par titre."""
-    wiki.page.route("**/tree", lambda route: route.abort())
-    wiki.page.route("**/tree?*", lambda route: route.fulfill(json={"id": "accueil", "title": "Accueil", "has_children": False, "children": []}))
+    wiki.page.route("**/branch/**", lambda route: route.fulfill(json={"id": "accueil", "title": "Accueil", "children": []}))
     page = ouvrir_nouveau_bloc(wiki)
 
     page.keyboard.type("Voir [[rout")

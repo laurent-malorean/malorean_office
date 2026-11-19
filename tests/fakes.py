@@ -65,6 +65,9 @@ class InMemoryWorkspaceRepository:
         self.get_page(workspace, page_id)
         return any(ws == workspace and pid.parent == page_id for ws, pid in self._pages)
 
+    def has_branches(self, workspace: str, page_id: PageId) -> bool:
+        return any(self.has_children(workspace, c.id) for c in self.list_children(workspace, page_id))
+
     def save_outlines(self) -> None:
         pass
 

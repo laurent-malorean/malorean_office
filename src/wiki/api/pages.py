@@ -13,6 +13,7 @@ from wiki.api.events import ChangeHub, page_events
 from wiki.api.scope import key_workspace, key_workspaces
 from wiki.api.schemas import (
     BlockEditIn,
+    BranchOut,
     ChildPageIn,
     FoundPageOut,
     ImportIn,
@@ -38,6 +39,7 @@ from wiki.application.use_cases import (
     CreateChildPage,
     CreateWorkspace,
     EditBlocks,
+    GetBranch,
     FindPages,
     GetBacklinks,
     GetPageSource,
@@ -65,6 +67,7 @@ def page_routes(
     get_workspace = GetWorkspace(repository)
     open_page = OpenPage(repository)
     get_page_tree = GetPageTree(repository)
+    get_branch = GetBranch(repository)
     search_pages = SearchPages(repository)
     find_pages = FindPages(repository)
     get_page_source = GetPageSource(repository)
@@ -110,6 +113,12 @@ def page_routes(
         """Toute l'arborescence ; avec open (répété), seules ces pages montrent leurs sous-pages."""
         branches = None if open is None else [parse_page_id(page_id) for page_id in open]
         return PageTreeOut.of(get_page_tree(workspace, branches))
+
+    @router.get("/api/workspaces/{workspace}/branch/{page_id:path}")
+    def branch(workspace: str, page_id: str) -> BranchOut:
+        """Une branche de l'arborescence de la barre latérale : les sous-pages de la page qui ont elles-mêmes des
+        sous-pages. Déplier une page ne demande que sa branche."""
+        return BranchOut.of(get_branch(workspace, parse_page_id(page_id)))
 
     @router.get("/api/workspaces/{workspace}/pages/{page_id:path}", response_model_exclude_none=True)
     def page(workspace: str, page_id: str) -> PageOut:

@@ -8,6 +8,7 @@ def to_trash(wiki, *pages):
     for chemin, titre in pages:
         page = wiki.ouvrir(chemin, titre)
         page.click("#delete-button")
+        expect(page.locator("h1")).to_have_text("Accueil")  # mise à la corbeille faite : retour à la page principale
         expect(page.locator(".tree-link", has_text=titre)).to_have_count(0)
     page.click("#trash-link")
     expect(page.locator("h1")).to_have_text("Corbeille")

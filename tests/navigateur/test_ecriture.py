@@ -44,7 +44,6 @@ def test_rename_a_page_in_place(wiki):
     page.keyboard.type("Listes et puces")
     page.keyboard.press("Enter")
 
-    expect(page.locator(".tree-row.current")).to_have_text("Listes et puces")
     expect(page.locator(".breadcrumb .current")).to_have_text("Listes et puces")
     assert wiki.fichier("accueil/listes.md").startswith("---\ntitle: Listes et puces\n---\n")
 

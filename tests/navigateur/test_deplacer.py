@@ -14,7 +14,7 @@ def test_move_a_page_under_another_one(wiki):
     expect(page).to_have_url(f"{wiki.base}/#/exemple1/accueil/glossaire-metier/listes")
     assert (wiki.racine / "exemple1/wiki/accueil/glossaire-metier/listes.md").is_file()
     assert wiki.corps("accueil/glossaire-metier.md").rstrip().endswith("[Listes](glossaire-metier/listes.md)")
-    expect(page.locator(".tree-link", has_text="Listes")).to_have_count(1)
+    expect(page.locator(".tree-link", has_text="Glossaire métier")).to_be_visible()  # elle a maintenant une sous-page
 
 
 def test_a_page_cannot_be_moved_under_itself_or_its_subpages(wiki):
@@ -30,8 +30,7 @@ def test_a_page_cannot_be_moved_under_itself_or_its_subpages(wiki):
 
 def test_the_destinations_do_not_need_the_whole_tree(wiki):
     """Sur un gros wiki, l'arborescence complète n'est plus chargée : les pages sont cherchées par titre."""
-    wiki.page.route("**/tree", lambda route: route.abort())
-    wiki.page.route("**/tree?*", lambda route: route.fulfill(json={"id": "accueil", "title": "Accueil", "has_children": False, "children": []}))
+    wiki.page.route("**/branch/**", lambda route: route.fulfill(json={"id": "accueil", "title": "Accueil", "children": []}))
     page = wiki.ouvrir("accueil/listes", "Listes")
 
     page.click("#move-button")

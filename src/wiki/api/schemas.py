@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from wiki.application.use_cases import PageTree, PageView
+from wiki.application.use_cases import BranchView, PageTree, PageView
 from wiki.domain.editing import BlockEdit, DeleteBlock, InsertBlock, MoveBlock, ReplaceBlock
 from wiki.domain.search import SearchMatch
 from wiki.domain.kanban import is_kanban
@@ -86,6 +86,27 @@ class PageTreeOut(BaseModel):
         return cls(
             id=str(tree.page.id), title=tree.page.title, has_children=tree.has_children,
             children=[cls.of(c) for c in tree.children],
+        )
+
+
+class BranchItemOut(BaseModel):
+    id: str
+    title: str
+    has_children: bool  # se déplie : une de ses sous-pages a elle-même des sous-pages
+
+
+class BranchOut(BaseModel):
+    """Une branche de l'arborescence : la page, et ses sous-pages qui ont elles-mêmes des sous-pages."""
+
+    id: str
+    title: str
+    children: list[BranchItemOut]
+
+    @classmethod
+    def of(cls, branch: BranchView) -> BranchOut:
+        return cls(
+            id=str(branch.page.id), title=branch.page.title,
+            children=[BranchItemOut(id=str(b.page.id), title=b.page.title, has_children=b.has_branches) for b in branch.children],
         )
 
 

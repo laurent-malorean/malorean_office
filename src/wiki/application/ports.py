@@ -218,6 +218,10 @@ class PageStore(Protocol):
         """Sans lire les sous-pages."""
         ...
 
+    def has_branches(self, workspace: str, page_id: PageId) -> bool:
+        """Une de ses sous-pages a-t-elle elle-même des sous-pages ? Sans lire les sous-pages."""
+        ...
+
     def read_source(self, workspace: str, page_id: PageId) -> PageSource: ...
 
     def read_file(self, workspace: str, page_id: PageId) -> str:

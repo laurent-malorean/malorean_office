@@ -129,6 +129,33 @@ class GetPageTree:
         return branch(self._repository.get_page(workspace, main_page).summary)
 
 
+@dataclass(frozen=True)
+class Branch:
+    """Une page de l'arborescence de la barre latérale ; has_branches : une de ses sous-pages a des sous-pages."""
+
+    page: PageSummary
+    has_branches: bool
+
+
+@dataclass(frozen=True)
+class BranchView:
+    page: PageSummary
+    children: tuple[Branch, ...]
+
+
+class GetBranch:
+    """Une branche de l'arborescence : les sous-pages de la page qui ont elles-mêmes des sous-pages, dans l'ordre de
+    la page. Une branche à la fois : on déplie la page pour voir la suite, quelle que soit la taille du wiki."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, page_id: PageId) -> BranchView:
+        page = self._repository.get_page(workspace, page_id)
+        children = [c for c in _children(self._repository, workspace, page) if self._repository.has_children(workspace, c.id)]
+        return BranchView(page.summary, tuple(Branch(c, self._repository.has_branches(workspace, c.id)) for c in children))
+
+
 def _children(repository: WorkspaceRepository, workspace: str, page: Page) -> list[PageSummary]:
     """Les pages enfants, dans l'ordre de leurs liens dans la page."""
     return order_children(repository.list_children(workspace, page.id), page.blocks)
