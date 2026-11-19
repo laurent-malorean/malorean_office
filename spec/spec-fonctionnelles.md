@@ -121,6 +121,10 @@ Pas de soulignement.
 ### 2.5 Lien vers une page
 
 - Un lien vers une page est un **lien ordinaire placé dans le texte** (paragraphe, puce…), pas un type de bloc à part.
+- Il s'écrit **par rapport au dossier de la page qui le contient**, comme dans Obsidian : depuis la page Livre, sa sous-page Texte s'écrit `livre/texte.md`.
+- Quand une IA écrit un lien avec le **chemin complet** de la page (`accueil/livre/texte.md`), le wiki le **corrige** à l'enregistrement et le dit dans sa réponse ; un lien vers une page qui n'existe pas est **signalé**.
+- Une IA peut ranger le lien d'une nouvelle sous-page **sous un titre** de la page parente (par exemple « FR »), à la fin de cette section ; refusé si le titre est absent ou en double.
+- À la lecture, une IA voit ce qui est à réparer : liens à corriger, liens cassés, sous-pages sans lien (affichées en bas de la page).
 
 ### 2.6 Importer un PDF depuis son adresse
 

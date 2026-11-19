@@ -266,3 +266,9 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - `WIKI_IMPORT_NAVIGATEUR=1` dans `.env` : une page web sans texte est affichée dans un navigateur sans écran (Playwright, Chromium), puis son texte extrait. Désactivé par défaut : comportement inchangé.
     - Aucune requête de la page n'atteint le réseau local (redirections comprises).
     - Mesures (Mac) : stockage ~350 Mo (bibliothèque 145 Mo, navigateur 203 Mo) ; mémoire 436 à 625 Mo pendant l'import, 0 sinon ; excalidraw.com : 0 mot sans navigateur, 86 avec.
+
+39. **Liens écrits par ChatGPT** — *terminée*
+    - Constat : ChatGPT écrivait les liens avec le chemin de la page dans l'API (`accueil/livre2/texte.md`) au lieu du lien relatif (`livre2/texte.md`) : liens cassés, sous-pages affichées en bas.
+    - Le wiki corrige ces liens à l'écriture (`create_page`, `append_to_page`, `replace_page`) et signale les liens vers des pages absentes.
+    - `create_page` range le lien sous un titre de la page parente (`section`).
+    - `read_page` signale liens à corriger, liens cassés, sous-pages sans lien.

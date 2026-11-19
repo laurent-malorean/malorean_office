@@ -135,7 +135,14 @@ workspaces/
 - `WebExtractor` (`infrastructure/web_extract.py`, trafilatura, chargé au premier import) : contenu principal en Markdown, titres descendus de deux niveaux ; moins de 15 mots = pas de contenu (page en JavaScript dont il ne reste que l'en-tête : 6 mots mesurés ; plus courte page réelle essayée : 29).
 - Navigateur (port `Browser.render(url) -> bytes`, facultatif) : si l'extraction d'une page HTML ne donne rien, la page est affichée puis extraite de nouveau ; `FetchError` du navigateur → page sans contenu, raison « le navigateur n'a pas pu l'afficher ». Pas utilisé quand le site refuse la page.
 - `BrowserRenderer` (`infrastructure/web_browser.py`, Playwright Chromium sans écran, chargé au premier usage ; activé par `WIKI_IMPORT_NAVIGATEUR=1`) : un fil dédié, un affichage à la fois ; chaque requête passe par `route` : adresse vérifiée (`is_public`), requête faite sans suivre les redirections, chaque étape revérifiée (le navigateur ne voit que la réponse finale) ; WebSockets et service workers bloqués ; 30 s au plus, puis au plus 5 s d'attente du calme réseau. Mesuré (Mac) : 436 à 625 Mo au plus fort, ~1 à 3 s par page.
-- Réponse : `ImportResult(page, content_imported, reason, pending)`. Propriété `transcript: wiki` (texte récupéré par le wiki, pages web et PDF) ou `ia`.
+- Réponse : `ImportResult(page, content_imported, reason, pending)`.
+
+## Liens écrits par une IA
+
+- `fix_links` (`markdown_fs/page_links.py`, port `WorkspaceRepository.fix_links`) : un lien qui ne mène à aucune page depuis la page source, mais dont le chemin est celui d'une page du workspace (avec ou sans `.md`, ancre gardée), est récrit en lien relatif ; un lien `.md` vers une page absente est relevé. Liens externes, ancres seules, fichiers joints et code : inchangés. Même parcours des liens que `rebase_links` (`_map_hrefs`).
+- `AppendToPage`, `ReplacePage`, `CreatePageAtEnd` (IA) : `Written(version, links)` / `Created(page, links)` ; réponses MCP et GPT : `fixed_links` [{written, fixed}], `broken_links`.
+- `CreatePageAtEnd(section=…)` : `section_end` (`domain/editing.py`) : fin de la section d'un titre (avant le titre suivant de même niveau ou supérieur) ; `SectionNotFound`, `AmbiguousSection` (422).
+- `ReadPage` : `PageReading.links` ; `read_page` / `readPage` : `links_to_fix`, `broken_links`, `unlinked_children`. Propriété `transcript: wiki` (texte récupéré par le wiki, pages web et PDF) ou `ia`.
 - `SetTranscript` : remplace la section `## Transcript` (jusqu'au titre de niveau 2 suivant), ou l'ajoute ; puis `transcript: ia`.
 - Routes : `POST /api/workspaces/{ws}/web-imports/{page}` ; GPT `importPage`, `setTranscript` ; MCP `import_page`, `set_transcript`.
 
