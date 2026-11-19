@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from tests.ontologie import code_names, missing_names, refused_words, used_refused_words
+from tests.ontologie import code_names, missing_names, refused_words, unnamed_classes, used_refused_words
 
 ROOT = Path(__file__).parents[1]
 ONTOLOGY = (ROOT / "docs" / "ontology.md").read_text(encoding="utf-8")
@@ -37,3 +37,22 @@ def test_a_refused_word_found_in_the_interface_is_reported(tmp_path):
     (tmp_path / "a.js").write_text('el("h1", {}, ["Mes Contacts"]);\n', encoding="utf-8")
     text = "### Mots refusés dans l'interface\n\n| Mot refusé | Mot du wiki |\n|---|---|\n| Contact | Personne |\n"
     assert used_refused_words(text, tmp_path) == ["a.js : « Contact » — dire « Personne »"]
+
+
+def test_every_class_of_the_domain_and_application_is_named_in_the_ontology():
+    assert unnamed_classes(ONTOLOGY, [ROOT / "src" / "wiki" / "domain", ROOT / "src" / "wiki" / "application"]) == []
+
+
+def test_a_new_class_absent_from_the_ontology_is_reported(tmp_path):
+    (tmp_path / "a.py").write_text("class Page:\n    pass\n\nclass Invoice:\n    pass\n", encoding="utf-8")
+    assert unnamed_classes("| **Page** | x | `Page` |\n", [tmp_path], tolerated=set()) == ["Invoice"]
+
+
+def test_a_tolerated_class_is_not_reported(tmp_path):
+    (tmp_path / "a.py").write_text("class Invoice:\n    pass\n", encoding="utf-8")
+    assert unnamed_classes("", [tmp_path], tolerated={"Invoice"}) == []
+
+
+def test_a_tolerated_class_now_named_must_leave_the_list(tmp_path):
+    (tmp_path / "a.py").write_text("class Page:\n    pass\n", encoding="utf-8")
+    assert unnamed_classes("`Page`", [tmp_path], tolerated={"Page"}) == ["Page : à retirer de ONTOLOGY_TOLERATED"]

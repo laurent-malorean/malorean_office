@@ -157,4 +157,5 @@ Un test lit ce tableau : aucun de ces mots ne doit apparaître dans l'interface 
 2. Avant de renommer : changer ici d'abord, puis le code, les specs, l'interface et `docs/mcp.md` ensemble.
 3. Deux mots pour la même chose, ou un mot pour deux choses : le noter en section 8 et le résoudre.
 4. Un mot refusé se note dans le tableau « Mots refusés dans l'interface » ; un nom de la colonne « Dans le code » doit exister dans le code : un test le vérifie à chaque commit (`tests/test_ontologie.py`).
-5. Les définitions disent **ce que c'est**, pas comment c'est enregistré (cela va dans `spec/technique/`).
+5. Toute **classe** nouvelle du domaine ou de l'application doit figurer ici (nom en code) : le test refuse le commit sinon. Les classes d'avant ce contrôle sont figées dans `tests/ontologie.py` (`ONTOLOGY_TOLERATED`) ; la liste ne fait que baisser : en nommer une ici, c'est la retirer de la liste.
+6. Les définitions disent **ce que c'est**, pas comment c'est enregistré (cela va dans `spec/technique/`).

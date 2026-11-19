@@ -60,3 +60,50 @@ def used_refused_words(ontology: str, web: Path) -> list[str]:
             if pattern.search(_shown_text(file)):
                 found.append(f"{file.relative_to(web)} : « {refused} » — dire « {chosen} »")
     return found
+
+
+# Les classes du domaine et de l'application d'avant le contrôle, absentes de l'ontologie : figées, la liste ne fait que baisser.
+ONTOLOGY_TOLERATED = {
+    "ActionChange", "ActionEntry", "ActionUrgency", "AddAction", "AlreadyExists", "AmbiguousSection", "ApiKeys",
+    "AppendToPage", "AttachFile", "AttachmentNotFound", "AttachmentTooLarge", "Background", "BoardView",
+    "BranchView", "Browser", "BulletItem", "Callout", "CannotDeleteMainPage", "CannotMovePage", "CareerStep",
+    "ChangeAction", "ChangeCompany", "ChangeMindMap", "ChangeProject", "ChangePropertyNow", "ChecklistItem",
+    "CodeBlock", "ColorTaken", "CompanyPerson", "CompanyView", "CreateBoard", "CreateChildPage", "CreateCompany",
+    "CreateCrm", "CreateMindMap", "CreatePageAtEnd", "CreatePerson", "CreateProject", "CreateWorkspace", "Created",
+    "CrmAction", "CrmView", "DayAction", "DayCrm", "DayView", "DeleteAction", "DeleteBlock", "DeleteCompany",
+    "DeletePage", "DeleteProject", "Divider", "Download", "EditBlocks", "Extractor", "FetchError", "Fetcher",
+    "FindPages", "FinishIntents", "ForbiddenAddress", "ForeignComment", "FoundPage", "GetBacklinks", "GetBranch",
+    "GetPageSource", "GetPageTree", "GetWorkspace", "ImportPage", "ImportPageAtEnd", "ImportPdf", "ImportPdfAtEnd",
+    "ImportResult", "Indexes", "InsertBlock", "InvalidAction", "InvalidAddress", "InvalidAttachment",
+    "InvalidBlockPosition", "InvalidBoard", "InvalidCompanyChange", "InvalidMindMap", "InvalidPageId",
+    "InvalidProject", "InvalidProperty", "InvalidTitle", "InvalidWorkspace", "LinkDefinitions", "LinkFix",
+    "LinkToPage", "Links", "ListTrash", "ListWorkspaces", "Mark", "MindMapView", "MoveBlock", "MovePage",
+    "NewAction", "NodeNotFound", "NotABoard", "NotACompany", "NotACrm", "NotAMindMap", "NotAPdf", "NotAPerson",
+    "NotAProject", "NotAWebPage", "NotAnAction", "NumberedItem", "OpenBoard", "OpenCompany", "OpenCrm",
+    "OpenMindMap", "OpenPage", "OpenPerson", "OpenVersion", "PageChange", "PageFolders", "PageHasNoSubPages",
+    "PageHistory", "PageLinks", "PageNotFound", "PageReading", "PageSource", "PageStore", "PageText", "PageTexts",
+    "PageTitles", "PageTree", "PageView", "PersonLine", "PersonView", "Project", "ProjectLine", "PropertyNotFound",
+    "PurgeTrash", "Quote", "ReadPage", "RecordedWrites", "RemoveProperty", "RenamePage", "RenamePageNow",
+    "ReplaceBlock", "ReplacePage", "ReplaceSection", "RestorePage", "RestoreVersion", "SaveBoard", "SaveMindMap",
+    "SaveNotes", "SavePageSource", "SearchMatch", "SearchPages", "SectionNotFound", "SetProperty", "SetTranscript",
+    "Span", "SystemClock", "Todo", "TooManyProjects", "TrashEntry", "TrashEntryNotFound", "TypedPages",
+    "UpdateAction", "Urgency", "VersionNotFound", "VersionRecorder", "WorkspaceNotFound", "WorkspaceRepository",
+    "Workspaces", "Written", "_Folding",
+}
+
+
+def _classes(roots: list[Path]) -> list[str]:
+    source = "\n".join(f.read_text(encoding="utf-8") for root in roots for f in sorted(root.rglob("*.py")))
+    return re.findall(r"^class (\w+)", source, re.MULTILINE)
+
+
+def unnamed_classes(ontology: str, roots: list[Path], tolerated: set[str] = ONTOLOGY_TOLERATED) -> list[str]:
+    """Les classes absentes de l'ontologie et non tolérées ; les tolérées devenues nommées sont à retirer de la liste."""
+    reported: list[str] = []
+    for name in sorted(set(_classes(roots))):
+        named = re.search(rf"\b{re.escape(name)}\b", ontology) is not None
+        if name in tolerated and named:
+            reported.append(f"{name} : à retirer de ONTOLOGY_TOLERATED")
+        elif name not in tolerated and not named:
+            reported.append(name)
+    return reported
