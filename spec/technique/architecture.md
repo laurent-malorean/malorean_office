@@ -19,7 +19,7 @@ Référence fonctionnelle : `spec/spec-fonctionnelles.md`. Périmètre et décis
 - Développement : `uv run uvicorn wiki.main:build_app --factory --reload --reload-dir src --port 8090`.
 - Variables d'environnement, ou fichier `.env` à la racine (exclu de git) : `WIKI_WORKSPACES` (racine des workspaces, défaut `workspaces/`), `WIKI_ACCOUNTS` (comptes, défaut `_SECRET/comptes.txt`), `WIKI_SECRET_KEY` (signature des sessions, créée dans `.env` au premier lancement), `WIKI_SECURE_COOKIES=1` (en HTTPS), `WIKI_API_KEYS` (clés d'API, défaut `_SECRET/cles-api.txt`), `WIKI_WEB` (front), `WIKI_HOST` (défaut 127.0.0.1).
 - Comptes : `uv run wiki-compte ajouter <login>` (voir `docs/connexion.md`). Clés d'API : `uv run wiki-cle creer <nom> --workspace <ws> [--workspace <ws2>…]`, `wiki-cle workspaces <nom> <ws>…` (voir `docs/chatgpt.md`).
-- Tests : `uv run pytest` (tout) ; `uv run pytest -m "not navigateur"` (rapides, sans navigateur).
+- Tests : `uv run pytest` (tout) ; `uv run pytest -m "not navigateur"` (rapides, sans navigateur) ; `uv run pytest -m charge` (tests de charge, seulement sur demande : un workspace de 100 000 pages généré, `WIKI_CHARGE_PAGES` pour en changer ; durée maximale par opération, résumé des durées et de la mémoire à la fin ; une opération encore trop lente est marquée échec attendu, `xfail` strict, à retirer quand elle passe).
 - Première installation du navigateur de test : `uv run playwright install chromium` (téléchargé dans le cache de la machine, hors du projet).
 
 ## Couches

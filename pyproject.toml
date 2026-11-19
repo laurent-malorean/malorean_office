@@ -37,4 +37,7 @@ dev = [
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
-markers = ["navigateur: test dans un vrai navigateur (Playwright) ; exclure avec -m 'not navigateur'"]
+markers = [
+    "navigateur: test dans un vrai navigateur (Playwright) ; exclure avec -m 'not navigateur'",
+    "charge: test de charge (100 000 pages générées), lancé seulement avec -m charge (ignoré sinon)",
+]
