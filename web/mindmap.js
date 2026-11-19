@@ -1,5 +1,6 @@
 // Éditeur de carte mentale : des racines placées librement, chacune portant un arbre de nœuds rangés d'eux-mêmes
-// à droite de leur parent. La carte entière est enregistrée après chaque changement (version vérifiée).
+// à droite de leur parent ; dans l'arbre d'une racine, les nœuds d'un même niveau ont la même largeur et forment
+// une colonne. La carte entière est enregistrée après chaque changement (version vérifiée).
 //
 // Souris et clavier :
 //   double-clic sur le vide : nouvelle racine ; double-clic sur un nœud (ou F2) : modifier son texte
@@ -67,7 +68,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     });
   }
 
-  // --- Dessin : les nœuds sont posés, mesurés, puis rangés à droite de leur parent ---
+  // --- Dessin : les nœuds sont posés, mesurés, élargis à la largeur de leur niveau, puis rangés en colonnes ---
 
   const boxes = new Map(); // "0.1.2" → { x, y, w, h, path }
 
@@ -87,6 +88,17 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     };
     roots.forEach((root, i) => draw(root, [i]));
 
+    // Largeur de chaque niveau, dans l'arbre de chaque racine : celle de son nœud le plus large.
+    const levels = roots.map(() => []);
+    for (const [key, element] of elements) {
+      const path = key.split(".");
+      const level = path.length - 1;
+      levels[path[0]][level] = Math.max(levels[path[0]][level] ?? 0, element.offsetWidth);
+    }
+    for (const [key, element] of elements) {
+      const path = key.split(".");
+      element.style.width = `${levels[path[0]][path.length - 1]}px`;
+    }
     const size = (key) => ({ w: elements.get(key).offsetWidth, h: elements.get(key).offsetHeight });
     const height = (node, path) => {
       const own = size(path.join(".")).h;

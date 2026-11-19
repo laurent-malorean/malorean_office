@@ -163,3 +163,17 @@ def test_a_mindmap_takes_the_whole_width_of_the_screen(wiki):
 
     wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
     assert page.locator("#content").bounding_box()["width"] <= 760  # une page ordinaire garde sa largeur de lecture
+
+
+def test_nodes_of_the_same_level_have_the_same_width_and_are_aligned(wiki):
+    wiki.ecrire(FILE, "---\ntitle: Lancement\ntype: mindmapping\nracines: [{x: 40, y: 40}]\n---\n"
+                "- Racine\n  - Court\n    - A\n    - Un petit-enfant plus long\n  - Un enfant bien plus long que l'autre\n    - B\n")
+    wiki.ecrire("accueil/glossaire-metier.md", wiki.fichier("accueil/glossaire-metier.md") + "\n[Lancement](glossaire-metier/lancement.md)\n")
+    page = wiki.ouvrir("accueil/glossaire-metier/lancement", "Lancement")
+
+    def boxes(*texts):
+        return [page.locator(".mindmap-node").get_by_text(t, exact=True).bounding_box() for t in texts]
+
+    for level in (boxes("Court", "Un enfant bien plus long que l'autre"), boxes("A", "Un petit-enfant plus long", "B")):
+        assert len({round(b["width"]) for b in level}) == 1  # même largeur
+        assert len({round(b["x"]) for b in level}) == 1  # même colonne
