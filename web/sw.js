@@ -18,6 +18,7 @@ const SHELL = [
   "callout-icons.js",
   "config.js",
   "confirm.js",
+  "confirm-typing.js",
   "crm-colors.js",
   "crm-model.js",
   "crm-parts.js",

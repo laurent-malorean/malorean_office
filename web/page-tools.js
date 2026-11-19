@@ -1,10 +1,29 @@
 // Les outils d'une page : la déplacer sous une autre page, ses versions (en ouvrir une, la restaurer).
 
 import { pageUrl, workspaceUrl } from "./api-client.js";
+import { confirmDialog } from "./confirm.js";
 import { $, el, pageHref } from "./dom.js";
 import { notify } from "./notify.js";
 import { renderBlocks } from "./render.js";
 import { content, editButton, historyButton, moveButton } from "./shell.js";
+
+// Restaure une version enregistrée, après une confirmation par saisie (pas de clic fait sans y penser).
+async function restoreVersion({ api, route }, workspace, page, version) {
+  const sure = await confirmDialog({
+    title: "Voulez-vous restaurer cette version ?",
+    message: "La page reprendra le contenu de cette version ; l'état actuel reste dans l'historique.",
+    confirm: "OK",
+    type: "OUI",
+  });
+  if (!sure) return;
+  try {
+    await api(pageUrl(workspace, `versions/${version.id}/restore`, page.id), { method: "POST", body: { version: page.version } });
+    notify("Version restaurée.");
+  } catch (error) {
+    notify(error.message, "error");
+  }
+  route();
+}
 
 // route : réaffiche la page à l'adresse courante.
 export function createPageTools({ api, route }) {
@@ -97,15 +116,7 @@ export function createPageTools({ api, route }) {
       notify(error.message, "error");
       return;
     }
-    const restore = async () => {
-      try {
-        await api(pageUrl(workspace, `versions/${version.id}/restore`, page.id), { method: "POST", body: { version: page.version } });
-        notify("Version restaurée.");
-      } catch (error) {
-        notify(error.message, "error");
-      }
-      route();
-    };
+    const restore = () => restoreVersion({ api, route }, workspace, page, version);
     editButton.hidden = true;
     content.replaceChildren(
       el("div", { class: "old-version-banner", role: "status" }, [

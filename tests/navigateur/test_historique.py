@@ -31,9 +31,33 @@ def test_see_versions_open_an_old_one_and_restore_it(wiki):
     expect(page.locator(".block-textarea")).to_have_count(0)
 
     page.click(".old-version-banner >> text=Restaurer cette version")
+    dialog = page.locator("dialog.confirm")
+    expect(dialog).to_contain_text("Voulez-vous restaurer cette version ?")
+    ok = dialog.get_by_role("button", name="OK")
+    expect(ok).to_be_disabled()
+    dialog.get_by_role("textbox").fill("OU")
+    expect(ok).to_be_disabled()
+    dialog.get_by_role("textbox").fill("OUI")
+    ok.click()
     expect(page.locator(".blocks")).to_contain_text("Première version du texte.")
     expect(page.locator(".old-version-banner")).to_have_count(0)
     assert wiki.fichier(PAGE) == ENTETE + "Première version du texte.\n"
+
+
+def test_cancelling_the_restore_confirmation_changes_nothing(wiki):
+    deux_versions(wiki)
+    page = wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
+
+    page.click("#history-button")
+    page.locator(".history-item", has_text="laurent").click()
+    page.click(".old-version-banner >> text=Restaurer cette version")
+    dialog = page.locator("dialog.confirm")
+    dialog.get_by_role("textbox").fill("OUI")
+    dialog.get_by_role("button", name="Annuler").click()
+
+    expect(dialog).to_have_count(0)
+    expect(page.locator(".old-version-banner")).to_have_count(1)
+    assert wiki.fichier(PAGE) == ENTETE + "Texte réécrit par une IA.\n"
 
 
 def test_back_to_the_current_page_without_restoring(wiki):

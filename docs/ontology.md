@@ -90,6 +90,7 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 | **Conflit de version** | Le refus d'une écriture faite sur un état périmé. Rien de ce qui a été saisi n'est perdu. | `VersionConflict` |
 | **Historique** | La suite des enregistrements d'un workspace, avec date, auteur et raison. | `History` |
 | **Version enregistrée** | Un enregistrement de l'historique, restaurable. | `Version` |
+| **Confirmation par saisie** | La fenêtre qui protège d'un clic fait sans y penser (restaurer une version enregistrée) : la personne tape « OUI » ; « OK » reste inactif tant que ce n'est pas tapé ; « Annuler » ferme sans rien faire. | `confirmDialog`, `typedWord` |
 | **Corbeille** | Là où va une page supprimée, avec ses sous-pages ; on la restaure, sous sa page d'origine si elle existe. Une IA ne supprime jamais définitivement. | `Trash` |
 | **Mise à jour en direct** | Une page ouverte se met à jour quand elle change ailleurs, sauf pendant une saisie. | `ChangeHub`, `PageChanges` |
 | **Intention** (geste) | Une action de la personne ou de l'IA qui peut toucher plusieurs fichiers. **Une intention = une version** : tout est enregistré ensemble, ou terminé au lancement suivant. | `Intents` |

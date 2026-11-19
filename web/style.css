@@ -650,6 +650,8 @@ dialog.confirm {
 dialog.confirm::backdrop { background: rgb(0 0 0 / 0.4); }
 dialog.confirm h2 { margin: 0 0 8px; font-size: 17px; }
 dialog.confirm p { margin: 0 0 20px; color: var(--muted); }
+dialog.confirm p.confirm-type { margin: 0 0 8px; }
+.confirm-input { width: 100%; box-sizing: border-box; margin: 0 0 20px; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* Petit écran : la barre latérale devient un panneau qu'on ouvre */

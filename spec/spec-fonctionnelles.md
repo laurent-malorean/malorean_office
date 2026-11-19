@@ -60,7 +60,7 @@ Projet
 
 - Chaque modification d'une page devient une **version** : la date, **qui** l'a faite (la personne connectée, la clé d'API d'une IA, ou « hors du wiki » pour Obsidian ou une modification à la main) et les pages concernées. Des modifications rapprochées (une saisie bloc par bloc) font une seule version.
 - Le bouton **« Historique »** d'une page liste ses versions, la plus récente d'abord ; on en **ouvre** une pour la lire, sans la modifier.
-- On peut **restaurer** une version : titre, propriétés et contenu reviennent tels qu'ils étaient. C'est une nouvelle version : on ne perd jamais rien.
+- On peut **restaurer** une version : titre, propriétés et contenu reviennent tels qu'ils étaient. C'est une nouvelle version : on ne perd jamais rien. Pour ne pas le faire sans y penser, une fenêtre demande de taper « OUI » : « OK » reste inactif tant que ce n'est pas tapé, « Annuler » ferme sans rien changer.
 - L'historique suit une page passée par la corbeille.
 - Un workspace suivi par un autre dépôt git n'a pas d'historique propre ; un workspace ignoré par cet autre dépôt (le dépôt du code ignore tous les siens) a le sien.
 

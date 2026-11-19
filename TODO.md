@@ -162,6 +162,7 @@ Ordre voulu : du plus simple au plus gros. Chaque tâche : ontologie, test, code
 - [x] 69. Fenêtre de l'action — à côté du nom de la personne, un lien « Copier l'e-mail » (seulement si la personne a un e-mail) qui le copie dans le presse-papiers
 - [x] 70. Actions — des checklists comme dans un Kanban (plusieurs, des éléments à cocher, l'avancement) dans le panneau de l'action, enregistrées avec « Enregistrer », écrites dans la page après la description ; l'avancement (« 1/2 ») sur la carte ; une IA qui modifie une action les garde
 - [x] 71. Projets — 10 couleurs bien distinctes (plus 20) que plusieurs projets peuvent partager, plus de limite de projets ; à la création, la moins utilisée ; les anciennes couleurs s'affichent comme la plus proche
+- [x] 72. Historique — un workspace ignoré par le dépôt du code a son propre historique ; restaurer une version demande de taper « OUI » dans une fenêtre de confirmation (OK inactif avant, « Annuler » ferme)
 
 ## CRM — améliorations
 
