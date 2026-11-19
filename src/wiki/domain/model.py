@@ -75,8 +75,26 @@ class Heading:
             raise ValueError(f"niveau de titre hors limites : {self.level}")
 
 
+@dataclass(frozen=True)
+class BulletItem:
+    """Puce : peut contenir des puces ou des éléments de liste numérotée."""
+
+    spans: tuple[Span, ...]
+    children: tuple[ListItem, ...] = ()
+
+
+@dataclass(frozen=True)
+class NumberedItem:
+    """Élément de liste numérotée : son numéro dépend de sa position parmi ses voisins."""
+
+    spans: tuple[Span, ...]
+    children: tuple[ListItem, ...] = ()
+
+
+ListItem = BulletItem | NumberedItem
+
 # Union des types de blocs ; s'étend à chaque nouveau type.
-Block = Paragraph | Heading
+Block = Paragraph | Heading | BulletItem | NumberedItem
 
 
 @dataclass(frozen=True)

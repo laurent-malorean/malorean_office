@@ -1,4 +1,4 @@
-from wiki.domain.model import Heading, Mark, Paragraph, Span
+from wiki.domain.model import BulletItem, Heading, Mark, NumberedItem, Paragraph, Span
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_blocks, split_front_matter
 
 B = frozenset({Mark.BOLD})
@@ -34,12 +34,11 @@ def test_nested_marks_accumulate():
 
 
 def test_unsupported_block_is_kept_as_raw_text_paragraph():
-    source = "Avant.\n\n- un\n- deux\n\nAprès."
-
+    source = "Avant.\n\n<div>\nbrut\n</div>\n\nAprès."
 
     assert parse_blocks(source) == (
         Paragraph((Span("Avant."),)),
-        Paragraph((Span("- un\n- deux"),)),
+        Paragraph((Span("<div>\nbrut\n</div>"),)),
         Paragraph((Span("Après."),)),
     )
 
@@ -94,3 +93,41 @@ def test_invalid_front_matter_is_ignored():
 
     assert meta == {}
     assert body == "Texte."
+
+
+def test_each_bullet_is_a_block():
+    assert parse_blocks("- un\n- **deux**") == (
+        BulletItem((Span("un"),)),
+        BulletItem((Span("deux", B),)),
+    )
+
+
+def test_each_numbered_item_is_a_block():
+    assert parse_blocks("1. un\n2. deux") == (
+        NumberedItem((Span("un"),)),
+        NumberedItem((Span("deux"),)),
+    )
+
+
+def test_list_items_contain_nested_bullets_and_numbered_items():
+    source = "- parent\n  - enfant\n    1. petit-enfant\n- suivant"
+
+    assert parse_blocks(source) == (
+        BulletItem(
+            (Span("parent"),),
+            (BulletItem((Span("enfant"),), (NumberedItem((Span("petit-enfant"),)),)),),
+        ),
+        BulletItem((Span("suivant"),)),
+    )
+
+
+def test_list_item_with_several_paragraphs_keeps_them_on_separate_lines():
+    assert parse_blocks("- premier\n\n  second") == (BulletItem((Span("premier\nsecond"),)),)
+
+
+def test_unsupported_content_inside_a_list_item_is_kept_as_raw_text():
+    assert parse_blocks("- item\n\n  <div>x</div>") == (BulletItem((Span("item\n<div>x</div>"),)),)
+
+
+def test_empty_list_item():
+    assert parse_blocks("-") == (BulletItem(()),)

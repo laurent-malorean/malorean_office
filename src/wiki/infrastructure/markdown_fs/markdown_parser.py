@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import textwrap
 from typing import Any
 
 import yaml
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
-from wiki.domain.model import HEADING_LEVELS, Block, Heading, Mark, Paragraph, Span
+from wiki.domain.model import HEADING_LEVELS, Block, BulletItem, Heading, ListItem, Mark, NumberedItem, Paragraph, Span
 
 _md = MarkdownIt("commonmark")
 
@@ -59,13 +60,66 @@ def parse_blocks(source: str) -> tuple[Block, ...]:
             blocks.append(Heading(_heading_level(token), _parse_inline(tokens[i + 1])))
             i += 3
             continue
+        if token.type in _LIST_ITEM_TYPES:
+            end = _skip_block(tokens, i)
+            blocks.extend(_parse_list(tokens[i:end], lines))
+            i = end
+            continue
         # Bloc non pris en charge : on garde sa source telle quelle.
-        start, end = token.map or (0, 0)
-        raw = "\n".join(lines[start:end]).rstrip()
+        raw = _raw_source(token, lines)
         if raw:
             blocks.append(Paragraph((Span(raw),)))
         i = _skip_block(tokens, i)
     return tuple(blocks)
+
+
+_LIST_ITEM_TYPES = {"bullet_list_open": BulletItem, "ordered_list_open": NumberedItem}
+
+
+def _parse_list(tokens: list[Token], lines: list[str]) -> list[ListItem]:
+    """tokens : une liste complète, de son ouverture à sa fermeture."""
+    item_type = _LIST_ITEM_TYPES[tokens[0].type]
+    items = []
+    i = 1
+    while i < len(tokens) - 1:
+        end = _skip_block(tokens, i)  # tokens[i] est un list_item_open
+        items.append(_parse_list_item(item_type, tokens[i + 1 : end - 1], lines))
+        i = end
+    return items
+
+
+def _parse_list_item(item_type: type, tokens: list[Token], lines: list[str]) -> ListItem:
+    texts: list[tuple[Span, ...]] = []
+    children: list[ListItem] = []
+    i = 0
+    while i < len(tokens):
+        token = tokens[i]
+        end = _skip_block(tokens, i)
+        if token.type == "paragraph_open":
+            texts.append(_parse_inline(tokens[i + 1]))
+        elif token.type in _LIST_ITEM_TYPES:
+            children.extend(_parse_list(tokens[i:end], lines))
+        else:
+            raw = _raw_source(token, lines)
+            if raw:
+                texts.append((Span(raw),))
+        i = end
+    return item_type(_join_lines(texts), tuple(children))
+
+
+def _join_lines(texts: list[tuple[Span, ...]]) -> tuple[Span, ...]:
+    spans: list[Span] = []
+    for n, text in enumerate(texts):
+        if n:
+            _append(spans, Span("\n"))
+        for span in text:
+            _append(spans, span)
+    return tuple(spans)
+
+
+def _raw_source(token: Token, lines: list[str]) -> str:
+    start, end = token.map or (0, 0)
+    return textwrap.dedent("\n".join(lines[start:end])).strip()
 
 
 def _heading_level(token: Token) -> int:

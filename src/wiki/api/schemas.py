@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from wiki.application.use_cases import PageTree, PageView
-from wiki.domain.model import Block, Heading, Paragraph, PageSummary, Span, Workspace
+from wiki.domain.model import Block, BulletItem, Heading, NumberedItem, Paragraph, PageSummary, Span, Workspace
 
 
 class WorkspaceOut(BaseModel):
@@ -58,8 +58,22 @@ class HeadingOut(BaseModel):
     spans: list[SpanOut]
 
 
+class BulletOut(BaseModel):
+    type: Literal["bullet"] = "bullet"
+    spans: list[SpanOut]
+    children: list[ListItemOut]
+
+
+class NumberedOut(BaseModel):
+    type: Literal["numbered"] = "numbered"
+    spans: list[SpanOut]
+    children: list[ListItemOut]
+
+
+ListItemOut = BulletOut | NumberedOut
+
 # Union des blocs exposés ; s'étend à chaque nouveau type.
-BlockOut = ParagraphOut | HeadingOut
+BlockOut = ParagraphOut | HeadingOut | BulletOut | NumberedOut
 
 
 def block_out(block: Block) -> BlockOut:
@@ -68,6 +82,10 @@ def block_out(block: Block) -> BlockOut:
             return ParagraphOut(spans=[SpanOut.of(s) for s in spans])
         case Heading(level=level, spans=spans):
             return HeadingOut(level=level, spans=[SpanOut.of(s) for s in spans])
+        case BulletItem(spans=spans, children=children):
+            return BulletOut(spans=[SpanOut.of(s) for s in spans], children=[block_out(c) for c in children])
+        case NumberedItem(spans=spans, children=children):
+            return NumberedOut(spans=[SpanOut.of(s) for s in spans], children=[block_out(c) for c in children])
     raise TypeError(f"bloc non exposé : {type(block).__name__}")
 
 
