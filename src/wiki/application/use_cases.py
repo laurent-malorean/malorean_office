@@ -58,10 +58,11 @@ class PageView:
 
 @dataclass(frozen=True)
 class PageReading:
-    """Une page et son Markdown, pour une IA."""
+    """Une page et son Markdown, pour une IA ; links : ses liens à corriger et ses liens cassés."""
 
     view: PageView
     source: PageSource
+    links: LinkFix | None = None
 
 
 @dataclass(frozen=True)
@@ -457,11 +458,13 @@ class ReadPage:
 
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._open = OpenPage(repository)
+        self._repository = repository
 
     def __call__(self, workspace: str, page_id: PageId) -> PageReading:
         # Vue et Markdown d'une même lecture : jamais deux états de la page mêlés.
         view = self._open(workspace, page_id)
-        return PageReading(view, PageSource(view.page.markdown, view.page.version))
+        links = self._repository.fix_links(workspace, page_id, view.page.markdown)
+        return PageReading(view, PageSource(view.page.markdown, view.page.version), links)
 
 
 class CreatePageAtEnd:

@@ -9,7 +9,7 @@ import pytest
 
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.ports import VersionConflict
-from wiki.application.use_cases import AppendToPage, CreatePageAtEnd, GetPageSource, OpenPage, ReplacePage
+from wiki.application.use_cases import AppendToPage, CreatePageAtEnd, GetPageSource, OpenPage, ReadPage, ReplacePage
 from wiki.domain.editing import SectionNotFound
 from wiki.domain.model import PageId
 
@@ -80,3 +80,18 @@ def test_a_missing_section_creates_nothing(repo):
     with pytest.raises(SectionNotFound):
         CreatePageAtEnd(repo)("doc", ACCUEIL, "Texte 2", section="JP")
     assert not repo.page_exists("doc", PageId.parse("accueil/texte-2"))
+
+
+# --- Lecture par une IA : liens à corriger et sous-pages sans lien ---
+
+
+def test_reading_a_page_reports_its_links_to_fix_and_its_unlinked_children(repo):
+    repo.add_page("doc", "accueil/tomy", "TOmy")
+    repo.set_chunks("doc", "accueil", (WRITTEN, "[Glossaire](accueil/glossaire)"))
+
+    reading = ReadPage(repo)("doc", ACCUEIL)
+
+    assert reading.links.fixed == (("/accueil/glossaire", "accueil/glossaire"),)
+    assert reading.links.broken == ("accueil/absente",)
+    assert "TOmy" in [c.title for c in reading.view.unlinked_children]
+    assert reading.source.markdown == f"{WRITTEN}\n\n[Glossaire](accueil/glossaire)"  # la lecture ne change rien
