@@ -142,6 +142,9 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Un bloc peut maintenant se déplacer de plusieurs crans d'un coup ; un déplacement qui dépasse le bord s'arrête au bord.
     - Un élément de liste se déplace avec ses sous-éléments.
 
+17. **Titres sur fond bleu**, sur toute la largeur de la page. — *terminée*
+    - Le fond est plus soutenu pour les titres de niveau 1 et s'éclaircit jusqu'au niveau 5, pour lire la hiérarchie d'un coup d'œil ; il est adapté au mode sombre.
+
 ### À part
 
 - **Connexion et sécurité de l'API** : obligatoires avant toute mise en ligne sur un serveur accessible, au plus tard avant d'y ouvrir l'écriture.
