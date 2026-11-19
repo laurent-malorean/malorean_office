@@ -15,14 +15,8 @@ from __future__ import annotations
 
 import re
 
-from wiki.domain.kanban import (
-    Board,
-    Card,
-    Column,
-    checklist_markdown,
-    comments_markdown,
-    split_card_text,
-)
+from wiki.domain.card_body import checklist_markdown, comments_markdown, split_card_text
+from wiki.domain.kanban import Board, Card, Column
 from wiki.domain.days import is_day
 from wiki.domain.model import CANVAS_COLORS
 from wiki.infrastructure.markdown_fs.markdown_parser import split_header

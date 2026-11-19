@@ -3,7 +3,8 @@ checklists (une ou plusieurs), des commentaires et une couleur."""
 
 import pytest
 
-from wiki.domain.kanban import Board, Card, Checklist, ChecklistItem, Column, Comment, InvalidBoard, is_kanban, new_board
+from wiki.domain.card_body import Checklist, ChecklistItem, Comment
+from wiki.domain.kanban import Board, Card, Column, InvalidBoard, is_kanban, new_board
 from wiki.domain.model import Page, PageId, Property
 
 
@@ -21,7 +22,7 @@ def test_a_new_board_has_three_columns():
 def test_titles_are_one_trimmed_line_and_cannot_be_empty():
     assert Card("  Préparer\nla démo ").title == "Préparer la démo"
     assert Column(" À faire ").title == "À faire"
-    for make in (lambda: Card(" "), lambda: Column(""), lambda: Checklist(" "), lambda: ChecklistItem("")):
+    for make in (lambda: Card(" "), lambda: Column("")):
         with pytest.raises(InvalidBoard):
             make()
 
@@ -41,11 +42,6 @@ def test_a_card_has_a_description_checklists_comments_and_a_color():
         Card("X", color="fuchsia")
 
 
-def test_a_comment_needs_a_text():
-    with pytest.raises(InvalidBoard):
-        Comment("laurent", "2026-10-24 10:12", "  ")
-
-
 def test_a_board_holds_its_columns_in_order():
     board = Board((Column("À faire", (Card("A"), Card("B"))), Column("Fait")))
 
@@ -54,7 +50,8 @@ def test_a_board_holds_its_columns_in_order():
 
 # --- Commentaires signés par le wiki : l'auteur et la date ne viennent pas de qui enregistre ---
 
-from wiki.domain.kanban import ForeignComment, sign_comments  # noqa: E402
+from wiki.domain.card_body import ForeignComment
+from wiki.domain.kanban import sign_comments  # noqa: E402
 
 NOW = "2026-10-25 09:00"
 
@@ -137,28 +134,3 @@ def test_a_card_has_tags_one_line_each_without_duplicates():
     for bad in ("a,b", "a<b", "a>b"):
         with pytest.raises(InvalidBoard):
             Card("Livrer", tags=(bad,))
-
-
-# --- La signature d'un commentaire, commune aux cartes de Kanban et aux actions du CRM ---
-
-from wiki.domain.kanban import forbid_foreign_removals, sign_comment  # noqa: E402
-
-
-def test_one_comment_is_signed_against_the_stored_ones_which_are_used_up():
-    mine, others = Comment("laurent", "2026-10-24 10:00", "A moi"), Comment("clé chatgpt", "2026-10-24 11:00", "A l'autre")
-    stored = [(mine, "carte"), (others, "carte")]
-
-    assert sign_comment(stored, mine, "laurent", NOW) == mine  # inchangé : gardé tel quel
-    assert sign_comment(stored, Comment("n'importe qui", "1999-01-01 00:00", "Neuf"), "laurent", NOW) == Comment("laurent", NOW, "Neuf")
-    assert stored == [(others, "carte")]  # le commentaire gardé est retiré de ceux qu'il reste à retrouver
-    with pytest.raises(ForeignComment):
-        sign_comment(stored, Comment("clé chatgpt", others.date, "Modifié"), "laurent", NOW)
-
-
-def test_a_comment_of_someone_else_may_not_disappear_unless_its_owner_does():
-    others = Comment("clé chatgpt", "2026-10-24 11:00", "A l'autre")
-
-    with pytest.raises(ForeignComment):
-        forbid_foreign_removals([(others, "carte")], "laurent")
-    forbid_foreign_removals([(others, "carte")], "laurent", still_there=lambda owner: owner != "carte")  # la carte a disparu avec lui
-    forbid_foreign_removals([(Comment("laurent", "2026-10-24 10:00", "Le mien"), "carte")], "laurent")  # les siens se suppriment

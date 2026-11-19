@@ -12,15 +12,16 @@ from dataclasses import dataclass, replace
 from datetime import date as calendar
 
 from wiki.domain.days import is_day
-from wiki.domain.kanban import (
+from wiki.domain.card_body import (
     Checklist,
     Comment,
-    checklist_markdown,
+    clean_block,
     clean_tags,
-    comments_markdown,
-    forbid_foreign_removals,
-    sign_comment,
-    split_card_text,
+    rank_from,
+    rank_value,
+    split_card_body,
+    tags_from,
+    tags_value,
 )
 from wiki.domain.model import TYPE_PROPERTY, Page, PageType, page_type
 
@@ -203,10 +204,6 @@ def initial_status(direction: str, chosen: str | None = None) -> str:
     return chosen or ("Done" if direction == "OUT" else FIRST_STATUS)
 
 
-def _block(text: str) -> str:
-    return "\n".join(line.rstrip() for line in text.strip("\n").split("\n")).strip("\n")
-
-
 @dataclass(frozen=True)
 class Action:
     direction: str  # IN, OUT, ou vide : sans sens
@@ -243,7 +240,7 @@ class Action:
         if self.channel and self.channel not in CHANNELS:
             raise InvalidAction(f"canal inconnu : {self.channel} (au choix : {', '.join(CHANNELS)})")
         object.__setattr__(self, "title", title)
-        object.__setattr__(self, "description", _block(self.description))
+        object.__setattr__(self, "description", clean_block(self.description))
         for name in ("author", "company", "person", "project"):
             object.__setattr__(self, name, " ".join(getattr(self, name).split()))
 
@@ -281,38 +278,25 @@ def action_properties(action: Action) -> dict[str, str]:
         values[PROJECT_PROPERTY] = f"[[{action.project}]]"
     else:
         del values[PROJECT_PROPERTY]
-    values[TAGS_PROPERTY] = ", ".join(action.tags)
+    values[TAGS_PROPERTY] = tags_value(action.tags)
     for name in (DIRECTION_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY):  # sans sens, couleur ni tag : la page n'a pas la propriété
         if not values[name]:
             del values[name]
     if action.rank is not None:  # sans rang, la page n'a pas la propriété
-        values[RANK_PROPERTY] = str(action.rank)
+        values[RANK_PROPERTY] = rank_value(action.rank)
     return {TYPE_PROPERTY: ACTION_TYPE, **values}
-
-
-def split_body(body: str) -> tuple[str, tuple[Checklist, ...], tuple[Comment, ...]]:
-    """Le texte d'une action : sa description, ses checklists et ses commentaires (comme une carte de Kanban)."""
-    description, checklists, comments = split_card_text(body.split("\n"))
-    return description.rstrip(), checklists, comments
-
-
-def body_of(action: Action) -> str:
-    """Le texte de la page d'une action : sa description, puis ses checklists, puis ses commentaires."""
-    lists = [checklist_markdown(c) for c in action.checklists]
-    return "\n\n".join(part for part in (action.description, *lists, comments_markdown(action.comments)) if part)
 
 
 def action_from(properties: dict[str, str], title: str, description: str) -> Action:
     """L'action d'après les propriétés de sa page ; InvalidAction si elles ne forment pas une action."""
     fields: dict = {field: properties.get(name, "") for name, field in _FIELDS.items()}
-    fields["tags"] = tuple(tag for tag in properties.get(TAGS_PROPERTY, "").split(",") if tag.strip())
+    fields["tags"] = tags_from(properties.get(TAGS_PROPERTY, ""))
     fields["person"] = _unlinked(fields["person"])
     fields["project"] = _unlinked(fields["project"])
     fields["color"] = palette_color(fields["color"].strip())  # une couleur écrite à la main hors palette : sans couleur
-    description, checklists, comments = split_body(description)
-    rank = properties.get(RANK_PROPERTY, "")
+    description, checklists, comments = split_card_body(description)
     return Action(**fields, title=title, description=description, checklists=checklists, comments=comments,
-                  rank=int(rank) if rank.isdigit() else None)
+                  rank=rank_from(properties.get(RANK_PROPERTY, "")))
 
 
 def action_of(page: Page) -> Action:
@@ -350,16 +334,6 @@ def ordered(actions) -> tuple:
         return (not is_open(a.status), -calendar.fromisoformat(a.date).toordinal())
 
     return tuple(sorted(actions, key=key))
-
-
-def sign_action_comments(before: tuple[Comment, ...], after: tuple[Comment, ...], author: str, now: str) -> tuple[Comment, ...]:
-    """Les commentaires à enregistrer : ceux déjà là restent tels quels ; un nouveau est signé author et daté now, quoi
-    qu'en dise qui enregistre ; l'auteur modifie (sa date reste) ou supprime les siens. ForeignComment si celui de
-    quelqu'un d'autre change ou disparaît."""
-    stored = [(comment, "") for comment in before]
-    signed = tuple(sign_comment(stored, comment, author, now) for comment in after)
-    forbid_foreign_removals(stored, author)
-    return signed
 
 
 def updated(before: Action, after: Action) -> Action:

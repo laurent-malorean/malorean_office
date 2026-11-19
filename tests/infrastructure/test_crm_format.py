@@ -3,7 +3,7 @@ description en texte. Les propriétés ajoutées à la main sont gardées. L'ent
 deux lignes de l'en-tête de sa page."""
 
 from wiki.domain.crm import Action, Career, Project, Stint
-from wiki.domain.kanban import Checklist, ChecklistItem, Comment
+from wiki.domain.card_body import Checklist, ChecklistItem, Comment
 from wiki.infrastructure.markdown_fs.crm_format import action_file, career_file, project_file, read_action, read_career, read_project
 
 FILE = """---

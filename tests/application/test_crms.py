@@ -37,7 +37,7 @@ from wiki.application.trash import DeletePage, RestorePage
 from wiki.application.writing import CreateChildPage
 from wiki.application.crm_order import OrderActions
 from wiki.domain.crm import PROJECT_COLORS, Action, InvalidAction, InvalidProject, NotAProject, InvalidCompanyChange, NotACompany, NotACrm, NotAnAction, NotAPerson
-from wiki.domain.kanban import Checklist, ChecklistItem
+from wiki.domain.card_body import Checklist, ChecklistItem
 from wiki.domain.model import PageHasNoSubPages, PageId, Property
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
@@ -827,7 +827,7 @@ def test_the_history_of_a_page_that_is_not_an_action_is_refused(repo):
 
 
 def test_an_action_update_signs_new_comments_with_the_author_and_the_clock_and_keeps_them_when_not_given(repo):
-    from wiki.domain.kanban import Comment
+    from wiki.domain.card_body import Comment
 
     jean(repo)
     add(repo)
@@ -844,7 +844,7 @@ def test_an_action_update_signs_new_comments_with_the_author_and_the_clock_and_k
 
 def test_a_comment_written_in_the_markdown_of_an_action_is_signed_by_the_wiki(repo):
     from wiki.application.writing import SavePageSource
-    from wiki.domain.kanban import Comment
+    from wiki.domain.card_body import Comment
 
     jean(repo)
     add(repo)

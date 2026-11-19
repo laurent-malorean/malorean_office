@@ -25,8 +25,9 @@ from __future__ import annotations
 
 from wiki.domain.crm import (
     CAREER_PROPERTY, COLOR_PROPERTY, DEFAULT_STEPS, STEPS_PROPERTY, COMPANY_PROPERTY, NODATA, OPTIONAL_ACTION_PROPERTIES, PROJECT_TYPE, Action, Career, Project, action_from,
-    action_properties, body_of, palette_color, stint_from, stint_text,
+    action_properties, palette_color, stint_from, stint_text,
 )
+from wiki.domain.card_body import card_body
 from wiki.domain.model import TYPE_PROPERTY
 from wiki.infrastructure.markdown_fs.front_matter import with_property, with_title, with_yaml_property, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import split_front_matter, split_header
@@ -47,7 +48,7 @@ def action_file(file: str, action: Action) -> str:
     for name in OPTIONAL_ACTION_PROPERTIES:  # absente de l'action : retirée de la page
         if name not in properties:
             header = without_property(header, name)
-    body = body_of(action)
+    body = card_body(action.description, action.checklists, action.comments)
     return header + (f"{body}\n" if body else "")
 
 

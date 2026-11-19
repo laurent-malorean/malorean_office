@@ -16,7 +16,7 @@ def test_it_carries_the_new_version_only():
 
 def test_a_checklist_and_a_comment_are_described_once_for_a_board_and_for_a_crm():
     from wiki.api.schemas import ChecklistIO, CommentIO
-    from wiki.domain.kanban import Checklist, ChecklistItem, Comment
+    from wiki.domain.card_body import Checklist, ChecklistItem, Comment
 
     assert crm.ChecklistIO is ChecklistIO and kanbans.ChecklistIO is ChecklistIO
     assert crm.CommentIO is CommentIO and kanbans.CommentIO is CommentIO

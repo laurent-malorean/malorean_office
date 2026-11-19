@@ -14,7 +14,8 @@ from wiki.application.reading import BranchView, PageTree, PageView
 from wiki.domain.editing import BlockEdit, DeleteBlock, InsertBlock, MoveBlock, ReplaceBlock
 from wiki.domain.search import SearchMatch, marked
 from wiki.domain.crm import is_action, is_company, is_crm, is_person
-from wiki.domain.kanban import Checklist, ChecklistItem, Comment, is_kanban
+from wiki.domain.card_body import Checklist, ChecklistItem, Comment
+from wiki.domain.kanban import is_kanban
 from wiki.domain.mindmap import is_mindmap
 from wiki.domain.model import (
     Block,

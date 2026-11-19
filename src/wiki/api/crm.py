@@ -38,7 +38,7 @@ from wiki.application.crm_steps import ChangeSteps, Step
 from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
 from wiki.application.ports import WorkspaceRepository
 from wiki.domain.crm import CHANNELS, NODATA, PROJECT_COLORS, Action
-from wiki.domain.kanban import Checklist
+from wiki.domain.card_body import Checklist
 
 
 def _id(page_id) -> str | None:

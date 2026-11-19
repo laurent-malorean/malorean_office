@@ -1,6 +1,7 @@
 """Format d'un Kanban : un seul fichier ; ## une colonne, ### une carte, #### une partie de la carte."""
 
-from wiki.domain.kanban import Board, Card, Checklist, ChecklistItem, Column, Comment
+from wiki.domain.card_body import Checklist, ChecklistItem, Comment
+from wiki.domain.kanban import Board, Card, Column
 from wiki.infrastructure.markdown_fs.kanban_format import board_file, read_board
 
 FILE = """---

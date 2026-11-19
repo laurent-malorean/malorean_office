@@ -33,7 +33,6 @@ from wiki.domain.crm import (
     NotAPerson,
     action_of,
     action_properties,
-    body_of,
     change_company,
     company_of,
     initial_status,
@@ -42,10 +41,9 @@ from wiki.domain.crm import (
     statuses_of,
     is_person,
     ordered,
-    sign_action_comments,
     updated,
 )
-from wiki.domain.kanban import Checklist, Comment
+from wiki.domain.card_body import Checklist, Comment, card_body, sign_page_comments
 from wiki.domain.model import (
     TYPE_PROPERTY,
     Block,
@@ -340,7 +338,7 @@ class AddAction:
         for number in range(1, 1000):
             action_id = folder.child(name if number == 1 else f"{name}-{number}")
             try:
-                self._repository.create_page(workspace, action_id, action.title, body_of(action), action_properties(action))
+                self._repository.create_page(workspace, action_id, action.title, card_body(action.description, action.checklists, action.comments), action_properties(action))
             except AlreadyExists:
                 continue
             return PageSummary(action_id, action.title)
@@ -359,13 +357,13 @@ class UpdateAction:
                  author: str = "") -> str:
         """fields : sens, statut, date, titre, canal, description, couleur et tags ; l'auteur, l'entreprise et la personne sont ceux de
         l'action. checklists, comments : les nouveaux ; sans eux (None), ceux de l'action restent. Les commentaires
-        sont signés author et datés par le wiki (sign_action_comments)."""
+        sont signés author et datés par le wiki (sign_page_comments)."""
         page = action_page(self._repository, workspace, action_id)
         check_status(self._repository, workspace, crm_of(action_id), fields.status)
         if fields.project:
             project_in(self._repository, workspace, crm_of(action_id), project_id_of(action_id, fields.project))
         current = action_of(page)
-        signed = current.comments if comments is None else sign_action_comments(current.comments, comments, author, self._clock.now())
+        signed = current.comments if comments is None else sign_page_comments(current.comments, comments, author, self._clock.now())
         after = updated(current, replace(fields, checklists=current.checklists if checklists is None else checklists, comments=signed))
         return self._repository.write_typed(workspace, action_id, ACTION_TYPE, after, version)
 
