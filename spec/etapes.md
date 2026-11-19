@@ -53,7 +53,10 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 
 ### Lecture : finir l'affichage
 
-3. **Puces et listes numérotées**, imbricables (seuls blocs qui en contiennent d'autres).
+3. **Puces et listes numérotées**, imbricables (seuls blocs qui en contiennent d'autres). — *terminée*
+   - Comme dans Notion, chaque élément de liste est un bloc.
+   - La numérotation suit la position de l'élément ; le numéro de départ écrit dans le fichier est ignoré.
+   - Un contenu non pris en charge à l'intérieur d'un élément de liste s'affiche en texte brut dans cet élément.
 4. **Blocs simples à plat** : case à cocher (affichée, pas encore cliquable), citation, séparateur, bloc de code.
 5. **Callouts** au format Obsidian : type, couleur, icône, titre facultatif.
 6. **Mises en forme en ligne** : barré, code dans la ligne, liens externes.
