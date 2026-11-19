@@ -229,6 +229,7 @@ Pas de soulignement.
 - Restaurer une page **restaure aussi ses pages enfants**.
 - Une page enfant restaurée alors que sa page parente est encore dans la corbeille est **rangée à la racine du workspace**, directement sous la page principale.
 - Depuis la page Corbeille, une page peut être **supprimée définitivement**, avec ses pages enfants et ses pièces jointes, après **confirmation** dans une fenêtre dédiée.
+- Supprimée définitivement, ses **liens disparaissent des autres pages** (et ceux vers ses pages enfants) : un paragraphe ou une puce qui ne contenait que ce lien est retiré ; un lien au milieu d'un texte devient du texte simple. Un lien vers une page qui existe de nouveau à cette place (créée depuis) est gardé.
 - On peut **cocher plusieurs pages** (ou toutes, avec la case « Tout sélectionner ») et les supprimer définitivement en une fois.
 - La suppression définitive se fait **seulement depuis le wiki** : jamais par une IA (ChatGPT, MCP).
 - Le workspace garde dans son historique (git) une copie de ce qui a été supprimé ; elle ne se récupère pas depuis l'interface.

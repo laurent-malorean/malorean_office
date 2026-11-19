@@ -323,6 +323,28 @@ def test_a_trash_entry_is_deleted_for_good_with_its_children_and_attachments(roo
         repo.restore_page("doc", entry.id, PageId.parse("accueil"))
 
 
+def test_deleting_for_good_removes_the_links_to_the_page_and_its_children_from_the_other_pages(root, repo):
+    write(root, "doc/wiki/accueil.md", "---\ntitle: Accueil\n---\n[Architecture](accueil/architecture.md)\n\n[Glossaire](accueil/glossaire.md)\n")
+    write(root, "doc/wiki/accueil/glossaire.md", "---\ntitle: Glossaire\n---\nVoir [l'API](architecture/api.md).\n")
+    entry = repo.trash_page("doc", ARCHI)
+    assert "[Architecture]" in (root / "doc/wiki/accueil.md").read_text(encoding="utf-8")  # à la corbeille : le lien reste
+
+    repo.purge_trash("doc", entry.id)
+
+    assert (root / "doc/wiki/accueil.md").read_text(encoding="utf-8") == "---\ntitle: Accueil\n---\n[Glossaire](accueil/glossaire.md)\n"
+    assert (root / "doc/wiki/accueil/glossaire.md").read_text(encoding="utf-8") == "---\ntitle: Glossaire\n---\nVoir l'API.\n"
+
+
+def test_a_link_to_a_page_created_again_at_the_same_place_is_kept(root, repo):
+    write(root, "doc/wiki/accueil.md", "---\ntitle: Accueil\n---\n[Architecture](accueil/architecture.md)\n")
+    entry = repo.trash_page("doc", ARCHI)
+    write(root, "doc/wiki/accueil/architecture.md", "---\ntitle: Architecture\n---\nNeuve.\n")
+
+    repo.purge_trash("doc", entry.id)
+
+    assert "[Architecture](accueil/architecture.md)" in (root / "doc/wiki/accueil.md").read_text(encoding="utf-8")
+
+
 def test_deleting_one_entry_keeps_the_others(root, repo):
     write(root, "doc/wiki/accueil/glossaire.md", "---\ntitle: Glossaire\n---\n")
     first = repo.trash_page("doc", ARCHI)

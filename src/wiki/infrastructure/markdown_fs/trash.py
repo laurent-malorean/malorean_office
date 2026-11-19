@@ -57,12 +57,15 @@ class TrashFiles(LinkFiles):
         return sorted(entries, key=lambda e: e.id, reverse=True)
 
     def purge_trash(self, workspace: str, entry_id: str) -> None:
-        """Supprime pour de bon une entrée de la corbeille : la page, ses enfants et leurs pièces jointes."""
+        """Supprime pour de bon une entrée de la corbeille : la page, ses enfants et leurs pièces jointes ; les liens vers
+        elles sont retirés des autres pages."""
         entry_dir = self._entry_dir(workspace, entry_id)
         with self._write_lock_of(workspace):
             if not (entry_dir / _TRASH_META).is_file():
                 raise TrashEntryNotFound(entry_id)
+            original = self._trash_entry(entry_dir).original
             shutil.rmtree(entry_dir)
+            self._unlink_from(workspace, original)
 
     def restore_page(self, workspace: str, entry_id: str, parent_id: PageId) -> PageId:
         entry_dir = self._entry_dir(workspace, entry_id)

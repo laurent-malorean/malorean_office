@@ -188,6 +188,12 @@ def _map_hrefs(markdown: str, change: Callable[[str], str]) -> str:
             text = text[:start] + href + text[end:]
         return text
 
+    return _map_paragraphs(markdown, change_paragraph)
+
+
+def _map_paragraphs(markdown: str, change: Callable[[str], str | None]) -> str:
+    """Applique change à chaque suite de lignes non vides hors des blocs de code ; None : la suite est retirée, avec la
+    ligne vide qui la sépare de la suivante (ou de la précédente, en fin de texte)."""
     # Lignes des blocs de code (délimités ou indentés), repérées comme le fait l'affichage.
     code = {
         n
@@ -195,17 +201,62 @@ def _map_hrefs(markdown: str, change: Callable[[str], str]) -> str:
         if token.type in ("fence", "code_block") and token.map
         for n in range(*token.map)
     }
+    source = markdown.split("\n")
     lines: list[str] = []
     paragraph: list[str] = []
-    for n, line in enumerate([*markdown.split("\n"), ""]):
-        if n in code or not line.strip():
-            if paragraph:
-                lines += change_paragraph("\n".join(paragraph)).split("\n")
-                paragraph = []
-            lines.append(line)
-        else:
-            paragraph.append(line)
+    for n, line in enumerate([*source, ""]):
+        if n in code or line.strip():
+            if n not in code:
+                paragraph.append(line)
+                continue
+        if paragraph:
+            changed = change("\n".join(paragraph))
+            paragraph = []
+            if changed is None:
+                if n < len(source) and n not in code:
+                    continue  # la ligne vide qui la suivait part avec elle
+                if lines and not lines[-1].strip():
+                    lines.pop()  # en fin de texte, ou avant du code : celle d'avant
+            else:
+                lines += changed.split("\n")
+        lines.append(line)
     return "\n".join(lines[:-1])
+
+
+# Un lien entier « [texte](lien "titre") », pas une image ; une ligne qui n'est que lui (dans une puce, une case, ou seul).
+_LINK = re.compile(rf"(?<!!)\[(?P<text>(?:[^\[\]\\\n]|\\.)*)\]\([ \t]*(?P<href>{_HREF})(?:[ \t]+\"[^\"\n]*\")?[ \t]*\)")
+_ONLY_LINK = re.compile(r"[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?(?P<link>.+?)[ \t]*")
+
+
+def unlink(markdown: str, source: PageId, gone: Callable[[PageId], bool]) -> str:
+    """Retire du Markdown de la page source ses liens vers des pages qui n'existent plus (gone) : une ligne qui n'est que
+    ce lien (un paragraphe, une puce, une case) est retirée ; un lien dans un texte devient son texte. Le code n'est pas
+    touché."""
+
+    def is_gone(href: str) -> bool:
+        link = None if _SCHEME.match(href) else resolve_href(source, href.strip("<>"))
+        return isinstance(link, PageLink) and gone(link.target)
+
+    def change(text: str) -> str | None:
+        spans = _code_spans(text)
+        kept = []
+        for line in text.split("\n"):
+            only = _ONLY_LINK.fullmatch(line)
+            link = _LINK.fullmatch(only["link"]) if only else None
+            if link and not spans and is_gone(link["href"]):
+                continue
+            kept.append(line)
+        if not kept:
+            return None
+        text = "\n".join(kept)
+        spans = _code_spans(text)
+        for match in reversed(list(_LINK.finditer(text))):
+            if is_gone(match["href"]) and not any(begin <= match.start() < end for begin, end in spans):
+                plain = re.sub(r"\\([\[\]\\])", r"\1", match["text"])
+                text = text[: match.start()] + plain + text[match.end() :]
+        return text
+
+    return _map_paragraphs(markdown, change)
 
 
 def _code_spans(line: str) -> list[tuple[int, int]]:

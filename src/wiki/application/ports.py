@@ -388,7 +388,8 @@ class Trash(Protocol):
     def list_trash(self, workspace: str) -> list[TrashEntry]: ...
 
     def purge_trash(self, workspace: str, entry_id: str) -> None:
-        """Supprime pour de bon une entrée de la corbeille ; TrashEntryNotFound si elle n'y est pas."""
+        """Supprime pour de bon une entrée de la corbeille, et retire des autres pages les liens vers elle (et ses enfants),
+        sauf vers une page qui existe de nouveau à cette place ; TrashEntryNotFound si elle n'y est pas."""
         ...
 
     def restore_page(self, workspace: str, entry_id: str, parent_id: PageId) -> PageId:

@@ -1,4 +1,5 @@
-"""Liens entre pages : écrire un lien, corriger ceux d'une IA, récrire ceux qui mènent à une page déplacée ou restaurée ailleurs."""
+"""Liens entre pages : écrire un lien, corriger ceux d'une IA, récrire ceux qui mènent à une page déplacée ou restaurée ailleurs,
+retirer ceux qui mènent à une page supprimée pour de bon."""
 
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ from wiki.domain.model import PageId
 from wiki.infrastructure.markdown_fs.files import _EXTENSION, _write_atomically
 from wiki.infrastructure.markdown_fs.markdown_parser import split_header
 from wiki.infrastructure.markdown_fs.indexes import IndexFiles
-from wiki.infrastructure.markdown_fs.page_links import fix_links, page_href, rebase_links
+from wiki.infrastructure.markdown_fs.page_links import fix_links, page_href, rebase_links, unlink
 
 
 class LinkFiles(IndexFiles):
@@ -37,6 +38,27 @@ class LinkFiles(IndexFiles):
                 rebased = rebase_links(body, page_id, page_id, (original, moved))
                 if rebased != body:
                     _write_atomically(file, header + rebased)
+                    self._forget(file)
+            except (UnicodeDecodeError, OSError):
+                continue
+
+    def _unlink_from(self, workspace: str, original: PageId) -> None:
+        """Les autres pages du workspace : leurs liens vers la page supprimée pour de bon (ou ses sous-pages) sont retirés,
+        sauf vers une page qui existe de nouveau à cette place. Seules les pages qui en ont sont relues (l'index des liens)."""
+        directory = self._workspace_dir(workspace)
+
+        def gone(page: PageId) -> bool:
+            return (page == original or original in page.lineage) and not self.page_exists(workspace, page)
+
+        for page_id in self._links(workspace).citing(original):
+            file = directory.joinpath(*page_id.segments).with_suffix(_EXTENSION)
+            if file.is_symlink():
+                continue  # raccourci : on ne remplace pas ce qu'il désigne
+            try:
+                header, body = split_header(file.read_text(encoding="utf-8"))
+                kept = unlink(body, page_id, gone)
+                if kept != body:
+                    _write_atomically(file, header + kept)
                     self._forget(file)
             except (UnicodeDecodeError, OSError):
                 continue

@@ -2,6 +2,7 @@ import pytest
 
 from wiki.domain.model import FileLink, PageId, PageLink
 from wiki.infrastructure.markdown_fs.page_links import (
+    unlink,
     file_href,
     fix_links,
     page_href,
@@ -211,3 +212,30 @@ def test_links_in_code_are_left_alone():
     markdown = "`[x](accueil/flamenco.md)`\n\n```\n[x](accueil/flamenco.md)\n```"
 
     assert fix(markdown).markdown == markdown
+
+
+# --- Liens vers des pages supprimées pour de bon ---
+
+GONE = PageId.parse("accueil/architecture")
+
+
+def gone(page: PageId) -> bool:
+    return page == GONE or GONE in page.lineage
+
+
+def test_a_paragraph_or_an_item_holding_only_a_link_to_a_gone_page_is_removed():
+    markdown = "[Architecture](accueil/architecture.md)\n\n[Glossaire](accueil/glossaire.md)\n\n- [API](accueil/architecture/api.md)\n- Reste\n"
+
+    assert unlink(markdown, PageId.parse("accueil"), gone) == "[Glossaire](accueil/glossaire.md)\n\n- Reste\n"
+
+
+def test_a_link_inside_a_text_becomes_its_text():
+    markdown = "Voir [l'architecture](architecture.md) et [le glossaire](glossaire.md).\n"
+
+    assert unlink(markdown, PageId.parse("accueil/notes"), gone) == "Voir l'architecture et [le glossaire](glossaire.md).\n"
+
+
+def test_code_and_links_to_living_pages_are_kept():
+    markdown = "```\n[Architecture](accueil/architecture.md)\n```\n\n`[A](accueil/architecture.md)`\n\n[Ext](https://exemple.fr/architecture.md)\n"
+
+    assert unlink(markdown, PageId.parse("accueil"), gone) == markdown

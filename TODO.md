@@ -279,6 +279,10 @@ Saisir à la voix dans les champs de texte (description d'une action CRM, notes,
 - [ ] Essai réel : sur iPhone (Safari), « rien, aucun texte » ; sur Mac Safari, « La dictée s'est arrêtée (aborted) » ; Firefox : pas de bouton (pas de reconnaissance vocale). Déployer `web/` sur le Pi, réessayer, et lire la ligne d'état et le texte de l'erreur
 - [ ] 14. Whisper sur le Pi (moteur serveur), pour les navigateurs où la reconnaissance du navigateur manque (Firefox) ou échoue (Safari) ; à mesurer d'abord sur le Pi, avec une dictée réelle en français (le script d'essai a été supprimé du dépôt : à refaire)
 
+## Corbeille — liens
+
+- [x] Une page supprimée définitivement : ses liens (et ceux vers ses pages enfants) sont retirés des autres pages ; une ligne qui n'était que le lien disparaît, un lien dans un texte devient du texte
+
 ## Plus tard
 
 - [x] Mise en ligne : Tailscale Funnel + `.env` (WIKI_SECURE_COOKIES) — voir docs/chatgpt.md
