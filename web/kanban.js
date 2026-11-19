@@ -6,7 +6,7 @@ import { el } from "./dom.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
-import { saveQueue } from "./save-queue.js";
+import { syncedDocument } from "./synced-document.js";
 import { mergeBoard } from "./merge-board.js";
 import * as boardModel from "./kanban-board.js";
 
@@ -23,7 +23,6 @@ export async function attachKanban({ container, workspace, pageId, api, login })
   const url = `/workspaces/${encodeURIComponent(workspace)}/kanban/${pageId.split("/").map(encodeURIComponent).join("/")}`;
   const loaded = await api(url);
   let columns = loaded.columns;
-  let version = loaded.version;
   let addingCardTo = null; // colonne où l'on saisit une nouvelle carte
   let addingColumn = false;
   let opened = null; // [colonne, carte] de la carte ouverte
@@ -33,69 +32,37 @@ export async function attachKanban({ container, workspace, pageId, api, login })
   const dialog = el("dialog", { class: "kanban-dialog", "aria-label": "Carte" });
   container.replaceChildren(board, dialog);
 
-  // --- Enregistrement : un à la fois, dans l'ordre ; relu ensuite si l'affichage dépend du serveur ---
+  // --- Enregistrement : le tableau entier, un enregistrement à la fois (synced-document.js) ---
 
   const plain = (of = columns) => JSON.parse(JSON.stringify(of, (key, value) => (key.endsWith("_blocks") ? undefined : value)));
-  let base = plain(); // le tableau tel que le serveur l'a, d'après le dernier enregistrement ou la dernière lecture
-  // Une coupure : on le dit ; les changements restent à l'écran et partent avec le prochain enregistrement.
-  const queue = saveQueue((error) => notify(`${error.message} Le tableau sera enregistré au prochain changement.`, "error"));
-  let latest = null; // le dernier tableau donné à enregistrer
-  function save({ reload = false } = {}) {
-    const snapshot = plain();
-    latest = snapshot;
-    queue(async () => {
-      try {
-        version = (await api(url, { method: "PUT", body: { version, columns: snapshot } })).version;
-        base = snapshot;
-        if (reload) {
-          const fresh = await api(url);
-          // Changé pendant la relecture : le tableau relu est déjà dépassé, il n'est pas pris.
-          if (latest === snapshot) adopt(fresh);
-        }
-      } catch (error) {
-        // Pas de réponse (coupure) : le tableau reste tel quel à l'écran, et part avec le prochain enregistrement.
-        if (!error.status) throw error;
-        if (error.status === 409 && (await saveMerged(snapshot))) return;
-        notify(`${error.message} Le tableau est rechargé.`, "error");
-        adopt(await api(url));
-      }
-    });
-    render();
-  }
-
+  const doc = syncedDocument({
+    api, url, field: "columns", version: loaded.version,
+    content: () => columns,
+    plain,
+    adopt,
+    notify,
+    labels: {
+      kept: "Le tableau sera enregistré au prochain changement.",
+      reloaded: "Le tableau est rechargé.",
+      merged: "Le tableau avait changé ailleurs : vos changements sont ajoutés aux siens.",
+    },
+    // Changé ailleurs pendant une saisie ou avec une carte ouverte : relu à la fermeture.
+    paused: () => opened || addingCardTo !== null || addingColumn || board.querySelector("input:focus, textarea:focus"),
+  });
+  // reload : relu ensuite, quand l'affichage dépend du serveur (description mise en forme, commentaire signé).
   // Changé ailleurs entre-temps : nos changements et les siens sont fusionnés, s'ils ne touchent pas la même colonne.
-  async function saveMerged(snapshot) {
-    const fresh = await api(url);
-    const merged = mergeBoard(base, snapshot, plain(fresh.columns));
-    if (!merged) return false;
-    await api(url, { method: "PUT", body: { version: fresh.version, columns: merged } });
-    notify("Le tableau avait changé ailleurs : vos changements sont ajoutés aux siens.");
-    adopt(await api(url));
-    return true;
+  function save({ reload = false } = {}) {
+    doc.save({ reload, resolve: (fresh, sent, base) => mergeBoard(base, sent, plain(fresh.columns)) });
+    render();
   }
 
   function adopt(fresh) {
     columns = fresh.columns;
-    version = fresh.version;
-    base = plain();
     if (opened && !columns[opened[0]]?.cards[opened[1]]) closeCard();
     render();
   }
 
-  // Changé ailleurs : relu, sauf pendant une saisie ou avec une carte ouverte (relu à la fermeture).
-  let changedMeanwhile = false;
-  function refresh() {
-    if (opened || addingCardTo !== null || addingColumn || board.querySelector("input:focus, textarea:focus")) {
-      changedMeanwhile = true;
-      return;
-    }
-    queue(async () => {
-      const asked = latest;
-      const fresh = await api(url);
-      // Changé ici pendant la relecture : l'enregistrement qui suit fusionnera les deux versions.
-      if (fresh.version !== version && latest === asked) adopt(fresh);
-    });
-  }
+  const refresh = () => doc.refresh();
 
   // --- Le tableau ---
 
@@ -289,10 +256,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
     opened = null;
     editing = null;
     if (dialog.open) dialog.close();
-    if (changedMeanwhile) {
-      changedMeanwhile = false;
-      refresh();
-    }
+    doc.resume();
   }
 
   dialog.addEventListener("close", () => {

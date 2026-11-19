@@ -21,7 +21,7 @@ import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
 import * as mapTree from "./mindmap-tree.js";
 import { countNodes, inTree, isInside, round, samePath } from "./mindmap-tree.js";
-import { saveQueue } from "./save-queue.js";
+import { syncedDocument } from "./synced-document.js";
 
 // Écart entre deux colonnes : 30 % de la plus grande hauteur que parcourt un lien entre elles, de 48 à 200 px
 // (un lien qui descend loin a de la place pour le faire, au lieu d'être presque vertical).
@@ -56,7 +56,6 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   const url = `/workspaces/${encodeURIComponent(workspace)}/mindmap/${pageId.split("/").map(encodeURIComponent).join("/")}`;
   const loaded = await api(url);
   let roots = loaded.roots;
-  let version = loaded.version;
   // Branches repliées : une préférence d'affichage, gardée dans le navigateur (la carte, elle, ne change pas).
   const foldsKey = `wiki.carte.replis:${workspace}/${pageId}`;
   const restoreFolds = () => {
@@ -95,73 +94,44 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   const nodeAt = (path) => mapTree.nodeAt(roots, path);
   const siblingsOf = (path) => mapTree.siblingsOf(roots, path);
 
-  // --- Enregistrement : un à la fois, dans l'ordre ---
+  // --- Enregistrement : la carte entière, un enregistrement à la fois (synced-document.js) ---
   // replay(arbre) : refait le changement sur une autre version de la carte. Si la carte a changé ailleurs
-  // entre-temps (une IA, un autre onglet), elle est relue, le changement y est refait, puis enregistré :
-  // les deux changements sont gardés. Sans replay (ou s'il ne s'applique plus), la carte est rechargée.
+  // entre-temps (une IA, un autre onglet), le changement y est refait, puis enregistré : les deux sont gardés.
+  // Sans replay (ou s'il ne s'applique plus), la carte est rechargée.
 
   const plain = (tree) =>
     JSON.parse(JSON.stringify(tree, (key, value) => (key.endsWith("_blocks") || key === "folded" ? undefined : value)));
   // Annuler : la carte telle qu'elle était avant chacun de nos derniers changements.
   const undoStack = [];
-  let lastSaved = plain(roots);
-  // Une coupure : on le dit ; les changements restent à l'écran et partent avec le prochain enregistrement.
-  const queue = saveQueue((error) => notify(`${error.message} La carte sera enregistrée au prochain changement.`, "error"));
+  const doc = syncedDocument({
+    api, url, field: "roots", version: loaded.version,
+    content: () => roots,
+    plain,
+    adopt,
+    notify,
+    labels: { kept: "La carte sera enregistrée au prochain changement.", reloaded: "La carte est rechargée." },
+    editing: () => editing !== null,
+    onReload: () => (editing = null),
+  });
   function save({ reload = false, replay = null, undoing = false } = {}) {
-    const snapshot = plain(roots);
-    if (!undoing) undoStack.push(lastSaved);
+    if (!undoing) undoStack.push(doc.latest);
     if (undoStack.length > UNDO_LIMIT) undoStack.shift();
-    lastSaved = snapshot;
-    queue(async () => {
-      try {
-        version = (await api(url, { method: "PUT", body: { version, roots: snapshot } })).version;
-        if (reload && !editing) {
-          const fresh = await api(url);
-          // Changé pendant la relecture (saisie, couleur…) : la carte relue est déjà dépassée, elle n'est pas prise.
-          if (!editing && lastSaved === snapshot) await adopt(fresh, { external: false });
-        }
-      } catch (error) {
-        // Pas de réponse (coupure) : la carte reste telle quelle à l'écran, et part avec le prochain enregistrement.
-        if (!error.status) throw error;
-        const fresh = await api(url);
-        if (error.status === 409 && replay && replay(fresh.roots) !== false) {
-          version = (await api(url, { method: "PUT", body: { version: fresh.version, roots: plain(fresh.roots) } })).version;
-          if (!editing) await adopt(await api(url));
-          return;
-        }
-        notify(`${error.message} La carte est rechargée.`, "error");
-        editing = null;
-        await adopt(fresh);
-      }
-    });
+    const resolve = replay && ((fresh) => (replay(fresh.roots) !== false ? plain(fresh.roots) : null));
+    doc.save({ reload, resolve });
   }
 
   // Une version de la carte venue du serveur : elle remplace la nôtre (le nœud choisi reste choisi s'il existe).
   // Changée par quelqu'un d'autre (external) : on n'annule plus nos changements d'avant, qui défairaient les siens.
-  async function adopt(fresh, { external = true } = {}) {
+  function adopt(fresh, { external }) {
     roots = fresh.roots;
-    version = fresh.version;
     restoreFolds();
-    lastSaved = plain(roots);
     if (external) undoStack.length = 0;
     if (selected && !inTree(roots, selected)) selected = null;
     render();
   }
 
   // Changée ailleurs : relue et redessinée, sauf pendant une saisie (relue à sa fin).
-  let changedMeanwhile = false;
-  function refresh() {
-    if (editing) {
-      changedMeanwhile = true;
-      return;
-    }
-    queue(async () => {
-      const asked = lastSaved;
-      const fresh = await api(url);
-      // Changé ici pendant la relecture : l'enregistrement qui suit le verra en conflit, et refera notre changement.
-      if (fresh.version !== version && !editing && lastSaved === asked) await adopt(fresh);
-    });
-  }
+  const refresh = () => doc.refresh();
 
   // --- Dessin : les nœuds sont posés, mesurés, élargis à la largeur de leur niveau, puis rangés en colonnes ---
 
@@ -359,8 +329,6 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
       const [title, ...rest] = input.value.split("\n");
       const text = title.trim();
       const note = rest.map((line) => line.trimEnd()).join("\n").replace(/^\n+|\n+$/g, "");
-      const meanwhile = changedMeanwhile;
-      changedMeanwhile = false;
       if (!keep || !text) {
         if (isNew || (keep && !text)) {
           const before = node.text;
@@ -370,7 +338,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
         }
         render();
         surface.focus();
-        if (meanwhile) refresh();
+        doc.resume();
         return;
       }
       const before = node.text;
@@ -399,7 +367,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
           };
       // Titre ou note modifiés : relus après l'enregistrement, le serveur les donne mis en forme.
       if (changed || isNew) save({ reload: true, replay });
-      else if (meanwhile) refresh();
+      else doc.resume();
       render();
       surface.focus();
       then?.();
