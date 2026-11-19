@@ -6,15 +6,22 @@ dist/
 wheels/
 *.egg-info
 
-# Virtual environments
-.venv
+# Environnement virtuel et caches des outils
+.venv/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# Mot de passe de test et Clef PI de test 
-_SECRET
+# Comptes, clés d'API (secrets)
+_SECRET/
 
-# Configuration locale (clé de signature des sessions)
+# Configuration locale (clé de signature des sessions, réglages)
 .env
+
+# Workspaces : seuls les exemples sont suivis ; les workspaces personnels restent hors de git
+workspaces/*
+!workspaces/exemple1/
+!workspaces/exemple2/
 
 # Fichiers du Finder (macOS)
 .DS_Store
