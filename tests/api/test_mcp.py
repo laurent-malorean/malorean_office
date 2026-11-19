@@ -170,3 +170,14 @@ def test_create_a_page_under_a_heading_of_its_parent(client, repo):
     assert repo.get_page("doc", PageId.parse("accueil")).block_sources == ("## FR", "a", "[Texte](accueil/texte)", "## EN")
     assert missing["isError"] is True
     assert "JP" in missing["content"][0]["text"]
+
+
+def test_reading_a_page_reports_links_to_fix_and_unlinked_sub_pages(client, repo):
+    repo.add_page("doc", "accueil/tomy", "TOmy")
+    repo.set_chunks("doc", "accueil", (LINKS,))
+
+    page = call(client, "read_page", page="accueil")["structuredContent"]
+
+    assert page["links_to_fix"] == [{"written": "/accueil/architecture", "fixed": "accueil/architecture"}]
+    assert page["broken_links"] == ["accueil/absente"]
+    assert {"page": "accueil/tomy", "title": "TOmy"} in page["unlinked_children"]

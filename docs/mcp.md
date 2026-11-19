@@ -32,7 +32,7 @@ Sans clé valable : refus (« Connexion requise »).
 |---|---|---|
 | `search_pages` | Cherche les pages contenant tous les mots (sans tenir compte des majuscules ni des accents) ; meilleurs résultats d'abord, avec un extrait. | `query` |
 | `get_page_tree` | Toutes les pages du workspace, dans l'ordre, avec leur profondeur. | — |
-| `read_page` | Lit une page : titre, Markdown, version, chemin depuis la page principale, pages enfants, **propriétés**. | `page` |
+| `read_page` | Lit une page : titre, Markdown, version, chemin depuis la page principale, pages enfants, **propriétés** ; et ce qui est à réparer (voir « Diagnostic de lecture » ci-dessous). | `page` |
 | `create_page` | Crée une page sous une page existante ; son lien s'ajoute à la fin de la page parente, ou à la fin d'une de ses sections. Contenu et propriétés sont écrits en même temps que la page. Refusé si une page voisine porte déjà ce titre, ou si la section est absente ou en double (rien n'est créé). | `parent`, `title`, `markdown` (facultatif), `properties` (facultatif, ex. `{"source": "https://…"}`), `section` (facultatif : un titre de la page parente, ex. `FR` ; le lien va à la fin de cette section, avant le titre suivant de même niveau ou de niveau supérieur) |
 | `append_to_page` | Ajoute du Markdown à la fin d'une page, sans toucher au reste. | `page`, `markdown` |
 | `replace_page` | Remplace tout le contenu d'une page (sans le titre ni les propriétés). Refusé si la page a changé depuis sa lecture. | `page`, `markdown`, `version` (donnée par `read_page`) |
@@ -52,6 +52,14 @@ Tous les outils acceptent aussi `workspace`, facultatif avec une clé d'API. Les
 |---|---|
 | `fixed_links` | liens écrits avec le chemin de la page dans le workspace, corrigés par le wiki : `written` (écrit), `fixed` (enregistré) |
 | `broken_links` | liens vers des pages qui n'existent pas, enregistrés tels quels : à corriger |
+
+**Diagnostic de lecture** : la réponse de `read_page` contient aussi :
+
+| Champ | Sens |
+|---|---|
+| `links_to_fix` | liens écrits avec le chemin de la page dans le workspace, qui ne mènent nulle part : `written` (écrit), `fixed` (le bon lien). Réenregistrer la page (`replace_page`) les corrige. |
+| `broken_links` | liens vers des pages qui n'existent pas |
+| `unlinked_children` | sous-pages sans lien dans le contenu : le wiki les affiche en bas de la page ; ajouter leur lien à l'endroit voulu |
 
 **Réponse de `import_page`** :
 

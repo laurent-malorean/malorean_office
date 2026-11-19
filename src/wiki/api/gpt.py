@@ -88,6 +88,11 @@ class ChildPage(BaseModel):
     title: str
 
 
+class FixedLink(BaseModel):
+    written: str
+    fixed: str
+
+
 class PageContent(BaseModel):
     workspace: str
     page: str
@@ -97,6 +102,15 @@ class PageContent(BaseModel):
     path: list[str] = Field(description="Titres de la page principale jusqu'à cette page.")
     children: list[ChildPage]
     properties: dict[str, str] = Field(description="Propriétés de la page (nom → valeur), par exemple sa source.")
+    links_to_fix: list[FixedLink] = Field(
+        [], description="Liens écrits avec le chemin de la page dans le workspace : ils ne mènent nulle part ; "
+        "fixed est le bon lien. Les réécrire, par exemple avec replacePage (le wiki les corrige à l'écriture)."
+    )
+    broken_links: list[str] = Field([], description="Liens vers des pages qui n'existent pas.")
+    unlinked_children: list[ChildPage] = Field(
+        [], description="Sous-pages sans lien dans le contenu : le wiki les affiche en bas de la page. "
+        "Ajouter leur lien à l'endroit voulu."
+    )
 
 
 class NewPage(BaseModel):
@@ -169,11 +183,6 @@ class PropertyChange(BaseModel):
     value: str | None = Field(description="Nouvelle valeur (texte sur une ligne) ; null pour retirer la propriété.")
 
 
-class FixedLink(BaseModel):
-    written: str
-    fixed: str
-
-
 class LinkReport(BaseModel):
     """Liens d'un Markdown écrit par l'IA, vérifiés par le wiki."""
 
@@ -222,6 +231,9 @@ def page_content(workspace: str, page: str, reading: PageReading) -> PageContent
         path=[s.title for s in view.breadcrumb],
         children=[ChildPage(page=str(c.id), title=c.title) for c in view.children],
         properties={p.name: p.value for p in view.page.properties},
+        links_to_fix=[FixedLink(written=w, fixed=f) for w, f in reading.links.fixed] if reading.links else [],
+        broken_links=list(reading.links.broken) if reading.links else [],
+        unlinked_children=[ChildPage(page=str(c.id), title=c.title) for c in view.unlinked_children],
     )
 
 

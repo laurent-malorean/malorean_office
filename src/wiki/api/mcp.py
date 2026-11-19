@@ -103,7 +103,9 @@ def create_mcp(
         return run(lambda: tree_out(name, get_tree(name)))
 
     @server.tool(description="Lit une page (chemin donné par search_pages ou get_page_tree) : titre, contenu "
-                 "Markdown, version, chemin depuis la page principale, pages enfants.", annotations=READ)
+                 "Markdown, version, chemin depuis la page principale, pages enfants, propriétés ; et ce qui est à "
+                 "réparer : liens à corriger (links_to_fix), liens cassés (broken_links), sous-pages sans lien dans le "
+                 "contenu, affichées en bas de la page (unlinked_children).", annotations=READ)
     def read_page(page: str, ctx: Context, workspace: str | None = None) -> PageContent:
         name = target(ctx, workspace)
         return run(lambda: page_content(name, page, read(name, parse(page))))

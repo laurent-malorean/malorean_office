@@ -214,3 +214,14 @@ def test_create_a_page_under_a_heading_of_its_parent(repo, client):
     assert repo.get_page("doc", PageId.parse("accueil")).block_sources == ("## FR", "a", "[Texte](accueil/texte)", "## EN")
     assert missing.status_code == 422
     assert "JP" in missing.json()["detail"]
+
+
+def test_reading_a_page_reports_links_to_fix_and_unlinked_sub_pages(repo, client):
+    repo.add_page("doc", "accueil/tomy", "TOmy")
+    repo.set_chunks("doc", "accueil", ("[Accueil](/accueil) [Absente](accueil/absente)",))
+
+    page = client.get("/api/gpt/page", params={"workspace": "doc", "page": "accueil"}, headers=KEY).json()
+
+    assert page["links_to_fix"] == [{"written": "/accueil", "fixed": "accueil"}]
+    assert page["broken_links"] == ["accueil/absente"]
+    assert {"page": "accueil/tomy", "title": "TOmy"} in page["unlinked_children"]
