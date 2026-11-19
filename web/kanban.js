@@ -39,14 +39,22 @@ export async function attachKanban({ container, workspace, pageId, api, login })
   let base = plain(); // le tableau tel que le serveur l'a, d'après le dernier enregistrement ou la dernière lecture
   // Une coupure : on le dit ; les changements restent à l'écran et partent avec le prochain enregistrement.
   const queue = saveQueue((error) => notify(`${error.message} Le tableau sera enregistré au prochain changement.`, "error"));
+  let latest = null; // le dernier tableau donné à enregistrer
   function save({ reload = false } = {}) {
     const snapshot = plain();
+    latest = snapshot;
     queue(async () => {
       try {
         version = (await api(url, { method: "PUT", body: { version, columns: snapshot } })).version;
         base = snapshot;
-        if (reload) adopt(await api(url));
+        if (reload) {
+          const fresh = await api(url);
+          // Changé pendant la relecture : le tableau relu est déjà dépassé, il n'est pas pris.
+          if (latest === snapshot) adopt(fresh);
+        }
       } catch (error) {
+        // Pas de réponse (coupure) : le tableau reste tel quel à l'écran, et part avec le prochain enregistrement.
+        if (!error.status) throw error;
         if (error.status === 409 && (await saveMerged(snapshot))) return;
         notify(`${error.message} Le tableau est rechargé.`, "error");
         adopt(await api(url));
@@ -82,8 +90,10 @@ export async function attachKanban({ container, workspace, pageId, api, login })
       return;
     }
     queue(async () => {
+      const asked = latest;
       const fresh = await api(url);
-      if (fresh.version !== version) adopt(fresh);
+      // Changé ici pendant la relecture : l'enregistrement qui suit fusionnera les deux versions.
+      if (fresh.version !== version && latest === asked) adopt(fresh);
     });
   }
 

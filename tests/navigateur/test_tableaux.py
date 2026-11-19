@@ -114,6 +114,10 @@ def test_an_open_card_has_a_description_then_checklists_and_comments(wiki):
     dialog.get_by_label("Écrire un commentaire").fill("Penser au micro")
     dialog.get_by_role("button", name="Commenter").click()
     expect(dialog.locator(".kanban-comment-author")).to_have_text("testeur")
+    for _ in range(50):  # enregistré : la date est celle du wiki, lue dans le fichier
+        if "Penser au micro" in body(wiki):
+            break
+        page.wait_for_timeout(100)
 
     saved(wiki, "## À faire\n\n### Préparer la démo\nPour **lundi**.\n\n#### Checklist : Préparation\n- [x] Slides\n- [ ] Répétition\n\n"
                 "#### Checklist : Matériel\n- [ ] Micro\n\n#### Commentaires\n- **testeur** · " + body(wiki).split("- **testeur** · ")[1])
@@ -165,7 +169,7 @@ def test_after_a_network_cut_the_next_change_is_saved_with_the_lost_one(wiki):
     column(page, "À faire").get_by_role("button", name="Ajouter une carte").click()
     page.keyboard.type("Préparer la démo")
     page.keyboard.press("Enter")
-    expect(page.locator(".toast.error")).to_be_visible()
+    expect(page.locator(".toast.error").first).to_be_visible()
 
     page.unroute(cut)
     page.keyboard.type("Relire le contrat")
@@ -186,3 +190,50 @@ def test_a_change_made_while_another_column_changed_elsewhere_keeps_both(wiki):
     page.keyboard.press("Escape")
 
     saved(wiki, "## À faire\n\n### Préparer la démo\n\n## Fait\n\n### Écrit par une IA\n")
+
+
+def test_a_late_reading_of_the_board_does_not_undo_a_change_made_meanwhile(wiki):
+    """Après un commentaire, le tableau est relu (signé par le wiki). Un changement fait pendant ce temps n'est pas
+    défait par la relecture arrivée en retard, ni effacé du fichier par l'enregistrement suivant."""
+    page = open_board(wiki, "## À faire\n\n### Démo\n\n## Fait\n")
+    page.locator(".kanban-card", has_text="Démo").click()
+    held, holding = [], [True]
+    page.route("**/kanban/**", lambda route: held.append(route) if holding[0] and route.request.method == "GET" else route.continue_())
+    page.get_by_label("Écrire un commentaire").fill("Penser au micro")
+    page.get_by_role("button", name="Commenter").click()  # enregistré, puis relu : la relecture est retenue
+    for _ in range(50):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    page.get_by_role("button", name="Rouge").click()  # changé pendant la relecture
+    holding[0] = False
+    held.pop().continue_()  # la relecture arrive en retard
+    page.wait_for_timeout(300)
+    page.keyboard.press("Escape")
+    column(page, "Fait").get_by_role("button", name="Ajouter une carte").click()  # l'enregistrement suivant
+    page.keyboard.type("Bilan")
+    page.keyboard.press("Enter")
+
+    for _ in range(50):
+        if "### Bilan" in body(wiki):
+            break
+        page.wait_for_timeout(100)
+    assert "### Démo <!-- couleur: rouge -->" in body(wiki) and "Penser au micro" in body(wiki) and "### Bilan" in body(wiki)
+
+
+def test_a_change_that_could_not_be_sent_is_kept_even_if_the_board_can_be_read_again(wiki):
+    """Coupure pendant l'enregistrement seulement : le tableau relu ne remplace pas ce qui n'a pas pu partir."""
+    page = open_board(wiki, "## À faire\n")
+    cut = [True]
+    page.route("**/kanban/**", lambda route: route.abort() if cut[0] and route.request.method == "PUT" else route.continue_())
+    column(page, "À faire").get_by_role("button", name="Ajouter une carte").click()
+    page.keyboard.type("Préparer la démo")
+    page.keyboard.press("Enter")
+    expect(page.locator(".toast.error").first).to_be_visible()
+
+    cut[0] = False
+    expect(page.locator(".kanban-card", has_text="Préparer la démo")).to_be_visible()  # toujours à l'écran
+    page.keyboard.type("Relire le contrat")
+    page.keyboard.press("Enter")
+
+    saved(wiki, "## À faire\n\n### Préparer la démo\n\n### Relire le contrat\n")

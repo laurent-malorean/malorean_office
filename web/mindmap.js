@@ -115,8 +115,14 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     queue(async () => {
       try {
         version = (await api(url, { method: "PUT", body: { version, roots: snapshot } })).version;
-        if (reload && !editing) await adopt(await api(url), { external: false });
+        if (reload && !editing) {
+          const fresh = await api(url);
+          // Changé pendant la relecture (saisie, couleur…) : la carte relue est déjà dépassée, elle n'est pas prise.
+          if (!editing && lastSaved === snapshot) await adopt(fresh, { external: false });
+        }
       } catch (error) {
+        // Pas de réponse (coupure) : la carte reste telle quelle à l'écran, et part avec le prochain enregistrement.
+        if (!error.status) throw error;
         const fresh = await api(url);
         if (error.status === 409 && replay && replay(fresh.roots) !== false) {
           version = (await api(url, { method: "PUT", body: { version: fresh.version, roots: plain(fresh.roots) } })).version;
@@ -150,8 +156,10 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
       return;
     }
     queue(async () => {
+      const asked = lastSaved;
       const fresh = await api(url);
-      if (fresh.version !== version && !editing) await adopt(fresh);
+      // Changé ici pendant la relecture : l'enregistrement qui suit le verra en conflit, et refera notre changement.
+      if (fresh.version !== version && !editing && lastSaved === asked) await adopt(fresh);
     });
   }
 

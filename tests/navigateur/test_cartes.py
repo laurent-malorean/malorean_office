@@ -91,12 +91,22 @@ def test_escape_cancels_a_new_node(wiki):
     expect(page.locator(".mindmap-node")).to_have_count(0)
 
 
+def box_of(page, text):
+    """La place d'un nœud à l'écran ; la carte peut être en train de se redessiner (après une relecture) : on attend."""
+    for _ in range(50):
+        box = page.locator(".mindmap-node", has_text=text).bounding_box()
+        if box:
+            return box
+        page.wait_for_timeout(50)
+    raise AssertionError(f"nœud introuvable à l'écran : {text}")
+
+
 def drag(page, source, target_box_center=None, to=None):
-    box = page.locator(".mindmap-node", has_text=source).bounding_box()
+    box = box_of(page, source)
     page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
     page.mouse.down()
     if target_box_center:
-        target = page.locator(".mindmap-node", has_text=target_box_center).bounding_box()
+        target = box_of(page, target_box_center)
         x, y = target["x"] + target["width"] / 2, target["y"] + target["height"] / 2
     else:
         x, y = to
@@ -122,6 +132,7 @@ def test_a_node_cannot_be_dragged_into_its_own_branch(wiki):
     page.keyboard.press("Tab")
     page.locator(".mindmap-input").fill("Clients")
     page.keyboard.press("Enter")
+    expect(page.locator(".mindmap-node", has_text="Clients")).to_be_visible()  # affiché une fois relu
 
     drag(page, "Objectifs", target_box_center="Clients")
 
@@ -553,9 +564,55 @@ def test_after_a_network_cut_it_says_so_and_the_next_change_is_saved_with_the_lo
     page.keyboard.press("Tab")
     page.locator(".mindmap-input").fill("Clients")
     page.keyboard.press("Enter")
-    expect(page.locator(".toast.error")).to_be_visible()
+    expect(page.locator(".toast.error").first).to_be_visible()
 
     page.unroute(cut)
+    add_root(page, 150, 420, "Risques")
+
+    saved(wiki, "- Objectifs\n  - Clients\n- Risques\n")
+
+
+def test_a_late_reading_of_the_map_does_not_undo_a_change_made_meanwhile(wiki):
+    """Après un titre modifié, la carte est relue (titres mis en forme). Si un changement est fait pendant ce temps,
+    la relecture arrivée en retard ne le défait pas, et l'enregistrement suivant ne l'efface pas du fichier."""
+    page = new_mindmap(wiki)
+    add_root(page, 150, 120, "Objectifs")
+    saved(wiki, "- Objectifs\n")
+    held, holding = [], [True]
+    page.route("**/mindmap/**", lambda route: held.append(route) if holding[0] and route.request.method == "GET" else route.continue_())
+
+    page.locator(".mindmap-node", has_text="Objectifs").dblclick()
+    page.locator(".mindmap-input").fill("Buts")
+    page.keyboard.press("Enter")  # enregistré, puis relu : la relecture est retenue
+    for _ in range(50):
+        if held:
+            break
+        page.wait_for_timeout(50)
+    page.locator(".mindmap-node").first.click(button="right")  # son titre mis en forme attend la relecture
+    page.get_by_role("menuitem", name="Vert").click()  # changé pendant la relecture
+    holding[0] = False
+    held.pop().continue_()  # la relecture arrive en retard
+    page.wait_for_timeout(300)
+    add_root(page, 150, 420, "Risques")  # l'enregistrement suivant
+
+    saved(wiki, "- Buts <!-- couleur: vert -->\n- Risques\n")
+    expect(page.locator(".mindmap-node", has_text="Buts")).to_have_class(re.compile("color-vert"))
+
+
+def test_a_change_that_could_not_be_sent_is_kept_even_if_the_map_can_be_read_again(wiki):
+    """Coupure pendant l'enregistrement seulement : la carte relue ne remplace pas ce qui n'a pas pu partir."""
+    page = new_mindmap(wiki)
+    add_root(page, 150, 120, "Objectifs")
+    saved(wiki, "- Objectifs\n")
+    cut = [True]
+    page.route("**/mindmap/**", lambda route: route.abort() if cut[0] and route.request.method == "PUT" else route.continue_())
+    page.keyboard.press("Tab")
+    page.locator(".mindmap-input").fill("Clients")
+    page.keyboard.press("Enter")
+    expect(page.locator(".toast.error").first).to_be_visible()
+
+    cut[0] = False
+    expect(page.locator(".mindmap-node", has_text="Clients")).to_be_visible()  # toujours à l'écran
     add_root(page, 150, 420, "Risques")
 
     saved(wiki, "- Objectifs\n  - Clients\n- Risques\n")
