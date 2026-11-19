@@ -1,8 +1,16 @@
 import pytest
 
 from tests.fakes import InMemoryWorkspaceRepository
-from wiki.application.ports import PageNotFound, WorkspaceNotFound
-from wiki.application.use_cases import GetPageTree, ListWorkspaces, OpenPage, PageTree, SearchPages
+from wiki.application.ports import PageNotFound, VersionConflict, WorkspaceNotFound
+from wiki.application.use_cases import (
+    GetPageSource,
+    GetPageTree,
+    ListWorkspaces,
+    OpenPage,
+    PageTree,
+    SavePageSource,
+    SearchPages,
+)
 from wiki.domain.model import PageId, PageLink, PageSummary, Paragraph, Span
 
 
@@ -102,3 +110,19 @@ def test_search_results_are_limited(repo):
         repo.add_page("doc", f"accueil/p{i}", f"Page {i}", "commun")
 
     assert len(SearchPages(repo)("doc", "commun")) == SearchPages.LIMIT
+
+
+def test_save_page_source_then_read_it_back(repo):
+    version = GetPageSource(repo)("doc", PageId.parse("accueil")).version
+
+    SavePageSource(repo)("doc", PageId.parse("accueil"), "Nouveau.", version)
+
+    assert GetPageSource(repo)("doc", PageId.parse("accueil")).markdown == "Nouveau."
+
+
+def test_save_page_source_on_an_outdated_version_is_refused(repo):
+    version = GetPageSource(repo)("doc", PageId.parse("accueil")).version
+    SavePageSource(repo)("doc", PageId.parse("accueil"), "Premier.", version)
+
+    with pytest.raises(VersionConflict):
+        SavePageSource(repo)("doc", PageId.parse("accueil"), "Second.", version)

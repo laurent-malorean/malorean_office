@@ -1,13 +1,16 @@
 """Stockage en mémoire pour tester les couches au-dessus de la persistance."""
 
-from wiki.application.ports import PageNotFound, WorkspaceNotFound
-from wiki.domain.model import Page, PageId, PageSummary, Paragraph, Span, Workspace
+import hashlib
+
+from wiki.application.ports import PageNotFound, VersionConflict, WorkspaceNotFound
+from wiki.domain.model import Page, PageId, PageSource, PageSummary, Paragraph, Span, Workspace
 
 
 class InMemoryWorkspaceRepository:
     def __init__(self) -> None:
         self._workspaces: dict[str, Workspace] = {}
         self._pages: dict[tuple[str, PageId], Page] = {}
+        self._sources: dict[tuple[str, PageId], str] = {}
 
     def add_page(self, workspace: str, page_id: str, title: str, text: str = "") -> None:
         pid = PageId.parse(page_id)
@@ -46,3 +49,18 @@ class InMemoryWorkspaceRepository:
             (p.summary for (ws, pid), p in self._pages.items() if ws == workspace and pid.parent == page_id),
             key=lambda s: s.title,
         )
+
+    def read_source(self, workspace: str, page_id: PageId) -> PageSource:
+        self.get_page(workspace, page_id)
+        markdown = self._sources.get((workspace, page_id), "")
+        return PageSource(markdown, _version(markdown))
+
+    def write_source(self, workspace: str, page_id: PageId, markdown: str, expected_version: str) -> PageSource:
+        if self.read_source(workspace, page_id).version != expected_version:
+            raise VersionConflict(str(page_id))
+        self._sources[(workspace, page_id)] = markdown
+        return self.read_source(workspace, page_id)
+
+
+def _version(markdown: str) -> str:
+    return hashlib.sha256(markdown.encode()).hexdigest()[:16]

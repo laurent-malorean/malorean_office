@@ -61,19 +61,26 @@ _SCHEME = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*):")
 _EXTERNAL_SCHEMES = {"http", "https", "mailto"}
 
 
-def split_front_matter(source: str) -> tuple[dict[str, Any], str]:
+def split_header(source: str) -> tuple[str, str]:
+    """Sépare l'en-tête brut (« --- … --- », fin de ligne comprise) du corps du fichier."""
     lines = source.split("\n")
     if not lines or lines[0].strip() != "---":
-        return {}, source
+        return "", source
     for end, line in enumerate(lines[1:], start=1):
         if line.strip() == "---":
-            body = "\n".join(lines[end + 1 :])
-            try:
-                meta = yaml.safe_load("\n".join(lines[1:end]))
-            except yaml.YAMLError:
-                return {}, body
-            return (meta if isinstance(meta, dict) else {}), body
-    return {}, source
+            return "\n".join(lines[: end + 1]) + "\n", "\n".join(lines[end + 1 :])
+    return "", source
+
+
+def split_front_matter(source: str) -> tuple[dict[str, Any], str]:
+    header, body = split_header(source)
+    if not header:
+        return {}, body
+    try:
+        meta = yaml.safe_load(header.strip().removeprefix("---").removesuffix("---"))
+    except yaml.YAMLError:
+        return {}, body
+    return (meta if isinstance(meta, dict) else {}), body
 
 
 def parse_blocks(source: str, resolve_link: LinkResolver | None = None) -> tuple[Block, ...]:

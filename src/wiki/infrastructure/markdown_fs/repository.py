@@ -8,11 +8,14 @@ Aucun cache : chaque appel relit le disque.
 
 from __future__ import annotations
 
+import hashlib
+import os
+import threading
 from pathlib import Path
 
-from wiki.application.ports import InvalidWorkspace, PageNotFound, WorkspaceNotFound
-from wiki.domain.model import Page, PageId, PageSummary, Workspace
-from wiki.infrastructure.markdown_fs.markdown_parser import parse_blocks, split_front_matter
+from wiki.application.ports import InvalidWorkspace, PageNotFound, VersionConflict, WorkspaceNotFound
+from wiki.domain.model import Page, PageId, PageSource, PageSummary, Workspace
+from wiki.infrastructure.markdown_fs.markdown_parser import parse_blocks, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.page_links import resolve_page_href
 
 _EXTENSION = ".md"
@@ -21,6 +24,8 @@ _EXTENSION = ".md"
 class FileSystemWorkspaceRepository:
     def __init__(self, root: Path) -> None:
         self._root = root.resolve()
+        # Vérifier la version puis écrire doit être indivisible entre deux requêtes simultanées.
+        self._write_lock = threading.Lock()
 
     def list_workspaces(self) -> list[Workspace]:
         workspaces = []
@@ -38,9 +43,26 @@ class FileSystemWorkspaceRepository:
 
     def get_page(self, workspace: str, page_id: PageId) -> Page:
         path = self._page_file(workspace, page_id)
-        meta, body = split_front_matter(path.read_text(encoding="utf-8"))
+        raw = path.read_bytes()
+        meta, body = split_front_matter(raw.decode("utf-8"))
         blocks = parse_blocks(body, resolve_link=lambda href: resolve_page_href(page_id, href))
-        return Page(page_id, _title(meta, path), blocks)
+        return Page(page_id, _title(meta, path), blocks, _version(raw))
+
+    def read_source(self, workspace: str, page_id: PageId) -> PageSource:
+        raw = self._page_file(workspace, page_id).read_bytes()
+        _, body = split_header(raw.decode("utf-8"))
+        return PageSource(body, _version(raw))
+
+    def write_source(self, workspace: str, page_id: PageId, markdown: str, expected_version: str) -> PageSource:
+        path = self._page_file(workspace, page_id)
+        with self._write_lock:
+            raw = path.read_bytes()
+            if _version(raw) != expected_version:
+                raise VersionConflict(str(page_id))
+            header, _ = split_header(raw.decode("utf-8"))
+            body = markdown.strip("\n")
+            _write_atomically(path, header + (body + "\n" if body else ""))
+        return self.read_source(workspace, page_id)
 
     def page_exists(self, workspace: str, page_id: PageId) -> bool:
         try:
@@ -90,6 +112,17 @@ class FileSystemWorkspaceRepository:
 
     def _is_inside_root(self, path: Path) -> bool:
         return path.resolve().is_relative_to(self._root)
+
+
+def _version(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()[:16]
+
+
+def _write_atomically(path: Path, text: str) -> None:
+    """Écrit dans un fichier temporaire puis le substitue : jamais de fichier à moitié écrit."""
+    temporary = path.with_name(f".{path.name}.tmp")
+    temporary.write_text(text, encoding="utf-8")
+    os.replace(temporary, path)
 
 
 def _is_page_file(path: Path) -> bool:

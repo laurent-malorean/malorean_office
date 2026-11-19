@@ -210,10 +210,20 @@ class Page:
     id: PageId
     title: str
     blocks: tuple[Block, ...]
+    # Empreinte de l'état enregistré : sert à refuser une modification faite sur un état périmé.
+    version: str = ""
 
     @property
     def summary(self) -> PageSummary:
         return PageSummary(self.id, self.title)
+
+
+@dataclass(frozen=True)
+class PageSource:
+    """Le Markdown d'une page (sa forme de référence) et la version dont il est issu."""
+
+    markdown: str
+    version: str
 
 
 @dataclass(frozen=True)

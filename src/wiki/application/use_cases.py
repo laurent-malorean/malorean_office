@@ -1,11 +1,11 @@
-"""Cas d'usage de la lecture."""
+"""Cas d'usage : lecture et modification des pages."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
 from wiki.application.ports import WorkspaceRepository
-from wiki.domain.model import Page, PageId, PageSummary, Workspace, page_links
+from wiki.domain.model import Page, PageId, PageSource, PageSummary, Workspace, page_links
 from wiki.domain.search import SearchMatch, match_page, query_words
 
 
@@ -98,3 +98,21 @@ class SearchPages:
         for child in self._repository.list_children(workspace, page_id):
             pages.extend(self._all_pages(workspace, child.id))
         return pages
+
+
+class GetPageSource:
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, page_id: PageId) -> PageSource:
+        return self._repository.read_source(workspace, page_id)
+
+
+class SavePageSource:
+    """Remplace tout le Markdown d'une page, à condition qu'elle n'ait pas changé entre-temps."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, page_id: PageId, markdown: str, version: str) -> PageSource:
+        return self._repository.write_source(workspace, page_id, markdown, version)

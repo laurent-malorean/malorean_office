@@ -20,6 +20,7 @@ from wiki.domain.model import (
     NumberedItem,
     PageId,
     PageLink,
+    PageSource,
     PageSummary,
     Paragraph,
     Quote,
@@ -186,9 +187,24 @@ def block_out(block: Block, missing: frozenset[PageId] = frozenset()) -> BlockOu
     raise TypeError(f"bloc non exposé : {type(block).__name__}")
 
 
+class SourceOut(BaseModel):
+    markdown: str
+    version: str
+
+    @classmethod
+    def of(cls, source: PageSource) -> SourceOut:
+        return cls(markdown=source.markdown, version=source.version)
+
+
+class SourceIn(BaseModel):
+    markdown: str
+    version: str
+
+
 class PageOut(BaseModel):
     id: str
     title: str
+    version: str
     blocks: list[BlockOut]
     breadcrumb: list[PageSummaryOut]
     children: list[PageSummaryOut]
@@ -198,6 +214,7 @@ class PageOut(BaseModel):
         return cls(
             id=str(view.page.id),
             title=view.page.title,
+            version=view.page.version,
             blocks=[block_out(b, view.missing_pages) for b in view.page.blocks],
             breadcrumb=[PageSummaryOut.of(s) for s in view.breadcrumb],
             children=[PageSummaryOut.of(s) for s in view.children],

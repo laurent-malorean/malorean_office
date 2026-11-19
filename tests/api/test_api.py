@@ -54,6 +54,7 @@ def test_get_page_with_breadcrumb_and_children(client):
     assert response.json() == {
         "id": "accueil/architecture",
         "title": "Architecture",
+        "version": "",
         "blocks": [],
         "breadcrumb": [
             {"id": "accueil", "title": "Accueil"},
@@ -219,3 +220,28 @@ def test_search(repo, client):
 
 def test_search_in_unknown_workspace_is_404(client):
     assert client.get("/api/workspaces/inconnu/search", params={"q": "x"}).status_code == 404
+
+
+def test_read_and_save_page_source(client):
+    source = client.get("/api/workspaces/doc/source/accueil").json()
+
+    saved = client.put("/api/workspaces/doc/source/accueil", json={"markdown": "Texte.", "version": source["version"]})
+
+    assert saved.status_code == 200
+    assert saved.json()["markdown"] == "Texte."
+    assert saved.json()["version"] != source["version"]
+
+
+def test_saving_an_outdated_version_is_409(client):
+    version = client.get("/api/workspaces/doc/source/accueil").json()["version"]
+    client.put("/api/workspaces/doc/source/accueil", json={"markdown": "Premier.", "version": version})
+
+    response = client.put("/api/workspaces/doc/source/accueil", json={"markdown": "Second.", "version": version})
+
+    assert response.status_code == 409
+    assert "modifiée" in response.json()["detail"]
+
+
+def test_source_of_unknown_page_is_404(client):
+    assert client.get("/api/workspaces/doc/source/accueil/absente").status_code == 404
+    assert client.put("/api/workspaces/doc/source/accueil/absente", json={"markdown": "", "version": ""}).status_code == 404

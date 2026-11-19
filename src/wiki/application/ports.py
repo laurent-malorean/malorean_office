@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from wiki.domain.model import Page, PageId, PageSummary, Workspace
+from wiki.domain.model import Page, PageId, PageSource, PageSummary, Workspace
 
 
 class WorkspaceNotFound(LookupError):
@@ -19,6 +19,10 @@ class InvalidWorkspace(Exception):
     """Le contenu stocké ne respecte pas la structure d'un workspace."""
 
 
+class VersionConflict(Exception):
+    """La page a changé depuis la version sur laquelle la modification a été faite."""
+
+
 class WorkspaceRepository(Protocol):
     def list_workspaces(self) -> list[Workspace]:
         """Workspaces valides uniquement."""
@@ -31,3 +35,9 @@ class WorkspaceRepository(Protocol):
     def page_exists(self, workspace: str, page_id: PageId) -> bool: ...
 
     def list_children(self, workspace: str, page_id: PageId) -> list[PageSummary]: ...
+
+    def read_source(self, workspace: str, page_id: PageId) -> PageSource: ...
+
+    def write_source(self, workspace: str, page_id: PageId, markdown: str, expected_version: str) -> PageSource:
+        """Remplace le Markdown de la page ; VersionConflict si elle a changé depuis expected_version."""
+        ...
