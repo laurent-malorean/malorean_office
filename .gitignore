@@ -18,10 +18,7 @@ _SECRET/
 # Configuration locale (clé de signature des sessions, réglages)
 .env
 
-# Workspaces : seuls les exemples sont suivis ; les workspaces personnels restent hors de git
-workspaces/*
-!workspaces/exemple1/
-!workspaces/exemple2/
+
 
 # Fichiers du Finder (macOS)
 .DS_Store
