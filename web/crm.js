@@ -10,10 +10,12 @@ import { pageUrl } from "./api-client.js";
 import { el, pageHref } from "./dom.js";
 import { cardList, cardTile } from "./board-view.js";
 import {
-  actionsOf, boardColumns, filterPeople, initialStatus, isDueToday, lateCount, lateDays, lateLabel, openCount, openLabel, today,
+  actionsOf, boardColumns, filterPeople, initialStatus, isDueToday, keptProjects, lateCount, lateDays, lateLabel, openCount, openLabel,
+  projectForNewAction, toggleProject, today, visibleActions,
 } from "./crm-model.js";
 import { actionBody, actionDialog, actionItems, actionOpener, nameInput, openActionDialog, projectTag, send } from "./crm-parts.js";
 
+import { PROJECT_COLORS, projectInk } from "./crm-colors.js";
 import { projectsPanel } from "./crm-projects.js";
 
 export { attachCrmCompany, attachCrmPerson } from "./crm-sheets.js";
@@ -27,6 +29,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   let query = "";
   let dragging = null; // l'action glissée dans le Kanban
   let tab = "kanban"; // l'onglet affiché
+  let selected = new Set(); // les projets cochés dans le filtre du Kanban (aucun : tous) ; gardés quand la page est relue
   const unfolded = new Set(); // les personnes dépliées sur leurs actions (gardées quand la page est relue)
 
   const reload = async () => {
@@ -37,6 +40,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   const openAction = actionOpener({ dialog, api, workspace, reload, lists: () => ({ statuses: crm.statuses, channels: crm.channels, projects: crm.projects }) });
 
   const board = el("div", { class: "kanban crm-board", role: "region", "aria-label": "Kanban des actions" });
+  const filter = el("div", { class: "crm-filter-host" }); // la rangée de projets ; absente si le CRM n'a pas de projet
   const search = el("input", { class: "crm-search", type: "search", placeholder: "Rechercher une personne", "aria-label": "Rechercher une personne" });
   search.addEventListener("input", () => ((query = search.value), renderPeople()));
   const newPerson = nameInput({
@@ -49,13 +53,13 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     create: (title) => api(pageUrl(workspace, "crm-companies", pageId), { method: "POST", body: { title, fields: {} } }),
     created: (title) => `« ${title} » ajoutée au CRM.`,
   });
-  const projects = projectsPanel({ api, workspace, pageId, reload });
+  const projects = projectsPanel({ api, workspace, pageId, reload, onShow: (project) => showProject(project.id) });
   const people = el("div", { class: "crm-people" });
   const companies = el("div", { class: "crm-companies" });
   const tabs = Object.fromEntries(TABS.map(([key, label]) => [key, el("button", { type: "button", role: "tab", class: "crm-tab", onclick: () => show(key) }, [label])]));
   const count = el("span", { class: "crm-open-count" });
   const panels = {
-    kanban: el("div", { role: "tabpanel", "aria-label": "Kanban" }, [board]),
+    kanban: el("div", { role: "tabpanel", "aria-label": "Kanban" }, [filter, board]),
     people: el("div", { role: "tabpanel", "aria-label": "Personnes" }, [el("div", { class: "crm-toolbar" }, [search, newPerson.button]), newPerson.row, people]),
     companies: el("div", { role: "tabpanel", "aria-label": "Entreprises" }, [el("div", { class: "crm-toolbar" }, [newCompany.button]), newCompany.row, companies]),
     projects: el("div", { role: "tabpanel", "aria-label": "Projets" }, [el("div", { class: "crm-toolbar" }, [projects.toolbar]), projects.row, projects.rows]),
@@ -75,10 +79,37 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     const open = openCount(crm.actions);
     count.textContent = openLabel(open, lateCount(crm.actions, today()));
     count.classList.toggle("none", open === 0);
+    renderFilter();
     renderBoard();
     renderPeople();
     renderCompanies();
     projects.render(crm);
+  }
+
+  // --- Filtre par projets : « Tous les projets », puis un bouton arrondi par projet ; les projets cochés s'additionnent ---
+
+  function renderFilter() {
+    selected = keptProjects(selected, crm.projects);
+    const pill = (label, pressed, onclick, style = "") =>
+      el("button", { type: "button", class: "crm-filter-pill", "aria-pressed": String(pressed), style, onclick }, [label]);
+    const choose = (next) => ((selected = next), renderFilter(), renderBoard());
+    filter.replaceChildren(...(crm.projects.length
+      ? [el("div", { class: "crm-project-filter", role: "group", "aria-label": "Filtrer les actions par projet" }, [
+          pill("Tous les projets", selected.size === 0, () => choose(new Set()), "--project: currentColor; --ink: var(--bg)"),
+          ...crm.projects.map((p) => {
+            const color = PROJECT_COLORS[p.color] ?? "#9ca3af";
+            return pill(p.title, selected.has(p.id), () => choose(toggleProject(selected, p.id)), `--project: ${color}; --ink: ${projectInk(color)}`);
+          }),
+        ])]
+      : []));
+  }
+
+  // Depuis l'onglet « Projets » : le Kanban, filtré sur ce projet seul.
+  function showProject(projectId) {
+    selected = new Set([projectId]);
+    show("kanban");
+    renderFilter();
+    renderBoard();
   }
 
   // --- Kanban : une colonne par statut ; une action lâchée dans une autre colonne en prend le statut ---
@@ -86,7 +117,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   function renderBoard() {
     const day = today();
     board.replaceChildren(
-      ...boardColumns(crm.actions, day).map(({ status, cards }) =>
+      ...boardColumns(visibleActions(crm.actions, selected), day).map(({ status, cards }) =>
         el("section", { class: "kanban-column" }, [
           el("div", { class: "kanban-column-header" }, [
             el("h2", { class: "kanban-column-title" }, [status]),
@@ -141,7 +172,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   // Une nouvelle action, depuis une colonne : à son statut (sauf une action IN, qui naît en TODO), pour une personne
   // choisie dans la fenêtre.
   function newAction(status) {
-    const a = { id: null, person: null, direction: "OUT", status: initialStatus("OUT", status), date: today(), title: "", channel: "", description: "", project_id: null };
+    const a = { id: null, person: null, direction: "OUT", status: initialStatus("OUT", status), date: today(), title: "", channel: "", description: "", project_id: projectForNewAction(selected) };
     openActionDialog(dialog, a, {
       statuses: crm.statuses,
       channels: crm.channels,

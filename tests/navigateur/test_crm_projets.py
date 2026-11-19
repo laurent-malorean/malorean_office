@@ -223,3 +223,91 @@ def test_the_window_opened_from_a_person_sheet_also_has_the_project_dropdown(wik
     page.locator(".crm-action", has_text="Relancer Acme").click()
 
     expect(page.get_by_label("Projet", exact=True).locator("option")).to_have_text(["Sans projet", "Refonte du site"])
+
+
+# --- Le filtre du Kanban par projets ---
+
+THREE = [
+    ("a", "Relancer Acme", "TODO", TODAY, "refonte-du-site"),
+    ("b", "Appeler Globex", "TODO", TODAY, "site-mobile"),
+    ("c", "Rappeler Marie", "TODO", TODAY, ""),
+    ("d", "Envoyer le devis", "Progress", TODAY, "refonte-du-site"),
+]
+
+
+def titles_on_board(page):
+    return page.locator(".crm-board .crm-card-title")
+
+
+def test_the_filter_row_has_all_projects_first_then_one_button_per_project(wiki):
+    page = open_crm(wiki, [SITE, MOBILE], THREE, tab="Kanban")
+
+    row = page.locator(".crm-project-filter")
+    expect(row.get_by_role("button")).to_have_text(["Tous les projets", "Refonte du site", "Site mobile"])
+    expect(row.get_by_role("button", name="Tous les projets")).to_have_attribute("aria-pressed", "true")
+    expect(row.get_by_role("button", name="Refonte du site")).to_have_attribute("aria-pressed", "false")
+
+
+def test_without_any_project_there_is_no_filter_row(wiki):
+    page = open_crm(wiki, [], [("c", "Rappeler Marie", "TODO", TODAY, "")], tab="Kanban")
+
+    expect(page.locator(".crm-board")).to_be_visible()
+    expect(page.locator(".crm-project-filter")).to_have_count(0)
+
+
+def test_clicking_projects_keeps_only_their_cards_and_they_add_up(wiki):
+    page = open_crm(wiki, [SITE, MOBILE], THREE, tab="Kanban")
+    row = page.locator(".crm-project-filter")
+    expect(titles_on_board(page)).to_have_count(4)
+
+    row.get_by_role("button", name="Refonte du site").click()
+    expect(titles_on_board(page)).to_have_text(["Relancer Acme", "Envoyer le devis"])
+    expect(row.get_by_role("button", name="Refonte du site")).to_have_attribute("aria-pressed", "true")
+    expect(row.get_by_role("button", name="Tous les projets")).to_have_attribute("aria-pressed", "false")
+
+    row.get_by_role("button", name="Site mobile").click()
+    expect(titles_on_board(page)).to_have_count(3)  # le cumul ; l'action « sans projet » est masquée
+    assert sorted(titles_on_board(page).all_inner_texts()) == ["Appeler Globex", "Envoyer le devis", "Relancer Acme"]
+
+    row.get_by_role("button", name="Refonte du site").click()  # on décoche
+    expect(titles_on_board(page)).to_have_text(["Appeler Globex"])
+
+    row.get_by_role("button", name="Tous les projets").click()
+    expect(titles_on_board(page)).to_have_count(4)
+    expect(row.get_by_role("button", name="Tous les projets")).to_have_attribute("aria-pressed", "true")
+    expect(row.get_by_role("button", name="Site mobile")).to_have_attribute("aria-pressed", "false")
+
+
+def test_the_filter_changes_the_cards_of_the_columns_but_not_the_total_of_the_banner(wiki):
+    page = open_crm(wiki, [SITE, MOBILE], THREE, tab="Kanban")
+
+    page.locator(".crm-project-filter").get_by_role("button", name="Site mobile").click()
+
+    todo = page.locator(".crm-board .kanban-column").first
+    expect(todo.locator(".kanban-count")).to_have_text("1")
+    expect(page.locator(".crm-open-count")).to_have_text("4 actions en cours")
+
+
+def test_a_new_action_takes_the_filtered_project_only_when_there_is_exactly_one(wiki):
+    page = open_crm(wiki, [SITE, MOBILE], THREE, tab="Kanban")
+    row = page.locator(".crm-project-filter")
+    todo = page.locator(".crm-board .kanban-column").first
+
+    row.get_by_role("button", name="Site mobile").click()
+    todo.get_by_role("button", name="Ajouter une action").click()
+    expect(page.get_by_label("Projet", exact=True)).to_have_value("accueil/glossaire-metier/clients/projets/site-mobile")
+    page.get_by_role("button", name="Fermer").click()
+
+    row.get_by_role("button", name="Refonte du site").click()  # deux projets : aucun n'est repris
+    todo.get_by_role("button", name="Ajouter une action").click()
+    expect(page.get_by_label("Projet", exact=True)).to_have_value("")
+
+
+def test_the_projects_tab_opens_the_kanban_filtered_on_a_project(wiki):
+    page = open_crm(wiki, [SITE, MOBILE], THREE)
+
+    page.get_by_role("button", name="Voir les actions de Site mobile").click()
+
+    expect(page.get_by_role("tab", name="Kanban")).to_have_attribute("aria-selected", "true")
+    expect(titles_on_board(page)).to_have_text(["Appeler Globex"])
+    expect(page.locator(".crm-project-filter").get_by_role("button", name="Site mobile")).to_have_attribute("aria-pressed", "true")

@@ -71,3 +71,21 @@ export function openLabel(count, late = 0) {
   if (count === 0) return "Aucune action en cours";
   return `${count} action${count > 1 ? "s" : ""} en cours${late > 0 ? ` · ${late} en retard` : ""}`;
 }
+
+// --- Le filtre du Kanban par projets : des projets cochés, cumulables ; aucun coché : tous ---
+
+// Les actions montrées : celles des projets cochés (une action sans projet n'est montrée que quand aucun n'est coché).
+export const visibleActions = (actions, selected) => (selected.size === 0 ? actions : actions.filter((a) => selected.has(a.project_id)));
+
+// Les projets cochés après un clic sur un projet : coché s'il ne l'était pas, décoché sinon. L'ensemble d'origine ne change pas.
+export function toggleProject(selected, projectId) {
+  const next = new Set(selected);
+  if (!next.delete(projectId)) next.add(projectId);
+  return next;
+}
+
+// Un projet supprimé n'est plus coché.
+export const keptProjects = (selected, projects) => new Set([...selected].filter((id) => projects.some((p) => p.id === id)));
+
+// Le projet d'une nouvelle action créée depuis le Kanban : celui du filtre, s'il n'y en a qu'un ; sinon, aucun.
+export const projectForNewAction = (selected) => (selected.size === 1 ? [...selected][0] : null);

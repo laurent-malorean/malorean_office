@@ -10,7 +10,8 @@ import { lateCount, openCount, today } from "./crm-model.js";
 import { nameInput, send } from "./crm-parts.js";
 
 // Rend le panneau (rows, et le bouton « Nouveau projet » avec son champ), et render(crm) pour le redessiner.
-export function projectsPanel({ api, workspace, pageId, reload }) {
+// onShow(projet) : ouvre le Kanban filtré sur ce projet.
+export function projectsPanel({ api, workspace, pageId, reload, onShow }) {
   const rows = el("div", { class: "crm-projects" });
   const newProject = nameInput({
     workspace, button: "Nouveau projet", label: "Nom du nouveau projet", navigate: false, onCreated: reload,
@@ -47,8 +48,10 @@ export function projectsPanel({ api, workspace, pageId, reload }) {
       el("div", { class: "crm-project-row" }, [
         swatch,
         name,
-        el("span", { class: "crm-project-open" }, [`${openCount(mine)} en cours`]),
-        ...(late ? [el("span", { class: "crm-project-late" }, [`${late} en retard`])] : []),
+        el("button", { type: "button", class: "crm-project-show", "aria-label": `Voir les actions de ${project.title}`, onclick: () => onShow(project) }, [
+          el("span", { class: "crm-project-open" }, [`${openCount(mine)} en cours`]),
+          ...(late ? [el("span", { class: "crm-project-late" }, [`${late} en retard`])] : []),
+        ]),
         remove,
       ]),
       ...(paletteOf === project.id ? [palette(project)] : []),

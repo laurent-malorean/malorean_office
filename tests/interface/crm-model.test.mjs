@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   actionLine, actionsOf, boardColumns, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, openLabel,
-  splitActions, today,
+  keptProjects, projectForNewAction, splitActions, toggleProject, today, visibleActions,
 } from "../../web/crm-model.js";
 
 test("la date du jour au format 2026-10-26", () => {
@@ -136,4 +136,50 @@ test("la bannière dit aussi combien d'actions en cours sont en retard", () => {
   assert.equal(openLabel(3, 0), "3 actions en cours");
   assert.equal(openLabel(3), "3 actions en cours");
   assert.equal(openLabel(0, 0), "Aucune action en cours");
+});
+
+// --- Le filtre du Kanban par projets : des projets cochés, cumulables ; aucun coché : tous ---
+
+const SITE = "p/site";
+const MOBILE = "p/mobile";
+const filterActions = [
+  { title: "A", project_id: SITE },
+  { title: "B", project_id: MOBILE },
+  { title: "C", project_id: null },
+  { title: "D", project_id: SITE },
+];
+const titles = (actions) => actions.map((a) => a.title);
+
+test("sans projet coché, toutes les actions sont montrées", () => {
+  assert.deepEqual(titles(visibleActions(filterActions, new Set())), ["A", "B", "C", "D"]);
+});
+
+test("un projet coché ne laisse que ses actions ; plusieurs projets cochés s'additionnent", () => {
+  assert.deepEqual(titles(visibleActions(filterActions, new Set([SITE]))), ["A", "D"]);
+  assert.deepEqual(titles(visibleActions(filterActions, new Set([SITE, MOBILE]))), ["A", "B", "D"]);
+});
+
+test("une action sans projet n'est montrée que quand aucun projet n'est coché", () => {
+  assert.equal(titles(visibleActions(filterActions, new Set([SITE, MOBILE]))).includes("C"), false);
+  assert.equal(titles(visibleActions(filterActions, new Set())).includes("C"), true);
+});
+
+test("cliquer un projet le coche, le recliquer le décoche, sans toucher aux autres", () => {
+  const one = toggleProject(new Set(), SITE);
+  const two = toggleProject(one, MOBILE);
+  assert.deepEqual([...two], [SITE, MOBILE]);
+  assert.deepEqual([...toggleProject(two, SITE)], [MOBILE]);
+  assert.deepEqual([...one], [SITE]); // l'ensemble d'origine n'est pas modifié
+});
+
+test("un projet supprimé n'est plus coché", () => {
+  const projects = [{ id: MOBILE }];
+  assert.deepEqual([...keptProjects(new Set([SITE, MOBILE]), projects)], [MOBILE]);
+  assert.deepEqual([...keptProjects(new Set([SITE]), projects)], []);
+});
+
+test("une nouvelle action reprend le projet filtré, seulement s'il n'y en a qu'un", () => {
+  assert.equal(projectForNewAction(new Set([SITE])), SITE);
+  assert.equal(projectForNewAction(new Set()), null);
+  assert.equal(projectForNewAction(new Set([SITE, MOBILE])), null);
 });
