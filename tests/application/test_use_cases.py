@@ -88,9 +88,11 @@ def test_page_tree_covers_the_whole_workspace(repo):
             PageTree(
                 summary("accueil/architecture", "Architecture"),
                 (PageTree(summary("accueil/architecture/api", "API"), ()),),
+                has_children=True,
             ),
             PageTree(summary("accueil/glossaire", "Glossaire"), ()),
         ),
+        has_children=True,
     )
 
 
@@ -127,6 +129,22 @@ def test_page_tree_does_not_open_each_page(repo, monkeypatch):
     monkeypatch.setattr(repo, "list_children", lambda *_: pytest.fail("enfants listés page par page"))
 
     assert GetPageTree(repo)("doc") == expected
+
+
+def test_only_the_open_branches_of_the_tree_are_read(repo, monkeypatch):
+    """Sur un gros wiki, seules les pages dépliées montrent leurs sous-pages : le reste n'est pas lu."""
+    monkeypatch.setattr(repo, "outline", lambda *_: pytest.fail("tout le wiki parcouru"))
+
+    tree = GetPageTree(repo)("doc", open={PageId.parse("accueil")})
+
+    assert tree == PageTree(
+        summary("accueil", "Accueil"),
+        (
+            PageTree(summary("accueil/architecture", "Architecture"), (), has_children=True),
+            PageTree(summary("accueil/glossaire", "Glossaire"), ()),
+        ),
+        has_children=True,
+    )
 
 
 def test_page_tree_of_unknown_workspace(repo):

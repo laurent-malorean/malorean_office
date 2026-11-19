@@ -59,6 +59,10 @@ class InMemoryWorkspaceRepository:
             key=lambda s: s.title,
         )
 
+    def has_children(self, workspace: str, page_id: PageId) -> bool:
+        self.get_page(workspace, page_id)
+        return any(ws == workspace and pid.parent == page_id for ws, pid in self._pages)
+
     def save_outlines(self) -> None:
         pass
 

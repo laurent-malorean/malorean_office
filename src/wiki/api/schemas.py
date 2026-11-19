@@ -70,11 +70,15 @@ class WorkspaceIn(BaseModel):
 class PageTreeOut(BaseModel):
     id: str
     title: str
+    has_children: bool
     children: list[PageTreeOut]
 
     @classmethod
     def of(cls, tree: PageTree) -> PageTreeOut:
-        return cls(id=str(tree.page.id), title=tree.page.title, children=[cls.of(c) for c in tree.children])
+        return cls(
+            id=str(tree.page.id), title=tree.page.title, has_children=tree.has_children,
+            children=[cls.of(c) for c in tree.children],
+        )
 
 
 class ExternalLinkOut(BaseModel):

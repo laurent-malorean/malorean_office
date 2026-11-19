@@ -72,6 +72,8 @@ class PageReading:
 class PageTree:
     page: PageSummary
     children: tuple[PageTree, ...]
+    # Vrai si la page a des sous-pages, même quand elles ne sont pas lues (branche repliée).
+    has_children: bool = False
 
 
 class ListWorkspaces:
@@ -96,8 +98,11 @@ class GetPageTree:
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
 
-    def __call__(self, workspace: str) -> PageTree:
-        """D'après le titre et les liens de chaque page : aucune page n'est ouverte en entier."""
+    def __call__(self, workspace: str, open: Collection[PageId] | None = None) -> PageTree:
+        """D'après le titre et les liens de chaque page : aucune page n'est ouverte en entier. Avec open, seules
+        ces pages montrent leurs sous-pages : le reste du wiki n'est pas lu, quelle que soit sa taille."""
+        if open is not None:
+            return self._branches(workspace, set(open))
         outline = self._repository.outline(workspace)
         children: dict[PageId, list[PageOutline]] = {}
         for page in outline[1:]:
@@ -106,9 +111,19 @@ class GetPageTree:
         def subtree(page: PageOutline) -> PageTree:
             by_id = {child.summary.id: child for child in children.get(page.summary.id, [])}
             ordered = order_by_links((child.summary for child in by_id.values()), page.links)
-            return PageTree(page.summary, tuple(subtree(by_id[child.id]) for child in ordered))
+            return PageTree(page.summary, tuple(subtree(by_id[child.id]) for child in ordered), bool(ordered))
 
         return subtree(outline[0])
+
+    def _branches(self, workspace: str, open: set[PageId]) -> PageTree:
+        def branch(page: PageSummary) -> PageTree:
+            if page.id not in open:
+                return PageTree(page, (), self._repository.has_children(workspace, page.id))
+            children = _children(self._repository, workspace, self._repository.get_page(workspace, page.id))
+            return PageTree(page, tuple(branch(child) for child in children), bool(children))
+
+        main_page = self._repository.get_workspace(workspace).main_page
+        return branch(self._repository.get_page(workspace, main_page).summary)
 
 
 def _children(repository: WorkspaceRepository, workspace: str, page: Page) -> list[PageSummary]:

@@ -141,13 +141,24 @@ def test_page_tree(client):
     assert client.get("/api/workspaces/doc/tree").json() == {
         "id": "accueil",
         "title": "Accueil",
+        "has_children": True,
         "children": [
             {
                 "id": "accueil/architecture",
                 "title": "Architecture",
-                "children": [{"id": "accueil/architecture/api", "title": "API", "children": []}],
+                "has_children": True,
+                "children": [{"id": "accueil/architecture/api", "title": "API", "has_children": False, "children": []}],
             }
         ],
+    }
+
+
+def test_page_tree_with_only_the_open_branches(client):
+    assert client.get("/api/workspaces/doc/tree", params={"open": "accueil"}).json() == {
+        "id": "accueil",
+        "title": "Accueil",
+        "has_children": True,
+        "children": [{"id": "accueil/architecture", "title": "Architecture", "has_children": True, "children": []}],
     }
 
 

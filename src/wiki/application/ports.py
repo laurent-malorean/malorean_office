@@ -203,6 +203,10 @@ class WorkspaceRepository(Protocol):
 
     def list_children(self, workspace: str, page_id: PageId) -> list[PageSummary]: ...
 
+    def has_children(self, workspace: str, page_id: PageId) -> bool:
+        """Sans lire les sous-pages."""
+        ...
+
     def save_outlines(self) -> None:
         """Garde les résumés des pages pour le prochain lancement (rien à faire pour un stockage sans lancement)."""
         ...

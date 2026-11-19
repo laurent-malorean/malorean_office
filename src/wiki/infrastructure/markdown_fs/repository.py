@@ -567,6 +567,18 @@ class FileSystemWorkspaceRepository:
         ]
         return sorted(children, key=lambda child: child.title.casefold())
 
+    def has_children(self, workspace: str, page_id: PageId) -> bool:
+        folder = self._page_file(workspace, page_id).with_suffix("")
+        try:
+            with os.scandir(folder) as entries:
+                return any(
+                    entry.name.endswith(_EXTENSION) and not entry.name.startswith(".") and entry.is_file()
+                    and (not entry.is_symlink() or self._is_inside_root(Path(entry.path)))
+                    for entry in entries
+                )
+        except (FileNotFoundError, NotADirectoryError):
+            return False
+
     def _workspace_dir(self, name: str) -> Path:
         if not name or name.startswith(".") or "/" in name or "\\" in name:
             raise WorkspaceNotFound(name)

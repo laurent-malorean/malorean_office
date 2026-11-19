@@ -297,6 +297,18 @@ def test_a_missing_or_unreadable_outlines_file_only_means_reading_the_pages(root
     assert [p.summary.title for p in outline] == ["Accueil", "Architecture", "api", "Glossaire métier"]
 
 
+def test_has_children_without_reading_them(root, repo, monkeypatch):
+    write(root, "exemple1/accueil/glossaire-metier/.cachee.md")
+    write(root, "exemple1/accueil/glossaire-metier/notes.txt")
+    parsed = count_parsing(monkeypatch)
+
+    assert repo.has_children("exemple1", PageId.parse("accueil"))
+    assert repo.has_children("exemple1", PageId.parse("accueil/architecture"))
+    assert not repo.has_children("exemple1", PageId.parse("accueil/glossaire-metier"))
+    assert not repo.has_children("exemple1", PageId.parse("accueil/architecture/api"))
+    assert parsed == []
+
+
 def test_outline_of_unknown_workspace(repo):
     with pytest.raises(WorkspaceNotFound):
         repo.outline("inconnu")

@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
@@ -285,8 +285,10 @@ def create_app(
         return [SearchResultOut.of(m) for m in search_pages(workspace, q)]
 
     @app.get("/api/workspaces/{workspace}/tree")
-    def tree(workspace: str) -> PageTreeOut:
-        return PageTreeOut.of(get_page_tree(workspace))
+    def tree(workspace: str, open: list[str] | None = Query(None)) -> PageTreeOut:
+        """Toute l'arborescence ; avec open (répété), seules ces pages montrent leurs sous-pages."""
+        branches = None if open is None else [parse_page_id(page_id) for page_id in open]
+        return PageTreeOut.of(get_page_tree(workspace, branches))
 
     @app.get("/api/workspaces/{workspace}/pages/{page_id:path}", response_model_exclude_none=True)
     def page(workspace: str, page_id: str) -> PageOut:
