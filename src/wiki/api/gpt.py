@@ -14,6 +14,10 @@ from wiki.api.scope import check_workspace, key_workspace
 from wiki.application.ports import LinkFix, WorkspaceRepository
 from wiki.application.use_cases import (
     Written,
+    DeletePage,
+    RenamePageNow,
+    ReplaceSection,
+    RestorePage,
     AppendToPage,
     ChangePropertyNow,
     CreatePageAtEnd,
@@ -58,6 +62,7 @@ PROPERTIES_FIELD = (
 
 # Les écritures peuvent être « toujours autorisées » dans ChatGPT (sinon confirmation à chaque fois).
 WRITE = {"x-openai-isConsequential": False}
+CONFIRM = {"x-openai-isConsequential": True}  # ChatGPT demande confirmation à chaque fois
 
 
 class WorkspaceItem(BaseModel):
@@ -132,7 +137,32 @@ class PageRef(BaseModel):
 class Append(BaseModel):
     workspace: str | None = Field(None, description=WORKSPACE_FIELD)
     page: str
-    markdown: str = Field(description="Markdown à ajouter à la fin de la page.")
+    markdown: str = Field(description="Markdown à ajouter à la fin de la page (ou de la section).")
+    section: str | None = Field(None, description="Titre de la page sous lequel ajouter (à la fin de sa section), "
+                                "ex. « FR » ; la fin de la page par défaut.")
+
+
+class SectionReplace(BaseModel):
+    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    page: str
+    section: str = Field(description="Titre de la section, ex. « FR ».")
+    markdown: str = Field(description="Nouveau contenu de la section, sans son titre ; vide : la section est vidée.")
+
+
+class Rename(BaseModel):
+    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    page: str
+    title: str
+
+
+class PageToTrash(BaseModel):
+    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    page: str
+
+
+class Restore(BaseModel):
+    workspace: str | None = Field(None, description=WORKSPACE_FIELD)
+    trash_id: str = Field(description="Donné par trashPage.")
 
 
 class Replace(BaseModel):
@@ -291,6 +321,10 @@ def create_gpt_app(
     set_transcript = SetTranscript(repository)
     move_page = MovePage(repository)
     append = AppendToPage(repository)
+    replace_in_section = ReplaceSection(repository)
+    rename = RenamePageNow(repository)
+    delete = DeletePage(repository)
+    restore = RestorePage(repository)
 
     def target(request: Request, workspace: str | None) -> str:
         """Le workspace visé : celui de la clé d'API s'il n'est pas précisé."""
@@ -372,13 +406,60 @@ def create_gpt_app(
     @app.post(
         "/append",
         operation_id="appendToPage",
-        description="Ajoute du Markdown à la fin d'une page existante, sans toucher au reste.",
+        description="Ajoute du Markdown à la fin d'une page existante, ou à la fin d'une de ses sections (section), "
+        "sans toucher au reste.",
         openapi_extra=WRITE,
     )
     def append_to_page(request: Request, body: Append) -> Saved:
         workspace = target(request, body.workspace)
-        written = append(workspace, parse_page_id(body.page), body.markdown)
-        return Saved(workspace=workspace, page=body.page, version=written.version, **LinkReport.of(written.links))
+        return saved(workspace, body.page, append(workspace, parse_page_id(body.page), body.markdown, body.section))
+
+    @app.post(
+        "/section",
+        operation_id="replaceSection",
+        description="Remplace le contenu d'une seule section d'une page (les blocs sous un titre, jusqu'au titre suivant "
+        "de même niveau ou de niveau supérieur) ; le titre et le reste de la page ne changent pas. À préférer à "
+        "replacePage pour modifier une partie de page. Refusé si le titre est absent ou en double.",
+        openapi_extra=WRITE,
+    )
+    def replace_section(request: Request, body: SectionReplace) -> Saved:
+        workspace = target(request, body.workspace)
+        return saved(workspace, body.page, replace_in_section(workspace, parse_page_id(body.page), body.section, body.markdown))
+
+    @app.post(
+        "/rename",
+        operation_id="renamePage",
+        description="Change le titre d'une page ; elle garde sa place et son chemin, ses liens restent valables.",
+        openapi_extra=WRITE,
+    )
+    def rename_page(request: Request, body: Rename) -> PageRef:
+        workspace = target(request, body.workspace)
+        rename(workspace, parse_page_id(body.page), body.title)
+        return PageRef(workspace=workspace, page=body.page, title=read(workspace, parse_page_id(body.page)).view.page.title)
+
+    @app.post(
+        "/trash",
+        operation_id="trashPage",
+        description="Met une page à la corbeille, avec ses sous-pages et ses pièces jointes ; restaurable avec "
+        "restorePage (trash_id de la réponse). Seulement sur demande explicite. Refusé pour la page principale.",
+        openapi_extra=CONFIRM,
+    )
+    def trash_page(request: Request, body: PageToTrash) -> Trashed:
+        workspace = target(request, body.workspace)
+        entry = delete(workspace, parse_page_id(body.page))
+        return Trashed(workspace=workspace, page=body.page, title=entry.title, pages=entry.pages, trash_id=entry.id)
+
+    @app.post(
+        "/restore",
+        operation_id="restorePage",
+        description="Restaure une page mise à la corbeille (trash_id donné par trashPage), avec ses sous-pages : à sa "
+        "place, ou sous la page principale si sa page parente n'existe plus.",
+        openapi_extra=WRITE,
+    )
+    def restore_page(request: Request, body: Restore) -> PageRef:
+        workspace = target(request, body.workspace)
+        page_id = restore(workspace, body.trash_id)
+        return PageRef(workspace=workspace, page=str(page_id), title=read(workspace, page_id).view.page.title)
 
     @app.put(
         "/page",
@@ -389,8 +470,7 @@ def create_gpt_app(
     )
     def replace_page(request: Request, body: Replace) -> Saved:
         workspace = target(request, body.workspace)
-        written = replace(workspace, parse_page_id(body.page), body.markdown, body.version)
-        return Saved(workspace=workspace, page=body.page, version=written.version, **LinkReport.of(written.links))
+        return saved(workspace, body.page, replace(workspace, parse_page_id(body.page), body.markdown, body.version))
 
     @app.post(
         "/import-page",

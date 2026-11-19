@@ -272,3 +272,9 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Le wiki corrige ces liens à l'écriture (`create_page`, `append_to_page`, `replace_page`) et signale les liens vers des pages absentes.
     - `create_page` range le lien sous un titre de la page parente (`section`).
     - `read_page` signale liens à corriger, liens cassés, sous-pages sans lien.
+
+40. **ChatGPT : modifier sans tout réécrire** — *terminée*
+    - Constat : un remplacement de la page Accueil par ChatGPT avait effacé l'introduction, des encadrés et le lien d'une sous-page.
+    - `replace_section` : modifier une seule section ; `append_to_page` sous un titre.
+    - `replace_page` et `replace_section` disent les blocs disparus et les sous-pages qui ne sont plus liées.
+    - `rename_page`, `delete_page` (corbeille ; confirmation demandée dans ChatGPT pour le GPT), `restore_page`.

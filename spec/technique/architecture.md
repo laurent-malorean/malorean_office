@@ -142,7 +142,10 @@ workspaces/
 - `fix_links` (`markdown_fs/page_links.py`, port `WorkspaceRepository.fix_links`) : un lien qui ne mène à aucune page depuis la page source, mais dont le chemin est celui d'une page du workspace (avec ou sans `.md`, ancre gardée), est récrit en lien relatif ; un lien `.md` vers une page absente est relevé. Liens externes, ancres seules, fichiers joints et code : inchangés. Même parcours des liens que `rebase_links` (`_map_hrefs`).
 - `AppendToPage`, `ReplacePage`, `CreatePageAtEnd` (IA) : `Written(version, links)` / `Created(page, links)` ; réponses MCP et GPT : `fixed_links` [{written, fixed}], `broken_links`.
 - `CreatePageAtEnd(section=…)` : `section_end` (`domain/editing.py`) : fin de la section d'un titre (avant le titre suivant de même niveau ou supérieur) ; `SectionNotFound`, `AmbiguousSection` (422).
-- `ReadPage` : `PageReading.links` ; `read_page` / `readPage` : `links_to_fix`, `broken_links`, `unlinked_children`. Propriété `transcript: wiki` (texte récupéré par le wiki, pages web et PDF) ou `ia`.
+- `ReadPage` : `PageReading.links` ; `read_page` / `readPage` : `links_to_fix`, `broken_links`, `unlinked_children`.
+- Section : `section_range` / `replace_section` (`domain/editing.py`). `ReplaceSection` (MCP `replace_section`, GPT `replaceSection`, `POST /api/gpt/section`) : sur la version du moment ; `AppendToPage(section=…)`.
+- Ce qu'une réécriture fait perdre (`ReplacePage`, `ReplaceSection`) : `Written.removed` (blocs absents après, 80 caractères, 20 au plus) et `Written.unlinked` (sous-pages liées avant, plus après) ; réponses : `removed_blocks`, `unlinked_children`.
+- `RenamePageNow` (MCP `rename_page`, GPT `renamePage`) ; `DeletePage` / `RestorePage` (MCP `delete_page` / `restore_page`, GPT `trashPage` / `restorePage`) ; `trashPage` demande confirmation dans ChatGPT (`x-openai-isConsequential: true`). Propriété `transcript: wiki` (texte récupéré par le wiki, pages web et PDF) ou `ia`.
 - `SetTranscript` : remplace la section `## Transcript` (jusqu'au titre de niveau 2 suivant), ou l'ajoute ; puis `transcript: ia`.
 - Routes : `POST /api/workspaces/{ws}/web-imports/{page}` ; GPT `importPage`, `setTranscript` ; MCP `import_page`, `set_transcript`.
 

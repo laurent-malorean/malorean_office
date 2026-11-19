@@ -9,7 +9,10 @@ from wiki.application.ports import ApiKey
 from wiki.domain.model import PageId
 
 KEY = {"Authorization": "Bearer wiki_cle"}
-WRITES = {"createPage", "appendToPage", "replacePage", "setPageProperty", "importPdf", "importPage", "setTranscript", "movePage"}
+WRITES = {
+    "createPage", "appendToPage", "replacePage", "setPageProperty", "importPdf", "importPage", "setTranscript", "movePage",
+    "replaceSection", "renamePage", "restorePage",
+}
 
 
 class Keys:
@@ -44,10 +47,11 @@ def test_the_schema_for_chatgpt_is_public_and_points_to_the_public_address(clien
 
     assert schema["servers"] == [{"url": "https://wiki.exemple.ts.net/api/gpt"}]
     operations = {op["operationId"]: op for path in schema["paths"].values() for op in path.values()}
-    assert set(operations) == {"listWorkspaces", "searchPages", "getPageTree", "readPage"} | WRITES
+    assert set(operations) == {"listWorkspaces", "searchPages", "getPageTree", "readPage", "trashPage"} | WRITES
     assert all(op.get("description") for op in operations.values())
-    # Les écritures peuvent être « toujours autorisées » dans ChatGPT.
+    # Les écritures peuvent être « toujours autorisées » dans ChatGPT ; la mise à la corbeille se confirme à chaque fois.
     assert all(operations[name]["x-openai-isConsequential"] is False for name in WRITES)
+    assert operations["trashPage"]["x-openai-isConsequential"] is True
 
 
 def test_everything_else_requires_the_key(client):
@@ -225,3 +229,27 @@ def test_reading_a_page_reports_links_to_fix_and_unlinked_sub_pages(repo, client
     assert page["links_to_fix"] == [{"written": "/accueil", "fixed": "accueil"}]
     assert page["broken_links"] == ["accueil/absente"]
     assert {"page": "accueil/tomy", "title": "TOmy"} in page["unlinked_children"]
+
+
+def test_replace_one_section_and_append_under_a_heading(repo, client):
+    repo.set_chunks("doc", "accueil", ("## FR", "Ancien.", "## EN", "Old."))
+
+    replaced = client.post("/api/gpt/section", json={"workspace": "doc", "page": "accueil", "section": "FR", "markdown": "Nouveau."}, headers=KEY)
+    client.post("/api/gpt/append", json={"workspace": "doc", "page": "accueil", "section": "EN", "markdown": "More."}, headers=KEY)
+
+    assert replaced.status_code == 200 and replaced.json()["removed_blocks"] == ["Ancien."]
+    assert repo.get_page("doc", PageId.parse("accueil")).block_sources == ("## FR", "Nouveau.", "## EN", "Old.", "More.")
+
+
+def test_rename_trash_and_restore_a_page(repo, client):
+    repo.add_page("doc", "accueil/notes", "Notes")
+
+    renamed = client.post("/api/gpt/rename", json={"workspace": "doc", "page": "accueil/notes", "title": "Carnet"}, headers=KEY)
+    trashed = client.post("/api/gpt/trash", json={"workspace": "doc", "page": "accueil/notes"}, headers=KEY)
+    gone = repo.page_exists("doc", PageId.parse("accueil/notes"))
+    restored = client.post("/api/gpt/restore", json={"workspace": "doc", "trash_id": trashed.json()["trash_id"]}, headers=KEY)
+
+    assert renamed.json()["title"] == "Carnet"
+    assert trashed.json()["title"] == "Carnet" and not gone
+    assert restored.json()["page"] == "accueil/notes"
+    assert repo.page_exists("doc", PageId.parse("accueil/notes"))

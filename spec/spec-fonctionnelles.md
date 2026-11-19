@@ -125,6 +125,9 @@ Pas de soulignement.
 - Quand une IA écrit un lien avec le **chemin complet** de la page (`accueil/livre/texte.md`), le wiki le **corrige** à l'enregistrement et le dit dans sa réponse ; un lien vers une page qui n'existe pas est **signalé**.
 - Une IA peut ranger le lien d'une nouvelle sous-page **sous un titre** de la page parente (par exemple « FR »), à la fin de cette section ; refusé si le titre est absent ou en double.
 - À la lecture, une IA voit ce qui est à réparer : liens à corriger, liens cassés, sous-pages sans lien (affichées en bas de la page).
+- Une IA peut **modifier une seule section** d'une page (sous un titre) ou **ajouter sous un titre**, sans réécrire la page entière.
+- Quand une IA réécrit une page ou une section, la réponse dit **ce qui a disparu** (début des blocs) et quelles **sous-pages ne sont plus liées**.
+- Une IA peut **renommer** une page, la **mettre à la corbeille** (seulement sur demande ; avec le GPT, ChatGPT demande confirmation) et la **restaurer**.
 
 ### 2.6 Importer un PDF depuis son adresse
 
