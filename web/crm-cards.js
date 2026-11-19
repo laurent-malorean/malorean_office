@@ -23,7 +23,7 @@ export function actionCard(a, day, { projects, open, onDragStart }) {
     children: [
       el("div", { class: "crm-card-date" }, [when, ...(a.direction ? [` · ${directionLabel(a.direction)}`] : [])]),
       el("div", { class: "kanban-card-title crm-card-title" }, [a.title]),
-      el("div", { class: "crm-card-person" }, [`${a.person?.title ?? "Sans personne"} · ${a.company || "NODATA"}`]),
+      el("div", { class: "crm-card-person" }, a.person ? [`${a.person.title} · ${a.company || "NODATA"}`] : []), // sans personne : la ligne reste, vide
       ...(project ? [projectTag(project)] : []),
       ...(a.tags?.length ? [el("div", { class: "kanban-tags" }, a.tags.map((name) => tagChip(name)))] : []),
       ...cardBadges(a, { what: "action" }),

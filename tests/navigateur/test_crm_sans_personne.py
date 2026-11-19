@@ -20,7 +20,9 @@ def test_a_quick_action_can_be_added_without_a_person(wiki):
     saved(wiki, f"{ACTIONS}/{TODAY}-preparer-la-demo.md", "statut: TODO")
     assert "personne: '[[" not in wiki.fichier(f"{ACTIONS}/{TODAY}-preparer-la-demo.md")
     card = board_column(page, "TODO").locator(".kanban-card", has_text="Préparer la démo")
-    expect(card.locator(".crm-card-person")).to_have_text("Sans personne · NODATA")
+    other = board_column(page, "TODO").locator(".kanban-card", has_text="Demande de devis")
+    expect(card.locator(".crm-card-person")).to_have_text("")  # la ligne reste, vide : les cartes gardent la même hauteur
+    assert card.locator(".crm-card-person").bounding_box()["height"] == other.locator(".crm-card-person").bounding_box()["height"]
 
 
 def test_the_quick_line_proposes_no_person_by_default(wiki):
@@ -72,7 +74,7 @@ def test_an_existing_action_gets_a_person_or_loses_it_from_its_window(wiki):
             break
         page.wait_for_timeout(100)
     assert "personne: '[[" not in wiki.fichier(f"{ACTIONS}/{DEVIS[0]}.md")
-    expect(board_column(page, "TODO").locator(".crm-card-person")).to_have_text("Sans personne · NODATA")
+    expect(board_column(page, "TODO").locator(".crm-card-person")).to_have_text("")
 
     page.keyboard.press("Escape")  # la fenêtre reste ouverte après un enregistrement : on la ferme
     board_column(page, "TODO").locator(".kanban-card", has_text="Demande de devis").click()
