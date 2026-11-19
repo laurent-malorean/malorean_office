@@ -96,12 +96,12 @@ Détail et décisions : `spec/crm.md`. Cinq livrables, chacun utilisable seul, d
   - [x] « Anciens contacts » (replié) : personnes passées par l'entreprise et leurs actions faites pendant ce temps
   - [x] Page CRM : liste des entreprises, « Nouvelle entreprise »
   - [x] E-mail déjà connu signalé sur la fiche de la personne (lien vers l'autre), sans bloquer
-- [ ] 49. CRM — gestes sur plusieurs fichiers
-  - [ ] Une intention = une version : tous les fichiers touchés enregistrés ensemble, en un commit
-  - [ ] Geste interrompu (coupure, arrêt du serveur) terminé au lancement suivant (journal du workspace)
-  - [ ] Supprimer une entreprise : corbeille, ses personnes passent à NODATA, leur parcours garde l'ancienne
-  - [ ] Restaurer une entreprise : ne rattache pas les personnes passées à NODATA
-  - [ ] `docs/migration.md` à jour si besoin
+- [x] 49. CRM — gestes sur plusieurs fichiers
+  - [x] Une intention = une version : tous les fichiers touchés enregistrés ensemble, en un commit
+  - [x] Geste interrompu (coupure, arrêt du serveur) terminé au lancement suivant (journal du workspace)
+  - [x] Supprimer une entreprise : corbeille, ses personnes passent à NODATA, leur parcours garde l'ancienne
+  - [x] Restaurer une entreprise : ne rattache pas les personnes passées à NODATA
+  - [x] `docs/migration.md` : rien à faire en production (le journal naît au premier geste)
 - [ ] 50. CRM — IA (MCP), peut avancer au fil des livrables
   - [ ] Lire un CRM : personnes, entreprises, actions en cours
   - [ ] Créer et modifier une personne, une entreprise ; changer d'entreprise

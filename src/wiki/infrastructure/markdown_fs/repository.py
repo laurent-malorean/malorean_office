@@ -16,6 +16,7 @@ from pathlib import Path
 
 from wiki.infrastructure.markdown_fs.attachments import AttachmentFiles
 from wiki.infrastructure.markdown_fs.files import WIKI, WikiFiles
+from wiki.infrastructure.markdown_fs.intents import IntentFiles
 from wiki.infrastructure.markdown_fs.moves import MoveFiles
 from wiki.infrastructure.markdown_fs.page_files import PageFiles
 from wiki.infrastructure.markdown_fs.trash import TrashFiles
@@ -24,7 +25,7 @@ from wiki.infrastructure.markdown_fs.typed_pages import TypedPageFiles
 __all__ = ["WIKI", "FileSystemWorkspaceRepository"]
 
 
-class FileSystemWorkspaceRepository(PageFiles, AttachmentFiles, TrashFiles, MoveFiles, TypedPageFiles):
+class FileSystemWorkspaceRepository(PageFiles, AttachmentFiles, TrashFiles, MoveFiles, TypedPageFiles, IntentFiles):
     """Le dépôt complet (port WorkspaceRepository), fait de ses rôles ; chacun est dans son module, sur la base
     commune de files.py (emplacements, mémoire des fichiers lus, verrou d'écriture)."""
 

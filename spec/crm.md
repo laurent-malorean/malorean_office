@@ -133,7 +133,7 @@ CRM (un ou plusieurs par workspace)
 - **Corbeille** :
   - une action supprimée part à la corbeille, avec ses pièces jointes ; elle se restaure comme une page ;
   - une personne supprimée part à la corbeille ; ses actions restent dans le dossier des actions ;
-  - une entreprise supprimée part à la corbeille ; ses personnes passent à **NODATA** (leur parcours garde l'ancienne entreprise) ;
+  - une entreprise supprimée (bouton habituel de la corbeille, sur sa fiche) part à la corbeille ; ses personnes passent à **NODATA** (leur parcours garde l'ancienne entreprise, fermée ce jour-là ; leurs actions gardent l'entreprise du moment) ; la confirmation le dit ;
   - restaurer une entreprise ne rattache pas automatiquement les personnes passées à NODATA.
 - **IA (API, MCP)** : une IA lit le CRM, crée et modifie entreprises, personnes et actions (ex. : après un rendez-vous, ajouter l'action avec son résumé). Elle ne supprime rien définitivement. La documentation MCP est mise à jour en même temps.
 - **Indépendance** : rien n'est partagé entre deux CRM, ni entre deux workspaces.

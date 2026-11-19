@@ -23,6 +23,7 @@ from wiki.api.errors import install_error_handlers
 from wiki.api.events import ChangeHub
 from wiki.api.history import history_routes
 from wiki.api.crm import crm_routes
+from wiki.application.crm import FinishIntents
 from wiki.api.kanbans import kanban_routes
 from wiki.api.limits import BodySizeLimit
 from wiki.api.mcp import MCP_PATH, create_mcp
@@ -116,6 +117,7 @@ def create_app(
         for workspace in repository.list_workspaces():
             try:
                 repository.prepare(workspace.name)
+                FinishIntents(repository)(workspace.name)  # un geste du CRM interrompu par un arrêt du wiki
             except Exception:  # une page illisible : elle le sera aussi au premier affichage, qui le dira
                 logging.getLogger("wiki").exception("lecture d'avance du workspace %s en échec", workspace.name)
         save_indexes()

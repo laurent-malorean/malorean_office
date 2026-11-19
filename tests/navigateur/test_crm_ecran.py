@@ -348,3 +348,24 @@ def test_a_known_email_is_reported_on_the_person(wiki):
     page = wiki.ouvrir("accueil/glossaire-metier/clients/personnes/jean-dupont", "Jean Dupont")
 
     expect(page.locator(".crm-warning")).to_contain_text("Même e-mail que Jean Doublon")
+
+
+# --- Gestes sur plusieurs fichiers (livrable 49) ---
+
+
+def test_a_deleted_company_sends_its_people_to_nodata(wiki):
+    with_crm(wiki)
+    with_acme(wiki)
+    wiki.ecrire("accueil/glossaire-metier/clients/personnes.md", "---\ntitle: Personnes\ntype: crm-dossier\n---\n")
+    wiki.ecrire(JEAN, "---\ntitle: Jean Dupont\ntype: crm-personne\nentreprise: '[[acme]]'\nparcours: ['[[acme]] · 2024-01-10 →']\n---\n")
+    page = wiki.ouvrir("accueil/glossaire-metier/clients/entreprises/acme", "Acme")
+    messages = []
+    page.on("dialog", lambda dialog: messages.append(dialog.message))
+
+    page.click("#delete-button")
+
+    saved(wiki, JEAN, f"parcours: ['[[acme]] · 2024-01-10 → {TODAY}']")
+    assert "entreprise:" not in wiki.fichier(JEAN)
+    assert "personnes passeront à NODATA" in messages[0]
+    page.get_by_role("tab", name="Entreprises").click()
+    expect(page.locator(".crm-company-name")).to_have_text(["NODATA"])

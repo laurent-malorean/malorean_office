@@ -19,6 +19,7 @@ class InMemoryWorkspaceRepository:
         self._texts: dict[tuple[str, PageId], str] = {}
         self._typed: dict = {}  # contenu des pages d'un type (Kanban, carte mentale…)
         self._trash: dict[tuple[str, str], tuple[TrashEntry, dict[PageId, Page]]] = {}
+        self._intents: dict[str, dict[str, dict]] = {}  # le journal des gestes en cours, par workspace
 
     def add_page(self, workspace: str, page_id: str, title: str, text: str = "") -> None:
         pid = PageId.parse(page_id)
@@ -309,6 +310,18 @@ class InMemoryWorkspaceRepository:
             self._pages[(workspace, new_id)] = Page(new_id, p.title, p.blocks)
         del self._trash[(workspace, entry_id)]
         return new_root
+
+    def note_intent(self, workspace: str, intent) -> str:
+        intents = self._intents.setdefault(workspace, {})
+        intent_id = str(len(intents) + 1)
+        intents[intent_id] = dict(intent)
+        return intent_id
+
+    def pending_intents(self, workspace: str):
+        return list(self._intents.get(workspace, {}).items())
+
+    def clear_intent(self, workspace: str, intent_id: str) -> None:
+        self._intents.get(workspace, {}).pop(intent_id, None)
 
     def create_workspace(self, name: str, title: str) -> Workspace:
         if name in self._workspaces:

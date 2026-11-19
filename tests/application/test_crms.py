@@ -14,6 +14,8 @@ from wiki.application.crm import (
     CreateCrm,
     CreatePerson,
     DeleteAction,
+    DeleteCompany,
+    FinishIntents,
     OpenCompany,
     OpenCrm,
     OpenPerson,
@@ -22,6 +24,7 @@ from wiki.application.crm import (
 )
 from wiki.application.ports import AlreadyExists, VersionConflict
 from wiki.application.reading import OpenPage
+from wiki.application.trash import DeletePage, RestorePage
 from wiki.application.writing import CreateChildPage
 from wiki.domain.crm import Action, InvalidAction, InvalidCompanyChange, NotACompany, NotACrm, NotAnAction, NotAPerson
 from wiki.domain.model import PageHasNoSubPages, PageId, Property
@@ -362,3 +365,74 @@ def test_company_notes_are_the_text_of_its_page(repo):
     SaveNotes(repo)("doc", ACME, "Client **historique**.", version(repo, ACME))
 
     assert OpenCompany(repo)("doc", ACME).notes == "Client **historique**."
+
+
+# --- Gestes sur plusieurs fichiers (livrable 49) ---
+
+
+def jean_at_acme(repo):
+    crm(repo)
+    companies(repo)
+    CreatePerson(repo)("doc", CRM, "Jean Dupont", {}, company=ACME, today="2024-01-10")
+    CreatePerson(repo)("doc", CRM, "Marie Martin", {}, company=ACME, today="2024-01-10")
+    CreatePerson(repo)("doc", CRM, "Paul Globex", {}, company=GLOBEX, today="2024-01-10")
+    add(repo, title="Devis chez Acme")
+
+
+def companies_of(repo):
+    return {p.page.title: p.company for p in OpenCrm(repo)("doc", CRM).people}
+
+
+def test_a_deleted_company_goes_to_the_trash_and_its_people_to_nodata(repo):
+    jean_at_acme(repo)
+
+    DeleteCompany(repo)("doc", ACME, today="2026-10-26")
+
+    assert companies_of(repo) == {"Jean Dupont": "NODATA", "Marie Martin": "NODATA", "Paul Globex": "Globex"}
+    assert [(s.company, s.start, s.end) for s in OpenPerson(repo)("doc", JEAN).career] == [("acme", "2024-01-10", "2026-10-26")]
+    assert [e.title for e in repo.list_trash("doc")] == ["Acme"]
+    assert OpenPerson(repo)("doc", JEAN).actions[0].action.company == "acme"  # l'action garde l'entreprise du moment
+    assert repo.pending_intents("doc") == []
+
+
+def test_a_company_deleted_as_a_page_goes_the_same_way(repo):
+    jean_at_acme(repo)
+
+    DeletePage(repo)("doc", ACME)
+
+    assert companies_of(repo)["Jean Dupont"] == "NODATA"
+
+
+def test_an_interrupted_company_deletion_is_finished_at_the_next_launch(repo, root):
+    jean_at_acme(repo)
+
+    class StopsAfterOnePerson(type(repo)):
+        writes = 0
+
+        def write_typed(self, *args, **kwargs):
+            type(self).writes += 1
+            if type(self).writes == 2:
+                raise SystemExit("arrêt du wiki")
+            return super().write_typed(*args, **kwargs)
+
+    stopping = StopsAfterOnePerson(root)
+    with pytest.raises(SystemExit):
+        DeleteCompany(stopping)("doc", ACME, today="2026-10-26")
+    restarted = FileSystemWorkspaceRepository(root)
+    assert len(restarted.pending_intents("doc")) == 1
+
+    FinishIntents(restarted)("doc")
+
+    assert companies_of(restarted) == {"Jean Dupont": "NODATA", "Marie Martin": "NODATA", "Paul Globex": "Globex"}
+    assert [e.title for e in restarted.list_trash("doc")] == ["Acme"]
+    assert restarted.pending_intents("doc") == []
+
+
+def test_a_restored_company_does_not_take_back_its_people(repo):
+    jean_at_acme(repo)
+    entry = DeleteCompany(repo)("doc", ACME, today="2026-10-26")
+
+    RestorePage(repo)("doc", entry.id)
+
+    assert companies_of(repo)["Jean Dupont"] == "NODATA"
+    assert [c.title for c in OpenCrm(repo)("doc", CRM).companies] == ["Acme", "Globex"]

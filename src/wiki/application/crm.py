@@ -2,7 +2,11 @@
 un dossier par sorte de fiche (entreprises, personnes, actions), une page par fiche. Chaque geste n'écrit qu'un
 fichier, à condition qu'il n'ait pas changé entre-temps (un dossier qui manque naît avec sa première fiche) ; les
 listes (actions d'une personne, personnes d'une entreprise, Kanban du CRM) sont calculées à la lecture, jamais
-recopiées. Les fiches se désignent par le nom de leur page, qui ne change pas quand on les renomme."""
+recopiées. Les fiches se désignent par le nom de leur page, qui ne change pas quand on les renomme.
+
+Un geste qui écrit plusieurs fichiers (supprimer une entreprise) est noté d'abord dans le journal des gestes en
+cours, effacé une fois fini ; chaque étape se refait sans dommage : interrompu, il est terminé au lancement suivant
+(FinishIntents). Ses écritures, faites d'affilée par le même auteur, forment une seule version de l'historique."""
 
 from __future__ import annotations
 
@@ -334,6 +338,53 @@ class DeleteAction:
         if not is_action(page):
             raise NotAnAction(f"« {page.title} » n'est pas une action d'un CRM")
         return self._repository.trash_page(workspace, action_id)
+
+
+class DeleteCompany:
+    """Envoie une entreprise à la corbeille ; ses personnes passent à NODATA (leur parcours la garde, fermé ce jour-là ;
+    leurs actions gardent l'entreprise du moment). La restaurer ne les y rattache pas."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, company_id: PageId, today: str | None = None) -> TrashEntry:
+        _company_page(self._repository, workspace, company_id)
+        intent = {"geste": DELETE_COMPANY, "entreprise": str(company_id), "jour": today or calendar.today().isoformat()}
+        intent_id = self._repository.note_intent(workspace, intent)
+        entry = _delete_company(self._repository, workspace, intent)
+        self._repository.clear_intent(workspace, intent_id)
+        return entry
+
+
+class FinishIntents:
+    """Termine les gestes du CRM interrompus (arrêt du wiki) : au lancement, pour chaque workspace."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str) -> None:
+        for intent_id, intent in self._repository.pending_intents(workspace):
+            if intent.get("geste") == DELETE_COMPANY:
+                _delete_company(self._repository, workspace, intent)
+                self._repository.clear_intent(workspace, intent_id)
+
+
+DELETE_COMPANY = "supprimer-entreprise"
+
+
+def _delete_company(repository: WorkspaceRepository, workspace: str, intent: Mapping[str, str]) -> TrashEntry | None:
+    """Les étapes de la suppression d'une entreprise, chacune refaite sans dommage : les personnes encore dedans
+    passent à NODATA, puis l'entreprise va à la corbeille si elle n'y est pas déjà."""
+    company_id = PageId.parse(intent["entreprise"])
+    name, day = company_id.segments[-1], intent["jour"]
+    for person in _pages_of(repository, workspace, _crm_of(company_id), PEOPLE_FOLDER, is_person):
+        career, version = repository.read_typed(workspace, person.id, PERSON_TYPE)
+        if career.company == name:
+            started = max((s.start for s in career.stints if s.company == name and not s.end), default=day)
+            repository.write_typed(workspace, person.id, PERSON_TYPE, change_company(career, "", max(day, started)), version)
+    if repository.page_exists(workspace, company_id):
+        return repository.trash_page(workspace, company_id)
+    return None
 
 
 class SaveNotes:

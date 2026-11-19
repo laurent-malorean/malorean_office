@@ -394,11 +394,14 @@ function renderPage(workspace, page, root) {
   deleteButton.hidden = page.id === root.id;
   deleteButton.onclick = async () => {
     const detail = page.children.length ? " et ses pages enfants" : "";
-    if (!confirm(`Envoyer « ${page.title} »${detail} dans la corbeille ?`)) return;
+    const nodata = page.crm_company ? " Ses personnes passeront à NODATA." : ""; // une entreprise d'un CRM
+    if (!confirm(`Envoyer « ${page.title} »${detail} dans la corbeille ?${nodata}`)) return;
     try {
       await api(pageUrl(workspace, "pages", page.id), { method: "DELETE" });
       notify(`« ${page.title} » est dans la corbeille.`);
-      location.hash = pageHref(workspace, page.breadcrumb.at(-2).id);
+      // Une fiche d'un CRM (rangée dans un dossier) : retour au CRM ; sinon, à la page parente.
+      const crmSheet = page.crm_company || page.crm_person || page.crm_action;
+      location.hash = pageHref(workspace, page.breadcrumb.at(crmSheet ? -3 : -2).id);
     } catch (error) {
       notify(error.message, "error");
     }

@@ -376,6 +376,21 @@ class Trash(Protocol):
         ...
 
 
+class Intents(Protocol):
+    """Le journal des gestes en cours d'un workspace : un geste qui écrit plusieurs fichiers y est noté avant d'écrire,
+    effacé une fois fini ; un geste interrompu (arrêt du wiki) s'y retrouve, pour être terminé au lancement suivant."""
+
+    def note_intent(self, workspace: str, intent: Mapping[str, str]) -> str:
+        """Note le geste ; rend de quoi l'effacer."""
+        ...
+
+    def pending_intents(self, workspace: str) -> list[tuple[str, dict[str, str]]]:
+        """Les gestes notés et pas encore effacés, dans l'ordre où ils l'ont été."""
+        ...
+
+    def clear_intent(self, workspace: str, intent_id: str) -> None: ...
+
+
 class TypedPages(Protocol):
     """Les pages d'un type (Kanban, carte mentale…), lues et écrites dans le format de leur type (page_type : la valeur
     de leur propriété « type », par exemple KANBAN_TYPE)."""
@@ -398,7 +413,7 @@ class TypedPages(Protocol):
         ...
 
 
-class WorkspaceRepository(Workspaces, PageStore, PageTitles, PageLinks, PageTexts, Indexes, Attachments, Links, Moves, Trash, TypedPages, Protocol):
+class WorkspaceRepository(Workspaces, PageStore, PageTitles, PageLinks, PageTexts, Indexes, Attachments, Links, Moves, Trash, TypedPages, Intents, Protocol):
     """Le stockage complet, fait de ses rôles ; un cas d'usage n'en appelle que quelques-uns."""
 
 
