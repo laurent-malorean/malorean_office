@@ -9,7 +9,7 @@ import { el } from "./dom.js";
 import { colorLabel, config } from "./config.js";
 import { renderBlocks } from "./render.js";
 import { boardTags, cardDue, cardMatches, cardProgress, progress, tagColor } from "./kanban-board.js";
-import { cardList, cardTile, insertionIndex } from "./board-view.js";
+import { cardBadges, cardList, cardTile, duePill, insertionIndex } from "./board-view.js";
 
 // Les couleurs des canevas Obsidian, données par le serveur (config.js).
 const colors = () => config.colors.map((color) => [color, colorLabel(color)]);
@@ -64,21 +64,14 @@ function renderColumn(board, column, i, ui, act) {
 }
 
 function renderCardTile(card, i, j, ui, act) {
-  const { done, total } = cardProgress(card);
-  const due = cardDue(ui.columns, i, card, ui.today);
-  const badges = [
-    due ? el("span", { class: `kanban-badge kanban-due ${due.kind}`, title: "Échéance" }, [due.text]) : null,
-    card.description ? el("span", { class: "kanban-badge kanban-badge-description", title: "Cette carte a une description" }, ["≡"]) : null,
-    total ? el("span", { class: `kanban-badge kanban-badge-checklist${done === total ? " complete" : ""}`, title: "Checklists" }, [`${done}/${total}`]) : null,
-    card.comments.length ? el("span", { class: "kanban-badge kanban-badge-comments", title: "Commentaires" }, [String(card.comments.length)]) : null,
-  ].filter(Boolean);
+  const flag = cardDue(ui.columns, i, card, ui.today);
   return cardTile({
     className: `kanban-card${card.color ? ` color-${card.color}` : ""}`,
     draggable: !ui.find.active(),
     children: [
       el("div", { class: "kanban-card-title" }, [card.title]),
       ...(card.tags?.length ? [el("div", { class: "kanban-tags" }, card.tags.map((name) => tagChip(name)))] : []),
-      ...(badges.length ? [el("div", { class: "kanban-badges" }, badges)] : []),
+      ...cardBadges(card, { what: "carte", due: flag && duePill(flag, "kanban-due") }),
     ],
     label: card.title,
     onOpen: () => act.openCard(i, j),

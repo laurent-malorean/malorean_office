@@ -2,6 +2,7 @@
 // colonne où on la lâche, la place où elle tombe. Ce que devient une carte lâchée est l'affaire de chaque écran (le
 // Kanban la déplace et enregistre le tableau ; le CRM change le statut de l'action).
 
+import { cardProgress } from "./kanban-board.js";
 import { el } from "./dom.js";
 
 // Une carte qu'on peut glisser (et ouvrir au clic ou avec Entrée). onDragStart : la retenir comme carte glissée ;
@@ -18,6 +19,25 @@ export function cardTile({ className, children, label, onOpen, onDragStart, drag
   });
   tile.addEventListener("dragend", () => tile.classList.remove("dragging"));
   return tile;
+}
+
+// La pastille d'une échéance (voir dueFlag, due.js) : rouge en retard, ambre aujourd'hui, discrète sinon. where : la classe
+// de l'écran qui la pose (sa mise en page).
+export const duePill = (flag, where) => el("span", { class: `due-pill ${flag.kind} ${where}`, title: "Échéance" }, [flag.text]);
+
+// Les repères d'une carte fermée, comme sur une carte de Kanban : l'échéance (due : sa pastille), une description (≡),
+// l'avancement des checklists (« 1/3 ») et le nombre de commentaires. item : une carte ou une action ; what : « carte » ou
+// « action ». Rend la ligne de repères, ou rien sans aucun.
+export function cardBadges(item, { what, due = null }) {
+  const { done, total } = cardProgress({ checklists: item.checklists ?? [] });
+  const comments = item.comments?.length ?? 0;
+  const marks = [
+    due,
+    item.description ? el("span", { class: "kanban-badge kanban-badge-description", title: `Cette ${what} a une description` }, ["≡"]) : null,
+    total ? el("span", { class: `kanban-badge kanban-badge-checklist${done === total ? " complete" : ""}`, title: "Checklists" }, [`${done}/${total}`]) : null,
+    comments ? el("span", { class: "kanban-badge kanban-badge-comments", title: "Commentaires" }, [String(comments)]) : null,
+  ].filter(Boolean);
+  return marks.length ? [el("div", { class: "kanban-badges" }, marks)] : [];
 }
 
 // La liste de cartes d'une colonne. accepts() : une carte est-elle glissée ? onDrop(place) : elle est lâchée ici, à
