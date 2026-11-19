@@ -5,12 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   actionLine, actionsOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, countChips,
-  keptProjects, projectForNewAction, splitActions, toggleProject, today, visibleActions,
+  keptProjects, projectForNewAction, splitActions, toggleProject, visibleActions,
 } from "../../web/crm-model.js";
-
-test("la date du jour au format 2026-10-26", () => {
-  assert.equal(today(new Date(2026, 9, 6, 23, 59)), "2026-10-06");
-});
 
 test("une action IN naît en TODO ; une action OUT au statut choisi, Done par défaut", () => {
   assert.equal(initialStatus("IN", "Done"), "TODO");

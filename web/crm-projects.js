@@ -7,7 +7,8 @@ import { el } from "./dom.js";
 import { confirmDialog } from "./confirm.js";
 import { PROJECT_COLORS, colorLabel, projectStyle } from "./crm-colors.js";
 import { unfoldButton } from "./crm-cards.js";
-import { lateCount, openByUrgency, openCount, today } from "./crm-model.js";
+import { lateCount, openByUrgency, openCount } from "./crm-model.js";
+import { today } from "./dates.js";
 import { actionItems, nameInput, send } from "./crm-parts.js";
 
 // Le nom d'un projet, modifiable en place : Entrée ou la sortie du champ l'enregistre, Échap l'abandonne.

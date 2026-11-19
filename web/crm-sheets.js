@@ -5,7 +5,8 @@
 
 import { pageUrl } from "./api-client.js";
 import { el, pageHref } from "./dom.js";
-import { initialStatus, splitActions, today } from "./crm-model.js";
+import { initialStatus, splitActions } from "./crm-model.js";
+import { today } from "./dates.js";
 import { actionDialog, actionItems, actionOpener, fieldList, nameInput, notesEditor, openActionDialog, send } from "./crm-parts.js";
 
 const PERSON_FIELDS = [["fonction", "Fonction"], ["email", "E-mail"], ["telephone", "Téléphone"], ["linkedin", "LinkedIn"]];

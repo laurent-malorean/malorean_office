@@ -2,6 +2,7 @@
 // page à lier, la suite d'une liste, une puce rangée sous la précédente, les cases à cocher, le glisser-déposer.
 
 import { config } from "./config.js";
+import { month } from "./dates.js";
 import { indentAll, isListLine, markerWidth } from "./text-editing.js";
 
 const LIST_MARKER = /^(\s*)([-*+] \[[ xX]\] |[-*+] |\d+[.)] )/;
@@ -37,8 +38,7 @@ const BLOCK_COMMANDS = [
 
 // Le mois à venir (« AAAA-MM »), proposé par défaut pour un planning mensuel.
 export function nextMonth(now = new Date()) {
-  const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
+  return month(new Date(now.getFullYear(), now.getMonth() + 1, 1));
 }
 
 // Les types de callout viennent du serveur (config.js) ; leur libellé et leur icône (ceux d'Obsidian) sont ici, dans

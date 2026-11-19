@@ -8,6 +8,7 @@
 import { pageUrl } from "./api-client.js";
 import { notify } from "./notify.js";
 import { el } from "./dom.js";
+import { dateTime } from "./dates.js";
 import { confirmDialog } from "./confirm.js";
 import { syncedDocument } from "./synced-document.js";
 import { mergeBoard } from "./merge-board.js";
@@ -144,7 +145,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
     addItem: (k, text) => (model.addItem(card(), k, text), save()),
     setDone: (k, n, done) => (model.setDone(card(), k, n, done), save()),
     deleteItem: (k, n) => (model.deleteItem(card(), k, n), save()),
-    comment: (text) => model.addComment(card(), login, now(), text) && save({ reload: true }), // relu : signé par le wiki
+    comment: (text) => model.addComment(card(), login, dateTime(), text) && save({ reload: true }), // relu : signé par le wiki
     editComment: (n, text) => {
       if (!model.editComment(card(), n, text)) return;
       editing = null;
@@ -168,10 +169,4 @@ export async function attachKanban({ container, workspace, pageId, api, login })
 
   render();
   return { refresh: () => doc.refresh() };
-}
-
-function now() {
-  const d = new Date();
-  const two = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }

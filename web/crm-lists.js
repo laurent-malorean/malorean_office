@@ -4,7 +4,8 @@
 
 import { pageUrl } from "./api-client.js";
 import { plural, unfoldButton, urgencyPills } from "./crm-cards.js";
-import { actionsOf, filterCompanies, filterPeople, openByUrgency, openCount, today } from "./crm-model.js";
+import { actionsOf, filterCompanies, filterPeople, openByUrgency, openCount } from "./crm-model.js";
+import { today } from "./dates.js";
 import { actionItems, nameInput } from "./crm-parts.js";
 import { el, pageHref } from "./dom.js";
 

@@ -11,7 +11,8 @@ import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
 import { checklistsSection, commentsSection } from "./kanban-view.js";
 import * as checklists from "./kanban-board.js";
-import { actionLine, changeLabel, initialStatus, isDueToday, lateDays, lateLabel, today } from "./crm-model.js";
+import { actionLine, changeLabel, initialStatus, isDueToday, lateDays, lateLabel } from "./crm-model.js";
+import { dateTime, today } from "./dates.js";
 
 // Un geste envoyé au serveur, puis l'écran relu (reload). Changé ailleurs entre-temps (409) : relu aussi, le geste
 // est à refaire. Rend true si le geste est fait.
@@ -157,20 +158,13 @@ function checklistActs(a, again, setEditing) {
     addItem: (k, text) => again(() => checklists.addItem(a, k, text)),
     setDone: (k, n, isDone) => again(() => checklists.setDone(a, k, n, isDone)),
     deleteItem: (k, n) => again(() => checklists.deleteItem(a, k, n)),
-    comment: (text) => again(() => checklists.addComment(a, login(), now(), text)), // signé et daté à nouveau par le wiki
+    comment: (text) => again(() => checklists.addComment(a, login(), dateTime(), text)), // signé et daté à nouveau par le wiki
     editComment: (n, text) => again(() => checklists.editComment(a, n, text) && setEditing(null)),
     deleteComment: (n) => again(() => checklists.deleteComment(a, n)),
   };
 }
 
 const login = () => document.getElementById("session-login").textContent;
-
-// « AAAA-MM-JJ HH:MM », l'heure de l'appareil : seulement pour afficher le commentaire avant son enregistrement.
-function now() {
-  const d = new Date();
-  const two = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
-}
 
 // a : l'action saisie (id null : nouvelle). save(corps) et remove() l'envoient et rendent true si c'est fait. Une
 // action existante a des liens vers sa page (pièces jointes…) et, dans le Kanban, vers sa personne. people : pour une
@@ -197,7 +191,7 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       }, [d === "IN" ? "← IN" : "OUT →"]);
     const submit = async () => {
       c.read();
-      checklists.addComment(a, login(), now(), dialog.querySelector(".kanban-comment-input")?.value ?? ""); // un commentaire écrit, pas encore ajouté
+      checklists.addComment(a, login(), dateTime(), dialog.querySelector(".kanban-comment-input")?.value ?? ""); // un commentaire écrit, pas encore ajouté
       if (c.person && !a.personId) return c.person.focus();
       if (!a.title.trim()) return c.title.focus();
       if (await save(actionBody(a))) close();

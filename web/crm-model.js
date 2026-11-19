@@ -5,12 +5,6 @@ export const OPEN_STATUSES = ["TODO", "Progress", "WaitingFor"];
 
 export const isOpen = (status) => OPEN_STATUSES.includes(status);
 
-// La date du jour (celle de l'appareil), au format 2026-10-26.
-export function today(now = new Date()) {
-  const two = (n) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-}
-
 // Une action IN naît en TODO ; une action OUT au statut choisi, Done par défaut (un appel déjà passé).
 export const initialStatus = (direction, chosen) => (direction === "IN" ? "TODO" : chosen || "Done");
 

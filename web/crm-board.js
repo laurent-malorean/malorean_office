@@ -5,7 +5,8 @@
 import { pageUrl } from "./api-client.js";
 import { acceptDropsOnColumn, cardList } from "./board-view.js";
 import { actionCard, lateInColumn, plural } from "./crm-cards.js";
-import { allOfStatus, boardColumns, FIRST_OPEN_STATUS, initialStatus, projectForNewAction, today } from "./crm-model.js";
+import { allOfStatus, boardColumns, FIRST_OPEN_STATUS, initialStatus, projectForNewAction } from "./crm-model.js";
+import { today } from "./dates.js";
 import { actionBody, actionItems, openActionDialog, send } from "./crm-parts.js";
 import { el } from "./dom.js";
 
