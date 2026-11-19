@@ -1,4 +1,4 @@
-from wiki.domain.model import BulletItem, CodeBlock, Divider, Heading, Mark, NumberedItem, Paragraph, Quote, Span, Todo
+from wiki.domain.model import BulletItem, Callout, CodeBlock, Divider, Heading, Mark, NumberedItem, Paragraph, Quote, Span, Todo
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_blocks, split_front_matter
 
 B = frozenset({Mark.BOLD})
@@ -184,3 +184,35 @@ def test_fenced_code_block_ignores_language():
 
 def test_indented_code_block():
     assert parse_blocks("    code indenté") == (CodeBlock("code indenté"),)
+
+
+def test_callout_with_type_title_and_body():
+    assert parse_blocks("> [!warning] Attention **ici**\n> Le corps du *callout*.") == (
+        Callout("warning", (Span("Attention "), Span("ici", B)), (Span("Le corps du "), Span("callout", I), Span("."))),
+    )
+
+
+def test_callout_without_title():
+    assert parse_blocks("> [!tip]\n> Corps.") == (Callout("tip", (), (Span("Corps."),)),)
+
+
+def test_callout_without_body():
+    assert parse_blocks("> [!note] Seulement un titre") == (Callout("note", (Span("Seulement un titre"),), ()),)
+
+
+def test_callout_type_is_case_insensitive_and_aliases_are_resolved():
+    blocks = parse_blocks("> [!SUMMARY]\n> a\n\n> [!error]\n> b\n\n> [!faq]\n> c")
+
+    assert [b.kind for b in blocks] == ["abstract", "danger", "question"]
+
+
+def test_unknown_callout_type_falls_back_to_note():
+    assert parse_blocks("> [!inconnu] T")[0].kind == "note"
+
+
+def test_foldable_marker_is_ignored():
+    assert parse_blocks("> [!info]- Replié\n> Corps.") == (Callout("info", (Span("Replié"),), (Span("Corps."),)),)
+
+
+def test_callout_with_several_paragraphs():
+    assert parse_blocks("> [!note]\n> un\n>\n> deux") == (Callout("note", (), (Span("un\ndeux"),)),)

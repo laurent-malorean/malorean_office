@@ -10,6 +10,7 @@ from wiki.application.use_cases import PageTree, PageView
 from wiki.domain.model import (
     Block,
     BulletItem,
+    Callout,
     CodeBlock,
     Divider,
     Heading,
@@ -97,6 +98,13 @@ class QuoteOut(BaseModel):
     spans: list[SpanOut]
 
 
+class CalloutOut(BaseModel):
+    type: Literal["callout"] = "callout"
+    kind: str
+    title: list[SpanOut]
+    spans: list[SpanOut]
+
+
 class CodeOut(BaseModel):
     type: Literal["code"] = "code"
     text: str
@@ -107,7 +115,9 @@ class DividerOut(BaseModel):
 
 
 # Union des blocs exposés ; s'étend à chaque nouveau type.
-BlockOut = ParagraphOut | HeadingOut | BulletOut | NumberedOut | TodoOut | QuoteOut | CodeOut | DividerOut
+BlockOut = (
+    ParagraphOut | HeadingOut | BulletOut | NumberedOut | TodoOut | QuoteOut | CalloutOut | CodeOut | DividerOut
+)
 
 
 def block_out(block: Block) -> BlockOut:
@@ -124,6 +134,8 @@ def block_out(block: Block) -> BlockOut:
             return TodoOut(checked=checked, spans=[SpanOut.of(s) for s in spans])
         case Quote(spans=spans):
             return QuoteOut(spans=[SpanOut.of(s) for s in spans])
+        case Callout(kind=kind, title=title, spans=spans):
+            return CalloutOut(kind=kind, title=[SpanOut.of(s) for s in title], spans=[SpanOut.of(s) for s in spans])
         case CodeBlock(text=text):
             return CodeOut(text=text)
         case Divider():

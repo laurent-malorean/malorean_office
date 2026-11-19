@@ -107,6 +107,40 @@ class Quote:
     spans: tuple[Span, ...]
 
 
+# Types de callout d'Obsidian ; chacun détermine une couleur et une icône.
+CALLOUT_KINDS = (
+    "note", "abstract", "info", "todo", "tip", "success", "question",
+    "warning", "failure", "danger", "bug", "example", "quote",
+)
+
+_CALLOUT_ALIASES = {
+    "summary": "abstract", "tldr": "abstract",
+    "hint": "tip", "important": "tip",
+    "check": "success", "done": "success",
+    "help": "question", "faq": "question",
+    "caution": "warning", "attention": "warning",
+    "fail": "failure", "missing": "failure",
+    "error": "danger",
+    "cite": "quote",
+}
+
+
+def callout_kind(name: str) -> str:
+    """Type de callout à partir du nom écrit ; un nom inconnu donne « note », comme dans Obsidian."""
+    name = name.strip().lower()
+    name = _CALLOUT_ALIASES.get(name, name)
+    return name if name in CALLOUT_KINDS else "note"
+
+
+@dataclass(frozen=True)
+class Callout:
+    """Callout non repliable : un type, un titre facultatif (vide si absent) et un corps."""
+
+    kind: str
+    title: tuple[Span, ...]
+    spans: tuple[Span, ...]
+
+
 @dataclass(frozen=True)
 class CodeBlock:
     """Bloc de code, sans précision de langage."""
@@ -120,7 +154,7 @@ class Divider:
 
 
 # Union des types de blocs ; s'étend à chaque nouveau type.
-Block = Paragraph | Heading | BulletItem | NumberedItem | Todo | Quote | CodeBlock | Divider
+Block = Paragraph | Heading | BulletItem | NumberedItem | Todo | Quote | Callout | CodeBlock | Divider
 
 
 @dataclass(frozen=True)

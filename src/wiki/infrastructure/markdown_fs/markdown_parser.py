@@ -14,6 +14,7 @@ from wiki.domain.model import (
     HEADING_LEVELS,
     Block,
     BulletItem,
+    Callout,
     CodeBlock,
     Divider,
     Heading,
@@ -24,6 +25,7 @@ from wiki.domain.model import (
     Quote,
     Span,
     Todo,
+    callout_kind,
 )
 
 _md = MarkdownIt("commonmark")
@@ -47,6 +49,7 @@ _TEXT_TOKENS: dict[str, str | None] = {
 _LIST_ITEM_TYPES = {"bullet_list_open": BulletItem, "ordered_list_open": NumberedItem}
 
 _CHECKBOX = re.compile(r"^\[([ xX])\](?: |$)")
+_CALLOUT_HEADER = re.compile(r"^\[!([^\]\s]+)\][+-]?[ \t]*(.*)$")
 
 
 def split_front_matter(source: str) -> tuple[dict[str, Any], str]:
@@ -87,8 +90,7 @@ def _parse_block(tokens: list[Token], lines: list[str]) -> list[Block]:
         case "bullet_list_open" | "ordered_list_open":
             return [block for item in _parse_list(tokens, lines) for block in _checkbox_or_item(item)]
         case "blockquote_open":
-            spans, _ = _parse_container(tokens[1:-1], lines, allow_lists=False)
-            return [Quote(spans)]
+            return [_callout_or_quote(tokens[1:-1], lines)]
         case "hr":
             return [Divider()]
         case "fence" | "code_block":
@@ -109,6 +111,27 @@ def _parse_list(tokens: list[Token], lines: list[str]) -> list[ListItem]:
         items.append(item_type(spans, tuple(children)))
         i = end
     return items
+
+
+def _callout_or_quote(tokens: list[Token], lines: list[str]) -> Callout | Quote:
+    """Une citation dont la première ligne est « [!type] titre » est un callout."""
+    first_line = ""
+    if tokens and tokens[0].type == "paragraph_open":
+        first_line, _, rest = tokens[1].content.partition("\n")
+    header = _CALLOUT_HEADER.match(first_line)
+    if not header:
+        spans, _ = _parse_container(tokens, lines, allow_lists=False)
+        return Quote(spans)
+    body, _ = _parse_container(tokens[3:], lines, allow_lists=False)
+    texts = [_parse_inline_text(rest)] if rest.strip() else []
+    if body:
+        texts.append(body)
+    return Callout(callout_kind(header.group(1)), _parse_inline_text(header.group(2)), _join_lines(texts))
+
+
+def _parse_inline_text(text: str) -> tuple[Span, ...]:
+    tokens = _md.parseInline(text.strip())
+    return _parse_inline(tokens[0]) if tokens else ()
 
 
 def _checkbox_or_item(item: ListItem) -> list[Block]:
