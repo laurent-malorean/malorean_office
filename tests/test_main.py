@@ -117,3 +117,26 @@ def test_listening_on_all_addresses_accepts_ipv4_and_ipv6():
                 client.connect((address, port))
     finally:
         server.close()
+
+
+@pytest.mark.parametrize("proxy", ["127.0.0.1", "::1", "::ffff:127.0.0.1"])
+def test_local_proxy_forwards_the_real_client_address_even_on_a_dual_stack_socket(proxy):
+    """Avec WIKI_HOST=::, Tailscale Funnel arrive par « ::ffff:127.0.0.1 » : l'adresse réelle du visiteur
+    (X-Forwarded-For) doit quand même être retenue, sinon tout Internet partage un seul compteur d'essais."""
+    import asyncio
+
+    from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+
+    from wiki.main import server_config
+
+    seen = {}
+
+    async def app(scope, receive, send):
+        seen["client"] = scope["client"]
+
+    config = server_config(app, "::")
+    middleware = ProxyHeadersMiddleware(app, trusted_hosts=config.forwarded_allow_ips)
+    scope = {"type": "http", "client": (proxy, 1234), "headers": [(b"x-forwarded-for", b"203.0.113.7")]}
+    asyncio.run(middleware(scope, None, None))
+
+    assert seen["client"][0] == "203.0.113.7"

@@ -122,8 +122,17 @@ def listening_socket(host: str, port: int) -> socket.socket:
     return sock
 
 
+# Le relais local (Tailscale Funnel) donne l'adresse réelle du visiteur dans X-Forwarded-For ;
+# sur un socket « :: », il arrive en IPv4 sous la forme « ::ffff:127.0.0.1 ».
+LOCAL_PROXIES = "127.0.0.1,::1,::ffff:127.0.0.1"
+
+
+def server_config(app, host: str) -> uvicorn.Config:
+    return uvicorn.Config(app, host=host, port=PORT, forwarded_allow_ips=LOCAL_PROXIES)
+
+
 def run() -> None:
     load_env(ENV_FILE)
     host = os.environ.get("WIKI_HOST", "127.0.0.1")
-    server = uvicorn.Server(uvicorn.Config(build_app(), host=host, port=PORT))
+    server = uvicorn.Server(server_config(build_app(), host))
     server.run(sockets=[listening_socket(host, PORT)])
