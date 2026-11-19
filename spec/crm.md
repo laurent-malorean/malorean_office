@@ -91,6 +91,8 @@ CRM (un ou plusieurs par workspace)
 - Sans action en retard ni à faire aujourd'hui : « Rien en retard, rien à faire aujourd'hui. »
 - Les actions terminées ou annulées n'y sont jamais.
 
+- **La fenêtre d'une action** est un **panneau à droite**, sur toute la hauteur de l'écran (600 px au plus), qui défile quand il est long ; un clic à côté, ou Échap, le ferme.
+
 ### 2.01 Historique d'une action
 
 - La fenêtre d'une action **existante** montre, en bas, un bloc **« Historique »** : une ligne par changement de **statut** ou de **date**, du plus récent au plus ancien, avec le jour et l'heure, **qui** l'a fait (la personne connectée ou la clé d'une IA) et « Statut : TODO → Progress » ou « Date : 2026-10-20 → 2026-10-27 ». La plus ancienne ligne est la création : « Créée (TODO, 2026-10-20) ».
