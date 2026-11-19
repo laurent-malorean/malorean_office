@@ -65,6 +65,14 @@ def test_page_links_lead_to_pages_and_broken_links_are_marked(wiki):
     expect(page.locator("h1")).to_have_text("Glossaire métier")
 
 
+def test_link_addresses_written_apart_are_kept_but_not_shown(wiki):
+    wiki.ecrire("accueil/refs.md", "---\ntitle: Références\n---\nVoir [la doc][1].\n\n[1]: https://example.com\n")
+    page = wiki.ouvrir("accueil/refs", "Références")
+
+    expect(page.locator(".blocks a", has_text="la doc")).to_have_attribute("href", "https://example.com")
+    expect(page.locator(".blocks")).not_to_contain_text("[1]:")
+
+
 def test_search_with_keyboard_shortcut(wiki):
     page = wiki.ouvrir("accueil", "Accueil")
 

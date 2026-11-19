@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from wiki.domain.model import LinkDefinitions
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
 
@@ -77,4 +78,5 @@ def test_link_reference_definitions_are_kept_as_a_block():
 
     assert chunks == ("Voir [la doc][1].", "[1]: https://example.com\n[2]: https://example.org", "Fin.")
     assert blocks[0].spans[1].link.url == "https://example.com"
+    assert blocks[1] == LinkDefinitions("[1]: https://example.com\n[2]: https://example.org")
     assert assemble(chunks) == markdown + "\n"

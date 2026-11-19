@@ -1,4 +1,4 @@
-from wiki.domain.model import CodeBlock, Heading, Page, PageId, Paragraph, Span
+from wiki.domain.model import CodeBlock, Heading, LinkDefinitions, Page, PageId, Paragraph, Span
 from wiki.domain.search import match_page, normalize, query_words
 
 
@@ -53,3 +53,9 @@ def test_all_text_is_searched_including_headings_and_code():
     p = Page(PageId.parse("accueil/x"), "T", (Heading(2, (Span("Partie"),)), CodeBlock("def fonction(): pass")))
 
     assert match_page(p, ["partie", "fonction"])
+
+
+def test_link_addresses_written_apart_are_not_searched():
+    defined = Page(PageId.parse("accueil/x"), "X", (Paragraph((Span("Voir la doc."),)), LinkDefinitions("[1]: https://example.com")))
+
+    assert match_page(defined, ["example"]) is None

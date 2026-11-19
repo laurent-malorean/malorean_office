@@ -21,6 +21,7 @@ from wiki.domain.model import (
     ExternalLink,
     Heading,
     Link,
+    LinkDefinitions,
     ListItem,
     Mark,
     NumberedItem,
@@ -127,7 +128,7 @@ class _Parser:
                 group.append(line)
             elif group:
                 raw = "\n".join(group).rstrip()
-                pairs.append((Paragraph((Span(raw),)), raw))
+                pairs.append((LinkDefinitions(raw), raw))
                 group = []
         return pairs
 

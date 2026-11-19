@@ -15,6 +15,7 @@ from wiki.domain.model import (
     Callout,
     CodeBlock,
     Divider,
+    LinkDefinitions,
     ExternalLink,
     Heading,
     Link,
@@ -172,9 +173,25 @@ class DividerOut(BaseModel):
     type: Literal["divider"] = "divider"
 
 
+class DefinitionsOut(BaseModel):
+    """Adresses de liens écrites à part : à ne pas afficher."""
+
+    type: Literal["definitions"] = "definitions"
+    text: str
+
+
 # Union des blocs exposés ; s'étend à chaque nouveau type.
 BlockOut = (
-    ParagraphOut | HeadingOut | BulletOut | NumberedOut | TodoOut | QuoteOut | CalloutOut | CodeOut | DividerOut
+    ParagraphOut
+    | HeadingOut
+    | BulletOut
+    | NumberedOut
+    | TodoOut
+    | QuoteOut
+    | CalloutOut
+    | CodeOut
+    | DividerOut
+    | DefinitionsOut
 )
 CalloutOut.model_rebuild()  # un callout contient des blocs, dont d'autres callouts
 
@@ -204,6 +221,8 @@ def block_out(block: Block, missing: frozenset[PageId] = frozenset()) -> BlockOu
             return CodeOut(text=text)
         case Divider():
             return DividerOut()
+        case LinkDefinitions(text=text):
+            return DefinitionsOut(text=text)
     raise TypeError(f"bloc non exposé : {type(block).__name__}")
 
 

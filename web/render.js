@@ -43,6 +43,8 @@ const blockRenderers = {
   quote: (block, ctx) => el("blockquote", { class: "block-quote" }, renderSpans(block.spans, ctx)),
   code: (block) => el("pre", { class: "block-code" }, [el("code", {}, [block.text])]),
   divider: () => el("hr", { class: "block-divider" }),
+  // Adresses de liens écrites à part : gardées dans la page, jamais affichées (comme dans Obsidian).
+  definitions: () => el("div", { class: "block-definitions", hidden: true }),
 };
 
 // Callouts : même structure, mêmes icônes et mêmes couleurs que dans Obsidian (couleurs dans la feuille de style).

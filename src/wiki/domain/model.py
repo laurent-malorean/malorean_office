@@ -181,8 +181,15 @@ class Divider:
     pass
 
 
+@dataclass(frozen=True)
+class LinkDefinitions:
+    """Adresses de liens écrites à part (« [1]: https://… ») : gardées dans la page, jamais affichées."""
+
+    text: str
+
+
 # Union des types de blocs ; s'étend à chaque nouveau type.
-Block = Paragraph | Heading | BulletItem | NumberedItem | Todo | Quote | Callout | CodeBlock | Divider
+Block = Paragraph | Heading | BulletItem | NumberedItem | Todo | Quote | Callout | CodeBlock | Divider | LinkDefinitions
 
 
 def block_spans(block: Block) -> Iterator[Span]:
