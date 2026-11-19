@@ -811,3 +811,22 @@ dialog.confirm p { margin: 0 0 20px; color: var(--muted); }
 .swatch[class*="color-"] { border-color: rgb(var(--node-rgb)); background: rgb(var(--node-rgb)); }
 .mindmap-menu-sep { height: 1px; margin: 4px 2px; background: var(--border); }
 
+/* Replier, déplier une branche : un petit bouton au bord droit du nœud */
+.mindmap-fold {
+  position: absolute;
+  top: 50%;
+  right: -11px;
+  transform: translateY(-50%);
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.mindmap-fold:hover { color: var(--fg); border-color: var(--fg); }
+

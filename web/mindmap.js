@@ -7,6 +7,7 @@
 //   nœud choisi : Tab = un enfant, Entrée = un frère, Suppr = le supprimer avec sa branche
 //   pendant la saisie : Maj+Entrée = une ligne de plus ; les lignes sous le titre sont la note du nœud (Markdown)
 //   Ctrl+Z (Cmd+Z) : annuler les derniers changements, un à un
+//   bouton au bord d'un nœud qui a des enfants : replier ou déplier sa branche (retenu dans le navigateur)
 //   clic droit (ou appui long sur écran tactile) sur un nœud : sa couleur (celles des canevas Obsidian ; elle ne
 //   vaut que pour lui), et les actions
 //   glisser un nœud au milieu d'un autre : il en devient l'enfant ; sur son bord haut ou bas : il se place
@@ -50,6 +51,20 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   const loaded = await api(url);
   let roots = loaded.roots;
   let version = loaded.version;
+  // Branches repliées : une préférence d'affichage, gardée dans le navigateur (la carte, elle, ne change pas).
+  const foldsKey = `wiki.carte.replis:${workspace}/${pageId}`;
+  const restoreFolds = () => {
+    let paths = [];
+    try {
+      paths = JSON.parse(localStorage.getItem(foldsKey) ?? "[]");
+    } catch {
+      /* sans stockage : tout est déplié */
+    }
+    for (const key of paths) {
+      const node = inTree(roots, key.split(".").map(Number));
+      if (node?.children.length) node.folded = true;
+    }
+  };
   let selected = null; // chemin du nœud choisi : [racine, enfant, petit-enfant…]
   let editing = null; // { path, isNew }
   const view = { x: 0, y: 0, scale: 1 };
@@ -80,7 +95,8 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   // entre-temps (une IA, un autre onglet), elle est relue, le changement y est refait, puis enregistré :
   // les deux changements sont gardés. Sans replay (ou s'il ne s'applique plus), la carte est rechargée.
 
-  const plain = (tree) => JSON.parse(JSON.stringify(tree, (key, value) => (key.endsWith("_blocks") ? undefined : value)));
+  const plain = (tree) =>
+    JSON.parse(JSON.stringify(tree, (key, value) => (key.endsWith("_blocks") || key === "folded" ? undefined : value)));
   // Annuler : la carte telle qu'elle était avant chacun de nos derniers changements.
   const undoStack = [];
   let lastSaved = plain(roots);
@@ -113,6 +129,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   async function adopt(fresh, { external = true } = {}) {
     roots = fresh.roots;
     version = fresh.version;
+    restoreFolds();
     lastSaved = plain(roots);
     if (external) undoStack.length = 0;
     if (selected && !inTree(roots, selected)) selected = null;
@@ -150,6 +167,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
       ];
       // Niveau 1 (racine), 2, 3, puis 4 pour tous les niveaux plus profonds : il donne la taille du nœud.
       const element = el("div", { class: classes.filter(Boolean).join(" "), "data-path": key, "data-level": Math.min(path.length, 4) });
+      if (node.children.length) element.append(foldButton(node));
       if (editing && samePath(path, editing.path)) element.append(textInput(node));
       else {
         // Le titre mis en forme (gras, liens…) par le serveur ; à défaut (tout juste saisi), son texte.
@@ -159,7 +177,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
       }
       nodes.append(element);
       elements.set(key, element);
-      node.children.forEach((child, i) => draw(child, [...path, i]));
+      shown(node).forEach((child, i) => draw(child, [...path, i]));
     };
     roots.forEach((root, i) => draw(root, [i]));
 
@@ -182,18 +200,19 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
       heights.reduce((a, b) => a + b, 0) + heights.slice(1).reduce((sum, _, i) => sum + gapAfter(children, i), 0);
     const height = (node, path) => {
       const own = size(path.join(".")).h;
-      return Math.max(own, stacked(node.children, node.children.map((child, i) => height(child, [...path, i]))));
+      return Math.max(own, stacked(shown(node), shown(node).map((child, i) => height(child, [...path, i]))));
     };
 
     // 1. Hauteurs : chaque branche est centrée sur son parent.
     const centers = new Map();
     const placeY = (node, path, centerY) => {
       centers.set(path.join("."), centerY);
-      const heights = node.children.map((child, i) => height(child, [...path, i]));
-      let top = centerY - stacked(node.children, heights) / 2;
-      node.children.forEach((child, i) => {
+      const children = shown(node);
+      const heights = children.map((child, i) => height(child, [...path, i]));
+      let top = centerY - stacked(children, heights) / 2;
+      children.forEach((child, i) => {
         placeY(child, [...path, i], top + heights[i] / 2);
-        top += heights[i] + (i < node.children.length - 1 ? gapAfter(node.children, i) : 0);
+        top += heights[i] + (i < children.length - 1 ? gapAfter(children, i) : 0);
       });
     };
     roots.forEach((root, i) => placeY(root, [i], root.y + size(String(i)).h / 2));
@@ -235,7 +254,43 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
         }),
     );
     empty.hidden = roots.length > 0;
+    saveFolds();
     surface.querySelector(".mindmap-input")?.focus();
+  }
+
+  // --- Replier, déplier une branche ---
+
+  const shown = (node) => (node.folded ? [] : node.children);
+
+  function foldButton(node) {
+    const hidden = countNodes(node) - 1;
+    const button = el(
+      "button",
+      { type: "button", class: "mindmap-fold", "aria-label": node.folded ? "Déplier la branche" : "Replier la branche" },
+      [node.folded ? `+${hidden}` : "−"],
+    );
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      node.folded = !node.folded;
+      render();
+    });
+    button.addEventListener("dblclick", (event) => event.stopPropagation());
+    return button;
+  }
+
+  // Les chemins des branches repliées, gardés après chaque dessin (un nœud déplacé garde son état).
+  function saveFolds() {
+    const paths = [];
+    const visit = (node, path) => {
+      if (node.folded) paths.push(path.join("."));
+      node.children.forEach((child, i) => visit(child, [...path, i]));
+    };
+    roots.forEach((root, i) => visit(root, [i]));
+    try {
+      localStorage.setItem(foldsKey, JSON.stringify(paths));
+    } catch {
+      /* préférence de confort : sans stockage, elle vaut le temps de la visite */
+    }
   }
 
   // La largeur dont un nœud a besoin : la sienne, élargie tant qu'il est moins de deux fois plus large que haut,
@@ -364,6 +419,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   function addChild(path) {
     if (!path) return;
     const node = nodeAt(path);
+    node.folded = false; // le nouvel enfant doit se voir
     node.children.push({ text: "", children: [] });
     startEditing([...path, node.children.length - 1], true);
   }
@@ -519,7 +575,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   surface.addEventListener("pointerdown", (event) => {
     if (event.target.closest(".mindmap-menu")) return;
     closeMenu();
-    if (event.target.closest("a")) return; // un lien d'un titre ou d'une note : il s'ouvre, le nœud ne bouge pas
+    if (event.target.closest("a, .mindmap-fold")) return; // un lien s'ouvre, le bouton replie : le nœud ne bouge pas
     if (event.button !== 0 || event.target.closest(".mindmap-toolbar, .mindmap-input")) return;
     surface.focus();
     pointers.set(event.pointerId, [event.clientX, event.clientY]);
@@ -703,6 +759,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     applyView();
   }
 
+  restoreFolds();
   render();
   applyView();
   if (roots.length) fitAll();

@@ -484,3 +484,22 @@ def test_ctrl_z_while_typing_only_undoes_the_typing(wiki):
 
     expect(page.locator(".mindmap-input")).to_be_visible()  # le champ reste ouvert : l'annulation est celle du texte
     saved(wiki, "- Objectifs\n")
+
+
+def test_a_branch_folds_and_unfolds_and_stays_folded(wiki):
+    page, _ = open_map(wiki, "- Racine\n  - A\n    - A1\n    - A2\n      - A21\n  - B\n")
+    before = wiki.fichier(FILE)
+    a = page.locator(".mindmap-node").filter(has=page.get_by_text("A", exact=True))
+
+    a.get_by_role("button", name="Replier la branche").click()
+
+    expect(page.locator(".mindmap-node", has_text="A1")).to_have_count(0)
+    expect(a.get_by_role("button", name="Déplier la branche")).to_have_text("+3")
+    expect(page.locator(".mindmap-links path")).to_have_count(2)  # Racine → A, Racine → B
+    page.reload()
+    expect(page.locator(".mindmap-node", has_text="A1")).to_have_count(0)  # retenu d'une visite à l'autre
+
+    page.locator(".mindmap-node").filter(has=page.get_by_text("A", exact=True)).get_by_role("button", name="Déplier la branche").click()
+
+    expect(page.locator(".mindmap-node", has_text="A21")).to_be_visible()
+    assert wiki.fichier(FILE) == before  # replier ne change pas la carte

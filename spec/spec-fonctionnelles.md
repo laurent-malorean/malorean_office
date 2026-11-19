@@ -192,6 +192,7 @@ Pas de soulignement.
 - Nœud choisi : **Tab** ajoute un enfant, **Entrée** un frère, **Suppr** le supprime avec sa branche (confirmation si elle a des nœuds en dessous).
 - **Glisser un nœud** au milieu d'un autre : il en devient l'enfant, avec sa branche (pas dans sa propre branche) ; sur son **bord haut ou bas** (le quart du nœud) : il se place **au-dessus ou en dessous** de lui, parmi ses frères ; sur le vide : il devient une racine (avec sa note et sa couleur).
 - **Glisser le fond** déplace la vue ; **zoom** : boutons, Ctrl + molette, pincement ; bouton « Tout afficher ».
+- **Replier / déplier une branche** : bouton au bord droit d'un nœud qui a des enfants (« − », ou « +N » : le nombre de nœuds cachés). Préférence d'affichage gardée dans le navigateur : la carte, elle, ne change pas. Ajouter un enfant déplie la branche.
 - **Ctrl+Z** (Cmd+Z) annule les derniers changements de la carte, un à un (50 au plus) ; pendant une saisie, il n'annule que le texte. Une carte changée ailleurs ne revient pas en arrière au-delà de ce changement.
 - Chaque changement est enregistré aussitôt. Une carte ouverte **se met à jour** quand elle change ailleurs (une IA, un autre onglet, Obsidian), sauf pendant une saisie (à sa fin). Si elle a changé entre-temps, le changement en cours est refait sur la nouvelle version : les deux sont gardés (titre, note, couleur, ajout, suppression ; un déplacement recharge la carte).
 - Une carte **n'a pas de sous-pages** (création et déplacement d'une page sous elle refusés).
