@@ -93,8 +93,34 @@ class NumberedItem:
 
 ListItem = BulletItem | NumberedItem
 
+
+@dataclass(frozen=True)
+class Todo:
+    """Case à cocher : ne contient pas d'autres blocs."""
+
+    checked: bool
+    spans: tuple[Span, ...]
+
+
+@dataclass(frozen=True)
+class Quote:
+    spans: tuple[Span, ...]
+
+
+@dataclass(frozen=True)
+class CodeBlock:
+    """Bloc de code, sans précision de langage."""
+
+    text: str
+
+
+@dataclass(frozen=True)
+class Divider:
+    pass
+
+
 # Union des types de blocs ; s'étend à chaque nouveau type.
-Block = Paragraph | Heading | BulletItem | NumberedItem
+Block = Paragraph | Heading | BulletItem | NumberedItem | Todo | Quote | CodeBlock | Divider
 
 
 @dataclass(frozen=True)

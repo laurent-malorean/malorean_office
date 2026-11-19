@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.api.app import create_app
 from wiki.application.ports import InvalidWorkspace
-from wiki.domain.model import BulletItem, Heading, Mark, NumberedItem, Page, PageId, Paragraph, Span
+from wiki.domain.model import BulletItem, CodeBlock, Divider, Heading, Mark, NumberedItem, Page, PageId, Paragraph, Quote, Span, Todo
 
 
 @pytest.fixture
@@ -136,4 +136,21 @@ def test_nested_list_items_serialization(repo, client):
                 {"type": "numbered", "spans": [{"text": "enfant", "marks": []}], "children": []}
             ],
         }
+    ]
+
+
+def test_flat_blocks_serialization(repo, client):
+    repo._pages[("doc", PageId.parse("accueil"))] = Page(
+        PageId.parse("accueil"),
+        "Accueil",
+        (Todo(True, (Span("fait"),)), Quote((Span("cité"),)), CodeBlock("x = 1"), Divider()),
+    )
+
+    blocks = client.get("/api/workspaces/doc/pages/accueil").json()["blocks"]
+
+    assert blocks == [
+        {"type": "todo", "checked": True, "spans": [{"text": "fait", "marks": []}]},
+        {"type": "quote", "spans": [{"text": "cité", "marks": []}]},
+        {"type": "code", "text": "x = 1"},
+        {"type": "divider"},
     ]

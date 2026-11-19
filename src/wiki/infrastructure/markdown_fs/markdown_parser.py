@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import textwrap
 from typing import Any
 
@@ -9,7 +10,21 @@ import yaml
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
-from wiki.domain.model import HEADING_LEVELS, Block, BulletItem, Heading, ListItem, Mark, NumberedItem, Paragraph, Span
+from wiki.domain.model import (
+    HEADING_LEVELS,
+    Block,
+    BulletItem,
+    CodeBlock,
+    Divider,
+    Heading,
+    ListItem,
+    Mark,
+    NumberedItem,
+    Paragraph,
+    Quote,
+    Span,
+    Todo,
+)
 
 _md = MarkdownIt("commonmark")
 
@@ -28,6 +43,10 @@ _TEXT_TOKENS: dict[str, str | None] = {
     "softbreak": " ",
     "hardbreak": "\n",
 }
+
+_LIST_ITEM_TYPES = {"bullet_list_open": BulletItem, "ordered_list_open": NumberedItem}
+
+_CHECKBOX = re.compile(r"^\[([ xX])\](?: |$)")
 
 
 def split_front_matter(source: str) -> tuple[dict[str, Any], str]:
@@ -51,29 +70,32 @@ def parse_blocks(source: str) -> tuple[Block, ...]:
     blocks: list[Block] = []
     i = 0
     while i < len(tokens):
-        token = tokens[i]
-        if token.type == "paragraph_open" and token.level == 0:
-            blocks.append(Paragraph(_parse_inline(tokens[i + 1])))
-            i += 3
-            continue
-        if token.type == "heading_open" and _heading_level(token) in HEADING_LEVELS:
-            blocks.append(Heading(_heading_level(token), _parse_inline(tokens[i + 1])))
-            i += 3
-            continue
-        if token.type in _LIST_ITEM_TYPES:
-            end = _skip_block(tokens, i)
-            blocks.extend(_parse_list(tokens[i:end], lines))
-            i = end
-            continue
-        # Bloc non pris en charge : on garde sa source telle quelle.
-        raw = _raw_source(token, lines)
-        if raw:
-            blocks.append(Paragraph((Span(raw),)))
-        i = _skip_block(tokens, i)
+        end = _skip_block(tokens, i)
+        blocks.extend(_parse_block(tokens[i:end], lines))
+        i = end
     return tuple(blocks)
 
 
-_LIST_ITEM_TYPES = {"bullet_list_open": BulletItem, "ordered_list_open": NumberedItem}
+def _parse_block(tokens: list[Token], lines: list[str]) -> list[Block]:
+    """tokens : un bloc de premier niveau complet, de son ouverture à sa fermeture."""
+    token = tokens[0]
+    match token.type:
+        case "paragraph_open":
+            return [Paragraph(_parse_inline(tokens[1]))]
+        case "heading_open" if _heading_level(token) in HEADING_LEVELS:
+            return [Heading(_heading_level(token), _parse_inline(tokens[1]))]
+        case "bullet_list_open" | "ordered_list_open":
+            return [block for item in _parse_list(tokens, lines) for block in _checkbox_or_item(item)]
+        case "blockquote_open":
+            spans, _ = _parse_container(tokens[1:-1], lines, allow_lists=False)
+            return [Quote(spans)]
+        case "hr":
+            return [Divider()]
+        case "fence" | "code_block":
+            return [CodeBlock(token.content.removesuffix("\n"))]
+    # Bloc non pris en charge : on garde sa source telle quelle.
+    raw = _raw_source(token, lines)
+    return [Paragraph((Span(raw),))] if raw else []
 
 
 def _parse_list(tokens: list[Token], lines: list[str]) -> list[ListItem]:
@@ -83,12 +105,29 @@ def _parse_list(tokens: list[Token], lines: list[str]) -> list[ListItem]:
     i = 1
     while i < len(tokens) - 1:
         end = _skip_block(tokens, i)  # tokens[i] est un list_item_open
-        items.append(_parse_list_item(item_type, tokens[i + 1 : end - 1], lines))
+        spans, children = _parse_container(tokens[i + 1 : end - 1], lines, allow_lists=True)
+        items.append(item_type(spans, tuple(children)))
         i = end
     return items
 
 
-def _parse_list_item(item_type: type, tokens: list[Token], lines: list[str]) -> ListItem:
+def _checkbox_or_item(item: ListItem) -> list[Block]:
+    """Une puce « [ ] » ou « [x] » est une case à cocher ; ses enfants la suivent."""
+    if not isinstance(item, BulletItem) or not item.spans:
+        return [item]
+    first = item.spans[0]
+    match = _CHECKBOX.match(first.text)
+    if not match:
+        return [item]
+    rest = first.text[match.end() :]
+    spans = ((Span(rest, first.marks),) if rest else ()) + item.spans[1:]
+    return [Todo(match.group(1) != " ", spans), *item.children]
+
+
+def _parse_container(
+    tokens: list[Token], lines: list[str], *, allow_lists: bool
+) -> tuple[tuple[Span, ...], list[ListItem]]:
+    """Contenu d'un élément de liste ou d'une citation : texte (un paragraphe par ligne) et sous-listes."""
     texts: list[tuple[Span, ...]] = []
     children: list[ListItem] = []
     i = 0
@@ -97,14 +136,14 @@ def _parse_list_item(item_type: type, tokens: list[Token], lines: list[str]) -> 
         end = _skip_block(tokens, i)
         if token.type == "paragraph_open":
             texts.append(_parse_inline(tokens[i + 1]))
-        elif token.type in _LIST_ITEM_TYPES:
+        elif allow_lists and token.type in _LIST_ITEM_TYPES:
             children.extend(_parse_list(tokens[i:end], lines))
         else:
             raw = _raw_source(token, lines)
             if raw:
                 texts.append((Span(raw),))
         i = end
-    return item_type(_join_lines(texts), tuple(children))
+    return _join_lines(texts), children
 
 
 def _join_lines(texts: list[tuple[Span, ...]]) -> tuple[Span, ...]:

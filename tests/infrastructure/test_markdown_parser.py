@@ -1,4 +1,4 @@
-from wiki.domain.model import BulletItem, Heading, Mark, NumberedItem, Paragraph, Span
+from wiki.domain.model import BulletItem, CodeBlock, Divider, Heading, Mark, NumberedItem, Paragraph, Quote, Span, Todo
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_blocks, split_front_matter
 
 B = frozenset({Mark.BOLD})
@@ -131,3 +131,56 @@ def test_unsupported_content_inside_a_list_item_is_kept_as_raw_text():
 
 def test_empty_list_item():
     assert parse_blocks("-") == (BulletItem(()),)
+
+
+def test_task_items_become_checkboxes():
+    assert parse_blocks("- [ ] à faire\n- [x] **fait**\n- [X] fait aussi") == (
+        Todo(False, (Span("à faire"),)),
+        Todo(True, (Span("fait", B),)),
+        Todo(True, (Span("fait aussi"),)),
+    )
+
+
+def test_empty_checkbox():
+    assert parse_blocks("- [ ]") == (Todo(False, ()),)
+
+
+def test_checkbox_mixed_with_bullets():
+    assert parse_blocks("- puce\n- [ ] case") == (BulletItem((Span("puce"),)), Todo(False, (Span("case"),)))
+
+
+def test_checkbox_contains_no_block_its_children_follow_it():
+    assert parse_blocks("- [ ] case\n  - sous-puce") == (
+        Todo(False, (Span("case"),)),
+        BulletItem((Span("sous-puce"),)),
+    )
+
+
+def test_brackets_without_space_are_not_a_checkbox():
+    assert parse_blocks("- [lien]") == (BulletItem((Span("[lien]"),)),)
+
+
+def test_quote():
+    assert parse_blocks("> une *citation*\n> sur deux lignes") == (
+        Quote((Span("une "), Span("citation", I), Span(" sur deux lignes"))),
+    )
+
+
+def test_quote_with_several_paragraphs():
+    assert parse_blocks("> un\n>\n> deux") == (Quote((Span("un\ndeux"),)),)
+
+
+def test_horizontal_rule_is_a_divider():
+    assert parse_blocks("avant\n\n---\n\naprès") == (
+        Paragraph((Span("avant"),)),
+        Divider(),
+        Paragraph((Span("après"),)),
+    )
+
+
+def test_fenced_code_block_ignores_language():
+    assert parse_blocks("```python\nx = 1\n\ny = 2\n```") == (CodeBlock("x = 1\n\ny = 2"),)
+
+
+def test_indented_code_block():
+    assert parse_blocks("    code indenté") == (CodeBlock("code indenté"),)

@@ -7,7 +7,20 @@ from typing import Literal
 from pydantic import BaseModel
 
 from wiki.application.use_cases import PageTree, PageView
-from wiki.domain.model import Block, BulletItem, Heading, NumberedItem, Paragraph, PageSummary, Span, Workspace
+from wiki.domain.model import (
+    Block,
+    BulletItem,
+    CodeBlock,
+    Divider,
+    Heading,
+    NumberedItem,
+    PageSummary,
+    Paragraph,
+    Quote,
+    Span,
+    Todo,
+    Workspace,
+)
 
 
 class WorkspaceOut(BaseModel):
@@ -72,8 +85,29 @@ class NumberedOut(BaseModel):
 
 ListItemOut = BulletOut | NumberedOut
 
+
+class TodoOut(BaseModel):
+    type: Literal["todo"] = "todo"
+    checked: bool
+    spans: list[SpanOut]
+
+
+class QuoteOut(BaseModel):
+    type: Literal["quote"] = "quote"
+    spans: list[SpanOut]
+
+
+class CodeOut(BaseModel):
+    type: Literal["code"] = "code"
+    text: str
+
+
+class DividerOut(BaseModel):
+    type: Literal["divider"] = "divider"
+
+
 # Union des blocs exposés ; s'étend à chaque nouveau type.
-BlockOut = ParagraphOut | HeadingOut | BulletOut | NumberedOut
+BlockOut = ParagraphOut | HeadingOut | BulletOut | NumberedOut | TodoOut | QuoteOut | CodeOut | DividerOut
 
 
 def block_out(block: Block) -> BlockOut:
@@ -86,6 +120,14 @@ def block_out(block: Block) -> BlockOut:
             return BulletOut(spans=[SpanOut.of(s) for s in spans], children=[block_out(c) for c in children])
         case NumberedItem(spans=spans, children=children):
             return NumberedOut(spans=[SpanOut.of(s) for s in spans], children=[block_out(c) for c in children])
+        case Todo(checked=checked, spans=spans):
+            return TodoOut(checked=checked, spans=[SpanOut.of(s) for s in spans])
+        case Quote(spans=spans):
+            return QuoteOut(spans=[SpanOut.of(s) for s in spans])
+        case CodeBlock(text=text):
+            return CodeOut(text=text)
+        case Divider():
+            return DividerOut()
     raise TypeError(f"bloc non exposé : {type(block).__name__}")
 
 
