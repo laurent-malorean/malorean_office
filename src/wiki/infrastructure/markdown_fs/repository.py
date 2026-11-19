@@ -243,6 +243,9 @@ class FileSystemWorkspaceRepository:
     def blocks_of(self, workspace: str, page_id: PageId, markdown: str) -> tuple[Block, ...]:
         return parse_document(markdown, resolve_link=lambda href: resolve_href(page_id, href))[0]
 
+    def board_of(self, markdown: str) -> Board:
+        return read_board(markdown)
+
     def read_board(self, workspace: str, page_id: PageId) -> tuple[Board, str]:
         raw = self._page_file(workspace, page_id).read_bytes()
         return read_board(raw.decode("utf-8")), _version(raw)

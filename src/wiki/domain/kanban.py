@@ -104,3 +104,47 @@ class Board:
 
 def new_board() -> Board:
     return Board(tuple(Column(title) for title in DEFAULT_COLUMNS))
+
+
+# --- Commentaires signés par le wiki ---
+
+
+class ForeignComment(InvalidBoard):
+    """Le commentaire de quelqu'un d'autre ne se modifie ni ne se supprime (sauf avec sa carte)."""
+
+
+def sign_comments(before: Board, after: Board, author: str, now: str) -> Board:
+    """Le tableau à enregistrer : les commentaires déjà là restent tels quels, même sur une carte déplacée ; un
+    nouveau commentaire est signé author et daté now, quoi qu'en dise qui enregistre ; l'auteur modifie (sa date
+    reste) ou supprime les siens. ForeignComment si celui de quelqu'un d'autre change ou disparaît sans sa carte."""
+    remaining = [(comment, c.title) for column in before.columns for c in column.cards for comment in c.comments]
+
+    def take(match) -> Comment | None:
+        found = next((entry for entry in remaining if match(entry[0])), None)
+        if found is None:
+            return None
+        remaining.remove(found)
+        return found[0]
+
+    def signed(comment: Comment) -> Comment:
+        if take(lambda kept: kept == comment):
+            return comment
+        stored = take(lambda kept: (kept.author, kept.date) == (comment.author, comment.date))
+        if stored is not None and stored.author != author:
+            raise ForeignComment(f"le commentaire de {stored.author} ne se modifie pas")
+        if stored is not None:
+            return Comment(author, stored.date, comment.text)
+        return Comment(author, now, comment.text)
+
+    board = Board(tuple(
+        Column(column.title, tuple(
+            Card(c.title, c.description, c.checklists, tuple(signed(m) for m in c.comments), c.color)
+            for c in column.cards
+        ))
+        for column in after.columns
+    ))
+    titles = {c.title for column in after.columns for c in column.cards}
+    for comment, title in remaining:
+        if comment.author != author and title in titles:
+            raise ForeignComment(f"le commentaire de {comment.author} ne se supprime pas")
+    return board

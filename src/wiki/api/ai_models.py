@@ -34,8 +34,9 @@ MINDMAP_FIELD = (
 KANBAN_FIELD = (
     "La page est un tableau Kanban, tout entier dans ce Markdown : « ## » une colonne, « ### » une carte (couleur "
     "facultative « <!-- couleur: rouge --> » au bout du titre), sa description juste dessous, « #### Checklist : nom » "
-    "suivi de cases « - [ ] », « #### Commentaires » suivi de « - **auteur** · AAAA-MM-JJ HH:MM · texte ». Garder ce "
-    "format en le modifiant ; un tableau n'a pas de sous-pages."
+    "suivi de cases « - [ ] », « #### Commentaires » suivi de « - **auteur** · AAAA-MM-JJ HH:MM · texte ». Le wiki "
+    "signe et date les commentaires ajoutés ; ceux des autres ne se modifient pas. Garder ce format en le modifiant ; "
+    "un tableau n'a pas de sous-pages."
 )
 class WorkspaceItem(BaseModel):
     workspace: str

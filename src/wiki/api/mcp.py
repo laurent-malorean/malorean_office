@@ -90,7 +90,8 @@ n'a pas de sous-pages.
 Tableaux Kanban (pages lues avec kanban à true) : tout le tableau est dans le Markdown de la page ; le modifier
 (replace_section sur une colonne, ou replace_page) en gardant son format : « ## » une colonne, « ### » une carte,
 sa description dessous, « #### Checklist : nom » et ses cases, « #### Commentaires » et
-« - **auteur** · AAAA-MM-JJ HH:MM · texte » (signer de son nom de clé). Un tableau n'a pas de sous-pages.
+« - **auteur** · AAAA-MM-JJ HH:MM · texte » : le wiki signe et date lui-même les commentaires ajoutés ;
+ceux des autres ne se modifient ni ne se suppriment (refusé). Un tableau n'a pas de sous-pages.
 
 Ajouter une page à partir d'une adresse (page web ou PDF : « ajoute une page avec ce lien / ce PDF ») : toujours
 import_page, jamais create_page avec un lien. import_page récupère le contenu complet de la page (ou du PDF, joint
@@ -182,7 +183,7 @@ def create_mcp(
         workspace: str, page: str, markdown: str, ctx: Context, section: str | None = None
     ) -> Saved:
         name = target(ctx, workspace)
-        return run(lambda: saved(name, page, append(name, parse(page), markdown, section)))
+        return run(lambda: saved(name, page, append(name, parse(page), markdown, section, author(ctx))))
 
     replace_in_section = ReplaceSection(repository)
 
@@ -192,14 +193,14 @@ def create_mcp(
                  "le titre est absent ou en double.", annotations=OVERWRITE)
     def replace_section(workspace: str, page: str, section: str, markdown: str, ctx: Context) -> Saved:
         name = target(ctx, workspace)
-        return run(lambda: saved(name, page, replace_in_section(name, parse(page), section, markdown)))
+        return run(lambda: saved(name, page, replace_in_section(name, parse(page), section, markdown, author(ctx))))
 
     @server.tool(description="Remplace tout le contenu d'une page (sans le titre). Lire la page d'abord (read_page) "
                  "et donner sa version : si la page a changé entre-temps, c'est refusé et il faut la relire.",
                  annotations=OVERWRITE)
     def replace_page(workspace: str, page: str, markdown: str, version: str, ctx: Context) -> Saved:
         name = target(ctx, workspace)
-        return run(lambda: saved(name, page, replace(name, parse(page), markdown, version)))
+        return run(lambda: saved(name, page, replace(name, parse(page), markdown, version, author(ctx))))
 
     @server.tool(description="Ajoute ou change une propriété texte d'une page (par exemple « source » : l'adresse "
                  "d'où vient le contenu), ou la retire avec value à null. Le reste de la page ne change pas.",
@@ -389,6 +390,11 @@ def create_mcp(
 def allowed_workspaces(ctx: Context) -> tuple[str, ...] | None:
     """Les workspaces de la clé d'API, ou None pour une personne connectée (tous)."""
     return key_workspaces(ctx.request_context.request)  # type: ignore[arg-type]
+
+
+def author(ctx: Context) -> str:
+    """Qui écrit : le nom de la clé d'API (« clé chatgpt »), ou la personne connectée."""
+    return ctx.request_context.request.state.login  # type: ignore[union-attr]
 
 
 def target(ctx: Context, workspace: str) -> str:

@@ -50,3 +50,72 @@ def test_a_board_holds_its_columns_in_order():
     board = Board((Column("À faire", (Card("A"), Card("B"))), Column("Fait")))
 
     assert [card.title for card in board.columns[0].cards] == ["A", "B"]
+
+
+# --- Commentaires signés par le wiki : l'auteur et la date ne viennent pas de qui enregistre ---
+
+from wiki.domain.kanban import ForeignComment, sign_comments  # noqa: E402
+
+NOW = "2026-10-25 09:00"
+
+
+def board_with(*cards: Card, column: str = "À faire") -> Board:
+    return Board((Column(column, cards),))
+
+
+def card(title: str, *comments: Comment) -> Card:
+    return Card(title, comments=comments)
+
+
+def test_a_new_comment_gets_the_author_and_the_date_of_the_wiki():
+    before = board_with(card("Démo"))
+    after = board_with(card("Démo", Comment("marie", "2020-01-01 00:00", "Je signe pour Marie")))
+
+    signed = sign_comments(before, after, "laurent", NOW)
+
+    assert signed.columns[0].cards[0].comments == (Comment("laurent", NOW, "Je signe pour Marie"),)
+
+
+def test_the_comments_already_there_are_kept_as_they_are_even_on_a_moved_card():
+    marie = Comment("marie", "2026-10-24 10:12", "Penser au micro")
+    before = Board((Column("À faire", (card("Démo", marie),)), Column("Fait", ())))
+    after = Board((Column("À faire", ()), Column("Fait", (card("Démo", marie),))))
+
+    assert sign_comments(before, after, "laurent", NOW) == after
+
+
+def test_the_author_edits_their_own_comment_which_keeps_its_date():
+    before = board_with(card("Démo", Comment("laurent", "2026-10-24 10:12", "Penser au micro")))
+    after = board_with(card("Démo", Comment("laurent", "2026-10-24 10:12", "Penser au micro et au câble")))
+
+    assert sign_comments(before, after, "laurent", NOW) == after
+
+
+def test_the_comment_of_someone_else_cannot_be_changed():
+    before = board_with(card("Démo", Comment("marie", "2026-10-24 10:12", "Penser au micro")))
+    after = board_with(card("Démo", Comment("marie", "2026-10-24 10:12", "Rien à prévoir")))
+
+    with pytest.raises(ForeignComment):
+        sign_comments(before, after, "laurent", NOW)
+
+
+def test_the_comment_of_someone_else_cannot_be_deleted():
+    before = board_with(card("Démo", Comment("marie", "2026-10-24 10:12", "Penser au micro")))
+    after = board_with(card("Démo"))
+
+    with pytest.raises(ForeignComment):
+        sign_comments(before, after, "laurent", NOW)
+
+
+def test_deleting_a_card_deletes_its_comments_whoever_wrote_them():
+    before = board_with(card("Démo", Comment("marie", "2026-10-24 10:12", "Penser au micro")), card("Contrat"))
+    after = board_with(card("Contrat"))
+
+    assert sign_comments(before, after, "laurent", NOW) == after
+
+
+def test_the_author_deletes_their_own_comment():
+    before = board_with(card("Démo", Comment("laurent", "2026-10-24 10:12", "Penser au micro")))
+    after = board_with(card("Démo"))
+
+    assert sign_comments(before, after, "laurent", NOW) == after

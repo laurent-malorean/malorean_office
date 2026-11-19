@@ -289,6 +289,10 @@ class WorkspaceRepository(Protocol):
         """Ce Markdown en blocs, comme s'il était écrit dans la page (ses liens partent d'elle)."""
         ...
 
+    def board_of(self, markdown: str) -> Board:
+        """Ce Markdown (le corps d'une page) lu comme un Kanban."""
+        ...
+
     def read_board(self, workspace: str, page_id: PageId) -> tuple[Board, str]:
         """Le Kanban de la page, et sa version."""
         ...

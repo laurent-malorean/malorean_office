@@ -6,6 +6,7 @@ import re
 from collections import Counter
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
+from datetime import datetime
 from typing import BinaryIO, Protocol
 
 from wiki.application.ports import (
@@ -21,6 +22,7 @@ from wiki.application.ports import (
     Transcriber,
 )
 from wiki.application.ports import PropertyNotFound, TrashEntryNotFound, VersionConflict, WorkspaceRepository
+from wiki.domain.kanban import Board, is_kanban, sign_comments
 from wiki.domain.mindmap import check_editable_property
 from wiki.domain.editing import BlockEdit, InsertBlock, insert_block, replace_section, section_end
 from wiki.domain.model import (
@@ -222,8 +224,28 @@ class SavePageSource:
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
 
-    def __call__(self, workspace: str, page_id: PageId, markdown: str, version: str) -> PageSource:
+    def __call__(self, workspace: str, page_id: PageId, markdown: str, version: str, author: str = "") -> PageSource:
+        page = self._repository.get_page(workspace, page_id)
+        if (board := signed_board(self._repository, workspace, page, markdown, author)) is not None:
+            self._repository.write_board(workspace, page_id, board, version)
+            return self._repository.read_source(workspace, page_id)
         return self._repository.write_source(workspace, page_id, markdown, version)
+
+
+def comment_time() -> str:
+    """L'heure d'un commentaire de Kanban, celle du wiki : « AAAA-MM-JJ HH:MM »."""
+    return datetime.now().strftime("%Y-%m-%d %H:%M")
+
+
+def signed_board(
+    repository: WorkspaceRepository, workspace: str, page: Page, markdown: str, author: str
+) -> Board | None:
+    """Pour un Kanban écrit en Markdown : le tableau à enregistrer, ses nouveaux commentaires signés author et datés
+    par le wiki ; ForeignComment si le commentaire de quelqu'un d'autre change. None pour une autre page."""
+    if not is_kanban(page):
+        return None
+    before, _ = repository.read_board(workspace, page.id)
+    return sign_comments(before, repository.board_of(markdown), author, comment_time())
 
 
 class RenamePage:
@@ -515,11 +537,17 @@ class AppendToPage:
         self._edit = EditBlocks(repository)
         self._repository = repository
 
-    def __call__(self, workspace: str, page_id: PageId, markdown: str, section: str | None = None) -> Written:
-        """section : titre sous lequel ajouter (à la fin de sa section) ; la fin de la page par défaut."""
+    def __call__(
+        self, workspace: str, page_id: PageId, markdown: str, section: str | None = None, author: str = ""
+    ) -> Written:
+        """section : titre sous lequel ajouter (à la fin de sa section) ; la fin de la page par défaut. author : qui
+        écrit, pour signer les commentaires ajoutés à un Kanban."""
         page = self._repository.get_page(workspace, page_id)
         position = section_end(page.block_sources, section) if section else len(page.block_sources)
         links = self._repository.fix_links(workspace, page_id, markdown)
+        chunks = InsertBlock(position, links.markdown).apply(page.block_sources)
+        if (board := signed_board(self._repository, workspace, page, "\n\n".join(chunks), author)) is not None:
+            return Written(self._repository.write_board(workspace, page_id, board, page.version), links)
         view = self._edit(workspace, page_id, page.version, InsertBlock(position, links.markdown))
         return Written(view.page.version, links)
 
@@ -531,10 +559,14 @@ class ReplacePage:
         self._repository = repository
         self._open = OpenPage(repository)
 
-    def __call__(self, workspace: str, page_id: PageId, markdown: str, version: str) -> Written:
+    def __call__(self, workspace: str, page_id: PageId, markdown: str, version: str, author: str = "") -> Written:
+        """author : qui écrit, pour signer les commentaires ajoutés à un Kanban."""
         before = self._open(workspace, page_id)
         links = self._repository.fix_links(workspace, page_id, markdown)
-        self._repository.write_source(workspace, page_id, links.markdown, version)
+        if (board := signed_board(self._repository, workspace, before.page, links.markdown, author)) is not None:
+            self._repository.write_board(workspace, page_id, board, version)
+        else:
+            self._repository.write_source(workspace, page_id, links.markdown, version)
         return _written(before, self._open(workspace, page_id), links)
 
 
@@ -545,11 +577,15 @@ class ReplaceSection:
         self._repository = repository
         self._open = OpenPage(repository)
 
-    def __call__(self, workspace: str, page_id: PageId, section: str, markdown: str) -> Written:
+    def __call__(self, workspace: str, page_id: PageId, section: str, markdown: str, author: str = "") -> Written:
+        """author : qui écrit, pour signer les commentaires ajoutés à un Kanban."""
         before = self._open(workspace, page_id)
         links = self._repository.fix_links(workspace, page_id, markdown)
         chunks = replace_section(before.page.block_sources, section, links.markdown)
-        self._repository.write_blocks(workspace, page_id, chunks, before.page.version)
+        if (board := signed_board(self._repository, workspace, before.page, "\n\n".join(chunks), author)) is not None:
+            self._repository.write_board(workspace, page_id, board, before.page.version)
+        else:
+            self._repository.write_blocks(workspace, page_id, chunks, before.page.version)
         return _written(before, self._open(workspace, page_id), links)
 
 

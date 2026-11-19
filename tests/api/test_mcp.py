@@ -286,3 +286,4 @@ def test_the_former_chatgpt_api_is_gone(client):
     assert client.get("/api/gpt/openapi.json").status_code == 401
     assert client.get("/api/gpt/workspaces", headers=KEY).status_code == 404
     assert client.post("/api/gpt/append", json={"workspace": "doc", "page": "accueil", "markdown": "x"}, headers=KEY).status_code == 404
+

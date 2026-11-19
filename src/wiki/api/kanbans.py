@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from wiki.api.errors import parse_page_id
@@ -104,7 +104,8 @@ def kanban_routes(repository: WorkspaceRepository) -> APIRouter:
         return BoardOut.of(open_board(workspace, parse_page_id(page_id)))
 
     @router.put("/api/workspaces/{workspace}/kanban/{page_id:path}")
-    def put_board(workspace: str, page_id: str, body: BoardIn) -> SavedOut:
-        return SavedOut(version=save(workspace, parse_page_id(page_id), body.board(), body.version))
+    def put_board(workspace: str, page_id: str, body: BoardIn, request: Request) -> SavedOut:
+        """Les nouveaux commentaires sont signés par la personne connectée (ou la clé d'API), datés par le wiki."""
+        return SavedOut(version=save(workspace, parse_page_id(page_id), body.board(), body.version, request.state.login))
 
     return router
