@@ -23,6 +23,18 @@ def test_a_quick_action_can_be_added_without_a_person(wiki):
     expect(card.locator(".crm-card-person")).to_have_text("Sans personne · NODATA")
 
 
+def test_the_quick_line_proposes_no_person_by_default(wiki):
+    page = open_board(wiki)
+    add_button(page, "TODO").click()
+
+    expect(page.get_by_label("Personne", exact=True).locator("option:checked")).to_have_text(NONE)
+    page.get_by_label("Titre de l'action").fill("Préparer la démo")
+    page.get_by_label("Titre de l'action").press("Enter")
+
+    saved(wiki, f"{ACTIONS}/{TODAY}-preparer-la-demo.md", "statut: TODO")
+    assert "personne: '[[" not in wiki.fichier(f"{ACTIONS}/{TODAY}-preparer-la-demo.md")
+
+
 def test_the_full_window_creates_an_action_without_a_person(wiki):
     page = open_board(wiki)
     add_button(page, "TODO").click()

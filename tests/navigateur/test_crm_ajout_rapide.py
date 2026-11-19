@@ -16,6 +16,7 @@ def test_a_title_and_enter_create_an_action_and_the_field_stays_open_for_the_nex
     page = open_board(wiki)
     add_button(page, "WaitingFor").click()
     title = page.get_by_label("Titre de l'action")
+    page.get_by_label("Personne", exact=True).select_option(label="Jean Dupont · NODATA")
 
     title.fill("Relance par e-mail")
     title.press("Enter")
@@ -61,6 +62,7 @@ def test_escape_closes_the_quick_field_and_an_empty_title_creates_nothing(wiki):
 def test_more_details_opens_the_full_window_with_the_title_and_the_person(wiki):
     page = open_board(wiki)
     add_button(page, "Progress").click()
+    page.get_by_label("Personne", exact=True).select_option(label="Jean Dupont · NODATA")
     page.get_by_label("Titre de l'action").fill("Préparer la démo")
 
     page.get_by_role("button", name="Plus de détails").click()

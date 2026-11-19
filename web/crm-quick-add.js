@@ -1,6 +1,6 @@
 // CRM : l'ajout rapide d'une action, en bas d'une colonne du Kanban, comme sur un Kanban : un titre, Entrée, et on enchaîne.
 // La date est celle du jour, sans sens, le statut celui de la colonne ; la personne se choisit dans la liste (la dernière
-// choisie reste proposée). « Plus de détails » ouvre la fenêtre complète. Sans personne dans le CRM, le bouton ouvre la fenêtre.
+// choisie reste proposée ; « Sans personne » d'abord). « Plus de détails » ouvre la fenêtre complète. Sans personne dans le CRM, le bouton ouvre la fenêtre.
 
 import { personLabel } from "./crm-model.js";
 import { el } from "./dom.js";
@@ -10,7 +10,7 @@ import { lineInput } from "./line-input.js";
 // details(statut, { title, personId }) : ouvre la fenêtre complète ; redraw() : redessine le tableau.
 export function quickAdd({ people, create, details, redraw }) {
   let open = null; // le statut de la colonne dont la ligne est ouverte
-  let person = null; // la dernière personne choisie (« » : sans personne) ; null : pas encore choisie, la première
+  let person = ""; // la dernière personne choisie ; « » : sans personne, proposé d'office
   let draft = ""; // le titre en cours de saisie : gardé quand le tableau est redessiné
 
   function row(status) {
@@ -38,7 +38,7 @@ export function quickAdd({ people, create, details, redraw }) {
   // Le bas d'une colonne : le bouton « Ajouter une action », ou la ligne d'ajout si elle est ouverte ici.
   function footer(status) {
     if (open === status) return row(status);
-    const onclick = () => (people().length ? ((open = status), (person ??= people()[0].id), redraw()) : details(status, {}));
+    const onclick = () => (people().length ? ((open = status), redraw()) : details(status, {}));
     return el("button", { type: "button", class: "kanban-add-card", "aria-label": "Ajouter une action", onclick }, ["+ Ajouter une action"]);
   }
 

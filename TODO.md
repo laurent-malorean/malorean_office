@@ -239,6 +239,7 @@ Décidées avec toi ; pas retenues pour l'instant : actions récurrentes, projet
 - [x] 66. Mode sombre — contrôle des couleurs des projets et des pastilles de retard (contraste), corrections
 - [x] 67. Onglet « Ma semaine » dans chaque CRM : une colonne par jour, du lundi au dimanche (toujours les sept), plus une colonne « En retard » à gauche ; seulement les actions en cours (TODO, Progress, WaitingFor) ; mêmes cartes que le Kanban ; flèches semaine précédente et suivante, bouton « Aujourd'hui », jour courant mis en évidence ; même filtre par projets ; glisser une carte d'un jour à l'autre change sa date ; « + Ajouter une action » au pied de chaque jour avec la date préremplie
 - [x] La couleur d'une action teinte toute sa carte (fond clair et bord de sa couleur ; le bord gauche reste celui de son sens ; la pastille de retard reste)
+- [x] Ajout rapide : « Sans personne » proposé d'office à la première ouverture, puis la dernière personne choisie
 
 ## Kanban rangé comme le CRM — une page par carte, code commun
 
