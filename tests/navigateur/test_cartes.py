@@ -172,7 +172,7 @@ def test_nodes_of_the_same_level_have_the_same_width_and_are_aligned(wiki):
     page = wiki.ouvrir("accueil/glossaire-metier/lancement", "Lancement")
 
     def boxes(*texts):
-        return [page.locator(".mindmap-node").get_by_text(t, exact=True).bounding_box() for t in texts]
+        return [page.locator(".mindmap-node").filter(has=page.get_by_text(t, exact=True)).bounding_box() for t in texts]
 
     for level in (boxes("Court", "Un enfant bien plus long que l'autre"), boxes("A", "Un petit-enfant plus long", "B")):
         assert len({round(b["width"]) for b in level}) == 1  # même largeur
@@ -198,7 +198,7 @@ def test_a_node_is_at_least_ten_characters_wide(wiki):
     wiki.ecrire("accueil/glossaire-metier.md", wiki.fichier("accueil/glossaire-metier.md") + "\n[Lancement](glossaire-metier/lancement.md)\n")
     page = wiki.ouvrir("accueil/glossaire-metier/lancement", "Lancement")
 
-    short = page.locator(".mindmap-node").get_by_text("A", exact=True).bounding_box()["width"]
+    short = page.locator(".mindmap-node").filter(has=page.get_by_text("A", exact=True)).bounding_box()["width"]
     ten = page.locator(".mindmap-node", has_text="0000000000").bounding_box()["width"]
 
     assert abs(short - ten) <= 1
@@ -213,3 +213,24 @@ def test_the_border_of_a_root_is_three_times_thicker(wiki):
         return page.locator(".mindmap-node", has_text=text).evaluate("node => parseFloat(getComputedStyle(node).borderTopWidth)")
 
     assert border("Racine") == 3 * border("Enfant")
+
+
+def test_shift_enter_adds_a_note_with_bullets_under_the_title(wiki):
+    page = new_mindmap(wiki)
+
+    page.locator(".mindmap").dblclick(position={"x": 150, "y": 120})
+    page.keyboard.type("Objectifs")
+    page.keyboard.press("Shift+Enter")
+    page.keyboard.type("- Gagner **10** clients")
+    page.keyboard.press("Shift+Enter")
+    page.keyboard.type("- Avant juin")
+    page.keyboard.press("Enter")
+
+    saved(wiki, "- Objectifs\n  > - Gagner **10** clients\n  > - Avant juin\n")
+    node = page.locator(".mindmap-node", has_text="Objectifs")
+    expect(node.locator(".mindmap-title")).to_have_text("Objectifs")
+    expect(node.locator(".mindmap-note li")).to_have_text(["Gagner 10 clients", "Avant juin"])
+    expect(node.locator(".mindmap-note strong")).to_have_text("10")
+
+    node.dblclick()  # la note revient dans la saisie, sous le titre
+    expect(page.locator(".mindmap-input")).to_have_value("Objectifs\n- Gagner **10** clients\n- Avant juin")

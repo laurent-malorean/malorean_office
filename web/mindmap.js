@@ -5,12 +5,14 @@
 // Souris et clavier :
 //   double-clic sur le vide : nouvelle racine ; double-clic sur un nœud (ou F2) : modifier son texte
 //   nœud choisi : Tab = un enfant, Entrée = un frère, Suppr = le supprimer avec sa branche
+//   pendant la saisie : Maj+Entrée = une ligne de plus ; les lignes sous le titre sont la note du nœud (Markdown)
 //   glisser un nœud sur un autre : il en devient l'enfant ; sur le vide : il devient une racine
 //   glisser le fond : déplacer la vue ; Ctrl + molette (ou pincer) : zoomer ; molette : déplacer la vue
 
 import { el } from "./dom.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
+import { renderBlocks } from "./render.js";
 
 const H_GAP = 48; // entre un parent et ses enfants
 const V_GAP = 12; // entre deux frères
@@ -52,11 +54,17 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   // --- Enregistrement : un à la fois, dans l'ordre ---
 
   let saving = Promise.resolve();
-  function save() {
-    const snapshot = JSON.parse(JSON.stringify(roots));
+  function save({ reload = false } = {}) {
+    const snapshot = JSON.parse(JSON.stringify(roots, (key, value) => (key === "note_blocks" ? undefined : value)));
     saving = saving.then(async () => {
       try {
         version = (await api(url, { method: "PUT", body: { version, roots: snapshot } })).version;
+        if (reload && !editing) {
+          const fresh = await api(url);
+          roots = fresh.roots;
+          version = fresh.version;
+          render();
+        }
       } catch (error) {
         notify(`${error.message} La carte est rechargée.`, "error");
         const fresh = await api(url);
@@ -82,7 +90,10 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
       // Niveau 1 (racine), 2, 3, puis 4 pour tous les niveaux plus profonds : il donne la taille du nœud.
       const element = el("div", { class: classes.filter(Boolean).join(" "), "data-path": key, "data-level": Math.min(path.length, 4) });
       if (editing && samePath(path, editing.path)) element.append(textInput(node));
-      else element.textContent = node.text;
+      else {
+        element.append(el("div", { class: "mindmap-title" }, [node.text]));
+        if (node.note_blocks?.length) element.append(el("div", { class: "mindmap-note" }, renderBlocks(node.note_blocks, { workspace })));
+      }
       nodes.append(element);
       elements.set(key, element);
       node.children.forEach((child, i) => draw(child, [...path, i]));
@@ -153,15 +164,25 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
 
   // --- Saisie du texte d'un nœud ---
 
+  // La saisie : le titre sur la première ligne, la note (facultative) sur les suivantes.
   function textInput(node) {
-    const input = el("input", { class: "mindmap-input", value: node.text, "aria-label": "Texte du nœud", size: Math.max(12, node.text.length + 2) });
+    const input = el("textarea", { class: "mindmap-input", "aria-label": "Texte du nœud", rows: 1 });
+    input.value = node.note ? `${node.text}\n${node.note}` : node.text;
+    const fit = () => {
+      const lines = input.value.split("\n");
+      input.rows = lines.length;
+      input.cols = Math.max(12, ...lines.map((line) => line.length + 2));
+    };
+    fit();
     let done = false;
     const finish = (keep, then) => {
       if (done) return;
       done = true;
       const { path, isNew } = editing;
       editing = null;
-      const text = input.value.trim();
+      const [title, ...rest] = input.value.split("\n");
+      const text = title.trim();
+      const note = rest.map((line) => line.trimEnd()).join("\n").replace(/^\n+|\n+$/g, "");
       if (!keep || !text) {
         if (isNew || (keep && !text)) {
           siblingsOf(path).splice(path.at(-1), 1);
@@ -172,21 +193,25 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
         surface.focus();
         return;
       }
-      const changed = node.text !== text;
+      const noteChanged = (node.note ?? "") !== note;
+      const changed = node.text !== text || noteChanged;
       node.text = text;
+      if (note) node.note = note;
+      else delete node.note;
       selected = path;
-      if (changed || isNew) save();
+      // Une note modifiée est relue après l'enregistrement : le serveur la donne mise en forme.
+      if (changed || isNew) save({ reload: noteChanged });
       render();
       surface.focus();
       then?.();
     };
     input.addEventListener("keydown", (event) => {
       event.stopPropagation();
-      if (event.key === "Enter") (event.preventDefault(), finish(true));
+      if (event.key === "Enter" && !event.shiftKey) (event.preventDefault(), finish(true));
       else if (event.key === "Escape") finish(false);
       else if (event.key === "Tab") (event.preventDefault(), finish(true, () => addChild(selected)));
     });
-    input.addEventListener("input", () => (input.size = Math.max(12, input.value.length + 2)));
+    input.addEventListener("input", fit);
     input.addEventListener("blur", () => finish(true));
     input.addEventListener("pointerdown", (event) => event.stopPropagation());
     input.addEventListener("dblclick", (event) => event.stopPropagation());

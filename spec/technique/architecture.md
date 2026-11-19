@@ -222,7 +222,7 @@ Codes d'erreur : 401 connexion requise ou identifiants incorrects, 429 trop d'es
 
 ## Cartes mentales (type de page)
 
-- Domaine `domain/mindmap.py` : `MindMap(roots)`, `Root(node, x, y)`, `Node(text, children)` (texte sur une ligne, non vide) ; `is_mindmap(page)` (propriété `type: mindmapping`) ; `check_can_have_sub_pages` (utilisé par `CreateChildPage` et `MovePage`).
+- Domaine `domain/mindmap.py` : `MindMap(roots)`, `Root(node, x, y)`, `Node(text, children, note)` (titre sur une ligne, non vide ; note en Markdown, écrite en citation sous la puce ; à l'ouverture, `blocks_of` la donne en blocs, `note_blocks`) ; `is_mindmap(page)` (propriété `type: mindmapping`) ; `check_can_have_sub_pages` (utilisé par `CreateChildPage` et `MovePage`).
 - Format `markdown_fs/mindmap_format.py` : liste à puces ↔ arbres ; `racines: [{x: …, y: …}]` sur une ligne d'en-tête (`with_yaml_property`), le reste de l'en-tête gardé. Dépôt : `read_mindmap`, `write_mindmap` (version vérifiée).
 - Cas d'usage `application/mindmaps.py` : `CreateMindMap` (sous-page avec `type: mindmapping`), `OpenMindMap`, `SaveMindMap`. Routes `api/mindmaps.py` : `POST /api/workspaces/{ws}/mindmaps/{parent}`, `GET|PUT /api/workspaces/{ws}/mindmap/{page}` (carte entière en JSON). `PageOut.mindmap`, `read_page.mindmap`.
 - Front `web/mindmap.js` (module à part) : nœuds posés puis mesurés, enfants rangés à droite (hauteur des branches), liens en courbes SVG ; carte enregistrée entière après chaque changement, enregistrements en file.

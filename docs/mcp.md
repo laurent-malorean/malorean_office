@@ -120,7 +120,7 @@ transcript: wiki
 
 Un PDF scanné (des images sans texte) donne « Aucun texte trouvé » : pas de reconnaissance de caractères.
 
-**Cartes mentales** : une page dont `read_page` dit `mindmap: true` est une carte mentale. Son contenu n'est qu'une liste à puces : une puce de premier niveau par idée racine, les sous-puces pour ses enfants. L'IA n'y écrit rien d'autre (ni titres, ni paragraphes, ni tableaux) et ne lui crée pas de sous-pages (refusé). La place des racines sur la carte est dans la propriété `racines`, gérée par le wiki.
+**Cartes mentales** : une page dont `read_page` dit `mindmap: true` est une carte mentale. Son contenu n'est qu'une liste à puces : une puce de premier niveau par idée racine, les sous-puces pour ses enfants ; la note d'une idée (facultative, en Markdown) est une citation (`> …`) juste sous sa puce, avec le retrait de ses sous-puces. L'IA n'y écrit rien d'autre (ni titres, ni paragraphes, ni tableaux) et ne lui crée pas de sous-pages (refusé). La place des racines sur la carte est dans la propriété `racines`, gérée par le wiki.
 
 **Propriétés** : comme dans Obsidian, un nom et une valeur texte sur une ligne, enregistrés dans l'en-tête de la page. Les propriétés d'un autre genre (listes, dates…) sont lues mais ne se modifient pas.
 

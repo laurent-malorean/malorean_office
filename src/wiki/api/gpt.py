@@ -58,7 +58,8 @@ SECTION_FIELD = (
 )
 MINDMAP_FIELD = (
     "La page est une carte mentale : son contenu n'est qu'une liste à puces (une puce de premier niveau par idée "
-    "racine, les sous-puces pour ses enfants), sans titres, paragraphes ni tableaux ; elle n'a pas de sous-pages."
+    "racine, les sous-puces pour ses enfants ; la note d'une idée est une citation « > … » juste sous sa puce), "
+    "sans titres, paragraphes ni tableaux ; elle n'a pas de sous-pages."
 )
 WORKSPACE_FIELD = "Workspace sur lequel porte l'opération (les workspaces sont indépendants)."
 PROPERTIES_FIELD = (
