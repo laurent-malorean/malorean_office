@@ -192,7 +192,7 @@ Pas de soulignement.
 - Nœud choisi : **Tab** ajoute un enfant, **Entrée** un frère, **Suppr** le supprime avec sa branche (confirmation si elle a des nœuds en dessous).
 - **Glisser un nœud** au milieu d'un autre : il en devient l'enfant, avec sa branche (pas dans sa propre branche) ; sur son **bord haut ou bas** (le quart du nœud) : il se place **au-dessus ou en dessous** de lui, parmi ses frères ; sur le vide : il devient une racine (avec sa note et sa couleur).
 - **Glisser le fond** déplace la vue ; **zoom** : boutons, Ctrl + molette, pincement ; bouton « Tout afficher ».
-- Chaque changement est enregistré aussitôt ; si la carte a changé ailleurs entre-temps, elle est rechargée.
+- Chaque changement est enregistré aussitôt. Une carte ouverte **se met à jour** quand elle change ailleurs (une IA, un autre onglet, Obsidian), sauf pendant une saisie (à sa fin). Si elle a changé entre-temps, le changement en cours est refait sur la nouvelle version : les deux sont gardés (titre, note, couleur, ajout, suppression ; un déplacement recharge la carte).
 - Une carte **n'a pas de sous-pages** (création et déplacement d'une page sous elle refusés).
 - Fichier : une liste à puces (l'arbre), la couleur d'un nœud en commentaire au bout de son titre (`<!-- couleur: rouge -->`, invisible dans Obsidian en lecture), la note d'un nœud en citation (`>`) juste sous lui, la place des racines dans l'en-tête (`racines`) et `type: mindmapping`. Lisible dans Obsidian et par les IA, qui savent qu'une page est une carte.
 

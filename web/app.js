@@ -420,7 +420,12 @@ function renderMindMapPage(workspace, page) {
   outlineButton.hidden = true;
   const surface = el("div", { class: "mindmap-page" });
   content.replaceChildren(editableTitle(workspace, page), surface);
-  attachMindMap({ container: surface, workspace, pageId: page.id, api }).catch((error) => renderError(error.message));
+  attachMindMap({ container: surface, workspace, pageId: page.id, api })
+    .then((mindmap) => {
+      // Changée ailleurs (une IA, un autre onglet, Obsidian) : la carte se met à jour.
+      watchWorkspace(workspace, (changed) => changed === page.id && mindmap.refresh(), () => mindmap.refresh());
+    })
+    .catch((error) => renderError(error.message));
 }
 
 async function checkForNewVersion(workspace, page) {

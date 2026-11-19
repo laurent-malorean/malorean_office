@@ -430,3 +430,30 @@ def test_the_title_of_a_node_shows_its_formatting_and_its_links_lead_to_pages(wi
     node.locator(".mindmap-title a").click()
 
     expect(page.locator("h1")).to_have_text("Glossaire métier")
+
+
+HEADER = "---\ntitle: Lancement\ntype: mindmapping\nracines: [{x: 40, y: 40}]\n---\n"
+
+
+def test_an_open_mindmap_updates_when_it_changes_elsewhere(wiki):
+    page, _ = open_map(wiki, "- Objectifs\n")
+    page.wait_for_timeout(800)  # connexion établie
+
+    wiki.ecrire(FILE, HEADER + "- Objectifs\n  - Ajouté par une IA\n")
+
+    expect(page.locator(".mindmap-node", has_text="Ajouté par une IA")).to_be_visible(timeout=8000)
+
+
+def test_a_change_elsewhere_does_not_interrupt_typing(wiki):
+    page, _ = open_map(wiki, "- Objectifs\n")
+    page.wait_for_timeout(800)
+    page.locator(".mindmap-node", has_text="Objectifs").dblclick()
+    page.locator(".mindmap-input").fill("Objectifs en cours")
+
+    wiki.ecrire(FILE, HEADER + "- Objectifs\n  - Ajouté par une IA\n")
+    page.wait_for_timeout(1500)
+
+    expect(page.locator(".mindmap-input")).to_have_value("Objectifs en cours")
+    page.keyboard.press("Enter")
+    expect(page.locator(".mindmap-node", has_text="Ajouté par une IA")).to_be_visible(timeout=8000)
+    saved(wiki, "- Objectifs en cours\n  - Ajouté par une IA\n")  # les deux changements sont gardés

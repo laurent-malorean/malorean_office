@@ -69,31 +69,55 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
 
   const nodeAt = (path) => path.slice(1).reduce((node, i) => node.children[i], roots[path[0]]);
   const siblingsOf = (path) => (path.length === 1 ? roots : nodeAt(path.slice(0, -1)).children);
+  const inTree = (tree, path) => path.slice(1).reduce((node, i) => node?.children[i], tree[path[0]]);
   const isInside = (path, ancestor) => ancestor.length <= path.length && ancestor.every((v, i) => path[i] === v);
   const samePath = (a, b) => a && b && a.length === b.length && a.every((v, i) => v === b[i]);
 
   // --- Enregistrement : un à la fois, dans l'ordre ---
+  // replay(arbre) : refait le changement sur une autre version de la carte. Si la carte a changé ailleurs
+  // entre-temps (une IA, un autre onglet), elle est relue, le changement y est refait, puis enregistré :
+  // les deux changements sont gardés. Sans replay (ou s'il ne s'applique plus), la carte est rechargée.
 
+  const plain = (tree) => JSON.parse(JSON.stringify(tree, (key, value) => (key.endsWith("_blocks") ? undefined : value)));
   let saving = Promise.resolve();
-  function save({ reload = false } = {}) {
-    const snapshot = JSON.parse(JSON.stringify(roots, (key, value) => (key.endsWith("_blocks") ? undefined : value)));
+  function save({ reload = false, replay = null } = {}) {
+    const snapshot = plain(roots);
     saving = saving.then(async () => {
       try {
         version = (await api(url, { method: "PUT", body: { version, roots: snapshot } })).version;
-        if (reload && !editing) {
-          const fresh = await api(url);
-          roots = fresh.roots;
-          version = fresh.version;
-          render();
-        }
+        if (reload && !editing) await adopt(await api(url));
       } catch (error) {
-        notify(`${error.message} La carte est rechargée.`, "error");
         const fresh = await api(url);
-        roots = fresh.roots;
-        version = fresh.version;
-        selected = editing = null;
-        render();
+        if (error.status === 409 && replay && replay(fresh.roots) !== false) {
+          version = (await api(url, { method: "PUT", body: { version: fresh.version, roots: plain(fresh.roots) } })).version;
+          if (!editing) await adopt(await api(url));
+          return;
+        }
+        notify(`${error.message} La carte est rechargée.`, "error");
+        editing = null;
+        await adopt(fresh);
       }
+    });
+  }
+
+  // Une version de la carte venue du serveur : elle remplace la nôtre (le nœud choisi reste choisi s'il existe).
+  async function adopt(fresh) {
+    roots = fresh.roots;
+    version = fresh.version;
+    if (selected && !inTree(roots, selected)) selected = null;
+    render();
+  }
+
+  // Changée ailleurs : relue et redessinée, sauf pendant une saisie (relue à sa fin).
+  let changedMeanwhile = false;
+  function refresh() {
+    if (editing) {
+      changedMeanwhile = true;
+      return;
+    }
+    saving = saving.then(async () => {
+      const fresh = await api(url);
+      if (fresh.version !== version && !editing) await adopt(fresh);
     });
   }
 
@@ -255,24 +279,47 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
       const [title, ...rest] = input.value.split("\n");
       const text = title.trim();
       const note = rest.map((line) => line.trimEnd()).join("\n").replace(/^\n+|\n+$/g, "");
+      const meanwhile = changedMeanwhile;
+      changedMeanwhile = false;
       if (!keep || !text) {
         if (isNew || (keep && !text)) {
+          const before = node.text;
           siblingsOf(path).splice(path.at(-1), 1);
           selected = path.length > 1 ? path.slice(0, -1) : null;
-          if (!isNew) save();
+          if (!isNew) save({ replay: (tree) => removeIn(tree, path, before) });
         }
         render();
         surface.focus();
+        if (meanwhile) refresh();
         return;
       }
+      const before = node.text;
       const noteChanged = (node.note ?? "") !== note;
       const changed = node.text !== text || noteChanged;
       node.text = text;
       if (note) node.note = note;
       else delete node.note;
       selected = path;
+      const written = (target) => {
+        target.text = text;
+        if (note) target.note = note;
+        else delete target.note;
+      };
+      const replay = isNew
+        ? (tree) => {
+            const list = path.length === 1 ? tree : inTree(tree, path.slice(0, -1))?.children;
+            if (!list) return false;
+            const added = { ...plain([node])[0], children: [] };
+            list.splice(Math.min(path.at(-1), list.length), 0, added);
+          }
+        : (tree) => {
+            const target = inTree(tree, path);
+            if (!target || target.text !== before) return false;
+            written(target);
+          };
       // Titre ou note modifiés : relus après l'enregistrement, le serveur les donne mis en forme.
-      if (changed || isNew) save({ reload: true });
+      if (changed || isNew) save({ reload: true, replay });
+      else if (meanwhile) refresh();
       render();
       surface.focus();
       then?.();
@@ -336,9 +383,16 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     }
     siblingsOf(path).splice(path.at(-1), 1);
     selected = null;
-    save();
+    save({ replay: (tree) => removeIn(tree, path, node.text) });
     render();
     surface.focus();
+  }
+
+  // Retire de l'arbre le nœud de ce chemin, s'il porte encore ce titre.
+  function removeIn(tree, path, text) {
+    const list = path.length === 1 ? tree : inTree(tree, path.slice(0, -1))?.children;
+    if (!list || list[path.at(-1)]?.text !== text) return false;
+    list.splice(path.at(-1), 1);
   }
 
   // --- Menu du clic droit : couleur du nœud, et les actions ---
@@ -358,9 +412,19 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   function setColor(path, color) {
     const node = nodeAt(path);
     if ((node.color ?? "") === color) return;
-    if (color) node.color = color;
-    else delete node.color;
-    save();
+    const paint = (target) => {
+      if (color) target.color = color;
+      else delete target.color;
+    };
+    const text = node.text;
+    paint(node);
+    save({
+      replay: (tree) => {
+        const target = inTree(tree, path);
+        if (!target || target.text !== text) return false;
+        paint(target);
+      },
+    });
     render();
   }
 
@@ -617,6 +681,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   render();
   applyView();
   if (roots.length) fitAll();
+  return { refresh };
 }
 
 function countNodes(node) {
