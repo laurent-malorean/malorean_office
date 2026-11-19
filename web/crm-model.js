@@ -2,6 +2,7 @@
 // d'affichage (en cours d'abord, puis terminées, chaque groupe du plus récent au plus ancien).
 
 import { daysPast } from "./due.js";
+import { toggled } from "./selection.js";
 import { plain } from "./text-search.js";
 
 export const OPEN_STATUSES = ["TODO", "Progress", "WaitingFor"];
@@ -121,11 +122,7 @@ export function searchActions(actions, { query = "", person = "", company = "" }
 }
 
 // Les projets cochés après un clic sur un projet : coché s'il ne l'était pas, décoché sinon. L'ensemble d'origine ne change pas.
-export function toggleProject(selected, projectId) {
-  const next = new Set(selected);
-  if (!next.delete(projectId)) next.add(projectId);
-  return next;
-}
+export const toggleProject = toggled;
 
 // Un projet supprimé n'est plus coché.
 export const keptProjects = (selected, projects) => new Set([...selected].filter((id) => projects.some((p) => p.id === id)));

@@ -90,3 +90,12 @@ def test_a_due_day_that_is_not_a_day_is_ignored():
     board = read_board("---\ntitle: P\ntype: kanban\n---\n## À faire\n\n### Livrer <!-- échéance: bientôt -->\n")
     card = board.columns[0].cards[0]
     assert (card.title, card.due) == ("Livrer", "")
+
+
+def test_the_tags_of_a_card_follow_its_title_in_a_comment_with_its_other_marks():
+    file = "---\ntitle: P\ntype: kanban\n---\n## À faire\n\n### Livrer <!-- couleur: rouge --> <!-- échéance: 2026-11-10 --> <!-- tags: Urgent, Site mobile -->\n\n### Appeler <!-- tags: Client -->\n\n### Sans\n"
+    cards = read_board(file).columns[0].cards
+    assert [(c.title, c.color, c.due, c.tags) for c in cards] == [
+        ("Livrer", "rouge", "2026-11-10", ("Urgent", "Site mobile")), ("Appeler", "", "", ("Client",)), ("Sans", "", "", ()),
+    ]
+    assert board_file(file, read_board(file)) == file

@@ -127,3 +127,13 @@ def test_a_card_may_have_a_due_day_which_must_be_a_real_day():
     for bad in ("demain", "2026-13-01", "2026-02-30", "10/11/2026"):
         with pytest.raises(InvalidBoard):
             Card("Livrer", due=bad)
+
+
+def test_a_card_has_tags_one_line_each_without_duplicates():
+    card = Card("Livrer", tags=(" Urgent ", "site  mobile", "URGENT", "", "Site mobile"))
+
+    assert card.tags == ("Urgent", "site mobile")
+    assert Card("Livrer").tags == ()
+    for bad in ("a,b", "a<b", "a>b"):
+        with pytest.raises(InvalidBoard):
+            Card("Livrer", tags=(bad,))

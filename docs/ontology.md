@@ -52,6 +52,7 @@ Code : `MindMap`, `Root`, `Node`.
 | **Kanban** (tableau) | Type de page. Des colonnes de cartes. |
 | **Colonne** | Un titre et des cartes, dans l'ordre. |
 | **Carte** | Un titre, une description, des checklists, des commentaires, une couleur facultative. |
+| **Tag** | Un mot court sur une carte de Kanban, plusieurs par carte ; sa couleur est tirée de son nom (la même partout). Se crée en l'ajoutant à une carte ; filtre le tableau. | `Card.tags` |
 | **Échéance** (d'une carte) | Un jour facultatif, à partir duquel la carte est en retard (comme la date d'une action du CRM). Une carte de la **dernière colonne** est faite : elle garde sa date, jamais de retard. | `Card.due` |
 | **Checklist** | Des éléments à cocher, sur une carte de Kanban ou sur une action du CRM : un nom et des éléments, chacun coché ou non. Une carte ou une action peut en avoir plusieurs. |
 | **Commentaire** | Texte **signé et daté par le wiki**, jamais au nom d'un autre. Sur une carte de Kanban comme sur une action du CRM : le plus récent d'abord, l'auteur modifie et supprime les siens seulement. |
@@ -138,6 +139,7 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 - **Branche** : un niveau de l'arborescence **≠** une branche git. Le wiki n'utilise pas les branches git.
 - **Action** : une action du CRM (IN / OUT) **≠** un geste de la personne ou de l'IA, qui s'appelle **intention**.
 - **Projet** : un projet **du CRM** (regroupe des actions, a une couleur) **≠** le « Projet » de la section 1 (réunit des workspaces, presque inutilisé). Dire « projet du CRM » quand le doute est possible.
+- **Tag ≠ projet** : un tag est un mot sur une carte de Kanban (plusieurs par carte) ; un projet est une étiquette d'une action du CRM (un seul par action, créé dans l'onglet Projets). Même idée, deux écrans.
 - **Carte** : une carte de Kanban **≠** une carte mentale. Dire « carte mentale » en entier ; « carte » seule = Kanban.
 - **Séparateur** : le trait horizontal d'un bloc `---` **≠** un repère de colonne (`:::`). Dire « séparateur » pour le trait, « repère de colonne » pour les colonnes.
 - **Fiche** : une page d'un CRM **≠** une page ordinaire.

@@ -50,7 +50,7 @@ test("cartes : ajouter (vide), renommer, colorer, décrire, supprimer", () => {
   const columns = board();
   kanban.addCard(columns, 1, "e");
   const card = columns[1].cards[1];
-  assert.deepEqual(card, { title: "e", description: "", checklists: [], comments: [], color: "", due: "" });
+  assert.deepEqual(card, { title: "e", description: "", checklists: [], comments: [], color: "", due: "", tags: [] });
   assert.equal(kanban.renameCard(card, "e"), false);
   assert.equal(kanban.renameCard(card, " Étape "), true);
   kanban.setColor(card, "rouge");
@@ -108,4 +108,34 @@ test("recherche : un mot du titre ou de la description, sans compter majuscules 
   assert.equal(kanban.cardMatches(card, "eleonore"), true);
   assert.equal(kanban.cardMatches(card, "lundi"), true);
   assert.equal(kanban.cardMatches(card, "contrat"), false);
+});
+
+test("tags : ajouter (sans doublon ni virgule), retirer, ceux du tableau, une couleur stable", () => {
+  const columns = board();
+  const card = columns[0].cards[0];
+  assert.equal(kanban.addTag(card, " Urgent "), true);
+  assert.equal(kanban.addTag(card, "urgent"), false); // déjà là, sans compter la casse
+  assert.equal(kanban.addTag(card, "  "), false);
+  assert.equal(kanban.addTag(card, "a,b"), false); // la virgule sépare les tags dans le fichier
+  assert.deepEqual(card.tags, ["Urgent"]);
+  kanban.addTag(columns[1].cards[0], "Site mobile");
+  kanban.addTag(columns[1].cards[0], "urgent");
+  assert.deepEqual(kanban.boardTags(columns), ["Site mobile", "Urgent"]); // sans doublon, par ordre alphabétique
+  kanban.removeTag(card, "URGENT");
+  assert.deepEqual(card.tags, []);
+  const colors = ["rouge", "orange", "jaune"];
+  assert.equal(kanban.tagColor("Urgent", colors), kanban.tagColor("urgent", colors)); // la même, quelle que soit la casse
+  assert.ok(colors.includes(kanban.tagColor("Urgent", colors)));
+});
+
+test("filtre par tags : au moins un des tags cochés, ajouté à la recherche ; un tag qui n'existe plus est décoché", () => {
+  const card = { title: "Livrer", description: "", tags: ["Urgent", "Client"] };
+  assert.equal(kanban.cardMatches(card, "", new Set()), true);
+  assert.equal(kanban.cardMatches(card, "", new Set(["urgent"])), true);
+  assert.equal(kanban.cardMatches(card, "", new Set(["Site mobile", "Client"])), true);
+  assert.equal(kanban.cardMatches(card, "", new Set(["Site mobile"])), false);
+  assert.equal(kanban.cardMatches(card, "contrat", new Set(["Urgent"])), false); // les deux filtres s'ajoutent
+  assert.equal(kanban.cardMatches({ title: "Sans tag" }, "", new Set(["Urgent"])), false);
+  const columns = [{ title: "A", cards: [card] }];
+  assert.deepEqual([...kanban.keptTags(new Set(["Urgent", "Fantôme"]), columns)], ["Urgent"]);
 });

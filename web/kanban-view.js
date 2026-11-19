@@ -8,7 +8,7 @@ import { settleOnce } from "./inline-edit.js";
 import { el } from "./dom.js";
 import { colorLabel, config } from "./config.js";
 import { renderBlocks } from "./render.js";
-import { cardDue, cardMatches, cardProgress, progress } from "./kanban-board.js";
+import { boardTags, cardDue, cardMatches, cardProgress, progress, tagColor } from "./kanban-board.js";
 import { cardList, cardTile, insertionIndex } from "./board-view.js";
 
 // Les couleurs des canevas Obsidian, données par le serveur (config.js).
@@ -17,6 +17,7 @@ const colors = () => config.colors.map((color) => [color, colorLabel(color)]);
 // --- Le tableau ---
 
 export function renderBoard(board, ui, act) {
+  ui.find.draw(ui.columns); // ses boutons de tag suivent les tags du tableau
   board.replaceChildren(
     ...ui.columns.map((column, i) => renderColumn(board, column, i, ui, act)),
     ui.addingColumn
@@ -29,7 +30,7 @@ export function renderBoard(board, ui, act) {
 function renderColumn(board, column, i, ui, act) {
   const title = el("h2", { class: "kanban-column-title", tabindex: "0", title: "Cliquer pour renommer" }, [column.title]);
   title.addEventListener("click", () => renameInPlace(title, column.title, (text) => act.renameColumn(i, text), act.redraw));
-  const shown = column.cards.map((card, j) => ({ card, j })).filter(({ card }) => cardMatches(card, ui.query)); // j : sa place dans la colonne
+  const shown = column.cards.map((card, j) => ({ card, j })).filter(({ card }) => cardMatches(card, ui.find.query(), ui.find.tags())); // j : sa place dans la colonne
   const header = el("div", { class: "kanban-column-header", draggable: "true" }, [
     title,
     el("span", { class: "kanban-count" }, [String(shown.length)]),
@@ -73,8 +74,12 @@ function renderCardTile(card, i, j, ui, act) {
   ].filter(Boolean);
   return cardTile({
     className: `kanban-card${card.color ? ` color-${card.color}` : ""}`,
-    draggable: !ui.query.trim(),
-    children: [el("div", { class: "kanban-card-title" }, [card.title]), ...(badges.length ? [el("div", { class: "kanban-badges" }, badges)] : [])],
+    draggable: !ui.find.active(),
+    children: [
+      el("div", { class: "kanban-card-title" }, [card.title]),
+      ...(card.tags?.length ? [el("div", { class: "kanban-tags" }, card.tags.map((name) => tagChip(name)))] : []),
+      ...(badges.length ? [el("div", { class: "kanban-badges" }, badges)] : []),
+    ],
     label: card.title,
     onOpen: () => act.openCard(i, j),
     onDragStart: () => act.startDrag({ kind: "card", column: i, index: j }),
@@ -147,6 +152,7 @@ export function renderCardDialog(dialog, ui, act) {
     ]),
     dueField(c, act),
     descriptionSection(c, ui, act),
+    tagsSection(c, ui, act),
     checklistsSection(c, ui, act),
     commentsSection(c, ui, act),
     el("div", { class: "kanban-dialog-foot" }, [
@@ -154,6 +160,26 @@ export function renderCardDialog(dialog, ui, act) {
     ]),
   );
   dialog.querySelector(".kanban-focus")?.focus();
+}
+
+// Un tag : un mot court, à la couleur tirée de son nom. pressed / onclick : un bouton de filtre ; onRemove : un « × » pour le retirer.
+export function tagChip(name, { pressed, onclick, onRemove } = {}) {
+  const className = `kanban-tag color-${tagColor(name, config.colors)}`;
+  if (onclick) return el("button", { type: "button", class: `${className} kanban-tag-button`, "aria-pressed": String(pressed), onclick }, [name]);
+  const remove = onRemove && el("button", { type: "button", class: "kanban-tag-remove", "aria-label": `Retirer le tag ${name}`, onclick: onRemove }, ["×"]);
+  return el("span", { class: className }, remove ? [name, remove] : [name]);
+}
+
+// Les tags de la carte : ceux qu'elle porte (retirables) et un champ pour en ajouter, qui propose ceux du tableau.
+function tagsSection(c, ui, act) {
+  const input = el("input", { class: `kanban-tag-input${ui.editing === "tag" ? " kanban-focus" : ""}`, "aria-label": "Ajouter un tag", placeholder: "Ajouter un tag…", list: "kanban-tag-options" });
+  input.addEventListener("keydown", (event) => event.key === "Enter" && (event.preventDefault(), act.addTag(input.value)));
+  return el("section", { class: "kanban-section" }, [
+    el("h3", { class: "kanban-section-title" }, ["Tags"]),
+    el("div", { class: "kanban-tags" }, (c.tags ?? []).map((name) => tagChip(name, { onRemove: () => act.removeTag(name) }))),
+    input,
+    el("datalist", { id: "kanban-tag-options" }, boardTags(ui.columns).map((name) => el("option", { value: name }))),
+  ]);
 }
 
 // L'échéance de la carte : un jour à choisir, ou rien (le champ vidé).

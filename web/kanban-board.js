@@ -44,7 +44,7 @@ export function deleteColumn(columns, i) {
 // --- Cartes ---
 
 export function addCard(columns, i, title) {
-  columns[i].cards.push({ title, description: "", checklists: [], comments: [], color: "", due: "" });
+  columns[i].cards.push({ title, description: "", checklists: [], comments: [], color: "", due: "", tags: [] });
 }
 
 export function deleteCard(columns, i, j) {
@@ -62,10 +62,47 @@ export function setColor(card, color) {
   card.color = color;
 }
 
-// La recherche : un mot du titre ou de la description, sans compter majuscules ni accents ; sans mot, toutes les cartes.
-export function cardMatches(card, query) {
+// Les cartes montrées : celles qui contiennent le mot cherché (titre, description, sans compter majuscules ni accents) ET
+// portent au moins un des tags cochés ; sans mot ni tag coché, toutes.
+export function cardMatches(card, query, tags = new Set()) {
   const wanted = plain(query).trim();
-  return !wanted || plain(`${card.title} ${card.description ?? ""}`).includes(wanted);
+  const inText = !wanted || plain(`${card.title} ${card.description ?? ""}`).includes(wanted);
+  const ticked = new Set([...tags].map(plain));
+  return inText && (ticked.size === 0 || (card.tags ?? []).some((tag) => ticked.has(plain(tag))));
+}
+
+// --- Tags : des mots courts, plusieurs par carte (la casse ne compte pas) ---
+
+// Ajoute un tag à la carte ; refusé (false) s'il est vide, déjà là, ou contient une virgule (elle sépare les tags dans le fichier).
+export function addTag(card, name) {
+  const tag = name.trim().replace(/\s+/g, " ");
+  if (!tag || /[,<>]/.test(tag) || (card.tags ?? []).some((t) => plain(t) === plain(tag))) return false;
+  card.tags = [...(card.tags ?? []), tag];
+  return true;
+}
+
+export function removeTag(card, name) {
+  card.tags = (card.tags ?? []).filter((t) => plain(t) !== plain(name));
+}
+
+// Les tags du tableau : chacun une fois (la première graphie rencontrée), par ordre alphabétique.
+export function boardTags(columns) {
+  const names = new Map();
+  for (const column of columns) for (const card of column.cards) for (const tag of card.tags ?? []) if (!names.has(plain(tag))) names.set(plain(tag), tag);
+  return [...names.values()].sort((a, b) => a.localeCompare(b, "fr"));
+}
+
+// Un tag qui n'existe plus sur aucune carte n'est plus coché.
+export function keptTags(selected, columns) {
+  const existing = new Set(boardTags(columns).map(plain));
+  return new Set([...selected].filter((tag) => existing.has(plain(tag))));
+}
+
+// La couleur d'un tag, tirée de son nom : la même à chaque affichage, quelle que soit la casse. colors : celles du wiki.
+export function tagColor(name, colors) {
+  if (!colors.length) return "";
+  const hash = [...plain(name)].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
+  return colors[hash % colors.length];
 }
 
 // L'échéance : un jour « AAAA-MM-JJ », ou rien pour l'ôter ; autre chose est refusé (rend false).

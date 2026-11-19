@@ -188,3 +188,15 @@ def test_the_due_day_of_a_card_is_saved_read_and_refused_when_it_is_not_a_day(ro
 
     wrong = [{"title": "À faire", "cards": [{"title": "Livrer", "due": "demain"}]}]
     assert client.put("/api/workspaces/doc/kanban/accueil/projet-demo", json={"version": again["version"], "columns": wrong}).status_code == 422
+
+
+def test_the_tags_of_a_card_are_saved_and_read(root, client):
+    create(client)
+    opened = client.get("/api/workspaces/doc/kanban/accueil/projet-demo").json()
+    tagged = [{"title": "À faire", "cards": [{"title": "Livrer", "tags": ["Urgent", "Site mobile"]}]}]
+
+    assert client.put("/api/workspaces/doc/kanban/accueil/projet-demo", json={"version": opened["version"], "columns": tagged}).status_code == 200
+
+    again = client.get("/api/workspaces/doc/kanban/accueil/projet-demo").json()
+    assert again["columns"][0]["cards"][0]["tags"] == ["Urgent", "Site mobile"]
+    assert "### Livrer <!-- tags: Urgent, Site mobile -->" in (root / "doc/wiki/accueil/projet-demo.md").read_text(encoding="utf-8")

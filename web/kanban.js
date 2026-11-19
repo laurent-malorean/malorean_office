@@ -9,13 +9,23 @@ import { pageUrl } from "./api-client.js";
 import { notify } from "./notify.js";
 import { el } from "./dom.js";
 import { dateTime, today } from "./dates.js";
-import { searchBox } from "./search-box.js";
+import { kanbanFilter } from "./kanban-filter.js";
 import { closeModal, modalDialog, openModal } from "./modal.js";
 import { confirmDialog } from "./confirm.js";
 import { syncedDocument } from "./synced-document.js";
 import { mergeBoard } from "./merge-board.js";
 import * as model from "./kanban-board.js";
 import { renderBoard, renderCardDialog } from "./kanban-view.js";
+
+// Les réglages de la carte ouverte (couleur, échéance, tags) : chacun change la carte, puis enregistre.
+function cardSettings(card, save, edit) {
+  return {
+    setColor: (color) => (model.setColor(card(), color), save()),
+    setDue: (day) => model.setDue(card(), day) && save(),
+    addTag: (name) => model.addTag(card(), name) && (edit("tag"), save()), // le champ reste ouvert : le tag suivant
+    removeTag: (name) => (model.removeTag(card(), name), save()),
+  };
+}
 
 export async function attachKanban({ container, workspace, pageId, api, login }) {
   const url = pageUrl(workspace, "kanban", pageId);
@@ -29,8 +39,8 @@ export async function attachKanban({ container, workspace, pageId, api, login })
 
   const board = el("div", { class: "kanban", role: "region", "aria-label": "Tableau Kanban" });
   const dialog = modalDialog({ class: "kanban-dialog", "aria-label": "Carte" }, [], () => closeCard());
-  const search = searchBox("une carte", () => render()); // les cartes qui ne contiennent pas ce mot sont cachées
-  container.replaceChildren(el("div", { class: "kanban-find" }, [search]), board, dialog);
+  const find = kanbanFilter({ onChange: () => render() }); // cache les cartes qui ne contiennent pas le mot ou les tags cochés
+  container.replaceChildren(find.el, board, dialog);
 
   // --- Enregistrement : le tableau entier, un enregistrement à la fois (synced-document.js) ---
 
@@ -65,7 +75,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
   // --- Affichage ---
 
   const ui = () => ({
-    columns, workspace, login, addingCardTo, addingColumn, opened, editing, query: search.value, today: today(), card: opened && columns[opened[0]].cards[opened[1]],
+    columns, workspace, login, addingCardTo, addingColumn, opened, editing, find, today: today(), card: opened && columns[opened[0]].cards[opened[1]],
   });
 
   function render() {
@@ -127,8 +137,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
     // La carte ouverte
     edit: (what) => ((editing = what), renderCard()),
     renameCard: (title) => model.renameCard(card(), title) && save(),
-    setColor: (color) => (model.setColor(card(), color), save()),
-    setDue: (day) => model.setDue(card(), day) && save(),
+    ...cardSettings(card, save, (what) => (editing = what)),
     deleteCard: async () => {
       const ok = await confirmDialog({ title: "Supprimer cette carte ?", message: `« ${card().title} » sera supprimée.`, confirm: "Supprimer" });
       if (!ok) return;

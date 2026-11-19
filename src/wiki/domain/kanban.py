@@ -76,6 +76,19 @@ class Comment:
         object.__setattr__(self, "author", " ".join(self.author.split()))
 
 
+def _tags(tags: tuple[str, ...]) -> tuple[str, ...]:
+    """Les tags d'une carte : une ligne chacun, sans doublon (la casse ne compte pas), sans « , < > » (la virgule les
+    sépare dans le fichier, les chevrons ferment son commentaire)."""
+    kept: dict[str, str] = {}
+    for tag in tags:
+        name = " ".join(tag.split())
+        if any(char in name for char in ",<>"):
+            raise InvalidBoard(f"tag refusé : {name} (ni virgule ni chevron)")
+        if name:
+            kept.setdefault(name.casefold(), name)
+    return tuple(kept.values())
+
+
 @dataclass(frozen=True)
 class Card:
     title: str
@@ -84,12 +97,14 @@ class Card:
     comments: tuple[Comment, ...] = ()
     color: str = ""
     due: str = ""  # l'échéance : un jour « AAAA-MM-JJ », facultatif
+    tags: tuple[str, ...] = ()  # des mots courts, un par étiquette ; sans doublon (la casse ne compte pas)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "title", _line(self.title, "une carte"))
         object.__setattr__(self, "description", _block(self.description))
         if self.color and self.color not in CANVAS_COLORS:
             raise InvalidBoard(f"couleur inconnue : {self.color} (au choix : {', '.join(CANVAS_COLORS)})")
+        object.__setattr__(self, "tags", _tags(self.tags))
         if self.due and not is_day(self.due):
             raise InvalidBoard(f"échéance invalide : {self.due} (au format 2026-10-26)")
 

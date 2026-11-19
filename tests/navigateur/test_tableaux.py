@@ -91,7 +91,7 @@ def test_an_open_card_has_a_description_then_checklists_and_comments(wiki):
     page.locator(".kanban-card", has_text="Préparer la démo").click()
     dialog = page.locator("dialog.kanban-dialog[open]")
     sections = dialog.locator(".kanban-section-title")
-    expect(sections).to_have_text(["Description", "Checklists", "Commentaires"])  # la description en haut
+    expect(sections).to_have_text(["Description", "Tags", "Checklists", "Commentaires"])  # la description en haut
 
     dialog.get_by_role("button", name="Modifier la description").click()
     dialog.locator(".kanban-description-input").fill("Pour **lundi**.")

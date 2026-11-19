@@ -1087,4 +1087,12 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 
 .kanban-due-field { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; }
 .kanban-due-input { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; }
-.kanban-find { display: flex; margin: 0 0 12px; }
+.kanban-find { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.kanban-find .search-input { flex: 0 1 320px; }
+.kanban-tag-filter { display: flex; flex-wrap: wrap; gap: 6px; }
+.kanban-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.kanban-tag { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border: 1px solid rgb(var(--node-rgb)); border-radius: 999px; background: rgba(var(--node-rgb), 0.16); color: var(--fg); font: inherit; font-size: 12px; line-height: 1.5; }
+.kanban-tag-button { cursor: pointer; font-size: 13px; padding: 2px 11px; }
+.kanban-tag-button[aria-pressed="true"] { background: rgb(var(--node-rgb)); color: #ffffff; font-weight: 600; }
+.kanban-tag-remove { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 2px; font: inherit; line-height: 1; }
+.kanban-tag-input { padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-size: 14px; margin-top: 6px; }

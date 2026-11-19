@@ -33,7 +33,7 @@ from wiki.infrastructure.markdown_fs.markdown_parser import split_header
 
 _COLUMN = re.compile(r"^##[ \t]+(.+?)[ \t]*$")
 _CARD = re.compile(r"^###[ \t]+(.+?)[ \t]*$")
-_MARK = re.compile(r"\s*<!--\s*(couleur|échéance)\s*:\s*([^\s>]*)\s*-->\s*$")
+_MARK = re.compile(r"\s*<!--\s*(couleur|échéance|tags)\s*:\s*([^>]*?)\s*-->\s*$")
 
 
 def _split_heading(heading: str) -> tuple[str, dict[str, str]]:
@@ -74,6 +74,7 @@ class _BoardReader:
         title, marks = _split_heading(heading)
         self._card = {"title": title, "color": marks.get("couleur", "") if marks.get("couleur") in CANVAS_COLORS else "",
                       "due": marks.get("échéance", "") if is_day(marks.get("échéance", "")) else "",
+                      "tags": tuple(t.strip() for t in marks.get("tags", "").split(",") if t.strip()),
                       "description": [], "checklists": [], "comments": []}
         self._columns[-1]["cards"].append(self._card)
         self._section = "description"
@@ -101,6 +102,7 @@ class _BoardReader:
                     comments_from(c["comments"]),
                     c["color"],
                     c["due"],
+                    c["tags"],
                 )
                 for c in column["cards"]
             ))
@@ -116,7 +118,7 @@ def board_file(file: str, board: Board) -> str:
 
 
 def _card(card: Card) -> str:
-    head = f"### {card.title}" + (f" <!-- couleur: {card.color} -->" if card.color else "") + (f" <!-- échéance: {card.due} -->" if card.due else "")
+    head = f"### {card.title}" + (f" <!-- couleur: {card.color} -->" if card.color else "") + (f" <!-- échéance: {card.due} -->" if card.due else "") + (f" <!-- tags: {', '.join(card.tags)} -->" if card.tags else "")
     parts = [head + (f"\n{card.description}" if card.description else "")]
     parts += [checklist_markdown(checklist) for checklist in card.checklists]
     if card.comments:

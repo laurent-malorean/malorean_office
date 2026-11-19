@@ -150,7 +150,7 @@ Décidé le 2 novembre 2026 ; un commit par tâche. Détail : `spec/spec-fonctio
 
 - [x] 18. Kanban — échéance facultative sur une carte, avec les pastilles « En retard de N jours » et « À faire aujourd'hui » du CRM (jamais pour une carte de la dernière colonne)
 - [x] 19. Kanban — recherche d'une carte par mot (titre, description), sans compter majuscules ni accents
-- [ ] 20. Kanban — tags colorés, plusieurs par carte, créés depuis la carte, avec filtre par tag
+- [x] 20. Kanban — tags colorés, plusieurs par carte, créés depuis la carte, avec filtre par tag
 - [ ] 21. CRM — ajout rapide : un champ « titre » en bas de colonne, Entrée crée et enchaîne (date du jour, sens OUT, personne choisie dans la liste)
 - [ ] 22. CRM — ordre des cartes à la main dans une colonne, qui passe avant l'ordre par date
 - [ ] 23. Mutualiser entre Kanban et CRM : les repères d'une carte (description, checklists, commentaires) écrits dans `kanban-view.js` et `crm-cards.js`
