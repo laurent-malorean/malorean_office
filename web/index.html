@@ -17,6 +17,9 @@
       </div>
       <div id="search-results" class="search-results" role="listbox" aria-label="Résultats de recherche" hidden></div>
       <nav id="tree" class="tree" aria-label="Pages du workspace"></nav>
+      <a id="trash-link" class="trash-link" href="#">
+        <span aria-hidden="true">🗑</span> Corbeille
+      </a>
       <div class="switcher">
         <ul id="workspace-menu" class="workspace-menu" role="menu" hidden></ul>
         <button id="workspace-button" class="workspace-button" type="button" aria-haspopup="menu" aria-expanded="false">
@@ -32,6 +35,11 @@
         <button id="menu-button" class="menu-button" type="button" aria-label="Afficher la navigation">☰</button>
         <nav id="breadcrumb" class="breadcrumb" aria-label="Fil d'Ariane"></nav>
         <div class="topbar-actions">
+        <button id="delete-button" class="icon-button" type="button" aria-label="Envoyer la page dans la corbeille" title="Envoyer la page dans la corbeille" hidden>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5"/>
+          </svg>
+        </button>
         <button id="edit-button" class="icon-button" type="button" aria-label="Modifier le Markdown de la page" title="Modifier le Markdown de la page" hidden>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
             <path d="M10.5 2.5l3 3L5 14H2v-3z"/>

@@ -140,6 +140,9 @@ button { font: inherit; color: inherit; }
   padding: 3px 2px;
 }
 
+.trash-link { display: block; margin: 0 6px 4px; padding: 5px 8px; border-radius: 4px; color: var(--muted); text-decoration: none; }
+.trash-link:hover, .trash-link.current { background: var(--hover); color: var(--fg); }
+
 /* Sélecteur de workspace, tout en bas */
 
 .switcher { position: relative; padding: 6px; border-top: 1px solid var(--border); }
@@ -539,6 +542,15 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
   .block-handle { left: auto; right: 0; }
   .block-menu { left: auto; right: 0; }
 }
+
+/* Corbeille */
+
+.trash-intro { color: var(--muted); }
+.trash-list { list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--border); }
+.trash-item { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--border); }
+.trash-info { flex: 1; min-width: 0; }
+.trash-title { font-weight: 600; overflow-wrap: anywhere; }
+.trash-meta { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 
 /* Petit écran : la barre latérale devient un panneau qu'on ouvre */
 

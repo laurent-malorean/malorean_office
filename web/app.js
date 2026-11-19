@@ -246,10 +246,35 @@ function closeMenus() {
 }
 
 const editButton = $("edit-button");
+const deleteButton = $("delete-button");
+const trashLink = $("trash-link");
+
+function countPages(node) {
+  return 1 + node.children.reduce((sum, child) => sum + countPages(child), 0);
+}
+
+function findNodeById(node, id) {
+  return node.id === id ? node : node.children.map((c) => findNodeById(c, id)).find(Boolean) ?? null;
+}
 
 function renderPage(workspace, page, root) {
   document.title = page.title;
+  trashLink.classList.remove("current");
   editButton.hidden = false;
+  // La page principale ne peut pas être supprimée.
+  deleteButton.hidden = page.id === root.id;
+  deleteButton.onclick = async () => {
+    const children = countPages(findNodeById(root, page.id) ?? { children: [] }) - 1;
+    const detail = children ? ` et ses ${children} page${children > 1 ? "s" : ""} enfant${children > 1 ? "s" : ""}` : "";
+    if (!confirm(`Envoyer « ${page.title} »${detail} dans la corbeille ?`)) return;
+    try {
+      await api(`/workspaces/${encodeURIComponent(workspace)}/pages/${page.id.split("/").map(encodeURIComponent).join("/")}`, { method: "DELETE" });
+      notify(`« ${page.title} » est dans la corbeille.`);
+      location.hash = pageHref(workspace, page.breadcrumb.at(-2).id);
+    } catch (error) {
+      notify(error.message, "error");
+    }
+  };
   editButton.onclick = () =>
     openSourceEditor({
       api,
@@ -397,7 +422,56 @@ function editableTitle(workspace, page) {
 function renderError(message) {
   breadcrumb.replaceChildren();
   editButton.hidden = true;
+  deleteButton.hidden = true;
   content.replaceChildren(el("h1", {}, ["Erreur"]), el("p", { class: "error" }, [message]), el("p", {}, [el("a", { href: "#/" }, ["Retour à l'accueil"])]));
+}
+
+// --- Corbeille ---
+
+const TRASH = ":corbeille";
+
+async function renderTrash(workspace) {
+  const entries = await api(`/workspaces/${encodeURIComponent(workspace)}/trash`);
+  document.title = "Corbeille";
+  editButton.hidden = true;
+  deleteButton.hidden = true;
+  outline.hidden = true;
+  outlineButton.hidden = true;
+  trashLink.classList.add("current");
+  breadcrumb.replaceChildren(el("span", { class: "crumb current" }, ["Corbeille"]));
+  const restore = async (entry) => {
+    try {
+      const page = await api(`/workspaces/${encodeURIComponent(workspace)}/trash/${encodeURIComponent(entry.id)}/restore`, { method: "POST" });
+      const moved = page.id !== entry.original;
+      notify(moved ? `« ${page.title} » restaurée sous la page principale (sa page parente est absente).` : `« ${page.title} » restaurée.`);
+      location.hash = pageHref(workspace, page.id);
+    } catch (error) {
+      notify(error.message, "error");
+    }
+  };
+  content.replaceChildren(
+    el("h1", {}, ["Corbeille"]),
+    el("p", { class: "trash-intro" }, ["Les pages supprimées restent ici avec leurs pages enfants. Restaurer une page la remet à sa place, ou sous la page principale si sa page parente n'existe plus."]),
+    entries.length
+      ? el(
+          "ul",
+          { class: "trash-list" },
+          entries.map((entry) =>
+            el("li", { class: "trash-item" }, [
+              el("div", { class: "trash-info" }, [
+                el("div", { class: "trash-title" }, [entry.title]),
+                el("div", { class: "trash-meta" }, [
+                  `Supprimée le ${new Date(entry.deleted_at).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" })}`,
+                  entry.pages > 1 ? ` · avec ${entry.pages - 1} page${entry.pages > 2 ? "s" : ""} enfant${entry.pages > 2 ? "s" : ""}` : "",
+                  ` · était : ${entry.original}`,
+                ]),
+              ]),
+              el("button", { type: "button", class: "button", onclick: () => restore(entry) }, ["Restaurer"]),
+            ]),
+          ),
+        )
+      : el("p", { class: "empty" }, ["La corbeille est vide."]),
+  );
 }
 
 // --- Navigation ---
@@ -434,6 +508,14 @@ async function route() {
     if (!rest.length) {
       const ws = await api(`/workspaces/${encodeURIComponent(workspace)}`);
       return location.replace(pageHref(ws.name, ws.main_page));
+    }
+    trashLink.href = `#/${encodeURIComponent(workspace)}/${TRASH}`;
+    if (rest.length === 1 && rest[0] === TRASH) {
+      const root = await api(`/workspaces/${encodeURIComponent(workspace)}/tree`);
+      setSearchWorkspace(workspace);
+      renderSwitcher(workspaces, workspace);
+      renderTree(workspace, root, "");
+      return await renderTrash(workspace);
     }
     const pageId = rest.join("/");
     const [root, page] = await Promise.all([
