@@ -248,6 +248,19 @@ h1 { font-size: 40px; line-height: 1.2; margin: 0 0 24px; overflow-wrap: anywher
 .block-heading.level-4 { font-size: 17px; }
 .block-heading.level-5 { font-size: 16px; color: var(--muted); }
 
+/* Listes */
+
+.block-list { margin: 0 0 8px; padding-left: 1.6em; }
+.block-list .block-list { margin: 2px 0 0; }
+.block-list li { margin: 2px 0; padding-left: 2px; }
+.list-text { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.6em; }
+ul.block-list { list-style: disc; }
+ul.block-list ul.block-list { list-style: circle; }
+ul.block-list ul.block-list ul.block-list { list-style: square; }
+ol.block-list { list-style: decimal; }
+ol.block-list ol.block-list { list-style: lower-alpha; }
+ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
+
 /* Table des matières à droite */
 
 .page-area { display: flex; align-items: flex-start; }

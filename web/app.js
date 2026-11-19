@@ -1,7 +1,9 @@
 // Front de lecture : client de l'API, sans étape de build.
 // Routes : #/  →  premier workspace ; #/<workspace>  →  sa page principale ; #/<workspace>/<page>  →  page.
 
-const $ = (id) => document.getElementById(id);
+import { $, el, pageHref } from "./dom.js";
+import { renderBlocks } from "./render.js";
+
 const content = $("content");
 const breadcrumb = $("breadcrumb");
 const sidebar = $("sidebar");
@@ -9,45 +11,6 @@ const backdrop = $("backdrop");
 const tree = $("tree");
 const workspaceButton = $("workspace-button");
 const workspaceMenu = $("workspace-menu");
-
-// Rendu des mises en forme en ligne : une marque = une balise.
-const markTags = { bold: "strong", italic: "em" };
-
-// Rendu des blocs : un type de bloc = une fonction.
-// Le titre de la page occupe <h1> : un titre de niveau n dans le contenu devient <h(n+1)>.
-const blockRenderers = {
-  paragraph: (block) => el("p", { class: "block-paragraph" }, renderSpans(block.spans)),
-  heading: (block) => el(`h${block.level + 1}`, { class: `block-heading level-${block.level}` }, renderSpans(block.spans)),
-};
-
-function el(tag, attrs = {}, children = []) {
-  const node = document.createElement(tag);
-  for (const [key, value] of Object.entries(attrs)) {
-    if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
-    else node.setAttribute(key, value);
-  }
-  node.append(...children);
-  return node;
-}
-
-function renderSpans(spans) {
-  return spans.map((span) =>
-    span.marks.reduce((node, mark) => (markTags[mark] ? el(markTags[mark], {}, [node]) : node), document.createTextNode(span.text)),
-  );
-}
-
-function renderBlock(block) {
-  const render = blockRenderers[block.type];
-  if (!render) {
-    console.warn("type de bloc non pris en charge :", block.type);
-    return document.createTextNode("");
-  }
-  return render(block);
-}
-
-function pageHref(workspace, pageId) {
-  return `#/${encodeURIComponent(workspace)}/${pageId.split("/").map(encodeURIComponent).join("/")}`;
-}
 
 async function api(path) {
   const response = await fetch(`/api${path}`);
@@ -240,7 +203,7 @@ function renderPage(workspace, page, root) {
         ]),
       ]
     : [];
-  content.replaceChildren(el("h1", {}, [page.title]), ...page.blocks.map(renderBlock), ...children);
+  content.replaceChildren(el("h1", {}, [page.title]), el("div", { class: "blocks" }, renderBlocks(page.blocks, { workspace, page })), ...children);
   renderOutline();
 }
 
