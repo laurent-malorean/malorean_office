@@ -134,6 +134,13 @@ def create_app(
                 repository.outline(workspace.name)
             except Exception:  # une page illisible : elle le sera aussi au premier affichage, qui le dira
                 logging.getLogger("wiki").exception("lecture d'avance du workspace %s en échec", workspace.name)
+        save_outlines()
+
+    def save_outlines() -> None:
+        try:
+            repository.save_outlines()
+        except OSError:  # disque plein, droits… : le prochain lancement relira les pages, rien de plus
+            logging.getLogger("wiki").exception("résumés des pages non enregistrés")
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -151,6 +158,7 @@ def create_app(
             finally:
                 for task in tasks:
                     task.cancel()
+                save_outlines()
 
     def note_author(request: Request) -> None:
         """Une modification d'un workspace par le wiki : sa prochaine version portera ce nom."""

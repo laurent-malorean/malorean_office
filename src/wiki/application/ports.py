@@ -203,6 +203,10 @@ class WorkspaceRepository(Protocol):
 
     def list_children(self, workspace: str, page_id: PageId) -> list[PageSummary]: ...
 
+    def save_outlines(self) -> None:
+        """Garde les résumés des pages pour le prochain lancement (rien à faire pour un stockage sans lancement)."""
+        ...
+
     def outline(self, workspace: str) -> list[PageOutline]:
         """Toutes les pages du workspace, chaque page avant ses enfants : titre et pages liées, sans le reste."""
         ...

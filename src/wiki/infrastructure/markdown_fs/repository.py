@@ -35,7 +35,7 @@ from wiki.application.ports import (
     VersionConflict,
     WorkspaceNotFound,
 )
-from wiki.domain.model import Page, PageId, PageOutline, PageSource, PageSummary, TrashEntry, Workspace
+from wiki.domain.model import InvalidPageId, Page, PageId, PageOutline, PageSource, PageSummary, TrashEntry, Workspace
 from wiki.domain.model import check_move
 from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_property, with_title, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
@@ -50,6 +50,8 @@ _TRASH_META = "entry.json"
 _MAX_CACHED_PAGES = 5000
 # Une page analysée pèse bien plus que son fichier : seules les dernières ouvertes sont gardées.
 _MAX_OPEN_PAGES = 100
+# À changer si le contenu d'un résumé change : un fichier d'un autre format est ignoré.
+_OUTLINES_VERSION = 1
 
 
 class _FileMemory:
@@ -83,6 +85,10 @@ class _FileMemory:
             while len(self._items) > self._limit:
                 self._items.popitem(last=False)
 
+    def snapshot(self) -> list[tuple[tuple[Path, PageId], tuple[int, int, int], Any]]:
+        with self._lock:
+            return [(key, stamp, value) for key, (stamp, value) in self._items.items()]
+
     def forget(self, path: Path) -> None:
         """Oublie ce fichier et ceux de ses enfants."""
         folder = path.with_suffix("")
@@ -92,13 +98,16 @@ class _FileMemory:
 
 
 class FileSystemWorkspaceRepository:
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, outlines_file: Path | None = None) -> None:
         self._root = root.resolve()
+        # Les résumés des pages, gardés d'un lancement à l'autre : seules les pages modifiées entre-temps sont relues.
+        self._outlines_file = outlines_file
         # Vérifier la version puis écrire doit être indivisible entre deux requêtes simultanées.
         self._write_lock = threading.Lock()
         self._pages = _FileMemory(_MAX_OPEN_PAGES)  # pages lues
         self._titles = _FileMemory()  # titres seuls, pour les pages enfants
         self._outlines = _FileMemory()  # titres et liens seuls, pour l'arborescence
+        self._load_outlines()
 
     def list_workspaces(self) -> list[Workspace]:
         workspaces = []
@@ -158,14 +167,44 @@ class FileSystemWorkspaceRepository:
 
     def _outline_of(self, path: Path, page_id: PageId, stat: os.stat_result) -> PageOutline:
         stamp = file_stamp(stat)
-        page = self._pages.get((path, page_id), stamp)
-        if page is not None:
-            return page.outline
         outline = self._outlines.get((path, page_id), stamp)
         if outline is None:
-            outline = _read_page(path, page_id).outline
+            page = self._pages.get((path, page_id), stamp) or _read_page(path, page_id)
+            outline = page.outline
             self._outlines.put((path, page_id), stamp, outline)
         return outline
+
+    def save_outlines(self) -> None:
+        """Enregistre les résumés des pages pour le prochain lancement."""
+        if self._outlines_file is None:
+            return
+        pages = [
+            [path.relative_to(self._root).as_posix(), str(page_id), list(stamp), o.summary.title, [str(link) for link in o.links], o.text]
+            for (path, page_id), stamp, o in self._outlines.snapshot()
+            if path.is_relative_to(self._root)
+        ]
+        temporary = self._outlines_file.with_name(f".{self._outlines_file.name}.tmp")
+        temporary.write_text(json.dumps({"version": _OUTLINES_VERSION, "pages": pages}, ensure_ascii=False), encoding="utf-8")
+        os.replace(temporary, self._outlines_file)
+
+    def _load_outlines(self) -> None:
+        """Absent, illisible ou d'un autre format : les pages seront simplement relues."""
+        try:
+            saved = json.loads(self._outlines_file.read_text(encoding="utf-8")) if self._outlines_file else None
+            if not isinstance(saved, dict) or saved.get("version") != _OUTLINES_VERSION:
+                return
+            loaded = [
+                (
+                    (self._root / path, PageId.parse(page_id)),
+                    (int(stamp[0]), int(stamp[1]), int(stamp[2])),
+                    PageOutline(PageSummary(PageId.parse(page_id), str(title)), tuple(PageId.parse(link) for link in links), str(text)),
+                )
+                for path, page_id, stamp, title, links, text in saved["pages"]
+            ]
+        except (OSError, ValueError, TypeError, KeyError, InvalidPageId):
+            return
+        for key, stamp, outline in loaded:
+            self._outlines.put(key, stamp, outline)
 
     def _title_of(self, path: Path, page_id: PageId) -> str:
         """Le titre seul : l'en-tête suffit, sans analyser tout le Markdown de la page."""

@@ -257,6 +257,46 @@ def test_outline_lists_every_page_with_its_title_and_links(root, repo, tmp_path_
     assert outline[0].links == (PageId.parse("accueil/glossaire-metier"), PageId.parse("accueil/architecture"))
 
 
+def count_parsing(monkeypatch) -> list:
+    from wiki.infrastructure.markdown_fs import repository
+
+    parsed = []
+    parse = repository.parse_document
+    monkeypatch.setattr(repository, "parse_document", lambda *a, **k: parsed.append(1) or parse(*a, **k))
+    return parsed
+
+
+def test_outlines_are_kept_across_a_restart_and_only_changed_pages_are_read_again(root, monkeypatch, tmp_path_factory):
+    """Sur un petit serveur, analyser toutes les pages à chaque lancement prend une minute."""
+    memory = tmp_path_factory.mktemp("memoire") / "resumes.json"
+    old = time.time() - 60
+    for page in root.rglob("*.md"):
+        os.utime(page, (old, old))
+    before = FileSystemWorkspaceRepository(root, outlines_file=memory)
+    expected = before.outline("exemple1")
+    before.save_outlines()
+    write(root, "exemple1/accueil/architecture.md", "---\ntitle: Archi\n---\n")
+    os.utime(root / "exemple1/accueil/architecture.md", (old + 1, old + 1))
+    parsed = count_parsing(monkeypatch)
+
+    after = FileSystemWorkspaceRepository(root, outlines_file=memory).outline("exemple1")
+
+    assert parsed == [1]
+    assert [p.summary.title for p in after] == ["Accueil", "Archi", "api", "Glossaire métier"]
+    assert after[0] == expected[0] and after[2:] == expected[2:]
+
+
+@pytest.mark.parametrize("content", [None, "pas du JSON", '{"version": 999}'])
+def test_a_missing_or_unreadable_outlines_file_only_means_reading_the_pages(root, tmp_path_factory, content):
+    memory = tmp_path_factory.mktemp("memoire") / "resumes.json"
+    if content is not None:
+        memory.write_text(content, encoding="utf-8")
+
+    outline = FileSystemWorkspaceRepository(root, outlines_file=memory).outline("exemple1")
+
+    assert [p.summary.title for p in outline] == ["Accueil", "Architecture", "api", "Glossaire métier"]
+
+
 def test_outline_of_unknown_workspace(repo):
     with pytest.raises(WorkspaceNotFound):
         repo.outline("inconnu")

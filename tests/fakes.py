@@ -59,6 +59,9 @@ class InMemoryWorkspaceRepository:
             key=lambda s: s.title,
         )
 
+    def save_outlines(self) -> None:
+        pass
+
     def outline(self, workspace: str) -> list[PageOutline]:
         main_page = self.get_workspace(workspace).main_page
         pages = sorted((p for (ws, _), p in self._pages.items() if ws == workspace), key=lambda p: p.id != main_page)

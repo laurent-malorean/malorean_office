@@ -40,6 +40,21 @@ def test_every_workspace_is_read_ahead_at_startup(repo, monkeypatch):
     assert sorted(read) == ["doc", "notes"]
 
 
+def test_outlines_are_saved_after_the_read_ahead_and_when_stopping(repo, monkeypatch):
+    import time
+
+    saved = []
+    monkeypatch.setattr(repo, "save_outlines", lambda: saved.append(1), raising=False)
+
+    with TestClient(create_app(repo, accounts=InMemoryAccounts({}), secret_key="test")):
+        deadline = time.monotonic() + 2
+        while not saved and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert saved == [1]
+
+    assert saved == [1, 1]
+
+
 def test_a_page_is_downloaded_as_its_markdown_file(client, repo):
     repo.write_file("doc", PageId.parse("accueil/architecture"), "---\ntitle: Architecture\n---\nTexte.\n", repo.read_source("doc", PageId.parse("accueil/architecture")).version)
 
