@@ -11,6 +11,7 @@ from typing import BinaryIO, Protocol
 from wiki.application.ports import (
     AlreadyExists,
     LinkFix,
+    MindMaps,
     Background,
     Download,
     FetchError,
@@ -905,3 +906,19 @@ class MovePage:
         link = self._repository.link_markdown(new_parent, moved, page.title)
         self._repository.write_blocks(workspace, new_parent, (*destination.block_sources, link), destination.version)
         return PageSummary(moved, page.title)
+
+
+# --- MindMapping : l'autre outil du workspace ---
+
+
+class OpenMindMap:
+    """La page du MindMapping d'un workspace (None s'il n'en a pas encore) ; WorkspaceNotFound si le workspace
+    n'existe pas."""
+
+    def __init__(self, repository: WorkspaceRepository, mindmaps: MindMaps) -> None:
+        self._repository = repository
+        self._mindmaps = mindmaps
+
+    def __call__(self, workspace: str) -> Page | None:
+        self._repository.get_workspace(workspace)
+        return self._mindmaps.read(workspace)

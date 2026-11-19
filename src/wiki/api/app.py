@@ -24,6 +24,7 @@ from wiki.api.events import ChangeHub, page_events
 from wiki.api.scope import key_workspace, key_workspaces, workspace_in_path_allowed
 from wiki.api.security import Clock, InMemoryRevokedSessions, LoginThrottle, SessionSigner
 from wiki.api.schemas import (
+    MindMapOut,
     PurgeIn,
     BlockEditIn,
     ChildPageIn,
@@ -55,7 +56,7 @@ from wiki.api.schemas import (
     WorkspaceOut,
 )
 from wiki.application.history import Authors, OpenVersion, PageHistory, RestoreVersion, VersionRecorder
-from wiki.application.ports import Accounts, ApiKey, ApiKeys, AttachmentTooLarge, History, PageChanges, RevokedSessions, WorkspaceRepository
+from wiki.application.ports import Accounts, ApiKey, ApiKeys, AttachmentTooLarge, History, MindMaps, PageChanges, RevokedSessions, WorkspaceRepository
 from wiki.application.use_cases import (
     CreateChildPage,
     AttachFile,
@@ -78,6 +79,7 @@ from wiki.application.use_cases import (
     OpenPage,
     RemoveProperty,
     RenamePage,
+    OpenMindMap,
     PurgeTrash,
     RestorePage,
     SavePageSource,
@@ -119,6 +121,7 @@ def create_app(
     page_import: ImportPage | None = None,
     page_changes: PageChanges | None = None,
     history: History | None = None,
+    mindmaps: MindMaps | None = None,
     history_calm: float = 3.0,
     clock: Clock = time.time,
 ) -> FastAPI:
@@ -394,6 +397,13 @@ def create_app(
     @app.delete("/api/workspaces/{workspace}/pages/{page_id:path}")
     def delete(workspace: str, page_id: str) -> TrashEntryOut:
         return TrashEntryOut.of(delete_page(workspace, parse_page_id(page_id)))
+
+    @app.get("/api/workspaces/{workspace}/mindmapping", response_model_exclude_none=True)
+    def mindmap(workspace: str) -> MindMapOut:
+        """MindMapping, l'autre outil du workspace : sa page (vide s'il n'en a pas encore)."""
+        if mindmaps is None:
+            raise HTTPException(status_code=404, detail="MindMapping indisponible.")
+        return MindMapOut.of(OpenMindMap(repository, mindmaps)(workspace), mindmaps.location(workspace))
 
     @app.get("/api/workspaces/{workspace}/trash")
     def trash(workspace: str) -> list[TrashEntryOut]:

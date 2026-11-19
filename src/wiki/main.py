@@ -43,6 +43,7 @@ from wiki.infrastructure.web_browser import BrowserRenderer
 from wiki.infrastructure.web_extract import WebExtractor
 from wiki.infrastructure.web_fetch import HttpFetcher
 from wiki.infrastructure.markdown_fs.layout import move_old_workspaces_into_wiki
+from wiki.infrastructure.markdown_fs.mindmap import FileMindMaps
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
@@ -150,6 +151,7 @@ def build_app(
         page_import=page_import,
         page_changes=FilePageChanges(root),
         history=GitHistory(root),
+        mindmaps=FileMindMaps(root),
     )
 
 

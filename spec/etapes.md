@@ -291,3 +291,7 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 43. **Un dossier par outil dans chaque workspace** — *terminée*
     - Le wiki d'un workspace est dans `workspaces/<ws>/wiki/` (pages, pièces jointes, corbeille, historique git) ; d'autres outils viendront à côté, chacun avec son historique.
     - Migration faite par le wiki au démarrage ; vérifiée sur les données réelles (LDE-CONTEXT, anglais, scrapy : pages, versions et corbeille identiques).
+
+44. **Outils du workspace : Wiki et MindMapping** — *commencée*
+    - Menu « Outils » au-dessus de la Corbeille : Wiki (sa page principale) et MindMapping.
+    - MindMapping : pour l'instant, affiche sa page `workspaces/<ws>/mindmapping/<nom du workspace en kebab-case>.md` (lecture seule) ; page absente : le fichier à créer est indiqué.
