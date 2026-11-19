@@ -80,3 +80,39 @@ def test_invalid_names_are_refused(keys, name):
 def test_invalid_workspaces_are_refused(keys, workspace):
     with pytest.raises(ValueError):
         keys.create("chatgpt", workspace)
+
+
+# --- Une clé, plusieurs workspaces : le premier sert par défaut ---
+
+
+def test_a_key_can_give_access_to_several_workspaces(keys, path):
+    key = keys.create("chatgpt", ["exemple1", "LDE-CONTEXT", "flamenco"])
+
+    found = keys.identify(key)
+    assert found.workspaces == ("exemple1", "LDE-CONTEXT", "flamenco")
+    assert found.workspace == "exemple1"  # par défaut
+    assert path.read_text(encoding="utf-8").splitlines()[-1].startswith("chatgpt:exemple1,LDE-CONTEXT,flamenco:")
+
+
+def test_the_workspaces_of_a_key_change_without_changing_the_key(keys):
+    key = keys.create("chatgpt", "exemple1")
+
+    assert keys.set_workspaces("chatgpt", ["exemple1", "flamenco"])
+    assert keys.identify(key) == ApiKey("chatgpt", ("exemple1", "flamenco"))
+    assert not keys.set_workspaces("inconnue", ["exemple1"])
+
+
+@pytest.mark.parametrize("workspaces", [[], ["doc", "doc"], ["doc", "a b"]])
+def test_an_invalid_list_of_workspaces_is_refused(keys, workspaces):
+    keys.create("chatgpt", "doc")
+
+    with pytest.raises(ValueError):
+        keys.set_workspaces("chatgpt", workspaces)
+
+
+def test_a_key_line_written_by_hand_with_several_workspaces_is_read(keys, path):
+    key = keys.create("chatgpt", "doc")
+    fingerprint = path.read_text(encoding="utf-8").splitlines()[-1].rsplit(":", 1)[1]
+    path.write_text(f"chatgpt:exemple1,LDE-CONTEXT,flamenco:{fingerprint}\n", encoding="utf-8")
+
+    assert keys.identify(key).workspaces == ("exemple1", "LDE-CONTEXT", "flamenco")

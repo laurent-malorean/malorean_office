@@ -159,10 +159,19 @@ class RevokedSessions(Protocol):
 
 @dataclass(frozen=True)
 class ApiKey:
-    """Une clé d'API ne donne accès qu'à un seul workspace."""
+    """Une clé d'API ne donne accès qu'à ses workspaces ; le premier sert par défaut."""
 
     name: str
-    workspace: str
+    workspaces: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if isinstance(self.workspaces, str):
+            object.__setattr__(self, "workspaces", (self.workspaces,))
+
+    @property
+    def workspace(self) -> str:
+        """Le workspace par défaut."""
+        return self.workspaces[0]
 
 
 class ApiKeys(Protocol):
