@@ -49,9 +49,20 @@ class PersonLine:
 
 
 @dataclass(frozen=True)
+class CrmAction:
+    """Une action dans le Kanban du CRM, avec de quoi la modifier : sa personne, la version de sa fiche et sa place."""
+
+    person: PageSummary
+    version: str
+    index: int
+    action: Action
+
+
+@dataclass(frozen=True)
 class CrmView:
     page: PageSummary
     people: tuple[PersonLine, ...]
+    actions: tuple[CrmAction, ...] = ()  # celles de toutes ses personnes
 
 
 @dataclass(frozen=True)
@@ -84,15 +95,16 @@ class OpenCrm:
 
     def __call__(self, workspace: str, crm_id: PageId) -> CrmView:
         page = _crm_page(self._repository, workspace, crm_id)
-        people = []
+        people, actions = [], []
         for child in self._repository.list_children(workspace, crm_id):
             person_page = self._repository.get_page(workspace, child.id)
             if not is_person(person_page):
                 continue
-            person, _ = self._repository.read_typed(workspace, child.id, PERSON_TYPE)
+            person, version = self._repository.read_typed(workspace, child.id, PERSON_TYPE)
             latest = max(person.actions, key=lambda a: a.date, default=None)
             people.append(PersonLine(child, company_of(person_page), _property(person_page, "fonction"), latest))
-        return CrmView(page.summary, tuple(people))
+            actions += [CrmAction(child, version, i, action) for i, action in enumerate(person.actions)]
+        return CrmView(page.summary, tuple(people), tuple(actions))
 
 
 class CreatePerson:

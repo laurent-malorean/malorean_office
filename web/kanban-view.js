@@ -7,6 +7,7 @@ import { el } from "./dom.js";
 import { colorLabel, config } from "./config.js";
 import { renderBlocks } from "./render.js";
 import { cardProgress, progress } from "./kanban-board.js";
+import { cardList, cardTile, insertionIndex } from "./board-view.js";
 
 // Les couleurs des canevas Obsidian, données par le serveur (config.js).
 const colors = () => config.colors.map((color) => [color, colorLabel(color)]);
@@ -36,17 +37,9 @@ function renderColumn(board, column, i, ui, act) {
     event.dataTransfer.setData("text/plain", column.title);
     event.dataTransfer.effectAllowed = "move";
   });
-  const cards = el("div", { class: "kanban-cards" }, column.cards.map((card, j) => renderCardTile(card, i, j, act)));
-  cards.addEventListener("dragover", (event) => {
-    if (!act.isDragging("card")) return;
-    event.preventDefault();
-    event.stopPropagation();
-  });
-  cards.addEventListener("drop", (event) => {
-    if (!act.isDragging("card")) return;
-    event.preventDefault();
-    event.stopPropagation();
-    act.dropCard(i, insertionIndex(cards, ".kanban-card", event.clientY, "y"));
+  const cards = cardList(column.cards.map((card, j) => renderCardTile(card, i, j, act)), {
+    accepts: () => act.isDragging("card"),
+    onDrop: (place) => act.dropCard(i, place),
   });
   const section = el("section", { class: "kanban-column", "data-index": i }, [
     header,
@@ -73,30 +66,13 @@ function renderCardTile(card, i, j, act) {
     total ? el("span", { class: `kanban-badge kanban-badge-checklist${done === total ? " complete" : ""}`, title: "Checklists" }, [`${done}/${total}`]) : null,
     card.comments.length ? el("span", { class: "kanban-badge kanban-badge-comments", title: "Commentaires" }, [String(card.comments.length)]) : null,
   ].filter(Boolean);
-  const tile = el("article", { class: `kanban-card${card.color ? ` color-${card.color}` : ""}`, draggable: "true", tabindex: "0" }, [
-    el("div", { class: "kanban-card-title" }, [card.title]),
-    ...(badges.length ? [el("div", { class: "kanban-badges" }, badges)] : []),
-  ]);
-  tile.addEventListener("click", () => act.openCard(i, j));
-  tile.addEventListener("keydown", (event) => event.key === "Enter" && act.openCard(i, j));
-  tile.addEventListener("dragstart", (event) => {
-    act.startDrag({ kind: "card", column: i, index: j });
-    event.dataTransfer.setData("text/plain", card.title);
-    event.dataTransfer.effectAllowed = "move";
-    tile.classList.add("dragging");
+  return cardTile({
+    className: `kanban-card${card.color ? ` color-${card.color}` : ""}`,
+    children: [el("div", { class: "kanban-card-title" }, [card.title]), ...(badges.length ? [el("div", { class: "kanban-badges" }, badges)] : [])],
+    label: card.title,
+    onOpen: () => act.openCard(i, j),
+    onDragStart: () => act.startDrag({ kind: "card", column: i, index: j }),
   });
-  tile.addEventListener("dragend", () => tile.classList.remove("dragging"));
-  return tile;
-}
-
-// La place où déposer : avant le premier élément dont le milieu est après le pointeur.
-function insertionIndex(parent, selector, position, axis) {
-  const items = [...parent.querySelectorAll(`:scope > ${selector}`)].filter((item) => !item.classList.contains("dragging"));
-  const index = items.findIndex((item) => {
-    const box = item.getBoundingClientRect();
-    return axis === "y" ? position < box.top + box.height / 2 : position < box.left + box.width / 2;
-  });
-  return index < 0 ? items.length : index;
 }
 
 // Un titre remplacé sur place par sa saisie : Entrée ou sortie du champ valide, Échap annule.

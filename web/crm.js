@@ -1,14 +1,34 @@
-// CRM : la page d'un CRM (ses personnes, une recherche, « Nouvelle personne ») et la fiche d'une personne (ses champs,
-// ses notes, ses actions en cours puis terminées). Une action s'ajoute (« + IN », « + OUT »), se modifie et se supprime
-// dans une fenêtre. Chaque geste est envoyé au serveur avec la version de la fiche, puis la fiche est relue : le
-// serveur signe l'action, fixe l'entreprise et range les actions. Les règles sans écran sont dans crm-model.js.
+// CRM : la page d'un CRM (le Kanban de ses actions, ses personnes, une recherche, « Nouvelle personne ») et la fiche
+// d'une personne (ses champs, ses notes, ses actions en cours puis terminées). Une action s'ajoute (« + IN »,
+// « + OUT »), se modifie et se supprime dans une fenêtre, commune aux deux écrans ; dans le Kanban, la glisser dans une
+// autre colonne change son statut. Chaque geste est envoyé au serveur avec la version de la fiche de la personne, puis
+// l'écran est relu : le serveur signe l'action, fixe l'entreprise et range les actions. Les règles sans écran sont
+// dans crm-model.js ; les colonnes de cartes et le glisser-déposer, communs avec le Kanban, dans board-view.js.
 
 import { pageUrl } from "./api-client.js";
 import { el, pageHref } from "./dom.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
-import { actionLine, filterPeople, initialStatus, isLate, splitActions, today } from "./crm-model.js";
+import { cardList, cardTile } from "./board-view.js";
+import { actionLine, boardColumns, filterPeople, initialStatus, isLate, splitActions, today } from "./crm-model.js";
+
+// Un geste envoyé au serveur, puis l'écran relu (reload). Changé ailleurs entre-temps (409) : relu aussi, le geste
+// est à refaire. Rend true si le geste est fait.
+async function send(request, message, reload) {
+  try {
+    await request();
+    if (message) notify(message);
+    await reload();
+    return true;
+  } catch (error) {
+    notify(error.message, "error");
+    if (error.status === 409) await reload();
+    return false;
+  }
+}
+
+const actionBody = (a) => ({ direction: a.direction, status: a.status, date: a.date, title: a.title, channel: a.channel, description: a.description });
 
 // --- La page du CRM ---
 
@@ -17,13 +37,84 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   let crm = await api(url);
   let query = "";
   let adding = false;
+  let dragging = null; // l'action glissée dans le Kanban
 
+  const board = el("div", { class: "kanban crm-board", role: "region", "aria-label": "Kanban des actions" });
   const search = el("input", { class: "crm-search", type: "search", placeholder: "Rechercher une personne", "aria-label": "Rechercher une personne" });
   search.addEventListener("input", () => ((query = search.value), renderList()));
   const addButton = el("button", { type: "button", class: "button primary", onclick: () => ((adding = true), renderAdding()) }, ["Nouvelle personne"]);
   const addRow = el("div", { class: "crm-adding" });
   const list = el("div", { class: "crm-people" });
-  container.replaceChildren(el("div", { class: "crm-toolbar" }, [search, addButton]), addRow, list);
+  const dialog = actionDialog();
+  container.replaceChildren(
+    el("h2", { class: "crm-heading" }, ["Actions"]),
+    board,
+    el("h2", { class: "crm-heading" }, ["Personnes"]),
+    el("div", { class: "crm-toolbar" }, [search, addButton]),
+    addRow,
+    list,
+    dialog,
+  );
+
+  const reload = async () => {
+    crm = await api(url);
+    render();
+  };
+
+  function render() {
+    renderBoard();
+    renderList();
+  }
+
+  // Le Kanban des actions : une colonne par statut ; une action lâchée dans une autre colonne en prend le statut.
+  function renderBoard() {
+    const day = today();
+    board.replaceChildren(
+      ...boardColumns(crm.actions, day).map(({ status, cards }) =>
+        el("section", { class: "kanban-column" }, [
+          el("div", { class: "kanban-column-header" }, [
+            el("h2", { class: "kanban-column-title" }, [status]),
+            el("span", { class: "kanban-count" }, [String(cards.length)]),
+          ]),
+          cardList(cards.map((a) => actionCard(a, day)), { accepts: () => dragging !== null, onDrop: () => drop(status) }),
+        ]),
+      ),
+    );
+  }
+
+  function actionCard(a, day) {
+    return cardTile({
+      className: `kanban-card crm-card ${a.direction.toLowerCase()}${isLate(a, day) ? " late" : ""}`,
+      children: [
+        el("div", { class: "crm-card-date" }, [`${a.date} · ${a.direction === "IN" ? "← IN" : "OUT →"}`]),
+        el("div", { class: "kanban-card-title crm-card-title" }, [a.title]),
+        el("div", { class: "crm-card-person" }, [`${a.person.title} · ${a.company || "NODATA"}`]),
+      ],
+      label: a.title,
+      onOpen: () => openAction(a),
+      onDragStart: () => (dragging = a),
+    });
+  }
+
+  function drop(status) {
+    const a = dragging;
+    dragging = null;
+    if (a.status === status) return;
+    send(() => api(`${pageUrl(workspace, "crm-actions", a.person.id)}?index=${a.index}`, { method: "PUT", body: { ...actionBody(a), status, version: a.version } }),
+      `« ${a.title} » : ${status}.`, reload);
+  }
+
+  function openAction(a) {
+    const actionsUrl = pageUrl(workspace, "crm-actions", a.person.id);
+    openActionDialog(dialog, { ...a }, {
+      statuses: crm.statuses,
+      channels: crm.channels,
+      person: a.person,
+      workspace,
+      save: (body) => send(() => api(`${actionsUrl}?index=${a.index}`, { method: "PUT", body: { ...body, version: a.version } }), "Action enregistrée.", reload),
+      remove: () => send(() => api(`${actionsUrl}?${new URLSearchParams({ index: a.index, version: a.version })}`, { method: "DELETE" }), "Action supprimée.", reload),
+    });
+  }
 
   function renderAdding() {
     if (!adding) return addRow.replaceChildren();
@@ -60,11 +151,12 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     );
   }
 
-  renderList();
+  render();
   return {
+    // Changé ailleurs (une IA, un autre onglet, Obsidian) : relu, sauf pendant une saisie ou un glisser.
     refresh: async () => {
-      crm = await api(url);
-      renderList();
+      if (dialog.open || dragging || adding || search.matches(":focus") && query) return;
+      await reload();
     },
   };
 }
@@ -83,31 +175,15 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
   const actionsUrl = pageUrl(workspace, "crm-actions", pageId);
   let person = await api(url);
   let editingNotes = false;
-  let editing = null; // l'action dans la fenêtre : { index (null : nouvelle), direction, status, date, title, channel, description }
 
   const sheet = el("div", { class: "crm-sheet" });
-  const dialog = el("dialog", { class: "crm-dialog", "aria-label": "Action" });
+  const dialog = actionDialog();
   container.replaceChildren(sheet, dialog);
 
-  // Un geste envoyé au serveur, puis la fiche relue. Changée ailleurs entre-temps : relue, le geste est à refaire.
-  async function send(request, message) {
-    try {
-      await request();
-      if (message) notify(message);
-      person = await api(url);
-      render();
-      return true;
-    } catch (error) {
-      notify(error.message, "error");
-      if (error.status === 409) {
-        person = await api(url);
-        render();
-      }
-      return false;
-    }
-  }
-
-  // --- La fiche ---
+  const reload = async () => {
+    person = await api(url);
+    render();
+  };
 
   function render() {
     const { open, closed } = splitActions(person.actions);
@@ -140,7 +216,7 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
         done = true;
         const text = input.value.trim();
         if (!keep || text === value) return render();
-        await send(() => api(pageUrl(workspace, "properties", pageId), { method: "PUT", body: { name, value: text, version: person.version } }), `${label} enregistré.`);
+        await send(() => api(pageUrl(workspace, "properties", pageId), { method: "PUT", body: { name, value: text, version: person.version } }), `${label} enregistré.`, reload);
       };
       input.addEventListener("keydown", (event) => {
         if (event.key === "Enter") finish(true);
@@ -158,7 +234,11 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
     if (editingNotes) {
       const input = el("textarea", { class: "crm-textarea", rows: 6, "aria-label": "Notes" });
       input.value = person.notes;
-      const save = () => send(() => api(pageUrl(workspace, "crm-notes", pageId), { method: "PUT", body: { notes: input.value, version: person.version } }), "Notes enregistrées.").then((ok) => ok && ((editingNotes = false), render()));
+      const save = async () => {
+        editingNotes = false;
+        const ok = await send(() => api(pageUrl(workspace, "crm-notes", pageId), { method: "PUT", body: { notes: input.value, version: person.version } }), "Notes enregistrées.", reload);
+        if (!ok) editingNotes = true;
+      };
       setTimeout(() => input.focus(), 0);
       return el("section", { class: "crm-section" }, [
         title,
@@ -197,31 +277,54 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
     ]);
   }
 
-  // --- La fenêtre d'une action ---
-
+  // Une action existante, ou une nouvelle (action null) dans ce sens.
   function openAction(action, direction) {
-    editing = action
+    const a = action
       ? { ...action }
       : { index: null, direction, status: initialStatus(direction), date: today(), title: "", channel: "", description: "" };
-    renderDialog();
-    if (!dialog.open) dialog.showModal();
-    dialog.querySelector(".crm-action-title").focus();
+    const at = `${actionsUrl}?index=${a.index}`;
+    openActionDialog(dialog, a, {
+      statuses: person.statuses,
+      channels: person.channels,
+      save: (body) => send(
+        () => api(a.index === null ? actionsUrl : at, { method: a.index === null ? "POST" : "PUT", body: { ...body, version: person.version } }),
+        a.index === null ? "Action ajoutée." : "Action enregistrée.", reload,
+      ),
+      remove: () => send(() => api(`${actionsUrl}?${new URLSearchParams({ index: a.index, version: person.version })}`, { method: "DELETE" }), "Action supprimée.", reload),
+    });
   }
 
-  function closeAction() {
-    editing = null;
-    if (dialog.open) dialog.close();
-  }
+  render();
+  return {
+    // Changée ailleurs (une IA, un autre onglet, Obsidian) : relue, sauf pendant une saisie.
+    refresh: async () => {
+      if (dialog.open || editingNotes || sheet.querySelector("input:focus")) return;
+      await reload();
+    },
+  };
+}
 
-  function renderDialog() {
-    const a = editing;
-    const isNew = a.index === null;
+// --- La fenêtre d'une action (commune à la fiche personne et au Kanban du CRM) ---
+
+function actionDialog() {
+  const dialog = el("dialog", { class: "crm-dialog", "aria-label": "Action" });
+  dialog.addEventListener("click", (event) => event.target === dialog && dialog.close()); // clic sur le fond
+  return dialog;
+}
+
+// a : l'action saisie (index null : nouvelle). save(corps) et remove() l'envoient et rendent true si c'est fait ;
+// person et workspace (facultatifs) : un lien vers la fiche de la personne.
+function openActionDialog(dialog, a, { statuses, channels, save, remove, person, workspace }) {
+  const isNew = a.index === null;
+  const close = () => dialog.open && dialog.close();
+
+  function render() {
     const field = (label, control) => el("label", { class: "crm-label" }, [el("span", {}, [label]), control]);
     const status = el("select", { class: "crm-input", "aria-label": "Statut", disabled: isNew && a.direction === "IN" },
-      person.statuses.map((s) => el("option", { value: s, selected: s === a.status }, [s])));
+      statuses.map((s) => el("option", { value: s, selected: s === a.status }, [s])));
     const date = el("input", { class: "crm-input", type: "date", value: a.date, "aria-label": "Date", required: true });
     const channel = el("select", { class: "crm-input", "aria-label": "Canal" },
-      [el("option", { value: "" }, ["—"]), ...person.channels.map((c) => el("option", { value: c, selected: c === a.channel }, [c]))]);
+      [el("option", { value: "" }, ["—"]), ...channels.map((c) => el("option", { value: c, selected: c === a.channel }, [c]))]);
     const title = el("input", { class: "crm-input crm-action-title", value: a.title, "aria-label": "Titre de l'action", placeholder: "Ex. : appel pour proposer une démo" });
     const description = el("textarea", { class: "crm-textarea", rows: 5, "aria-label": "Description" });
     description.value = a.description;
@@ -233,53 +336,38 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
           read();
           a.direction = d;
           if (isNew) a.status = initialStatus(d);
-          renderDialog();
+          render();
         },
       }, [d === "IN" ? "← IN" : "OUT →"]);
-    const save = async () => {
+    const submit = async () => {
       read();
       if (!a.title.trim()) return title.focus();
-      const body = { version: person.version, direction: a.direction, status: a.status, date: a.date, title: a.title, channel: a.channel, description: a.description };
-      const ok = await send(
-        () => (isNew ? api(actionsUrl, { method: "POST", body }) : api(`${actionsUrl}?index=${a.index}`, { method: "PUT", body })),
-        isNew ? "Action ajoutée." : "Action enregistrée.",
-      );
-      if (ok) closeAction();
+      if (await save(actionBody(a))) close();
     };
-    const remove = async () => {
+    const confirmRemove = async () => {
       const confirmed = await confirmDialog({ title: "Supprimer cette action ?", message: `« ${a.title} » sera supprimée.`, confirm: "Supprimer" });
-      if (!confirmed) return;
-      const query = new URLSearchParams({ index: a.index, version: person.version });
-      if (await send(() => api(`${actionsUrl}?${query}`, { method: "DELETE" }), "Action supprimée.")) closeAction();
+      if (confirmed && (await remove())) close();
     };
-    title.addEventListener("keydown", (event) => event.key === "Enter" && (event.preventDefault(), save()));
+    title.addEventListener("keydown", (event) => event.key === "Enter" && (event.preventDefault(), submit()));
     dialog.replaceChildren(
       el("div", { class: "crm-dialog-head" }, [
         el("h2", {}, [isNew ? "Nouvelle action" : "Action"]),
-        el("button", { type: "button", class: "kanban-icon-button", "aria-label": "Fermer", onclick: closeAction }, ["×"]),
+        el("button", { type: "button", class: "kanban-icon-button", "aria-label": "Fermer", onclick: close }, ["×"]),
       ]),
+      ...(person ? [el("p", { class: "crm-meta" }, [el("a", { href: pageHref(workspace, person.id), onclick: close }, [person.title])])] : []),
       el("div", { class: "crm-toggles", role: "group", "aria-label": "Sens" }, [direction("IN"), direction("OUT")]),
       el("div", { class: "crm-row" }, [field("Statut", status), field("Date", date), field("Canal", channel)]),
       field("Titre", title),
       field("Description", description),
       ...(isNew ? [] : [el("p", { class: "crm-meta" }, [`Saisie par ${a.author || "inconnu"} · entreprise : ${a.company || "NODATA"}`])]),
       el("div", { class: "crm-dialog-foot" }, [
-        ...(isNew ? [] : [el("button", { type: "button", class: "button danger", "aria-label": "Supprimer l'action", onclick: remove }, ["Supprimer"])]),
-        el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer l'action", onclick: save }, ["Enregistrer"]),
+        ...(isNew ? [] : [el("button", { type: "button", class: "button danger", "aria-label": "Supprimer l'action", onclick: confirmRemove }, ["Supprimer"])]),
+        el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer l'action", onclick: submit }, ["Enregistrer"]),
       ]),
     );
   }
 
-  dialog.addEventListener("close", () => (editing = null));
-  dialog.addEventListener("click", (event) => event.target === dialog && closeAction()); // clic sur le fond
-
   render();
-  return {
-    // Changée ailleurs (une IA, un autre onglet, Obsidian) : relue, sauf pendant une saisie.
-    refresh: async () => {
-      if (editing || editingNotes || sheet.querySelector("input:focus")) return;
-      person = await api(url);
-      render();
-    },
-  };
+  if (!dialog.open) dialog.showModal();
+  dialog.querySelector(".crm-action-title").focus();
 }

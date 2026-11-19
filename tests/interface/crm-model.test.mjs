@@ -1,8 +1,8 @@
 // CRM : les règles de l'écran, sans navigateur (date du jour, statut de départ, actions en cours et terminées, retard,
-// recherche d'une personne).
+// recherche d'une personne, colonnes du Kanban des actions).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionLine, filterPeople, initialStatus, isLate, splitActions, today } from "../../web/crm-model.js";
+import { actionLine, boardColumns, filterPeople, initialStatus, isLate, splitActions, today } from "../../web/crm-model.js";
 
 test("la date du jour au format 2026-10-26", () => {
   assert.equal(today(new Date(2026, 9, 6, 23, 59)), "2026-10-06");
@@ -36,4 +36,29 @@ test("une personne se trouve par son nom, sans compter majuscules ni accents", (
   assert.deepEqual(filterPeople(people, "helene").map((p) => p.title), ["Hélène Martin"]);
   assert.deepEqual(filterPeople(people, "  ").map((p) => p.title), ["Jean Dupont", "Hélène Martin"]);
   assert.deepEqual(filterPeople(people, "DUP").map((p) => p.title), ["Jean Dupont"]);
+});
+
+test("le Kanban des actions : une colonne par statut, chacune de la plus ancienne à la plus récente", () => {
+  const actions = [
+    { title: "b", status: "TODO", date: "2026-10-20" },
+    { title: "a", status: "TODO", date: "2026-10-02" },
+    { title: "c", status: "WaitingFor", date: "2026-10-25" },
+  ];
+  const columns = boardColumns(actions, "2026-10-26");
+  assert.deepEqual(columns.map((c) => [c.status, c.cards.map((a) => a.title)]), [
+    ["TODO", ["a", "b"]], ["Progress", []], ["WaitingFor", ["c"]], ["Done", []], ["Cancel", []],
+  ]);
+});
+
+test("Done et Cancel ne montrent que les 30 derniers jours ; une action en cours, toujours", () => {
+  const actions = [
+    { title: "vieille", status: "Done", date: "2026-09-25" },
+    { title: "limite", status: "Done", date: "2026-09-26" },
+    { title: "annulée", status: "Cancel", date: "2026-01-01" },
+    { title: "oubliée", status: "TODO", date: "2025-01-01" },
+  ];
+  const columns = Object.fromEntries(boardColumns(actions, "2026-10-26").map((c) => [c.status, c.cards.map((a) => a.title)]));
+  assert.deepEqual(columns.Done, ["limite"]);
+  assert.deepEqual(columns.Cancel, []);
+  assert.deepEqual(columns.TODO, ["oubliée"]);
 });

@@ -33,3 +33,21 @@ export function filterPeople(people, query) {
   const wanted = plain(query);
   return wanted ? people.filter((p) => plain(p.title).includes(wanted)) : people;
 }
+
+// Le Kanban des actions : une colonne par statut, dans l'ordre des statuts ; dans chaque colonne, de la plus ancienne
+// à la plus récente. Done et Cancel ne gardent que les 30 derniers jours (les autres restent sur la fiche).
+export const STATUSES = ["TODO", "Progress", "WaitingFor", "Done", "Cancel"];
+const KEPT_DAYS = 30;
+
+export function boardColumns(actions, day) {
+  const since = daysBefore(day, KEPT_DAYS);
+  const shown = actions.filter((a) => isOpen(a.status) || a.date >= since);
+  const byDate = [...shown].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  return STATUSES.map((status) => ({ status, cards: byDate.filter((a) => a.status === status) }));
+}
+
+function daysBefore(day, days) {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
+}

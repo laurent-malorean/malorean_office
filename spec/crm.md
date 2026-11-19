@@ -73,11 +73,14 @@ CRM (un ou plusieurs par workspace)
 
 ## 2. Les fiches
 
-### 2.0 Actions en cours (page CRM)
+### 2.0 Kanban des actions (page CRM)
 
-- En haut de la page CRM, toutes les actions en cours du CRM, **groupées par statut** : TODO, Progress, WaitingFor.
-- Dans chaque groupe, par date à faire, la plus ancienne d'abord (une action en retard est marquée).
-- Chaque ligne : `2026-10-26 · IN · Demande de devis pour 3 postes — Jean Dupont (Globex)` ; un clic ouvre la fiche action, le statut se change directement sur la ligne.
+- En haut de la page CRM, les actions du CRM en **Kanban** : une colonne par statut, TODO, Progress, WaitingFor, Done, Cancel.
+- **Glisser une action** d'une colonne à l'autre change son statut (un seul fichier écrit : celui de la personne).
+- Done et Cancel ne montrent que les actions des **30 derniers jours** : les colonnes ne grandissent pas sans fin (les plus anciennes restent sur la fiche de la personne).
+- Dans chaque colonne, par date, la plus ancienne d'abord ; une action en cours en retard est marquée.
+- Une carte : date, sens (IN ← / OUT →), titre, personne (entreprise) ; un clic ouvre la fenêtre de l'action.
+- Calculé à l'affichage, jamais écrit dans un fichier ; mis à jour en direct.
 
 ### 2.1 Fiche entreprise
 

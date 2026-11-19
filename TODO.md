@@ -77,12 +77,14 @@ Détail et décisions : `spec/crm.md`. Cinq livrables, chacun utilisable seul, d
   - [x] Mise à jour en direct d'une fiche ouverte, historique, recherche du wiki, corbeille d'une personne avec ses actions
   - [x] Une page CRM ou personne n'a pas de sous-pages autres que celles du CRM
   - [x] Spec technique à jour (le manuel ne décrit pas les types de page)
-- [ ] 47. CRM — actions en cours
-  - [ ] Sur la page CRM, toutes les actions TODO, Progress et WaitingFor du CRM, groupées par statut
-  - [ ] Dans chaque groupe, par date à faire, la plus ancienne d'abord ; action en retard marquée
-  - [ ] Ligne : date · sens · titre — personne (entreprise) ; un clic ouvre la fenêtre action
-  - [ ] Changer le statut directement sur la ligne
-  - [ ] Liste calculée à l'affichage, jamais écrite dans un fichier ; mise à jour en direct
+- [x] 47. CRM — Kanban des actions
+  - [x] Sortir du Kanban une partie « tableau » commune (colonnes de cartes, glisser-déposer, carte lâchée signalée), reprise par le Kanban (colonnes modifiables, tableau enregistré entier) et par le CRM (colonnes fixes = statuts, lâcher = changer le statut) ; le Kanban ne change pas de comportement (ses tests le vérifient)
+  - [x] Sur la page CRM, une colonne par statut : TODO, Progress, WaitingFor, Done, Cancel
+  - [x] Glisser une action d'une colonne à l'autre change son statut (fichier de la personne seul, version vérifiée)
+  - [x] Done et Cancel : seulement les 30 derniers jours
+  - [x] Dans chaque colonne, par date, la plus ancienne d'abord ; action en cours en retard marquée
+  - [x] Carte : date, sens, titre, personne (entreprise) ; un clic ouvre la fenêtre de l'action
+  - [x] Calculé à l'affichage, jamais écrit dans un fichier ; mise à jour en direct
 - [ ] 48. CRM — entreprises
   - [ ] Type de page « entreprise » : nom obligatoire, autres champs facultatifs (site, secteur, adresse, téléphone, notes) ; deux entreprises d'un même CRM ne portent pas le même nom
   - [ ] NODATA : toujours présente, ni renommée ni supprimée

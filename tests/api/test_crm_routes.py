@@ -148,3 +148,18 @@ def test_the_crm_lists_its_people(client):
 def test_an_ordinary_page_is_neither_a_crm_nor_a_person(client):
     assert client.get("/api/workspaces/doc/crm/accueil").status_code == 422
     assert client.get("/api/workspaces/doc/crm-person/accueil").status_code == 422
+
+
+def test_the_crm_gives_the_actions_of_its_people_for_its_board(client):
+    create_jean(client)
+    add(client, direction="IN", title="Demande de devis", channel="e-mail")
+
+    crm = client.get("/api/workspaces/doc/crm/accueil/clients").json()
+
+    assert crm["actions"] == [{
+        "person": {"id": "accueil/clients/jean-dupont", "title": "Jean Dupont"}, "version": version(client), "index": 0,
+        "direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "channel": "e-mail",
+        "description": "", "author": "laurent", "company": "NODATA",
+    }]
+    assert crm["statuses"] == ["TODO", "Progress", "WaitingFor", "Done", "Cancel"]
+    assert "appel" in crm["channels"]

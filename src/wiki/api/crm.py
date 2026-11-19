@@ -39,10 +39,29 @@ class PersonLineOut(BaseModel):
     latest: LatestOut | None
 
 
+class CrmActionOut(BaseModel):
+    """Une action du Kanban du CRM : sa personne, la version de sa fiche et sa place, pour la modifier."""
+
+    person: PageSummaryOut
+    version: str
+    index: int
+    direction: str
+    status: str
+    date: str
+    title: str
+    channel: str
+    description: str
+    author: str
+    company: str
+
+
 class CrmOut(BaseModel):
     id: str
     title: str
     people: list[PersonLineOut]
+    actions: list[CrmActionOut]
+    statuses: list[str] = list(STATUSES)
+    channels: list[str] = list(CHANNELS)
 
     @classmethod
     def of(cls, view: CrmView) -> CrmOut:
@@ -53,6 +72,12 @@ class CrmOut(BaseModel):
             PersonLineOut(id=str(p.page.id), title=p.page.title, company=p.company, function=p.function,
                           latest=latest(p.latest))
             for p in view.people
+        ], actions=[
+            CrmActionOut(person=PageSummaryOut.of(a.person), version=a.version, index=a.index,
+                         direction=a.action.direction, status=a.action.status, date=a.action.date, title=a.action.title,
+                         channel=a.action.channel, description=a.action.description, author=a.action.author,
+                         company=a.action.company)
+            for a in view.actions
         ])
 
 

@@ -372,7 +372,7 @@ function renderBacklinks(workspace, page, after) {
 
 function renderPage(workspace, page, root) {
   shownVersion = page.version;
-  content.classList.toggle("wide", Boolean(page.mindmap || page.kanban)); // carte et tableau prennent toute la largeur
+  content.classList.toggle("wide", Boolean(page.mindmap || page.kanban || page.crm)); // carte, tableau et CRM prennent toute la largeur
   document.title = page.title;
   trashLink.classList.remove("current");
   editButton.hidden = false;

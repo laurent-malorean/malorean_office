@@ -196,3 +196,18 @@ def test_only_a_person_opens_as_a_person(repo):
         OpenPerson(repo)("doc", CRM)
     with pytest.raises(NotACrm):
         OpenCrm(repo)("doc", ACCUEIL)
+
+
+def test_the_crm_gives_every_action_of_its_people_with_where_to_change_it(repo):
+    jean(repo)
+    add(repo, date="2026-10-01", title="Livre blanc envoyé")
+    add(repo, direction="IN", date="2026-10-20", title="Demande de devis")
+    marie = CreatePerson(repo)("doc", CRM, "Marie Martin", {})
+
+    actions = OpenCrm(repo)("doc", CRM).actions
+
+    assert [(a.person.title, a.index, a.action.title, a.action.status) for a in actions] == [
+        ("Jean Dupont", 0, "Demande de devis", "TODO"), ("Jean Dupont", 1, "Livre blanc envoyé", "Done"),
+    ]
+    assert actions[0].version == version(repo, JEAN)
+    assert marie.title == "Marie Martin"

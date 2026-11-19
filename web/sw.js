@@ -14,6 +14,7 @@ const SHELL = [
   "block-edits.js",
   "block-handle.js",
   "block-model.js",
+  "board-view.js",
   "callout-icons.js",
   "config.js",
   "confirm.js",

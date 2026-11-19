@@ -123,3 +123,42 @@ def test_fields_and_notes_are_edited_on_the_person(wiki):
     page.get_by_role("button", name="Enregistrer les notes").click()
     saved(wiki, JEAN, "---\nAppeler le **matin**.\n\n## Actions\n")
     expect(page.locator(".crm-notes strong")).to_have_text("matin")
+
+
+def board_column(page, status):
+    return page.locator(".crm-board .kanban-column").filter(has=page.locator(".kanban-column-title", has_text=status))
+
+
+def open_board(wiki):
+    open_jean(wiki, "\n### 2026-10-20 · IN · TODO · Demande de devis\n<!-- auteur: marie · entreprise: NODATA -->\n"
+                    "\n### 2020-01-01 · OUT · Done · Appel ancien\n")
+    return wiki.ouvrir("accueil/glossaire-metier/clients", "Clients")
+
+
+def test_the_crm_shows_its_actions_in_a_kanban_by_status(wiki):
+    page = open_board(wiki)
+
+    expect(page.locator(".crm-board .kanban-column-title")).to_have_text(["TODO", "Progress", "WaitingFor", "Done", "Cancel"])
+    expect(board_column(page, "TODO").locator(".crm-card-title")).to_have_text(["Demande de devis"])
+    expect(board_column(page, "TODO").locator(".crm-card-person")).to_have_text(["Jean Dupont · NODATA"])
+    expect(board_column(page, "Done").locator(".kanban-card")).to_have_count(0)  # plus de 30 jours
+
+
+def test_dragging_an_action_to_another_column_changes_its_status(wiki):
+    page = open_board(wiki)
+
+    board_column(page, "TODO").locator(".kanban-card").drag_to(board_column(page, "WaitingFor").locator(".kanban-cards"))
+
+    saved(wiki, JEAN, "### 2026-10-20 · IN · WaitingFor · Demande de devis\n<!-- auteur: marie · entreprise: NODATA -->")
+    expect(board_column(page, "WaitingFor").locator(".crm-card-title")).to_have_text(["Demande de devis"])
+
+
+def test_an_action_of_the_kanban_opens_in_its_window(wiki):
+    page = open_board(wiki)
+
+    board_column(page, "TODO").locator(".kanban-card").click()
+    page.get_by_label("Titre de l'action").fill("Devis pour 3 postes")
+    page.get_by_role("button", name="Enregistrer l'action").click()
+
+    saved(wiki, JEAN, "### 2026-10-20 · IN · TODO · Devis pour 3 postes")
+    expect(board_column(page, "TODO").locator(".crm-card-title")).to_have_text(["Devis pour 3 postes"])

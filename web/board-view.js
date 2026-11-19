@@ -1,0 +1,48 @@
+// Un tableau de colonnes de cartes, partagé par le Kanban et le CRM : la carte qu'on glisse, la liste de cartes d'une
+// colonne où on la lâche, la place où elle tombe. Ce que devient une carte lâchée est l'affaire de chaque écran (le
+// Kanban la déplace et enregistre le tableau ; le CRM change le statut de l'action).
+
+import { el } from "./dom.js";
+
+// Une carte qu'on peut glisser (et ouvrir au clic ou avec Entrée). onDragStart : la retenir comme carte glissée.
+export function cardTile({ className, children, label, onOpen, onDragStart }) {
+  const tile = el("article", { class: className, draggable: "true", tabindex: "0" }, children);
+  tile.addEventListener("click", onOpen);
+  tile.addEventListener("keydown", (event) => event.key === "Enter" && onOpen());
+  tile.addEventListener("dragstart", (event) => {
+    onDragStart();
+    event.dataTransfer.setData("text/plain", label);
+    event.dataTransfer.effectAllowed = "move";
+    tile.classList.add("dragging");
+  });
+  tile.addEventListener("dragend", () => tile.classList.remove("dragging"));
+  return tile;
+}
+
+// La liste de cartes d'une colonne. accepts() : une carte est-elle glissée ? onDrop(place) : elle est lâchée ici, à
+// cette place parmi les cartes de la colonne.
+export function cardList(tiles, { accepts, onDrop }) {
+  const cards = el("div", { class: "kanban-cards" }, tiles);
+  cards.addEventListener("dragover", (event) => {
+    if (!accepts()) return;
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  cards.addEventListener("drop", (event) => {
+    if (!accepts()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onDrop(insertionIndex(cards, ".kanban-card", event.clientY, "y"));
+  });
+  return cards;
+}
+
+// La place où déposer : avant le premier élément dont le milieu est après le pointeur.
+export function insertionIndex(parent, selector, position, axis) {
+  const items = [...parent.querySelectorAll(`:scope > ${selector}`)].filter((item) => !item.classList.contains("dragging"));
+  const index = items.findIndex((item) => {
+    const box = item.getBoundingClientRect();
+    return axis === "y" ? position < box.top + box.height / 2 : position < box.left + box.width / 2;
+  });
+  return index < 0 ? items.length : index;
+}
