@@ -4,6 +4,7 @@
 import { $, el, pageHref } from "./dom.js";
 import { renderBlocks } from "./render.js";
 import { clearSearch, initSearch, setSearchWorkspace } from "./search.js";
+import { notify } from "./notify.js";
 import { closeSourceEditor, hasUnsavedChanges, openSourceEditor } from "./source-editor.js";
 
 const content = $("content");
@@ -230,7 +231,7 @@ function renderPage(workspace, page, root) {
         ]),
       ]
     : [];
-  content.replaceChildren(el("h1", {}, [page.title]), el("div", { class: "blocks" }, renderBlocks(page.blocks, { workspace, page })), ...children);
+  content.replaceChildren(editableTitle(workspace, page), el("div", { class: "blocks" }, renderBlocks(page.blocks, { workspace, page })), ...children);
   renderOutline();
 }
 
@@ -309,6 +310,41 @@ outlineButton.addEventListener("click", (event) => {
   setOutlineOpen(open);
   if (!outlineIsOverlay()) save("outline", open);
 });
+
+// Titre modifiable sur place : Entrée ou sortie du champ enregistre, Échap annule.
+function editableTitle(workspace, page) {
+  const title = el("h1", { class: "page-title", contenteditable: "plaintext-only", spellcheck: "false", "aria-label": "Titre de la page" }, [page.title]);
+  let cancelled = false;
+  title.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      title.blur();
+    } else if (event.key === "Escape") {
+      cancelled = true;
+      title.blur();
+    }
+  });
+  title.addEventListener("blur", async () => {
+    const value = title.textContent.trim();
+    if (cancelled || value === page.title) {
+      cancelled = false;
+      title.textContent = page.title;
+      return;
+    }
+    try {
+      await api(`/workspaces/${encodeURIComponent(workspace)}/title/${page.id.split("/").map(encodeURIComponent).join("/")}`, {
+        method: "PUT",
+        body: { title: value, version: page.version },
+      });
+      notify("Titre enregistré.");
+      route();
+    } catch (error) {
+      title.textContent = page.title;
+      notify(error.message, "error");
+    }
+  });
+  return title;
+}
 
 function renderError(message) {
   breadcrumb.replaceChildren();
