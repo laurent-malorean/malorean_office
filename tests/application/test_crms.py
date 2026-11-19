@@ -26,11 +26,12 @@ from wiki.application.crm import (
     SaveNotes,
     UpdateAction,
 )
+from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
 from wiki.application.ports import AlreadyExists, VersionConflict
 from wiki.application.reading import OpenPage
 from wiki.application.trash import DeletePage, RestorePage
 from wiki.application.writing import CreateChildPage
-from wiki.domain.crm import Action, InvalidAction, InvalidCompanyChange, NotACompany, NotACrm, NotAnAction, NotAPerson
+from wiki.domain.crm import Action, ColorTaken, InvalidAction, InvalidProject, NotAProject, TooManyProjects, InvalidCompanyChange, NotACompany, NotACrm, NotAnAction, NotAPerson
 from wiki.domain.model import PageHasNoSubPages, PageId, Property
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
@@ -519,3 +520,192 @@ def test_a_deleted_company_closes_the_career_of_its_people_the_day_of_the_clock(
     DeleteCompany(repo, FixedClock("2026-10-27"))("doc", ACME)
 
     assert [(s.company, s.start, s.end) for s in OpenPerson(repo)("doc", JEAN).career] == [("acme", "2024-01-10", "2026-10-27")]
+
+
+# --- Les projets : un nom, une couleur parmi 20 (jamais deux fois la même dans un CRM) ; une action en a un, ou aucun ---
+
+SITE = PageId.parse("accueil/clients/projets/refonte-du-site")
+MOBILE = PageId.parse("accueil/clients/projets/site-mobile")
+SITE_FILE = "doc/wiki/accueil/clients/projets/refonte-du-site.md"
+
+
+def projects(repo):
+    if not repo.page_exists("doc", CRM):
+        crm(repo)
+    CreateProject(repo)("doc", CRM, "Refonte du site")
+    CreateProject(repo)("doc", CRM, "Site mobile")
+
+
+def project_names(repo):
+    return [(p.page.title, p.color) for p in OpenCrm(repo)("doc", CRM).projects]
+
+
+def test_a_project_is_created_in_the_projects_folder_with_the_first_free_color(repo, root):
+    crm(repo)
+
+    summary = CreateProject(repo)("doc", CRM, "Refonte du site")
+
+    assert summary.id == SITE
+    assert (root / SITE_FILE).read_text(encoding="utf-8") == "---\ntitle: Refonte du site\ntype: crm-projet\ncouleur: rouge\n---\n"
+    CreateProject(repo)("doc", CRM, "Site mobile")
+    assert project_names(repo) == [("Refonte du site", "rouge"), ("Site mobile", "corail")]
+    with pytest.raises(AlreadyExists):
+        CreateProject(repo)("doc", CRM, "REFONTE DU SITE")
+
+
+def test_a_project_takes_the_color_asked_unless_another_project_has_it(repo):
+    crm(repo)
+    CreateProject(repo)("doc", CRM, "Refonte du site", "bleu")
+
+    with pytest.raises(ColorTaken, match="Refonte du site"):
+        CreateProject(repo)("doc", CRM, "Site mobile", "bleu")
+    with pytest.raises(InvalidProject, match="couleur"):
+        CreateProject(repo)("doc", CRM, "Site mobile", "fuchsiaa")
+
+    assert project_names(repo) == [("Refonte du site", "bleu")]  # rien n'a été créé par les refus
+
+
+def test_a_crm_has_twenty_projects_at_most(repo):
+    crm(repo)
+    for number in range(1, 21):
+        CreateProject(repo)("doc", CRM, f"Projet {number}")
+    assert len({color for _, color in project_names(repo)}) == 20
+
+    with pytest.raises(TooManyProjects, match="20"):
+        CreateProject(repo)("doc", CRM, "Projet 21")
+
+
+def test_two_crms_have_their_own_colors(repo):
+    projects(repo)
+    other = CreateCrm(repo)("doc", ACCUEIL, "Partenaires", 2, version(repo, ACCUEIL))
+
+    CreateProject(repo)("doc", other.id, "Salon")
+
+    assert [(p.page.title, p.color) for p in OpenCrm(repo)("doc", other.id).projects] == [("Salon", "rouge")]
+
+
+def test_a_project_is_renamed_and_recolored_in_one_version(repo, root):
+    projects(repo)
+
+    new_version = ChangeProject(repo)("doc", SITE, version(repo, SITE), title="Refonte 2027", color="bleu")
+
+    assert new_version == version(repo, SITE)
+    assert (root / SITE_FILE).read_text(encoding="utf-8") == "---\ntitle: Refonte 2027\ntype: crm-projet\ncouleur: bleu\n---\n"
+    assert project_names(repo) == [("Refonte 2027", "bleu"), ("Site mobile", "corail")]
+
+
+def test_a_project_cannot_take_the_color_of_another_but_keeps_its_own(repo):
+    projects(repo)
+
+    with pytest.raises(ColorTaken, match="Refonte du site"):
+        ChangeProject(repo)("doc", MOBILE, version(repo, MOBILE), color="rouge")
+    ChangeProject(repo)("doc", SITE, version(repo, SITE), color="rouge", title="Refonte")  # sa propre couleur : permise
+
+    assert project_names(repo) == [("Refonte", "rouge"), ("Site mobile", "corail")]
+
+
+def test_a_project_changed_meanwhile_is_not_overwritten_and_only_a_project_changes(repo):
+    jean(repo)
+    projects(repo)
+
+    with pytest.raises(VersionConflict):
+        ChangeProject(repo)("doc", SITE, "périmée", title="X")
+    with pytest.raises(NotAProject):
+        ChangeProject(repo)("doc", JEAN, version(repo, JEAN), title="X")
+
+
+def test_an_action_is_given_a_project_of_its_crm_or_none(repo, root):
+    jean(repo)
+    projects(repo)
+
+    add(repo, project=SITE)
+
+    text = (root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md").read_text(encoding="utf-8")
+    assert "projet: '[[refonte-du-site]]'" in text
+    assert OpenCrm(repo)("doc", CRM).actions[0].action.project == "refonte-du-site"
+    with pytest.raises(NotAProject):
+        add(repo, title="Autre", project=JEAN)  # une personne n'est pas un projet
+    other = CreateCrm(repo)("doc", ACCUEIL, "Partenaires", 2, version(repo, ACCUEIL))
+    CreateProject(repo)("doc", other.id, "Hors CRM")
+    with pytest.raises(NotAProject):
+        add(repo, title="Autre", project=PageId.parse("accueil/partenaires/projets/hors-crm"))  # le projet d'un autre CRM
+
+
+def test_the_project_of_an_action_is_changed_or_removed(repo):
+    jean(repo)
+    projects(repo)
+    add(repo)
+
+    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("IN", "TODO", "2026-10-26", "Demande de devis", project="site-mobile"))
+    assert OpenCrm(repo)("doc", CRM).actions[0].action.project == "site-mobile"
+    with pytest.raises(NotAProject):
+        UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("IN", "TODO", "2026-10-26", "Demande de devis", project="inconnu"))
+    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("IN", "TODO", "2026-10-26", "Demande de devis"))
+
+    assert OpenCrm(repo)("doc", CRM).actions[0].action.project == ""
+
+
+def three_actions(repo):
+    jean(repo)
+    projects(repo)
+    add(repo, title="A", project=SITE)
+    add(repo, title="B", project=SITE)
+    add(repo, title="C", project=MOBILE)
+
+
+def projects_of_actions(repo):
+    return {e.action.title: e.action.project for e in OpenCrm(repo)("doc", CRM).actions}
+
+
+def test_deleting_a_project_frees_its_actions_and_sends_it_to_the_trash(repo):
+    three_actions(repo)
+
+    DeleteProject(repo)("doc", SITE)
+
+    assert projects_of_actions(repo) == {"A": "", "B": "", "C": "site-mobile"}
+    assert project_names(repo) == [("Site mobile", "corail")]
+    assert [e.title for e in repo.list_trash("doc")] == ["Refonte du site"]
+    assert repo.pending_intents("doc") == []
+
+
+def test_a_project_deleted_as_a_page_goes_the_same_way(repo):
+    three_actions(repo)
+
+    DeletePage(repo)("doc", SITE)
+
+    assert projects_of_actions(repo) == {"A": "", "B": "", "C": "site-mobile"}
+
+
+def test_an_interrupted_project_deletion_is_finished_at_the_next_launch(repo, root):
+    three_actions(repo)
+
+    class StopsAfterOneAction(type(repo)):
+        writes = 0
+
+        def write_typed(self, *args, **kwargs):
+            type(self).writes += 1
+            if type(self).writes == 2:
+                raise SystemExit("arrêt du wiki")
+            return super().write_typed(*args, **kwargs)
+
+    stopping = StopsAfterOneAction(root)
+    with pytest.raises(SystemExit):
+        DeleteProject(stopping)("doc", SITE)
+    restarted = FileSystemWorkspaceRepository(root)
+    assert len(restarted.pending_intents("doc")) == 1
+
+    FinishIntents(restarted)("doc")
+
+    assert projects_of_actions(restarted) == {"A": "", "B": "", "C": "site-mobile"}
+    assert [e.title for e in restarted.list_trash("doc")] == ["Refonte du site"]
+    assert restarted.pending_intents("doc") == []
+
+
+def test_a_restored_project_does_not_take_back_its_actions(repo):
+    three_actions(repo)
+    entry = DeleteProject(repo)("doc", SITE)
+
+    RestorePage(repo)("doc", entry.id)
+
+    assert projects_of_actions(repo) == {"A": "", "B": "", "C": "site-mobile"}
+    assert project_names(repo) == [("Refonte du site", "rouge"), ("Site mobile", "corail")]

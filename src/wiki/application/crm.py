@@ -24,16 +24,12 @@ from wiki.domain.crm import (
     COMPANY_FIELDS,
     COMPANY_TYPE,
     CRM_TYPE,
-    FOLDER_TYPE,
-    NODATA,
     PEOPLE_FOLDER,
     PERSON_FIELDS,
     PERSON_TYPE,
+    PROJECTS_FOLDER,
     Action,
     Career,
-    InvalidAction,
-    NotACompany,
-    NotACrm,
     NotAnAction,
     NotAPerson,
     action_of,
@@ -43,34 +39,29 @@ from wiki.domain.crm import (
     initial_status,
     is_action,
     is_company,
-    is_crm,
     is_open,
     is_person,
     ordered,
+    project_color_of,
     updated,
 )
 from wiki.domain.model import (
     TYPE_PROPERTY,
     Block,
-    InvalidProperty,
-    Page,
     PageId,
     PageSummary,
     clean_title,
     page_name,
 )
 
+from wiki.application.crm_common import (
+    ActionEntry, ProjectLine, actions_of, clean_fields, company_in, company_page, company_ref, crm_of, crm_page, folder_of, pages_of,
+    person_page, project_in, project_pages, property_of, titles_of,
+)
+from wiki.application.crm_projects import DELETE_PROJECT, delete_project
+
 # Sur la fiche d'une entreprise : les dernières actions de chacune de ses personnes.
 LATEST_ACTIONS = 10
-
-
-@dataclass(frozen=True)
-class ActionEntry:
-    """Une action avec de quoi la modifier : sa page et sa version."""
-
-    id: PageId
-    version: str
-    action: Action
 
 
 @dataclass(frozen=True)
@@ -96,6 +87,7 @@ class CrmView:
     people: tuple[PersonLine, ...]
     actions: tuple[CrmAction, ...]  # celles de toutes ses personnes, en cours d'abord
     company_titles: Mapping[str, str]  # le nom de la page d'une entreprise → son titre
+    projects: tuple[ProjectLine, ...] = ()
 
     @property
     def open_actions(self) -> int:
@@ -167,20 +159,21 @@ class OpenCrm:
         self._repository = repository
 
     def __call__(self, workspace: str, crm_id: PageId) -> CrmView:
-        page = _crm_page(self._repository, workspace, crm_id)
-        companies = _pages_of(self._repository, workspace, crm_id, COMPANIES_FOLDER, is_company)
-        titles = _titles(companies)
-        people = {p.id.segments[-1]: p for p in _pages_of(self._repository, workspace, crm_id, PEOPLE_FOLDER, is_person)}
+        page = crm_page(self._repository, workspace, crm_id)
+        companies = pages_of(self._repository, workspace, crm_id, COMPANIES_FOLDER, is_company)
+        titles = titles_of(companies)
+        people = {p.id.segments[-1]: p for p in pages_of(self._repository, workspace, crm_id, PEOPLE_FOLDER, is_person)}
         actions = ordered(
             CrmAction(a.id, a.version, a.action, people[a.action.person].summary if a.action.person in people else None)
-            for a in _actions(self._repository, workspace, crm_id)
+            for a in actions_of(self._repository, workspace, crm_id)
         )
         open_by_person = Counter(a.action.person for a in actions if is_open(a.action.status))
         lines = tuple(
-            PersonLine(p.summary, *_company(crm_id, company_of(p), titles), _property(p, "fonction"), open_by_person[name])
+            PersonLine(p.summary, *company_ref(crm_id, company_of(p), titles), property_of(p, "fonction"), open_by_person[name])
             for name, p in people.items()
         )
-        return CrmView(page.summary, tuple(c.summary for c in companies), lines, actions, titles)
+        projects = tuple(ProjectLine(p.summary, project_color_of(p)) for p in project_pages(self._repository, workspace, crm_id))
+        return CrmView(page.summary, tuple(c.summary for c in companies), lines, actions, titles, projects)
 
 
 class CreateCompany:
@@ -192,9 +185,9 @@ class CreateCompany:
 
     def __call__(self, workspace: str, crm_id: PageId, title: str, fields: Mapping[str, str]) -> PageSummary:
         title = clean_title(title)
-        _crm_page(self._repository, workspace, crm_id)
-        properties = {TYPE_PROPERTY: COMPANY_TYPE} | _fields(fields, COMPANY_FIELDS)
-        company_id = _folder(self._repository, workspace, crm_id, COMPANIES_FOLDER).child(page_name(title))
+        crm_page(self._repository, workspace, crm_id)
+        properties = {TYPE_PROPERTY: COMPANY_TYPE} | clean_fields(fields, COMPANY_FIELDS)
+        company_id = folder_of(self._repository, workspace, crm_id, COMPANIES_FOLDER).child(page_name(title))
         self._repository.create_page(workspace, company_id, title, "", properties)
         return PageSummary(company_id, title)
 
@@ -204,15 +197,15 @@ class OpenCompany:
         self._repository = repository
 
     def __call__(self, workspace: str, company_id: PageId) -> CompanyView:
-        page = _company_page(self._repository, workspace, company_id)
-        crm_id = _crm_of(company_id)
+        page = company_page(self._repository, workspace, company_id)
+        crm_id = crm_of(company_id)
         crm = self._repository.get_page(workspace, crm_id)
         name = company_id.segments[-1]
-        actions = _actions(self._repository, workspace, crm_id)
+        actions = actions_of(self._repository, workspace, crm_id)
         people, former = [], []
-        for person in _pages_of(self._repository, workspace, crm_id, PEOPLE_FOLDER, is_person):
+        for person in pages_of(self._repository, workspace, crm_id, PEOPLE_FOLDER, is_person):
             mine = [a for a in actions if a.action.person == person.id.segments[-1]]
-            function = _property(person, "fonction")
+            function = property_of(person, "fonction")
             if company_of(person) == name:
                 latest = sorted(mine, key=lambda a: a.action.date, reverse=True)
                 people.append(CompanyPerson(person.summary, function, tuple(latest[:LATEST_ACTIONS]), len(mine)))
@@ -222,7 +215,7 @@ class OpenCompany:
                 here = [a for a in mine if a.action.company == name]
                 former.append(CompanyPerson(person.summary, function, ordered(here), len(here)))
         return CompanyView(
-            page.summary, page.version, crm.summary, {n: _property(page, n) for n in COMPANY_FIELDS},
+            page.summary, page.version, crm.summary, {n: property_of(page, n) for n in COMPANY_FIELDS},
             page.markdown.strip("\n"), page.blocks, tuple(people), tuple(former),
         )
 
@@ -239,13 +232,13 @@ class CreatePerson:
         self, workspace: str, crm_id: PageId, title: str, fields: Mapping[str, str], company: PageId | None = None,
     ) -> PageSummary:
         title = clean_title(title)
-        _crm_page(self._repository, workspace, crm_id)
-        properties = {TYPE_PROPERTY: PERSON_TYPE} | _fields(fields, PERSON_FIELDS)
+        crm_page(self._repository, workspace, crm_id)
+        properties = {TYPE_PROPERTY: PERSON_TYPE} | clean_fields(fields, PERSON_FIELDS)
         career = None
         if company is not None:
-            _company_in(self._repository, workspace, crm_id, company)
+            company_in(self._repository, workspace, crm_id, company)
             career = change_company(Career(), company.segments[-1], self._clock.today())
-        person_id = _folder(self._repository, workspace, crm_id, PEOPLE_FOLDER).child(page_name(title))
+        person_id = folder_of(self._repository, workspace, crm_id, PEOPLE_FOLDER).child(page_name(title))
         self._repository.create_page(workspace, person_id, title, "", properties)
         if career is not None:
             self._repository.write_typed(workspace, person_id, PERSON_TYPE, career, self._repository.get_page(workspace, person_id).version)
@@ -264,9 +257,9 @@ class ChangeCompany:
         self, workspace: str, person_id: PageId, company: PageId | None, day: str | None = None, version: str | None = None
     ) -> str:
         """day : aujourd'hui par défaut ; version : celle du moment par défaut (une IA ne suit pas les versions)."""
-        page = _person_page(self._repository, workspace, person_id)
+        page = person_page(self._repository, workspace, person_id)
         if company is not None:
-            _company_in(self._repository, workspace, _crm_of(person_id), company)
+            company_in(self._repository, workspace, crm_of(person_id), company)
         career, _ = self._repository.read_typed(workspace, person_id, PERSON_TYPE)
         changed = change_company(career, company.segments[-1] if company else "", day or self._clock.today())
         return self._repository.write_typed(workspace, person_id, PERSON_TYPE, changed, version or page.version)
@@ -277,22 +270,22 @@ class OpenPerson:
         self._repository = repository
 
     def __call__(self, workspace: str, person_id: PageId) -> PersonView:
-        page = _person_page(self._repository, workspace, person_id)
-        crm_id = _crm_of(person_id)
+        page = person_page(self._repository, workspace, person_id)
+        crm_id = crm_of(person_id)
         crm = self._repository.get_page(workspace, crm_id)
-        companies = _pages_of(self._repository, workspace, crm_id, COMPANIES_FOLDER, is_company)
-        titles = _titles(companies)
-        mine = [a for a in _actions(self._repository, workspace, crm_id) if a.action.person == person_id.segments[-1]]
+        companies = pages_of(self._repository, workspace, crm_id, COMPANIES_FOLDER, is_company)
+        titles = titles_of(companies)
+        mine = [a for a in actions_of(self._repository, workspace, crm_id) if a.action.person == person_id.segments[-1]]
         career, _ = self._repository.read_typed(workspace, person_id, PERSON_TYPE)
-        steps = tuple(CareerStep(*_company(crm_id, s.company, titles, missing=s.company), s.start, s.end) for s in career.stints)
-        email = _property(page, "email").strip().lower()
+        steps = tuple(CareerStep(*company_ref(crm_id, s.company, titles, missing=s.company), s.start, s.end) for s in career.stints)
+        email = property_of(page, "email").strip().lower()
         same = tuple(
-            p.summary for p in _pages_of(self._repository, workspace, crm_id, PEOPLE_FOLDER, is_person)
-            if email and p.id != person_id and _property(p, "email").strip().lower() == email
+            p.summary for p in pages_of(self._repository, workspace, crm_id, PEOPLE_FOLDER, is_person)
+            if email and p.id != person_id and property_of(p, "email").strip().lower() == email
         )
         return PersonView(
-            page.summary, page.version, crm.summary, *_company(crm_id, company_of(page), titles),
-            {name: _property(page, name) for name in PERSON_FIELDS}, page.markdown.strip("\n"), page.blocks,
+            page.summary, page.version, crm.summary, *company_ref(crm_id, company_of(page), titles),
+            {name: property_of(page, name) for name in PERSON_FIELDS}, page.markdown.strip("\n"), page.blocks,
             ordered(mine), steps, tuple(c.summary for c in companies), titles, same,
         )
 
@@ -308,6 +301,7 @@ class NewAction:
     status: str | None = None
     channel: str = ""
     description: str = ""
+    project: PageId | None = None  # la page de son projet ; sans elle, sans projet
 
 
 class AddAction:
@@ -320,10 +314,13 @@ class AddAction:
         self._clock = clock
 
     def __call__(self, workspace: str, person_id: PageId, given: NewAction, author: str = "") -> PageSummary:
-        page = _person_page(self._repository, workspace, person_id)
+        page = person_page(self._repository, workspace, person_id)
+        if given.project is not None:
+            project_in(self._repository, workspace, crm_of(person_id), given.project)
         action = Action(given.direction, initial_status(given.direction, given.status), given.date or self._clock.today(),
-                        given.title, given.channel, given.description, author, company_of(page), person_id.segments[-1])
-        folder = _folder(self._repository, workspace, _crm_of(person_id), ACTIONS_FOLDER)
+                        given.title, given.channel, given.description, author, company_of(page), person_id.segments[-1],
+                        given.project.segments[-1] if given.project else "")
+        folder = folder_of(self._repository, workspace, crm_of(person_id), ACTIONS_FOLDER)
         name = page_name(f"{action.date} {action.title}")
         for number in range(1, 1000):
             action_id = folder.child(name if number == 1 else f"{name}-{number}")
@@ -347,6 +344,8 @@ class UpdateAction:
         page = self._repository.get_page(workspace, action_id)
         if not is_action(page):
             raise NotAnAction(f"« {page.title} » n'est pas une action d'un CRM")
+        if fields.project:
+            project_in(self._repository, workspace, crm_of(action_id), crm_of(action_id).child(PROJECTS_FOLDER[0]).child(fields.project))
         after = updated(action_of(page), fields)
         return self._repository.write_typed(workspace, action_id, ACTION_TYPE, after, version)
 
@@ -393,7 +392,7 @@ class DeleteCompany:
         self._clock = clock
 
     def __call__(self, workspace: str, company_id: PageId) -> TrashEntry:
-        _company_page(self._repository, workspace, company_id)
+        company_page(self._repository, workspace, company_id)
         intent = {"geste": DELETE_COMPANY, "entreprise": str(company_id), "jour": self._clock.today()}
         intent_id = self._repository.note_intent(workspace, intent)
         entry = _delete_company(self._repository, workspace, intent)
@@ -412,6 +411,9 @@ class FinishIntents:
             if intent.get("geste") == DELETE_COMPANY:
                 _delete_company(self._repository, workspace, intent)
                 self._repository.clear_intent(workspace, intent_id)
+            elif intent.get("geste") == DELETE_PROJECT:
+                delete_project(self._repository, workspace, intent)
+                self._repository.clear_intent(workspace, intent_id)
 
 
 DELETE_COMPANY = "supprimer-entreprise"
@@ -422,7 +424,7 @@ def _delete_company(repository: WorkspaceRepository, workspace: str, intent: Map
     passent à NODATA, puis l'entreprise va à la corbeille si elle n'y est pas déjà."""
     company_id = PageId.parse(intent["entreprise"])
     name, day = company_id.segments[-1], intent["jour"]
-    for person in _pages_of(repository, workspace, _crm_of(company_id), PEOPLE_FOLDER, is_person):
+    for person in pages_of(repository, workspace, crm_of(company_id), PEOPLE_FOLDER, is_person):
         career, version = repository.read_typed(workspace, person.id, PERSON_TYPE)
         if career.company == name:
             started = max((s.start for s in career.stints if s.company == name and not s.end), default=day)
@@ -445,87 +447,3 @@ class SaveNotes:
         return self._repository.write_source(workspace, page_id, notes, version).version
 
 
-def _crm_of(page_id: PageId) -> PageId:
-    """Le CRM d'une fiche : la page au-dessus de son dossier."""
-    return page_id.parent.parent
-
-
-def _fields(fields: Mapping[str, str], allowed: tuple[str, ...]) -> dict[str, str]:
-    unknown = set(fields) - set(allowed)
-    if unknown:
-        raise InvalidProperty(f"champ inconnu : {', '.join(sorted(unknown))}")
-    return {name: " ".join(value.split()) for name, value in fields.items() if value.strip()}
-
-
-def _titles(companies: list[Page]) -> dict[str, str]:
-    return {c.id.segments[-1]: c.title for c in companies}
-
-
-def _company(crm_id: PageId, name: str, titles: Mapping[str, str], missing: str = NODATA) -> tuple[PageId | None, str]:
-    """(la page, le titre) d'une entreprise d'après le nom de sa page ; (None, missing) si elle n'est pas (plus) là."""
-    if name in titles:
-        return crm_id.child(COMPANIES_FOLDER[0]).child(name), titles[name]
-    return None, missing
-
-
-def _company_in(repository: WorkspaceRepository, workspace: str, crm_id: PageId, company_id: PageId) -> None:
-    """Une entreprise de ce CRM, sinon NotACompany."""
-    if company_id.parent != crm_id.child(COMPANIES_FOLDER[0]) or not repository.page_exists(workspace, company_id):
-        raise NotACompany(f"« {company_id.segments[-1]} » n'est pas une entreprise de ce CRM")
-    _company_page(repository, workspace, company_id)
-
-
-def _folder(repository: WorkspaceRepository, workspace: str, crm_id: PageId, folder: tuple[str, str]) -> PageId:
-    """Le dossier du CRM, créé s'il manque (avec la fiche qui en a besoin la première)."""
-    name, title = folder
-    folder_id = crm_id.child(name)
-    if not repository.page_exists(workspace, folder_id):
-        try:
-            repository.create_page(workspace, folder_id, title, "", {TYPE_PROPERTY: FOLDER_TYPE})
-        except AlreadyExists:
-            pass  # créé entre-temps par un autre geste
-    return folder_id
-
-
-def _pages_of(repository: WorkspaceRepository, workspace: str, crm_id: PageId, folder: tuple[str, str], kind) -> list[Page]:
-    folder_id = crm_id.child(folder[0])
-    if not repository.page_exists(workspace, folder_id):
-        return []
-    pages = (repository.get_page(workspace, child.id) for child in repository.list_children(workspace, folder_id))
-    return [page for page in pages if kind(page)]
-
-
-def _actions(repository: WorkspaceRepository, workspace: str, crm_id: PageId) -> list[ActionEntry]:
-    """Les actions du CRM ; une action rendue illisible à la main (statut inconnu…) est laissée de côté."""
-    entries = []
-    for page in _pages_of(repository, workspace, crm_id, ACTIONS_FOLDER, is_action):
-        try:
-            entries.append(ActionEntry(page.id, page.version, action_of(page)))
-        except InvalidAction:
-            continue
-    return entries
-
-
-def _property(page: Page, name: str) -> str:
-    return next((p.value for p in page.properties if p.name == name), "")
-
-
-def _crm_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
-    page = repository.get_page(workspace, page_id)
-    if not is_crm(page):
-        raise NotACrm(f"« {page.title} » n'est pas un CRM")
-    return page
-
-
-def _person_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
-    page = repository.get_page(workspace, page_id)
-    if not is_person(page):
-        raise NotAPerson(f"« {page.title} » n'est pas une personne d'un CRM")
-    return page
-
-
-def _company_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
-    page = repository.get_page(workspace, page_id)
-    if not is_company(page):
-        raise NotACompany(f"« {page.title} » n'est pas une entreprise d'un CRM")
-    return page

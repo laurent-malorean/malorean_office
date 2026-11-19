@@ -10,6 +10,8 @@ Principe directeur : la simplicité. Pas de pipeline de vente, pas de montants, 
 
 ```
 CRM (un ou plusieurs par workspace)
+ ├── Projets (dossier)
+ │    └── Projet … (un nom, une couleur ; regroupe des actions)
  ├── Entreprises (dossier)
  │    ├── NODATA (toujours présente : les personnes sans entreprise)
  │    └── Entreprise …
@@ -51,8 +53,17 @@ CRM (un ou plusieurs par workspace)
   - **canal** : appel, e-mail, rendez-vous, courrier, salon, réseau social, autre ;
   - **description** : Markdown, facultative ;
   - **auteur** : la personne connectée (ou la clé d'API d'une IA), fixé par le wiki ;
-  - **entreprise** : celle de la personne au moment de l'action, fixée par le wiki. Une action passée reste ainsi attachée à l'ancienne entreprise quand la personne change.
+  - **entreprise** : celle de la personne au moment de l'action, fixée par le wiki. Une action passée reste ainsi attachée à l'ancienne entreprise quand la personne change ;
+  - **projet** : **un seul**, ou aucun (« Sans projet ») ; se choisit dans une liste déroulante, voir 1.6.
 - On **modifie** et **supprime** une action (confirmation pour la suppression). Tout le monde peut modifier toutes les actions : l'équipe est petite. Une action n'est **affectée à personne**.
+
+### 1.6 Projet
+
+- Un regroupement d'actions, **propre à un CRM** (ses projets, ses couleurs). Une action a **un seul** projet, ou **aucun** (« Sans projet »).
+- Champs : **nom** (obligatoire, unique dans le CRM, mêmes règles que les autres noms) et **couleur**.
+- **20 couleurs**, les mêmes pour tous les CRM. **Deux projets d'un CRM ne portent jamais la même couleur** : à la création, le wiki donne la première couleur libre ; en choisir une déjà prise est refusé (« cette couleur est déjà prise par « X » »). Un CRM a donc **20 projets au plus** ; le 21e est refusé.
+- On **crée**, **renomme**, **change la couleur** et **supprime** un projet (confirmation pour la suppression), dans l'onglet Projets. Renommer un projet ne change rien pour ses actions.
+- **Supprimer un projet** : ses actions passent à « Sans projet » (jamais supprimées), puis il va à la corbeille ; le restaurer ne lui rend pas ses actions. Un seul geste, une seule version, terminé au lancement suivant s'il est interrompu (comme pour l'entreprise).
 
 ### 1.5 Statut d'une action
 
@@ -74,7 +85,7 @@ CRM (un ou plusieurs par workspace)
 
 ## 2. Les fiches
 
-### 2.0 Page du CRM : trois onglets
+### 2.0 Page du CRM : quatre onglets
 
 - **Onglet Kanban** (ouvert d'office) : les actions du CRM, une colonne par statut, TODO, Progress, WaitingFor, Done, Cancel.
   - **Glisser une action** d'une colonne à l'autre change son statut (un seul fichier écrit : celui de l'action).
@@ -84,9 +95,12 @@ CRM (un ou plusieurs par workspace)
   - **À faire aujourd'hui** : une action en cours dont la date est aujourd'hui porte une **pastille orange « À faire aujourd'hui »** et un fond orange très léger.
   - L'en-tête de chaque colonne montre, à côté du nombre de cartes, un **petit chiffre rouge : le nombre d'actions en retard** de la colonne (rien s'il n'y en a pas).
   - Une carte : date, sens (IN ← / OUT →), titre, personne (entreprise) ; un clic ouvre la fenêtre de l'action.
-  - **« + Ajouter une action »** en bas de chaque colonne : la fenêtre d'action s'ouvre au statut de la colonne, avec la **personne à choisir** (obligatoire) ; une action IN naît quand même en TODO.
+  - **Filtre par projet** : entre le titre et les colonnes, un bouton **« Tous les projets »** à gauche (actif d'office), puis **un bouton arrondi par projet**, à sa couleur. Cliquer des projets les **cumule** : le Kanban ne montre que les actions de ces projets ; « Tous les projets » les désélectionne. Le filtre ne change ni les autres onglets ni le total de la bannière.
+  - **Le projet sur la carte** : une étiquette à la couleur du projet, avec son nom ; rien pour une action « Sans projet ».
+  - **« + Ajouter une action »** en bas de chaque colonne : la fenêtre d'action s'ouvre au statut de la colonne, avec la **personne à choisir** (obligatoire) ; une action IN naît quand même en TODO. Quand **un seul** projet est filtré, la nouvelle action démarre dans ce projet ; sinon, sans projet.
 - **Onglet Personnes** : une recherche par nom, « Nouvelle personne », et le tableau des personnes : nom (lien vers sa fiche), fonction et entreprise, **nombre d'actions en cours**.
   - Une personne **se déplie** sur la liste de ses actions (en cours d'abord) ; un clic sur une action ouvre **la même fenêtre** que dans le Kanban. Une personne dépliée le reste quand la page se met à jour.
+- **Onglet Projets** (à droite d'Entreprises) : « Nouveau projet » (le nom ; la couleur est la première libre, modifiable), puis la liste : pastille de couleur, nom, nombre d'actions en cours et en retard. Un clic sur un projet ouvre le Kanban filtré sur lui. On y renomme, change la couleur (les couleurs prises sont grisées) et supprime un projet.
 - **Onglet Entreprises** : « Nouvelle entreprise », puis NODATA (les personnes sans entreprise), puis les entreprises : nom (lien vers sa fiche), nombre de personnes, nombre d'actions en cours de ses personnes.
 - **Au bout de la ligne des onglets**, à droite : « N actions en cours » (TODO, Progress, WaitingFor de tout le CRM), en blanc sur fond rouge, suivi de « · M en retard » s'il y en a ; « Aucune action en cours » en gris.
 - Calculé à l'affichage, jamais écrit dans un fichier ; mis à jour en direct.
@@ -151,6 +165,8 @@ Un dossier par sorte de fiche, une page par fiche :
 
 ```
 clients.md                                          type: crm
+clients/projets.md                                  type: crm-dossier
+clients/projets/refonte-du-site.md                  type: crm-projet
 clients/entreprises.md                              type: crm-dossier
 clients/entreprises/acme.md                         type: crm-entreprise
 clients/personnes.md                                type: crm-dossier

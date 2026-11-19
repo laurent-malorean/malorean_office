@@ -4,10 +4,14 @@ son texte. Règles de création, de modification et ordre d'affichage."""
 import pytest
 
 from wiki.domain.crm import (
+    PROJECT_COLORS,
     Action,
     Career,
     InvalidAction,
     InvalidCompanyChange,
+    InvalidProject,
+    Project,
+    free_color,
     Stint,
     change_company,
     stint_from,
@@ -139,3 +143,40 @@ def test_a_company_joined_without_a_stint_written_by_hand_still_closes_cleanly()
     career = change_company(Career("acme"), "globex", "2026-03-01")
 
     assert career == Career("globex", (Stint("globex", "2026-03-01"),))
+
+
+# --- Les projets : un nom, une couleur parmi 20, jamais deux fois la même dans un CRM ---
+
+
+def test_the_palette_has_twenty_distinct_colors():
+    assert len(PROJECT_COLORS) == 20
+    assert len(set(PROJECT_COLORS)) == 20
+
+
+def test_a_new_project_gets_the_first_color_nobody_uses():
+    assert free_color([]) == PROJECT_COLORS[0]
+    assert free_color([PROJECT_COLORS[0], PROJECT_COLORS[2]]) == PROJECT_COLORS[1]
+    assert free_color(PROJECT_COLORS) is None
+
+
+def test_a_project_has_a_name_and_a_color_of_the_palette():
+    project = Project("  Refonte   du site ", "bleu")
+
+    assert (project.title, project.color) == ("Refonte du site", "bleu")
+    with pytest.raises(InvalidProject, match="nom"):
+        Project("  ", "bleu")
+    with pytest.raises(InvalidProject, match="couleur"):
+        Project("Refonte", "fuchsiaa")
+
+
+def test_an_action_may_belong_to_one_project_written_as_a_link():
+    belonging = action(project="refonte-du-site")
+
+    assert action_properties(belonging)["projet"] == "[[refonte-du-site]]"
+    assert action_of(Page(PageId.parse("a/b"), "T", (), properties=tuple(Property(n, v) for n, v in action_properties(belonging).items()),
+                          markdown="")).project == "refonte-du-site"
+
+
+def test_an_action_without_project_writes_no_project_property():
+    assert "projet" not in action_properties(action())
+    assert action().project == ""

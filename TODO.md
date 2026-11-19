@@ -138,6 +138,16 @@ Détail : `spec/crm.md` (§ 2.0). Une action en cours est en retard à partir du
 - [x] 17. Retard — règles sans écran (`crm-model.js`, testées avec `node --test`) : jours de retard, à faire aujourd'hui, nombre d'actions en retard, libellés (« En retard de 1 jour », « de 3 jours »), bannière « N actions en cours · M en retard »
 - [x] 18. Retard — sur le Kanban des actions : pastille rouge « En retard de N jours » et fond léger, pastille orange « À faire aujourd'hui », chiffre rouge dans l'en-tête de chaque colonne, mention dans la bannière ; tests navigateur
 
+## CRM — projets
+
+Détail : `spec/crm.md` (§ 1.6, § 2.0). Un projet : un nom et une couleur parmi 20, jamais deux fois la même dans un CRM ; une action a un seul projet ou aucun ; le Kanban se filtre par projets (cumulables). Les IA : dans un second temps.
+
+- [x] 51. Projets — règles et stockage : fiche « projet » (dossier Projets), 20 couleurs uniques par CRM, 20 projets au plus, nom unique ; créer, renommer, changer la couleur, supprimer (ses actions passent à « Sans projet », geste journalisé)
+- [ ] 52. Projets — API et onglet « Projets » : liste (couleur, nom, actions en cours et en retard), nouveau projet, renommer, couleur (les prises grisées), supprimer avec confirmation
+- [ ] 53. Projet d'une action — le champ « projet » (un seul), la liste déroulante dans la fenêtre de l'action, le projet sur la carte du Kanban
+- [ ] 54. Filtre du Kanban par projets — « Tous les projets » et un bouton arrondi par projet, cumulables ; la nouvelle action reprend le projet filtré (s'il n'y en a qu'un)
+- [ ] 55. Projets — outils MCP pour les IA (créer un projet, rattacher une action) ; `docs/mcp.md` à jour dans le même commit
+
 ## Dictée vocale
 
 Saisir à la voix dans les champs de texte (description d'une action CRM, notes, carte et commentaires Kanban, Markdown d'une page, bloc de page) ; sur Mac, iPhone et iPad, dans Safari comme depuis l'écran d'accueil. Premier moteur : la reconnaissance du navigateur, texte en direct. Essai : `poc/` (non commité).

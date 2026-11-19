@@ -23,7 +23,11 @@ page (champs, notes) n'est pas touché.
 
 from __future__ import annotations
 
-from wiki.domain.crm import CAREER_PROPERTY, COMPANY_PROPERTY, NODATA, Action, Career, action_from, action_properties, stint_from, stint_text
+from wiki.domain.crm import (
+    CAREER_PROPERTY, COLOR_PROPERTY, COMPANY_PROPERTY, NODATA, PROJECT_PROPERTY, PROJECT_TYPE, Action, Career, Project, action_from,
+    action_properties, stint_from, stint_text,
+)
+from wiki.domain.model import TYPE_PROPERTY
 from wiki.infrastructure.markdown_fs.front_matter import with_property, with_title, with_yaml_property, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import split_front_matter, split_header
 
@@ -39,7 +43,21 @@ def action_file(file: str, action: Action) -> str:
     header = with_title(header, action.title)
     for name, value in action_properties(action).items():
         header = with_property(header, name, value)
+    if not action.project:
+        header = without_property(header, PROJECT_PROPERTY)
     return header + (f"{action.description}\n" if action.description else "")
+
+
+def read_project(file: str) -> Project:
+    meta, _ = split_front_matter(file)
+    return Project(str(meta.get("title") or ""), str(meta.get(COLOR_PROPERTY) or ""))
+
+
+def project_file(file: str, project: Project) -> str:
+    """Le fichier d'un projet : son titre et sa couleur réécrits en place, le reste de la page gardé."""
+    header, body = split_header(file)
+    header = with_property(with_title(header, project.title), TYPE_PROPERTY, PROJECT_TYPE)
+    return with_property(header, COLOR_PROPERTY, project.color) + body
 
 
 def read_career(file: str) -> Career:

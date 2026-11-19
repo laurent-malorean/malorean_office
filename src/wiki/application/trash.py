@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from wiki.application.crm import DeleteCompany
+from wiki.application.crm_projects import DeleteProject
 from wiki.application.ports import TrashEntryNotFound, WorkspaceRepository
-from wiki.domain.crm import is_company
+from wiki.domain.crm import is_company, is_project
 from wiki.domain.model import (
     CannotDeleteMainPage,
     PageId,
@@ -21,8 +22,11 @@ class DeletePage:
     def __call__(self, workspace: str, page_id: PageId) -> TrashEntry:
         if page_id == self._repository.get_workspace(workspace).main_page:
             raise CannotDeleteMainPage("la page principale ne peut pas être supprimée")
-        if is_company(self._repository.get_page(workspace, page_id)):  # ses personnes passent à NODATA
+        page = self._repository.get_page(workspace, page_id)
+        if is_company(page):  # ses personnes passent à NODATA
             return DeleteCompany(self._repository)(workspace, page_id)
+        if is_project(page):  # ses actions passent à « Sans projet »
+            return DeleteProject(self._repository)(workspace, page_id)
         return self._repository.trash_page(workspace, page_id)
 
 

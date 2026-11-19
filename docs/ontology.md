@@ -71,6 +71,9 @@ Code : `Board`, `Column`, `Card`, `Checklist`, `Comment`.
 | **Date** (d'une action) | Pour une action en cours, la date où elle est à faire (la date butoir) ; pour une action terminée, le jour où elle a été faite. | `Action.date` |
 | **En retard** | Une action **en cours** dont la date est passée, à partir du jour qui suit sa date. Une action terminée (Done) ou annulée (Cancel) n'est jamais en retard. | `isLate` (interface) |
 | **À faire aujourd'hui** | Une action en cours dont la date est aujourd'hui : pas encore en retard, mais c'est le dernier jour. | `isDueToday` (interface) |
+| **Projet** (d'un CRM) | Un regroupement d'actions, propre à un CRM : une action a **un seul** projet, ou aucun. Un nom (unique dans le CRM) et une couleur. Une page du dossier des projets. **Pas** le « Projet » de la section 1, qui réunit des workspaces. | `crm-projet` |
+| **Couleur d'un projet** | L'une des 20 couleurs de la palette ; **jamais la même pour deux projets d'un CRM**, donc 20 projets au plus par CRM. | `PROJECT_COLORS` |
+| **Sans projet** | L'absence de projet d'une action. Ce n'est pas une fiche, comme NODATA pour l'entreprise. | — |
 | **En cours** / **terminée** | En cours : TODO, Progress, WaitingFor. Terminée : Done, Cancel. |
 
 Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company` du domaine.
@@ -125,6 +128,7 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 - **Version** : l'empreinte d'une page (conflits) **≠** un enregistrement de l'historique. Dans le texte, dire « version de la page » pour l'une, « version enregistrée » pour l'autre.
 - **Branche** : un niveau de l'arborescence **≠** une branche git. Le wiki n'utilise pas les branches git.
 - **Action** : une action du CRM (IN / OUT) **≠** un geste de la personne ou de l'IA, qui s'appelle **intention**.
+- **Projet** : un projet **du CRM** (regroupe des actions, a une couleur) **≠** le « Projet » de la section 1 (réunit des workspaces, presque inutilisé). Dire « projet du CRM » quand le doute est possible.
 - **Carte** : une carte de Kanban **≠** une carte mentale. Dire « carte mentale » en entier ; « carte » seule = Kanban.
 - **Fiche** : une page d'un CRM **≠** une page ordinaire.
 - **Entreprise / NODATA** : NODATA n'est pas une entreprise, c'est l'absence d'entreprise.

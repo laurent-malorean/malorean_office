@@ -8,7 +8,7 @@ from wiki.domain import crm, kanban, mindmap
 from wiki.domain.model import InvalidProperty, Page, PageHasNoSubPages, PageType, page_type
 
 PAGE_TYPES: dict[str, PageType] = {t.name: t for t in (mindmap.PAGE_TYPE, kanban.PAGE_TYPE, crm.PAGE_TYPE, crm.FOLDER_PAGE_TYPE, crm.COMPANY_PAGE_TYPE, crm.PERSON_PAGE_TYPE,
-                                                crm.ACTION_PAGE_TYPE)}
+                                                crm.ACTION_PAGE_TYPE, crm.PROJECT_PAGE_TYPE)}
 
 
 def page_type_of(page: Page) -> PageType | None:

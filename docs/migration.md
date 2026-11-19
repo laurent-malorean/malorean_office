@@ -25,4 +25,6 @@
 - **CRM rangé par dossiers** : une personne est maintenant dans le dossier `personnes/` de son CRM, et chaque action est une page du dossier `actions/` (ses champs en propriétés). Un CRM créé avec la première version (personnes directement sous le CRM, actions écrites dans la fiche de la personne) n'est pas repris : le recréer. Rien à faire si l'instance n'a jamais eu de CRM.
 - **Mots de passe de 12 caractères au moins** : les nouveaux mots de passe doivent faire 12 caractères ou plus. Les mots de passe existants restent valables, mais un mot de passe plus court est à changer, sur le Pi : `uv run --no-dev wiki-compte ajouter <login>`.
 
+- **Projets du CRM** : rien à faire. Le dossier `projets/` d'un CRM naît avec son premier projet, et la propriété `projet` d'une action n'existe que pour une action qui a un projet : les CRM et actions existants restent valables tels quels.
+
 En cas de problème : remettre la sauvegarde (`tar xzf ~/wiki-sauvegarde-….tgz -C ~/wiki`) et l'ancien code.

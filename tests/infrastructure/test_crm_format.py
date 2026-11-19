@@ -2,8 +2,8 @@
 description en texte. Les propriétés ajoutées à la main sont gardées. L'entreprise et le parcours d'une personne :
 deux lignes de l'en-tête de sa page."""
 
-from wiki.domain.crm import Action, Career, Stint
-from wiki.infrastructure.markdown_fs.crm_format import action_file, career_file, read_action, read_career
+from wiki.domain.crm import Action, Career, Project, Stint
+from wiki.infrastructure.markdown_fs.crm_format import action_file, career_file, project_file, read_action, read_career, read_project
 
 FILE = """---
 title: Demande de devis
@@ -72,4 +72,33 @@ def test_a_person_back_to_nodata_has_no_company_line_but_keeps_its_career():
     assert career_file(PERSON, nodata) == (
         "---\ntitle: Jean Dupont\ntype: crm-personne\nfonction: Acheteur\n"
         "parcours: ['[[acme]] · 2024-01-10 → 2026-03-01']\n---\nNotes.\n"
+    )
+
+
+# --- Le projet d'une action, et la fiche d'un projet ---
+
+
+def test_the_project_of_an_action_is_read_and_written_as_a_link_in_its_header():
+    with_project = FILE.replace("entreprise: NODATA\n", "entreprise: NODATA\nprojet: '[[refonte-du-site]]'\n")
+
+    assert read_action(with_project).project == "refonte-du-site"
+    assert action_file(FILE, Action("IN", "TODO", "2026-10-20", "Demande de devis", "e-mail", "Pour **3** postes.", "marie", "NODATA",
+                                    "jean-dupont", "refonte-du-site")) == with_project
+
+
+def test_an_action_without_project_gets_no_project_line_and_losing_it_removes_the_line():
+    assert "projet" not in action_file("", ACTION)
+    with_project = FILE.replace("entreprise: NODATA\n", "entreprise: NODATA\nprojet: '[[refonte-du-site]]'\n")
+
+    assert action_file(with_project, ACTION) == FILE
+
+
+PROJECT = "---\ntitle: Refonte du site\ntype: crm-projet\ncouleur: bleu\n---\n"
+
+
+def test_a_project_is_read_from_its_file_and_written_in_place():
+    assert read_project(PROJECT) == Project("Refonte du site", "bleu")
+    assert project_file("", Project("Refonte du site", "bleu")) == PROJECT
+    assert project_file(PROJECT.replace("couleur: bleu\n", "couleur: bleu\npriorite: haute\n"), Project("Site 2027", "rouge")) == (
+        "---\ntitle: Site 2027\ntype: crm-projet\ncouleur: rouge\npriorite: haute\n---\n"
     )

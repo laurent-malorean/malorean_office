@@ -15,21 +15,25 @@ from wiki.domain.model import TYPE_PROPERTY, Page, PageType
 CRM_TYPE = "crm"
 FOLDER_TYPE = "crm-dossier"
 COMPANY_TYPE = "crm-entreprise"
+PROJECT_TYPE = "crm-projet"
 PERSON_TYPE = "crm-personne"
 ACTION_TYPE = "crm-action"
 PAGE_TYPE = PageType(CRM_TYPE, "un CRM")
 FOLDER_PAGE_TYPE = PageType(FOLDER_TYPE, "un dossier du CRM")
 COMPANY_PAGE_TYPE = PageType(COMPANY_TYPE, "une entreprise du CRM")
+# La couleur d'un projet se change dans le CRM : à la main, une couleur hors palette ou déjà prise le rendrait illisible.
+PROJECT_PAGE_TYPE = PageType(PROJECT_TYPE, "un projet du CRM", {"couleur": "« couleur » se change dans le CRM"})
 # L'entreprise et le parcours d'une personne se changent dans le CRM (« Changer d'entreprise »).
 PERSON_PAGE_TYPE = PageType(PERSON_TYPE, "une personne du CRM", {
     name: f"« {name} » se change dans le CRM (Changer d'entreprise)" for name in ("entreprise", "parcours")
 })
 # Les champs d'une action se changent dans le CRM : à la main, une valeur invalide la rendrait illisible.
 ACTION_PAGE_TYPE = PageType(ACTION_TYPE, "une action du CRM", {
-    name: f"« {name} » se change dans le CRM" for name in ("personne", "sens", "statut", "date", "canal", "auteur", "entreprise")
+    name: f"« {name} » se change dans le CRM" for name in ("personne", "sens", "statut", "date", "canal", "auteur", "entreprise", "projet")
 })
 # Les dossiers d'un CRM : (nom de la page, titre).
 COMPANIES_FOLDER = ("entreprises", "Entreprises")
+PROJECTS_FOLDER = ("projets", "Projets")
 PEOPLE_FOLDER = ("personnes", "Personnes")
 ACTIONS_FOLDER = ("actions", "Actions")
 # L'entreprise des personnes qui n'en ont pas : pas une page, l'absence d'entreprise. Elle existe donc toujours, ne
@@ -38,6 +42,15 @@ NODATA = "NODATA"
 # La propriété d'une personne qui nomme son entreprise (le nom de sa page, en lien), et celle de son parcours.
 COMPANY_PROPERTY = "entreprise"
 CAREER_PROPERTY = "parcours"
+# La propriété d'une action qui nomme son projet (le nom de sa page, en lien), et celle de la couleur d'un projet.
+PROJECT_PROPERTY = "projet"
+COLOR_PROPERTY = "couleur"
+# Les 20 couleurs des projets, par leur nom : les teintes sont dans l'interface. Deux projets d'un CRM n'ont jamais la
+# même, donc un CRM a 20 projets au plus.
+PROJECT_COLORS = (
+    "rouge", "corail", "orange", "ambre", "jaune", "citron", "vert", "emeraude", "menthe", "turquoise",
+    "cyan", "ciel", "bleu", "indigo", "violet", "pourpre", "rose", "fuchsia", "marron", "ardoise",
+)
 # Les champs facultatifs d'une personne, dans leur ordre d'affichage : des propriétés de sa page.
 PERSON_FIELDS = ("fonction", "email", "telephone", "linkedin")
 # Les champs facultatifs d'une entreprise, de même.
@@ -75,6 +88,22 @@ class InvalidCompanyChange(ValueError):
     pass
 
 
+class NotAProject(ValueError):
+    pass
+
+
+class InvalidProject(ValueError):
+    pass
+
+
+class ColorTaken(InvalidProject):
+    pass
+
+
+class TooManyProjects(InvalidProject):
+    pass
+
+
 def _is(page: Page, kind: str) -> bool:
     return any(p.name == TYPE_PROPERTY and p.value == kind for p in page.properties)
 
@@ -93,6 +122,16 @@ def is_action(page: Page) -> bool:
 
 def is_company(page: Page) -> bool:
     return _is(page, COMPANY_TYPE)
+
+
+def is_project(page: Page) -> bool:
+    return _is(page, PROJECT_TYPE)
+
+
+def project_color_of(page: Page) -> str:
+    """La couleur d'un projet ; vide si elle n'est pas de la palette (fichier modifié à la main)."""
+    color = next((p.value for p in page.properties if p.name == COLOR_PROPERTY), "").strip()
+    return color if color in PROJECT_COLORS else ""
 
 
 def _unlinked(value: str) -> str:
@@ -131,6 +170,7 @@ class Action:
     author: str = ""  # qui l'a saisie : fixé par le wiki
     company: str = ""  # l'entreprise de la personne au moment de l'action : fixée par le wiki
     person: str = ""  # le nom de la page de sa personne, dans le dossier des personnes
+    project: str = ""  # le nom de la page de son projet, dans le dossier des projets ; vide : sans projet
 
     def __post_init__(self) -> None:
         if self.direction not in DIRECTIONS:
@@ -146,7 +186,7 @@ class Action:
             raise InvalidAction(f"canal inconnu : {self.channel} (au choix : {', '.join(CHANNELS)})")
         object.__setattr__(self, "title", title)
         object.__setattr__(self, "description", _block(self.description))
-        for name in ("author", "company", "person"):
+        for name in ("author", "company", "person", "project"):
             object.__setattr__(self, name, " ".join(getattr(self, name).split()))
 
 
@@ -160,13 +200,17 @@ def _is_day(text: str) -> bool:
 
 # Les champs d'une action dans les propriétés de sa page, dans leur ordre : la propriété → le champ.
 _FIELDS = {"personne": "person", "sens": "direction", "statut": "status", "date": "date", "canal": "channel",
-           "auteur": "author", "entreprise": "company"}
+           "auteur": "author", "entreprise": "company", PROJECT_PROPERTY: "project"}
 
 
 def action_properties(action: Action) -> dict[str, str]:
     """Les propriétés de la page d'une action (son type d'abord ; sa personne en lien, comme dans Obsidian)."""
     values = {name: getattr(action, field) for name, field in _FIELDS.items()}
     values["personne"] = f"[[{action.person}]]" if action.person else ""
+    if action.project:  # sans projet, la page n'a pas la propriété
+        values[PROJECT_PROPERTY] = f"[[{action.project}]]"
+    else:
+        del values[PROJECT_PROPERTY]
     return {TYPE_PROPERTY: ACTION_TYPE, **values}
 
 
@@ -174,11 +218,35 @@ def action_from(properties: dict[str, str], title: str, description: str) -> Act
     """L'action d'après les propriétés de sa page ; InvalidAction si elles ne forment pas une action."""
     fields = {field: properties.get(name, "") for name, field in _FIELDS.items()}
     fields["person"] = _unlinked(fields["person"])
+    fields["project"] = _unlinked(fields["project"])
     return Action(**fields, title=title, description=description)
 
 
 def action_of(page: Page) -> Action:
     return action_from({p.name: p.value for p in page.properties}, page.title, page.markdown)
+
+
+@dataclass(frozen=True)
+class Project:
+    """Un projet du CRM : un nom et une couleur de la palette. Son nom d'origine (celui de sa page) ne change jamais :
+    c'est lui que ses actions nomment ; le titre se change."""
+
+    title: str
+    color: str
+
+    def __post_init__(self) -> None:
+        title = " ".join(self.title.split())
+        if not title:
+            raise InvalidProject("un projet doit avoir un nom")
+        if self.color not in PROJECT_COLORS:
+            raise InvalidProject(f"couleur inconnue : {self.color} (au choix : {', '.join(PROJECT_COLORS)})")
+        object.__setattr__(self, "title", title)
+
+
+def free_color(used) -> str | None:
+    """La première couleur de la palette que personne n'utilise ; None si les 20 sont prises."""
+    taken = set(used)
+    return next((color for color in PROJECT_COLORS if color not in taken), None)
 
 
 def ordered(actions) -> tuple:
