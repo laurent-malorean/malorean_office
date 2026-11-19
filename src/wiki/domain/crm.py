@@ -190,6 +190,19 @@ class Action:
             object.__setattr__(self, name, " ".join(getattr(self, name).split()))
 
 
+def late_days(action: Action, today: str) -> int:
+    """De combien de jours la date d'une action en cours est passée ; 0 le jour même, avant, et pour une action terminée
+    ou annulée (jamais en retard)."""
+    if not is_open(action.status):
+        return 0
+    return max(0, (calendar.fromisoformat(today) - calendar.fromisoformat(action.date)).days)
+
+
+def is_due_today(action: Action, today: str) -> bool:
+    """Une action en cours datée du jour : pas encore en retard, mais c'est le dernier jour."""
+    return is_open(action.status) and action.date == today
+
+
 def _is_day(text: str) -> bool:
     try:
         calendar.fromisoformat(text)

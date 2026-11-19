@@ -1,7 +1,7 @@
 """CRM pour une IA (serveur MCP) : créer un CRM, ses entreprises, ses personnes ; ajouter des actions (signées par la
 clé d'API), changer leur statut ; lire le CRM, une personne, une entreprise ; changer une personne d'entreprise."""
 
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -107,3 +107,19 @@ def test_a_refused_change_comes_back_as_a_readable_message(client):
 
     assert result["isError"] is True
     assert "sens inconnu" in result["content"][0]["text"]
+
+
+def test_an_ai_reads_which_actions_are_late_or_due_today(client):
+    person = build(client)
+    today = date.today()
+    for title, status, day in (("Vieille", "TODO", today - timedelta(days=3)), ("Du jour", "Progress", today),
+                               ("Demain", "TODO", today + timedelta(days=1)), ("Finie", "Done", today - timedelta(days=9))):
+        content(client, "add_crm_action", person=person["page"], direction="OUT", title=title, status=status, date=day.isoformat())
+
+    crm = content(client, "read_crm", crm="accueil/clients")
+    assert {a["title"]: (a["late_days"], a["due_today"]) for a in crm["actions"]} == {
+        "Vieille": (3, False), "Du jour": (0, True), "Demain": (0, False), "Finie": (0, False)}
+    assert (crm["late_actions"], crm["due_today_actions"], crm["today"]) == (1, 1, today.isoformat())
+
+    read = content(client, "read_crm_person", person=person["page"])
+    assert {a["title"]: a["late_days"] for a in read["actions"]}["Vieille"] == 3

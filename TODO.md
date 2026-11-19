@@ -157,6 +157,18 @@ Ordre voulu : du plus simple au plus gros. Chaque tâche : ontologie, test, code
 - [x] 58. Fenêtre de l'action — 30 % plus large, description une fois et demie plus haute
 - [x] 59. Onglet Entreprises en arbre dépliable : niveau 1 l'entreprise, niveau 2 ses personnes, niveau 3 les actions en cours de chaque personne (une par ligne), avec les actions en retard et à faire aujourd'hui mises en avant
 
+## CRM — améliorations
+
+Décidées avec toi ; pas retenues pour l'instant : actions récurrentes, projets pour les IA (55), dictée, suppression/renommage par les IA.
+
+- [x] 60. IA — les retards : la lecture d'un CRM dit quelles actions sont en retard (de combien de jours) et lesquelles sont à faire aujourd'hui ; `docs/mcp.md` à jour dans le même commit
+- [ ] 61. Kanban — Done et Cancel n'affichent que les 10 plus récentes ; un lien « Voir tout » mène à une page dédiée qui les liste toutes
+- [ ] 62. Vue « Ma journée » : les actions en retard et à faire aujourd'hui de tous les CRM, au même endroit
+- [ ] 63. Historique d'une action : qui a changé son statut ou sa date, et quand
+- [ ] 64. Kanban — recherche d'une action par mot, filtre par personne et par entreprise (en plus des projets)
+- [ ] 65. Onglet Projets — un projet se déplie sur ses actions en cours (même arbre que les entreprises)
+- [ ] 66. Mode sombre — contrôle des couleurs des projets et des pastilles de retard (contraste), corrections
+
 ## Dictée vocale
 
 Saisir à la voix dans les champs de texte (description d'une action CRM, notes, carte et commentaires Kanban, Markdown d'une page, bloc de page) ; sur Mac, iPhone et iPad, dans Safari comme depuis l'écran d'accueil. Premier moteur : la reconnaissance du navigateur, texte en direct. Essai : `poc/` (non commité).

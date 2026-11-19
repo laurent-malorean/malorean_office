@@ -24,7 +24,8 @@ def register_crm_reading_tools(server: MCPServer, repository: WorkspaceRepositor
         return run(lambda: fiche(name, crm_tools.create_crm(name, parse(parent), title, section)))
 
     @server.tool(description="Lit un CRM (page dont read_page dit crm à true) : ses entreprises, ses personnes (avec "
-                 "leur nombre d'actions en cours), toutes ses actions (en cours d'abord) et le nombre d'actions en cours.",
+                 "leur nombre d'actions en cours), toutes ses actions (en cours d'abord, chacune avec ses jours de retard et si elle "
+                 "est à faire aujourd'hui), le nombre d'actions en cours, en retard et à faire aujourd'hui.",
                  annotations=READ)
     def read_crm(workspace: str, crm: str, ctx: Context) -> AiCrm:
         name = target(ctx, workspace)

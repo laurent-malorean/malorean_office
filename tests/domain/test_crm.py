@@ -10,6 +10,8 @@ from wiki.domain.crm import (
     InvalidAction,
     InvalidCompanyChange,
     InvalidProject,
+    is_due_today,
+    late_days,
     Project,
     free_color,
     Stint,
@@ -180,3 +182,24 @@ def test_an_action_may_belong_to_one_project_written_as_a_link():
 def test_an_action_without_project_writes_no_project_property():
     assert "projet" not in action_properties(action())
     assert action().project == ""
+
+
+def test_late_days_counts_whole_days_after_the_date_for_an_open_action_only():
+    def action(status, day):
+        return Action(title="t", direction="IN", status=status, date=day)
+
+    assert late_days(action("TODO", "2026-10-26"), "2026-10-26") == 0  # le jour même : pas encore en retard
+    assert late_days(action("Progress", "2026-10-25"), "2026-10-26") == 1
+    assert late_days(action("WaitingFor", "2026-10-01"), "2026-10-26") == 25
+    assert late_days(action("TODO", "2026-10-27"), "2026-10-26") == 0
+    assert late_days(action("Done", "2026-10-01"), "2026-10-26") == 0
+    assert late_days(action("Cancel", "2026-10-01"), "2026-10-26") == 0
+
+
+def test_an_open_action_dated_today_is_due_today():
+    def action(status, day):
+        return Action(title="t", direction="IN", status=status, date=day)
+
+    assert is_due_today(action("TODO", "2026-10-26"), "2026-10-26")
+    assert not is_due_today(action("Done", "2026-10-26"), "2026-10-26")
+    assert not is_due_today(action("TODO", "2026-10-25"), "2026-10-26")

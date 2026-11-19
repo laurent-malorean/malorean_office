@@ -20,8 +20,9 @@ from wiki.application.crm import (
     OpenCrm,
     OpenPerson,
 )
-from wiki.application.ports import WorkspaceRepository
-from wiki.domain.crm import CRM_TYPE
+from wiki.application.clock import SYSTEM_CLOCK
+from wiki.application.ports import Clock, WorkspaceRepository
+from wiki.domain.crm import CRM_TYPE, is_due_today, late_days
 from wiki.domain.model import TYPE_PROPERTY, PageId, PageSummary
 
 STATUS_FIELD = "TODO, Progress, WaitingFor (en cours) ; Done, Cancel (terminées)."
@@ -38,6 +39,8 @@ class AiAction(BaseModel):
     direction: str = Field(description="IN : vient de la personne vers nous ; OUT : de nous vers elle.")
     status: str = Field(description=STATUS_FIELD)
     date: str = Field(description="AAAA-MM-JJ : à faire (en cours) ou faite (terminée).")
+    late_days: int = Field(description="Jours de retard : 0 si elle n'est pas en retard (en cours et datée d'avant aujourd'hui).")
+    due_today: bool = Field(description="Vrai si elle est en cours et datée d'aujourd'hui.")
     channel: str
     description: str
     author: str
@@ -62,6 +65,9 @@ class AiCrm(BaseModel):
     people: list[AiPersonLine]
     actions: list[AiAction] = Field(description="Toutes les actions, en cours d'abord, chacune de la plus récente à la plus ancienne.")
     open_actions: int
+    today: str = Field(description="AAAA-MM-JJ : le jour d'aujourd'hui, d'après lequel les retards sont comptés.")
+    late_actions: int = Field(description="Combien d'actions sont en retard.")
+    due_today_actions: int = Field(description="Combien d'actions sont à faire aujourd'hui.")
 
 
 class AiCareerStep(BaseModel):
@@ -101,17 +107,19 @@ class AiCompany(BaseModel):
     former: list[AiCompanyPerson] = Field(description="Les anciens contacts de l'entreprise.")
 
 
-def _action(entry: ActionEntry, titles: Mapping[str, str], person: PageSummary | None = None) -> AiAction:
+def _action(entry: ActionEntry, titles: Mapping[str, str], today: str, person: PageSummary | None = None) -> AiAction:
     a = entry.action
     return AiAction(
-        page=str(entry.id), title=a.title, direction=a.direction, status=a.status, date=a.date, channel=a.channel,
+        page=str(entry.id), title=a.title, direction=a.direction, status=a.status, date=a.date, late_days=late_days(a, today),
+        due_today=is_due_today(a, today), channel=a.channel,
         description=a.description, author=a.author, company=titles.get(a.company, a.company),
         person=person.title if person else None, person_page=str(person.id) if person else None,
     )
 
 
 class AiCrmTools:
-    def __init__(self, repository: WorkspaceRepository) -> None:
+    def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
+        self._clock = clock
         self._create_at_end = CreatePageAtEnd(repository)
         self._open_crm = OpenCrm(repository)
         self._open_person = OpenPerson(repository)
@@ -127,13 +135,15 @@ class AiCrmTools:
 
     def read_crm(self, workspace: str, crm: PageId) -> AiCrm:
         view = self._open_crm(workspace, crm)
-        actions = [_action(a, view.company_titles, a.person) for a in view.actions]
+        today = self._clock.today()
+        actions = [_action(a, view.company_titles, today, a.person) for a in view.actions]
         return AiCrm(
             workspace=workspace, page=str(crm), title=view.page.title,
             companies=[AiFiche(page=str(c.id), title=c.title) for c in view.companies],
             people=[AiPersonLine(page=str(p.page.id), title=p.page.title, company=p.company, function=p.function,
                                  open_actions=p.open_actions) for p in view.people],
-            actions=actions, open_actions=view.open_actions,
+            actions=actions, open_actions=view.open_actions, today=today,
+            late_actions=sum(a.late_days > 0 for a in actions), due_today_actions=sum(a.due_today for a in actions),
         )
 
     def read_person(self, workspace: str, person: PageId) -> AiPerson:
@@ -142,17 +152,18 @@ class AiCrmTools:
             workspace=workspace, page=str(person), title=view.page.title, crm=str(view.crm.id), company=view.company,
             fields=dict(view.fields), notes=view.notes,
             career=[AiCareerStep(company=s.company, start=s.start, end=s.end) for s in view.career],
-            actions=[_action(a, view.company_titles) for a in view.actions],
+            actions=[_action(a, view.company_titles, self._clock.today()) for a in view.actions],
             same_email=[AiFiche(page=str(p.id), title=p.title) for p in view.same_email],
         )
 
     def read_company(self, workspace: str, company: PageId) -> AiCompany:
         view = self._open_company(workspace, company)
         titles = {company.segments[-1]: view.page.title}
+        today = self._clock.today()
 
         def person(p) -> AiCompanyPerson:
             return AiCompanyPerson(page=str(p.page.id), title=p.page.title, function=p.function,
-                                   actions=[_action(a, titles) for a in p.actions])
+                                   actions=[_action(a, titles, today) for a in p.actions])
 
         return AiCompany(
             workspace=workspace, page=str(company), title=view.page.title, crm=str(view.crm.id), fields=dict(view.fields),
