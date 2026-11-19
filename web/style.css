@@ -198,6 +198,13 @@ button { font: inherit; color: inherit; }
 }
 .workspace-menu a:hover { background: var(--hover); }
 .workspace-menu .check { margin-left: auto; color: var(--muted); }
+.menu-sep { height: 1px; margin: 4px 2px; background: var(--border); }
+.workspace-initial.add { background: none; color: var(--muted); border: 1px dashed var(--muted); }
+.menu-action { color: var(--muted); }
+.menu-form { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px; }
+.menu-input { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; }
+.menu-error { flex-basis: 100%; margin: 0; color: var(--error); font-size: 12.5px; }
+.menu-error:empty { display: none; }
 
 /* Zone principale */
 

@@ -57,6 +57,12 @@ function toggleKey(workspace, pageId) {
 // --- Barre latérale ---
 
 function renderTree(workspace, root, currentId) {
+  // À la première visite d'un workspace, sa page principale est dépliée.
+  const visited = new Set(load("visited", []));
+  if (!visited.has(workspace)) {
+    expanded.add(toggleKey(workspace, root.id));
+    save("visited", [...visited.add(workspace)]);
+  }
   // Les ancêtres de la page courante sont toujours dépliés.
   const parts = currentId.split("/");
   for (let i = 1; i < parts.length; i++) expanded.add(toggleKey(workspace, parts.slice(0, i).join("/")));
@@ -108,7 +114,42 @@ function renderSwitcher(workspaces, current) {
         ]),
       ]),
     ),
+    el("li", { role: "separator", class: "menu-sep" }),
+    newWorkspaceItem(),
   );
+}
+
+// Création d'un workspace depuis le sélecteur : le nom saisi devient le titre de sa page principale.
+function newWorkspaceItem() {
+  const item = el("li", { role: "none" });
+  const showButton = () =>
+    item.replaceChildren(
+      el("a", { role: "menuitem", href: "#", class: "menu-action", onclick: (event) => (event.preventDefault(), event.stopPropagation(), showForm()) }, [
+        el("span", { class: "workspace-initial add" }, ["+"]),
+        "Nouveau workspace",
+      ]),
+    );
+  const showForm = () => {
+    const input = el("input", { class: "menu-input", type: "text", placeholder: "Nom du workspace", "aria-label": "Nom du nouveau workspace" });
+    const message = el("p", { class: "menu-error", role: "alert" });
+    const form = el("form", { class: "menu-form" }, [input, el("button", { type: "submit", class: "button primary" }, ["Créer"]), message]);
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      try {
+        const workspace = await api("/workspaces", { method: "POST", body: { name: input.value } });
+        setMenuOpen(false);
+        notify(`Workspace « ${input.value.trim()} » créé.`);
+        location.hash = pageHref(workspace.name, workspace.main_page);
+      } catch (error) {
+        message.textContent = error.message;
+      }
+    });
+    input.addEventListener("keydown", (event) => event.key === "Escape" && (event.stopPropagation(), showButton()));
+    item.replaceChildren(form);
+    input.focus();
+  };
+  showButton();
+  return item;
 }
 
 function setMenuOpen(open) {
