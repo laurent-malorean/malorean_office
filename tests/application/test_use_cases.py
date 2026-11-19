@@ -4,6 +4,8 @@ from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.ports import AlreadyExists, PageNotFound, VersionConflict, WorkspaceNotFound
 from wiki.application.use_cases import (
     CreateChildPage,
+    CreatePageAtEnd,
+    ReadPage,
     AppendToPage,
     CreateWorkspace,
     SearchEverywhere,
@@ -387,3 +389,24 @@ def test_append_to_page_adds_blocks_at_the_end_of_the_current_version(repo):
     view = AppendToPage(repo)("doc", PageId.parse("accueil"), "c\n\n- d")
 
     assert view.page.block_sources == ("a", "b", "c\n\n- d")
+
+
+def test_read_page_gives_its_view_and_its_markdown_at_the_same_version(repo):
+    reading = ReadPage(repo)("doc", PageId.parse("accueil/architecture"))
+
+    assert reading.view.page.title == "Architecture"
+    assert reading.view.children == (summary("accueil/architecture/api", "API"),)
+    assert reading.source.version == reading.view.page.version
+    assert reading.source.markdown == GetPageSource(repo)("doc", PageId.parse("accueil/architecture")).markdown
+
+
+def test_create_page_at_end_links_it_after_the_last_block_of_its_parent(repo):
+    repo.set_chunks("doc", "accueil", ("Bienvenue.", "Suite."))
+
+    child = CreatePageAtEnd(repo)("doc", PageId.parse("accueil"), "Notes", "Contenu.")
+
+    assert child == summary("accueil/notes", "Notes")
+    sources = OpenPage(repo)("doc", PageId.parse("accueil")).page.block_sources
+    assert sources[:2] == ("Bienvenue.", "Suite.")
+    assert len(sources) == 3 and "notes" in sources[2]
+    assert GetPageSource(repo)("doc", child.id).markdown.strip() == "Contenu."

@@ -21,23 +21,21 @@ from starlette.routing import BaseRoute
 from wiki.api.errors import error_message
 from wiki.api.gpt import (
     DESCRIPTION,
-    ChildPage,
     PageContent,
     PageRef,
     Saved,
     SearchResult,
     Tree,
-    TreeItem,
+    page_content,
+    tree_out,
 )
 from wiki.api.scope import check_workspace
 from wiki.application.ports import WorkspaceNotFound, WorkspaceRepository
 from wiki.application.use_cases import (
     AppendToPage,
-    CreateChildPage,
-    GetPageSource,
+    CreatePageAtEnd,
     GetPageTree,
-    OpenPage,
-    PageTree,
+    ReadPage,
     SavePageSource,
     SearchEverywhere,
 )
@@ -62,12 +60,11 @@ après l'avoir relue."""
 def create_mcp(repository: WorkspaceRepository) -> tuple[list[BaseRoute], StreamableHTTPSessionManager]:
     """Les routes du serveur MCP, et le gestionnaire de sessions à faire tourner pendant la vie de l'application."""
     server = MCPServer(name="Wiki", instructions=INSTRUCTIONS)
-    open_page = OpenPage(repository)
     get_tree = GetPageTree(repository)
     search = SearchEverywhere(repository)
-    get_source = GetPageSource(repository)
+    read = ReadPage(repository)
     save_source = SavePageSource(repository)
-    create_child = CreateChildPage(repository)
+    create_at_end = CreatePageAtEnd(repository)
     append = AppendToPage(repository)
 
     @server.tool(description="Cherche les pages contenant tous les mots donnés (sans tenir compte des majuscules "
@@ -83,33 +80,13 @@ def create_mcp(repository: WorkspaceRepository) -> tuple[list[BaseRoute], Stream
                  annotations=READ)
     def get_page_tree(ctx: Context, workspace: str | None = None) -> Tree:
         name = target(ctx, workspace)
-
-        def flatten(node: PageTree, depth: int) -> list[TreeItem]:
-            item = TreeItem(page=str(node.page.id), title=node.page.title, depth=depth)
-            return [item, *(i for child in node.children for i in flatten(child, depth + 1))]
-
-        return run(lambda: Tree(workspace=name, pages=flatten(get_tree(name), 0)))
+        return run(lambda: tree_out(name, get_tree(name)))
 
     @server.tool(description="Lit une page (chemin donné par search_pages ou get_page_tree) : titre, contenu "
                  "Markdown, version, chemin depuis la page principale, pages enfants.", annotations=READ)
     def read_page(page: str, ctx: Context, workspace: str | None = None) -> PageContent:
         name = target(ctx, workspace)
-
-        def read() -> PageContent:
-            page_id = parse(page)
-            view = open_page(name, page_id)
-            source = get_source(name, page_id)
-            return PageContent(
-                workspace=name,
-                page=page,
-                title=view.page.title,
-                version=source.version,
-                markdown=source.markdown,
-                path=[s.title for s in view.breadcrumb],
-                children=[ChildPage(page=str(c.id), title=c.title) for c in view.children],
-            )
-
-        return run(read)
+        return run(lambda: page_content(name, page, read(name, parse(page))))
 
     @server.tool(description="Crée une page sous une page existante (un lien vers elle est ajouté à la fin de la "
                  "page parente), avec éventuellement son contenu Markdown. Refusé si une page voisine porte déjà "
@@ -118,9 +95,7 @@ def create_mcp(repository: WorkspaceRepository) -> tuple[list[BaseRoute], Stream
         name = target(ctx, workspace)
 
         def create() -> PageRef:
-            parent_id = parse(parent)
-            parent_page = open_page(name, parent_id).page
-            child = create_child(name, parent_id, title, len(parent_page.block_sources), parent_page.version, markdown)
+            child = create_at_end(name, parse(parent), title, markdown)
             return PageRef(workspace=name, page=str(child.id), title=child.title)
 
         return run(create)

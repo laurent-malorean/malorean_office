@@ -34,6 +34,14 @@ class PageView:
 
 
 @dataclass(frozen=True)
+class PageReading:
+    """Une page et son Markdown, pour une IA."""
+
+    view: PageView
+    source: PageSource
+
+
+@dataclass(frozen=True)
 class PageTree:
     page: PageSummary
     children: tuple[PageTree, ...]
@@ -97,7 +105,7 @@ class OpenPage:
             unlinked_children=tuple(child for child in children if child.id not in linked),
             # Un lien vers une page absente ne mène nulle part.
             missing_pages=frozenset(
-                target for target in page_links(page.blocks) if not self._repository.page_exists(workspace, target)
+                target for target in linked if not self._repository.page_exists(workspace, target)
             ),
         )
 
@@ -305,3 +313,27 @@ class AppendToPage:
     def __call__(self, workspace: str, page_id: PageId, markdown: str) -> PageView:
         page = self._repository.get_page(workspace, page_id)
         return self._edit(workspace, page_id, page.version, InsertBlock(len(page.block_sources), markdown))
+
+
+class ReadPage:
+    """Une page à lire par une IA : sa vue (titre, chemin, enfants) et son Markdown."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._open = OpenPage(repository)
+        self._source = GetPageSource(repository)
+
+    def __call__(self, workspace: str, page_id: PageId) -> PageReading:
+        return PageReading(self._open(workspace, page_id), self._source(workspace, page_id))
+
+
+class CreatePageAtEnd:
+    """Crée une page enfant dont le lien s'ajoute à la fin de la page parente, sur sa version du moment
+    (pour une IA qui ne suit pas les versions)."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._create = CreateChildPage(repository)
+        self._repository = repository
+
+    def __call__(self, workspace: str, parent_id: PageId, title: str, markdown: str = "") -> PageSummary:
+        parent = self._repository.get_page(workspace, parent_id)
+        return self._create(workspace, parent_id, title, len(parent.block_sources), parent.version, markdown)

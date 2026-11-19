@@ -14,12 +14,13 @@ from wiki.api.scope import check_workspace, key_workspace
 from wiki.application.ports import WorkspaceRepository
 from wiki.application.use_cases import (
     AppendToPage,
-    CreateChildPage,
-    GetPageSource,
+    CreatePageAtEnd,
     GetPageTree,
     ListWorkspaces,
     OpenPage,
+    PageReading,
     PageTree,
+    ReadPage,
     SavePageSource,
     SearchEverywhere,
 )
@@ -108,6 +109,30 @@ class Saved(BaseModel):
     version: str
 
 
+def tree_out(workspace: str, root: PageTree) -> Tree:
+    """L'arborescence mise à plat, dans l'ordre, avec la profondeur de chaque page (GPT et serveur MCP)."""
+
+    def flatten(node: PageTree, depth: int) -> list[TreeItem]:
+        item = TreeItem(page=str(node.page.id), title=node.page.title, depth=depth)
+        return [item, *(i for child in node.children for i in flatten(child, depth + 1))]
+
+    return Tree(workspace=workspace, pages=flatten(root, 0))
+
+
+def page_content(workspace: str, page: str, reading: PageReading) -> PageContent:
+    """Une page lue par une IA (GPT et serveur MCP)."""
+    view, source = reading.view, reading.source
+    return PageContent(
+        workspace=workspace,
+        page=page,
+        title=view.page.title,
+        version=source.version,
+        markdown=source.markdown,
+        path=[s.title for s in view.breadcrumb],
+        children=[ChildPage(page=str(c.id), title=c.title) for c in view.children],
+    )
+
+
 def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> FastAPI:
     app = FastAPI(
         title="Wiki",
@@ -123,9 +148,9 @@ def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> F
     open_page = OpenPage(repository)
     get_tree = GetPageTree(repository)
     search = SearchEverywhere(repository)
-    get_source = GetPageSource(repository)
+    read = ReadPage(repository)
     save_source = SavePageSource(repository)
-    create_child = CreateChildPage(repository)
+    create_at_end = CreatePageAtEnd(repository)
     append = AppendToPage(repository)
 
     def target(request: Request, workspace: str | None) -> str:
@@ -175,12 +200,7 @@ def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> F
     )
     def tree(request: Request, workspace: str | None = None) -> Tree:
         workspace = target(request, workspace)
-
-        def flatten(node: PageTree, depth: int) -> list[TreeItem]:
-            item = TreeItem(page=str(node.page.id), title=node.page.title, depth=depth)
-            return [item, *(i for child in node.children for i in flatten(child, depth + 1))]
-
-        return Tree(workspace=workspace, pages=flatten(get_tree(workspace), 0))
+        return tree_out(workspace, get_tree(workspace))
 
     @app.get(
         "/page",
@@ -190,18 +210,7 @@ def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> F
     )
     def read_page(request: Request, page: str, workspace: str | None = None) -> PageContent:
         workspace = target(request, workspace)
-        page_id = parse_page_id(page)
-        view = open_page(workspace, page_id)
-        source = get_source(workspace, page_id)
-        return PageContent(
-            workspace=workspace,
-            page=page,
-            title=view.page.title,
-            version=source.version,
-            markdown=source.markdown,
-            path=[s.title for s in view.breadcrumb],
-            children=[ChildPage(page=str(c.id), title=c.title) for c in view.children],
-        )
+        return page_content(workspace, page, read(workspace, parse_page_id(page)))
 
     @app.post(
         "/pages",
@@ -213,9 +222,7 @@ def create_gpt_app(repository: WorkspaceRepository, public_url: str | None) -> F
     )
     def create_page(request: Request, body: NewPage) -> PageRef:
         workspace = target(request, body.workspace)
-        parent_id = parse_page_id(body.parent)
-        parent = open_page(workspace, parent_id).page
-        child = create_child(workspace, parent_id, body.title, len(parent.block_sources), parent.version, body.markdown)
+        child = create_at_end(workspace, parse_page_id(body.parent), body.title, body.markdown)
         return PageRef(workspace=workspace, page=str(child.id), title=child.title)
 
     @app.post(
