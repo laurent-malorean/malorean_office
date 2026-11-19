@@ -6,12 +6,12 @@ import { pageUrl } from "./api-client.js";
 import { el } from "./dom.js";
 import { confirmDialog } from "./confirm.js";
 import { PROJECT_COLORS, colorLabel, projectStyle } from "./crm-colors.js";
-import { lateCount, openCount, today } from "./crm-model.js";
-import { nameInput, send } from "./crm-parts.js";
+import { lateCount, openByUrgency, openCount, today } from "./crm-model.js";
+import { actionItems, nameInput, send } from "./crm-parts.js";
 
 // Rend le panneau (rows, et le bouton « Nouveau projet » avec son champ), et render(crm) pour le redessiner.
-// onShow(projet) : ouvre le Kanban filtré sur ce projet.
-export function projectsPanel({ api, workspace, pageId, reload, onShow }) {
+// onShow(projet) : ouvre le Kanban filtré sur ce projet ; openAction(action) : ouvre la fenêtre d'une action.
+export function projectsPanel({ api, workspace, pageId, reload, onShow, openAction }) {
   const rows = el("div", { class: "crm-projects" });
   const newProject = nameInput({
     workspace, button: "Nouveau projet", label: "Nom du nouveau projet", navigate: false, onCreated: reload,
@@ -19,6 +19,7 @@ export function projectsPanel({ api, workspace, pageId, reload, onShow }) {
     created: (title) => `« ${title} » ajouté au CRM.`,
   });
   let crm = null;
+  const unfolded = new Set(); // les projets dépliés sur leurs actions en cours (gardés quand la page est relue)
   let paletteOf = null; // le projet dont la palette est ouverte
 
   const url = (project) => pageUrl(workspace, "crm-project", project.id);
@@ -44,8 +45,11 @@ export function projectsPanel({ api, workspace, pageId, reload, onShow }) {
     });
     name.addEventListener("change", () => name.value.trim() && name.value.trim() !== project.title && change(project, { title: name.value }, "Projet renommé."));
     const remove = el("button", { type: "button", class: "button danger crm-project-remove", "aria-label": `Supprimer ${project.title}`, onclick: () => confirmRemove(project, mine.length) }, ["Supprimer"]);
+    const isUnfolded = unfolded.has(project.id);
+    const fold = () => (isUnfolded ? unfolded.delete(project.id) : unfolded.add(project.id), draw());
     return el("div", { class: "crm-project" }, [
       el("div", { class: "crm-project-row" }, [
+        el("button", { type: "button", class: "crm-unfold", "aria-expanded": String(isUnfolded), "aria-label": `${isUnfolded ? "Replier" : "Déplier"} ${project.title}`, onclick: fold }, [isUnfolded ? "▾" : "▸"]),
         swatch,
         name,
         el("button", { type: "button", class: "crm-project-show", "aria-label": `Voir les actions de ${project.title}`, onclick: () => onShow(project) }, [
@@ -55,6 +59,7 @@ export function projectsPanel({ api, workspace, pageId, reload, onShow }) {
         remove,
       ]),
       ...(paletteOf === project.id ? [palette(project)] : []),
+      ...(isUnfolded ? [el("div", { class: "crm-project-actions" }, [actionItems(openByUrgency(mine), openAction, "Aucune action en cours.")])] : []),
     ]);
   }
 

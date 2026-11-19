@@ -2,6 +2,7 @@
 on les renomme, on change leur couleur parmi 20 (jamais deux fois la même dans un CRM) et on les supprime ; chacun montre
 ses actions en cours et en retard."""
 
+import re
 from datetime import date, timedelta
 
 from playwright.sync_api import expect
@@ -311,3 +312,21 @@ def test_the_projects_tab_opens_the_kanban_filtered_on_a_project(wiki):
     expect(page.get_by_role("tab", name="Kanban")).to_have_attribute("aria-selected", "true")
     expect(titles_on_board(page)).to_have_text(["Appeler Globex"])
     expect(page.locator(".crm-project-filter").get_by_role("button", name="Site mobile")).to_have_attribute("aria-pressed", "true")
+
+
+def test_a_project_unfolds_on_its_open_actions_most_late_first(wiki):
+    three_days_ago = (date.today() - timedelta(days=3)).isoformat()
+    page = open_crm(wiki, [SITE], [
+        ("jour", "Envoyer le devis", "Progress", TODAY, "refonte-du-site"),
+        ("retard", "Relancer Acme", "TODO", three_days_ago, "refonte-du-site"),
+        ("fait", "Appel passé", "Done", three_days_ago, "refonte-du-site"),
+    ])
+    expect(page.locator(".crm-projects .crm-action-line")).to_have_count(0)
+
+    page.get_by_role("button", name="Déplier Refonte du site").click()
+
+    lines = page.locator(".crm-projects .crm-action-line")
+    expect(lines).to_have_text([re.compile("Relancer Acme"), re.compile("Envoyer le devis")])
+    expect(page.locator(".crm-projects .crm-action-badge.late")).to_have_text("En retard de 3 jours")
+    page.locator(".crm-projects .crm-action").first.click()
+    expect(page.get_by_label("Titre de l'action")).to_have_value("Relancer Acme")

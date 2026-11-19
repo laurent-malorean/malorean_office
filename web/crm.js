@@ -68,7 +68,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     create: (title) => api(pageUrl(workspace, "crm-companies", pageId), { method: "POST", body: { title, fields: {} } }),
     created: (title) => `« ${title} » ajoutée au CRM.`,
   });
-  const projects = projectsPanel({ api, workspace, pageId, reload, onShow: (project) => showProject(project.id) });
+  const projects = projectsPanel({ api, workspace, pageId, reload, onShow: (project) => showProject(project.id), openAction });
   const people = el("div", { class: "crm-people" });
   const companies = el("div", { class: "crm-companies" });
   const tabs = Object.fromEntries(TABS.map(([key, label]) => [key, el("button", { type: "button", role: "tab", class: "crm-tab", onclick: () => show(key) }, [label])]));
