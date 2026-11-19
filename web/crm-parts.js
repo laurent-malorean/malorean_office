@@ -5,6 +5,7 @@ import { pageUrl, workspaceUrl } from "./api-client.js";
 import { el, pageHref } from "./dom.js";
 import { PROJECT_COLORS } from "./crm-colors.js";
 import { dictatable } from "./dictation-button.js";
+import { settleOnce } from "./inline-edit.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
@@ -250,19 +251,11 @@ function fieldButton(value, label, save, redraw) {
   const button = el("button", { type: "button", class: `crm-field${value ? "" : " empty"}`, "aria-label": label, title: "Cliquer pour modifier" }, [value || "Vide"]);
   button.addEventListener("click", () => {
     const input = el("input", { class: "crm-input", value, "aria-label": label });
-    let done = false;
-    const finish = (keep) => {
-      if (done) return;
-      done = true;
+    settleOnce(input, (keep) => {
       const text = input.value.trim();
       if (!keep || text === value) return redraw();
       save(text);
-    };
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") finish(true);
-      else if (event.key === "Escape") finish(false);
     });
-    input.addEventListener("blur", () => finish(true));
     button.replaceWith(input);
     input.focus();
   });

@@ -19,6 +19,7 @@ const SHELL = [
   "config.js",
   "confirm.js",
   "confirm-typing.js",
+  "inline-edit.js",
   "column-groups.js",
   "crm-colors.js",
   "crm-model.js",

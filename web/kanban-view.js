@@ -4,6 +4,7 @@
 // ui : { columns, workspace, login, addingCardTo, addingColumn, opened, editing, card }.
 
 import { dictatable } from "./dictation-button.js";
+import { settleOnce } from "./inline-edit.js";
 import { el } from "./dom.js";
 import { colorLabel, config } from "./config.js";
 import { renderBlocks } from "./render.js";
@@ -79,17 +80,7 @@ function renderCardTile(card, i, j, act) {
 // Un titre remplacé sur place par sa saisie : Entrée ou sortie du champ valide, Échap annule.
 function renameInPlace(title, value, onRename, onCancel) {
   const input = el("input", { class: "kanban-inline kanban-column-input", "aria-label": "Titre de la colonne", value });
-  let done = false;
-  const finish = (keep) => {
-    if (done) return;
-    done = true;
-    keep ? onRename(input.value) : onCancel();
-  };
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") finish(true);
-    else if (event.key === "Escape") finish(false);
-  });
-  input.addEventListener("blur", () => finish(true));
+  settleOnce(input, (keep) => (keep ? onRename(input.value) : onCancel()));
   title.replaceWith(input);
   input.focus();
   input.select();

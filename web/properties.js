@@ -4,6 +4,7 @@
 import { pageUrl } from "./api-client.js";
 import { el } from "./dom.js";
 import { notify } from "./notify.js";
+import { settleOnce } from "./inline-edit.js";
 
 const OPEN_KEY = "wiki.proprietes.ouvertes";
 const URL = /^https?:\/\/\S+$/;
@@ -47,18 +48,10 @@ export function renderProperties({ workspace, page, api, onSaved }) {
 
   function editValue(cell, prop) {
     const input = el("input", { class: "property-input", value: prop.value, "aria-label": `Valeur de ${prop.name}` });
-    let done = false;
-    const finish = async (keep) => {
-      if (done) return;
-      done = true;
+    settleOnce(input, async (keep) => {
       if (keep && input.value.trim() !== prop.value && (await save(prop.name, input.value))) return;
       cell.replaceChildren(...valueView(prop));
-    };
-    input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") finish(true);
-      else if (event.key === "Escape") finish(false);
     });
-    input.addEventListener("blur", () => finish(true));
     cell.replaceChildren(input);
     input.focus();
     input.setSelectionRange(input.value.length, input.value.length);
