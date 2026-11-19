@@ -23,7 +23,8 @@ import { closeOutlineOverlay, hideOutline, renderOutline } from "./outline.js";
 import { createPageTools } from "./page-tools.js";
 import { createSidebar } from "./sidebar.js";
 import { createSidebarTree } from "./sidebar-tree.js";
-import { content, deleteButton, downloadLink, editButton, historyButton, renderBreadcrumb, renderError, trashLink } from "./shell.js";
+import { content, deleteButton, downloadLink, editButton, historyButton, renderBreadcrumb, renderError, trashLink, dayLink } from "./shell.js";
+import { DAY, renderDay } from "./day-view.js";
 import { renderTrash, TRASH } from "./trash-view.js";
 
 // Le client du serveur (api-client.js) ; une session absente ou expirée : on demande de se connecter, puis on
@@ -116,6 +117,7 @@ function renderPage(workspace, page, root) {
   content.classList.toggle("wide", Boolean(page.mindmap || page.kanban || page.crm)); // carte, tableau et CRM prennent toute la largeur
   document.title = page.title;
   trashLink.classList.remove("current");
+  dayLink.classList.remove("current");
   editButton.hidden = false;
   historyButton.hidden = false;
   downloadLink.hidden = false;
@@ -361,6 +363,7 @@ async function route() {
       return location.replace(pageHref(ws.name, ws.main_page));
     }
     trashLink.href = `#/${encodeURIComponent(workspace)}/${TRASH}`;
+    dayLink.href = `#/${encodeURIComponent(workspace)}/${DAY}`;
     offlineUi.showOfflineList(workspace);
     if (rest[0] === OFFLINE) {
       const main = workspaces.find((w) => w.name === workspace)?.main_page ?? "";
@@ -368,6 +371,13 @@ async function route() {
       sidebar.renderSwitcher(workspaces, workspace);
       tree.renderTree(workspace, main, rest.slice(1).join("/"));
       return await offlineUi.showCopy(workspace, rest.slice(1).join("/"), true);
+    }
+    if (rest.length === 1 && rest[0] === DAY) {
+      const main = workspaces.find((w) => w.name === workspace)?.main_page ?? "";
+      setSearchWorkspace(workspace);
+      sidebar.renderSwitcher(workspaces, workspace);
+      tree.renderTree(workspace, main, "");
+      return await renderDay(api, workspace);
     }
     if (rest.length === 1 && rest[0] === TRASH) {
       const main = workspaces.find((w) => w.name === workspace)?.main_page ?? "";

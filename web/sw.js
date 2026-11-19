@@ -23,6 +23,7 @@ const SHELL = [
   "crm-parts.js",
   "crm-projects.js",
   "crm-sheets.js",
+  "day-view.js",
   "crm.js",
   "dictation-button.js",
   "dictation-engines.js",

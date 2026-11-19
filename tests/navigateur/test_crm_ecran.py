@@ -531,3 +531,26 @@ def test_done_shows_its_ten_most_recent_then_a_page_lists_them_all(wiki):
     expect(page.locator(".crm-status-page .crm-action")).to_have_count(12)
     page.get_by_role("button", name="← Kanban").click()
     expect(page.locator(".crm-board")).to_be_visible()
+
+
+def test_my_day_lists_the_late_and_due_today_actions_of_the_crms(wiki):
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    open_jean(wiki, ("a-hier", "Rappel", "OUT", "Progress", yesterday), ("b-jour", "Appel", "OUT", "TODO", TODAY),
+              ("c-finie", "Envoi", "OUT", "Done", yesterday))
+    page = wiki.ouvrir("accueil/glossaire-metier/clients", "Clients")
+
+    page.click("#day-link")
+
+    expect(page.locator("h1")).to_have_text("Ma journée")
+    expect(page.locator(".day-crm-title")).to_have_text(["Clients"])
+    expect(page.locator(".day-list .crm-action-line")).to_have_text([re.compile("Rappel"), re.compile("Appel")])
+    expect(page.locator(".day-list .crm-action-badge.late")).to_have_text("En retard de 1 jour")
+    expect(page.locator(".day-list .crm-action-badge.today")).to_have_text("À faire aujourd'hui")
+    page.locator(".day-list .crm-action").first.click()
+    expect(page.locator("h1")).to_have_text("Clients")
+
+
+def test_my_day_says_so_when_nothing_is_late_or_due(wiki):
+    page = wiki.ouvrir("accueil", "Accueil")
+    page.click("#day-link")
+    expect(page.locator(".day-empty")).to_have_text("Rien en retard, rien à faire aujourd'hui.")

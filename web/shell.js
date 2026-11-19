@@ -10,6 +10,7 @@ export const moveButton = $("move-button");
 export const downloadLink = $("download-link");
 export const deleteButton = $("delete-button");
 export const trashLink = $("trash-link");
+export const dayLink = $("day-link");
 export const offlineButton = $("offline-button");
 
 // Les boutons d'une page qu'on peut modifier : cachés sur une copie hors connexion, une erreur, la corbeille.

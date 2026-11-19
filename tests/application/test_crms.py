@@ -26,6 +26,7 @@ from wiki.application.crm import (
     SaveNotes,
     UpdateAction,
 )
+from wiki.application.crm_day import OpenDay
 from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
 from wiki.application.ports import AlreadyExists, VersionConflict
 from wiki.application.reading import OpenPage
@@ -709,3 +710,28 @@ def test_a_restored_project_does_not_take_back_its_actions(repo):
 
     assert projects_of_actions(repo) == {"A": "", "B": "", "C": "site-mobile"}
     assert project_names(repo) == [("Refonte du site", "rouge"), ("Site mobile", "corail")]
+
+
+# --- Ma journée : les actions en retard et à faire aujourd'hui de tous les CRM du workspace ---
+
+
+def test_my_day_lists_late_then_due_today_actions_of_every_crm_and_nothing_else(repo):
+    jean(repo)
+    add(repo, title="Vieille", date="2026-10-20")
+    add(repo, title="Hier", date="2026-10-26", status="Progress")
+    add(repo, title="Du jour", date="2026-10-27")
+    add(repo, title="Demain", date="2026-10-28")
+    add(repo, title="Finie", date="2026-10-01", direction="OUT", status="Done")
+    CreateCrm(repo)("doc", ACCUEIL, "Fournisseurs", 2, version(repo, ACCUEIL))
+    CreatePerson(repo)("doc", PageId.parse("accueil/fournisseurs"), "Paul Martin", {})
+    add(repo, person=PageId.parse("accueil/fournisseurs/personnes/paul-martin"), title="Relance", date="2026-10-25")
+    CreateCrm(repo)("doc", ACCUEIL, "Vide", 3, version(repo, ACCUEIL))
+
+    day = OpenDay(repo, FixedClock("2026-10-27"))("doc")
+
+    assert day.today == "2026-10-27"
+    assert [(c.page.title, [(a.entry.action.title, a.late_days) for a in c.actions]) for c in day.crms] == [
+        ("Clients", [("Vieille", 7), ("Hier", 1), ("Du jour", 0)]),
+        ("Fournisseurs", [("Relance", 2)]),
+    ]
+    assert [a.entry.action.title for c in day.crms for a in c.actions if a.due_today] == ["Du jour"]

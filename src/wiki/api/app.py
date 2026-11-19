@@ -26,6 +26,7 @@ from wiki.api.pages import page_routes
 from wiki.api.scope import workspace_in_path_allowed
 from wiki.api.security import Clock, InMemoryRevokedSessions
 from wiki.api.security_headers import install_security_headers
+from wiki.api.crm_day import day_routes
 from wiki.api.trash import trash_routes
 from wiki.application.history import RecordedWrites
 from wiki.application.imports import ImportPage, ImportPageAtEnd, ImportPdf, ImportPdfAtEnd
@@ -101,6 +102,7 @@ def create_app(  # noqa: PLR0913 — l'assemblage : un réglage par paramètre, 
     app.include_router(page_routes(repository, hub, pdf_import, page_import))
     app.include_router(history_routes(repository, history))
     app.include_router(trash_routes(repository))
+    app.include_router(day_routes(repository))
     app.include_router(attachment_routes(repository, max_attachment_bytes))
     app.router.routes.extend(mcp_routes)  # le serveur MCP (plugin ChatGPT, Claude…), sous la même protection
     if web_dir is not None:

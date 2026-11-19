@@ -85,6 +85,12 @@ CRM (un ou plusieurs par workspace)
 
 ## 2. Les fiches
 
+### 2.00 Ma journée
+
+- Un lien **« Ma journée »** à côté de la corbeille ouvre, pour le workspace, les actions **en retard** et **à faire aujourd'hui** de **tous ses CRM**, regroupées par CRM (le titre du CRM est un lien vers lui). Dans chaque CRM, la plus en retard d'abord, puis celles du jour. Chaque ligne dit la date, la personne, le titre et la pastille (rouge « En retard de N jours », ambre « À faire aujourd'hui ») ; un clic ouvre le CRM.
+- Sans action en retard ni à faire aujourd'hui : « Rien en retard, rien à faire aujourd'hui. »
+- Les actions terminées ou annulées n'y sont jamais.
+
 ### 2.0 Page du CRM : quatre onglets
 
 - **Onglet Kanban** (ouvert d'office) : les actions du CRM, une colonne par statut, TODO, Progress, WaitingFor, Done, Cancel.
