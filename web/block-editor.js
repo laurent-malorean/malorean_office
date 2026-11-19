@@ -3,6 +3,7 @@
 
 import { el, pageHref } from "./dom.js";
 import { notify } from "./notify.js";
+import { currentLine, indent, indentAll, isListLine, makeLink, markerWidth, outdent, toggleWrap } from "./text-editing.js";
 
 const LIST_MARKER = /^(\s*)([-*+] \[[ xX]\] |[-*+] |\d+[.)] )/;
 const ONLY_MARKER = /^\s*([-*+] \[[ xX]\]|[-*+]|\d+[.)])\s*$/;
@@ -21,10 +22,28 @@ const SLASH_COMMANDS = [
   { icon: "1.", label: "Liste numérotée", keys: "numero ordonnee", template: "1. " },
   { icon: "☑", label: "Case à cocher", keys: "tache todo", template: "- [ ] " },
   { icon: "❝", label: "Citation", keys: "quote", template: "> " },
-  { icon: "✎", label: "Callout", keys: "encadre note astuce avertissement", template: "> [!note]\n> " },
   { icon: "</>", label: "Bloc de code", keys: "code", template: "```\n\n```", caret: 4 },
   { icon: "—", label: "Séparateur", keys: "ligne divider hr", template: "---", immediate: true },
+  // Un choix par type de callout (couleur et icône d'Obsidian).
+  ...[
+    ["note", "Note", "✎"],
+    ["tip", "Astuce", "✦"],
+    ["info", "Info", "ℹ"],
+    ["success", "Succès", "✓"],
+    ["question", "Question", "?"],
+    ["warning", "Avertissement", "⚠"],
+    ["danger", "Danger", "⚡"],
+    ["failure", "Échec", "✕"],
+    ["bug", "Bug", "🐞"],
+    ["example", "Exemple", "☷"],
+    ["quote", "Citation", "❝"],
+    ["abstract", "Résumé", "☰"],
+    ["todo", "À faire", "☑"],
+  ].map(([kind, label, icon]) => ({ icon, label: `Callout ${label}`, keys: `encadre ${kind}`, template: `> [!${kind}]\n> ` })),
 ];
+
+// « [[ » ou « @ » (en début de mot) suivis du début d'un titre : choisir une page à lier.
+const LINK_TRIGGER = /(\[\[|(?<=^|\s)@)([^[\]\n@]{0,40})$/;
 
 function simplify(text) {
   return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -52,7 +71,7 @@ export function hasUnsavedBlock() {
  * Rend les blocs modifiables.
  * onChange(page) : appelé avec la page renvoyée par le serveur après chaque modification.
  */
-export function attachBlockEditor({ container, page, workspace, api, onChange }) {
+export function attachBlockEditor({ container, page, workspace, api, onChange, pages = [] }) {
   openEditor = null;
   const end = el("div", { class: "blocks-end", title: "Ajouter un bloc" }, [page.sources.length ? "" : "Cliquez ici pour écrire, ou tapez « / » pour insérer un bloc ou une page…"]);
   const path = `/workspaces/${encodeURIComponent(workspace)}/blocks/${page.id.split("/").map(encodeURIComponent).join("/")}`;
@@ -225,9 +244,81 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
       if (command.immediate) finish({ save: true, thenNew: true });
     };
 
+    // --- Lien vers une page existante : « [[ » ou « @ » ---
+
+    const picker = el("div", { class: "link-picker", role: "listbox", "aria-label": "Lier une page", hidden: true });
+    wrapper.append(picker);
+    let found = [];
+    let chosen = 0;
+    let trigger = null; // { start, end } : texte « [[requête » à remplacer
+
+    const updatePicker = () => {
+      const caret = textarea.selectionStart;
+      const match = textarea.value.slice(0, caret).match(LINK_TRIGGER);
+      const words = match ? simplify(match[2]).split(/\s+/).filter(Boolean) : [];
+      found = match
+        ? pages.filter((p) => p.id !== page.id && words.every((w) => simplify(p.title).includes(w))).slice(0, 8)
+        : [];
+      trigger = match ? { start: caret - match[0].length, end: caret } : null;
+      picker.hidden = found.length === 0;
+      chosen = Math.min(chosen, Math.max(0, found.length - 1));
+      picker.replaceChildren(
+        ...found.map((p, i) =>
+          el(
+            "div",
+            {
+              class: `slash-item${i === chosen ? " selected" : ""}`,
+              role: "option",
+              "aria-selected": String(i === chosen),
+              onmousedown: (event) => (event.preventDefault(), choosePage(p)),
+            },
+            [
+              el("span", { class: "slash-icon", "aria-hidden": "true" }, ["📄"]),
+              el("span", { class: "picker-text" }, [el("span", { class: "picker-title" }, [p.title]), el("span", { class: "picker-path" }, [p.path])]),
+            ],
+          ),
+        ),
+      );
+      picker.children[chosen]?.scrollIntoView({ block: "nearest" });
+    };
+
+    const choosePage = async (target) => {
+      const range = trigger;
+      picker.hidden = true;
+      try {
+        const { markdown } = await api(
+          `/workspaces/${encodeURIComponent(workspace)}/link/${page.id.split("/").map(encodeURIComponent).join("/")}?target=${encodeURIComponent(target.id)}`,
+        );
+        textarea.setRangeText(markdown, range.start, range.end, "end");
+        resize();
+        textarea.focus();
+      } catch (error) {
+        notify(error.message, "error");
+      }
+    };
+
+    // Applique une transformation du texte (niveau de liste, mise en forme) en gardant la sélection.
+    const transform = (result) => {
+      if (!result) return;
+      textarea.value = result.value;
+      textarea.setSelectionRange(result.start, result.end);
+      resize();
+    };
+
+    // Tab sur la première ligne : l'élément rejoint, en sous-élément, l'élément de liste du bloc précédent.
+    const indentUnderPrevious = async () => {
+      const previous = page.sources[position - 1];
+      if (position === 0 || previous === undefined || !isListLine(previous) || !isListLine(textarea.value)) return;
+      const merged = `${previous}\n${indentAll(textarea.value, markerWidth(previous))}`;
+      finished = true;
+      const updated = await send({ action: "replace", position: position - 1, count: insert ? 1 : 2, markdown: merged });
+      if (updated) reattach().edit(position - 1);
+    };
+
     textarea.addEventListener("input", () => {
       resize();
       updateSlashMenu();
+      updatePicker();
     });
     textarea.addEventListener("keydown", async (event) => {
       const pageCommand = insert && event.key === "Enter" && !event.shiftKey && textarea.value.trim().match(PAGE_COMMAND);
@@ -237,6 +328,44 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
         finished = true;
         slashMenu.hidden = true;
         if (!(await createPage(position, pageCommand[1].trim()))) cancel();
+        return;
+      }
+      if (!picker.hidden) {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          chosen = (chosen + (event.key === "ArrowDown" ? 1 : -1) + found.length) % found.length;
+          updatePicker();
+          return;
+        }
+        if ((event.key === "Enter" && !event.shiftKey) || event.key === "Tab") {
+          event.preventDefault();
+          choosePage(found[chosen]);
+          return;
+        }
+        if (event.key === "Escape") {
+          event.preventDefault();
+          picker.hidden = true;
+          return;
+        }
+      }
+      const shortcut = (event.metaKey || event.ctrlKey) && !event.altKey ? event.key.toLowerCase() : null;
+      const selection = () => ({ value: textarea.value, start: textarea.selectionStart, end: textarea.selectionEnd });
+      if (shortcut === "b" || shortcut === "i" || shortcut === "k") {
+        event.preventDefault();
+        transform(shortcut === "k" ? makeLink(selection()) : toggleWrap(selection(), shortcut === "b" ? "**" : "*"));
+        return;
+      }
+      if (event.key === "Tab" && slashMenu.hidden) {
+        event.preventDefault();
+        if (textarea.value.startsWith("```")) {
+          textarea.setRangeText("  ", textarea.selectionStart, textarea.selectionEnd, "end");
+          return;
+        }
+        const state = selection();
+        const line = currentLine(state);
+        if (event.shiftKey) transform(outdent(state, line));
+        else if (line === 0) indentUnderPrevious();
+        else transform(indent(state, line));
         return;
       }
       if (!slashMenu.hidden) {
@@ -285,6 +414,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
       }
     });
     textarea.addEventListener("blur", () => setTimeout(() => finish({ save: true }), 0));
+    textarea.addEventListener("click", updatePicker);
 
     resize();
     textarea.focus();

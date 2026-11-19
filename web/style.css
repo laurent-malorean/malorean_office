@@ -442,6 +442,8 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
   }
 }
 
+.backlinks { margin-top: 24px; border-top: 1px solid var(--border); padding-top: 16px; }
+.backlinks h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
 .children { margin-top: 24px; border-top: 1px solid var(--border); padding-top: 16px; }
 .children h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
 
@@ -519,7 +521,7 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 }
 .block-editing { position: relative; }
 .block-textarea::placeholder { color: var(--muted); }
-.slash-menu {
+.slash-menu, .link-picker {
   position: absolute;
   left: 0;
   top: calc(100% + 4px);
@@ -533,9 +535,13 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
   z-index: 20;
   font-size: 14px;
 }
-.slash-menu[hidden] { display: none; }
+.slash-menu[hidden], .link-picker[hidden] { display: none; }
 .slash-item { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 4px; cursor: pointer; }
 .slash-item.selected, .slash-item:hover { background: var(--hover); }
+.picker-text { display: flex; flex-direction: column; min-width: 0; }
+.picker-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker-path { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link-picker { width: 320px; }
 .slash-icon {
   flex: 0 0 28px;
   height: 28px;

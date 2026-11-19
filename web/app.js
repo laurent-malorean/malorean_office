@@ -257,6 +257,30 @@ function findNodeById(node, id) {
   return node.id === id ? node : node.children.map((c) => findNodeById(c, id)).find(Boolean) ?? null;
 }
 
+// Toutes les pages du workspace, avec le chemin qui y mène (pour choisir une page à lier).
+function flattenPages(node, path = []) {
+  return [
+    { id: node.id, title: node.title, path: path.join(" › ") },
+    ...node.children.flatMap((child) => flattenPages(child, [...path, node.title])),
+  ];
+}
+
+// En bas de page : les pages qui contiennent un lien vers celle-ci.
+async function renderBacklinks(workspace, page, after) {
+  try {
+    const sources = await api(`/workspaces/${encodeURIComponent(workspace)}/backlinks/${page.id.split("/").map(encodeURIComponent).join("/")}`);
+    if (!sources.length || !after.isConnected) return;
+    after.after(
+      el("section", { class: "backlinks" }, [
+        el("h2", {}, ["Pages qui pointent ici"]),
+        el("ul", { class: "page-list" }, sources.map((p) => el("li", {}, [el("a", { href: pageHref(workspace, p.id) }, [p.title])]))),
+      ]),
+    );
+  } catch {
+    /* information secondaire : la page reste utilisable sans elle */
+  }
+}
+
 function renderPage(workspace, page, root) {
   document.title = page.title;
   trashLink.classList.remove("current");
@@ -302,7 +326,15 @@ function renderPage(workspace, page, root) {
     newPage,
   ]);
   content.replaceChildren(editableTitle(workspace, page), blocks, children);
-  const editor = attachBlockEditor({ container: blocks, page, workspace, api, onChange: (updated) => renderPage(workspace, updated, root) });
+  const editor = attachBlockEditor({
+    container: blocks,
+    page,
+    workspace,
+    api,
+    pages: flattenPages(root),
+    onChange: (updated) => renderPage(workspace, updated, root),
+  });
+  renderBacklinks(workspace, page, children);
   // Depuis le bas de la page : la nouvelle page et son lien vont à la fin.
   newPage.addEventListener("click", () => editor.askPageTitle(page.sources.length));
   renderOutline();

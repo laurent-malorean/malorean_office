@@ -81,6 +81,8 @@ export function initSearch(apiCall) {
     }
   });
   document.addEventListener("keydown", (event) => {
+    // Déjà traité ailleurs (⌘K fait un lien dans un bloc en cours de saisie).
+    if (event.defaultPrevented) return;
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
       input.focus();
