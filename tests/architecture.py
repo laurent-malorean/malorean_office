@@ -1,5 +1,5 @@
-"""Le contrôleur du sens des dépendances entre couches (spec/code.md, § 1) : lit les imports de chaque fichier de
-src/wiki/ (y compris ceux écrits dans une fonction) et rend ce qui sort des règles."""
+"""Les contrôleurs d'architecture (spec/code.md) : le sens des dépendances entre couches (§ 1), lu dans les imports de
+chaque fichier de src/wiki/ (y compris ceux écrits dans une fonction), et les erreurs avalées en silence (§ 5)."""
 
 import ast
 import sys
@@ -43,3 +43,36 @@ def _imported_modules(path: Path) -> list[str]:
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
             modules.append(node.module)
     return modules
+
+
+BROAD = {"Exception", "BaseException"}
+LOGGING = {"exception", "error", "warning", "critical"}
+
+
+def silenced_errors(source_root: Path) -> list[str]:
+    """Les « except » larges (Exception, BaseException, ou sans type) qui avalent l'erreur : « fichier:ligne : … ».
+    Un except large est permis s'il relève l'erreur (raise), la journalise, ou porte sa raison (noqa: BLE001)."""
+    found = []
+    for path in sorted(source_root.rglob("*.py")):
+        source = path.read_text(encoding="utf-8")
+        lines = source.splitlines()
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.ExceptHandler) and _is_broad(node) and not _handles(node, lines[node.lineno - 1]):
+                found.append(f"{path.relative_to(source_root).as_posix()}:{node.lineno} : except large qui avale l'erreur en silence")
+    return found
+
+
+def _is_broad(handler: ast.ExceptHandler) -> bool:
+    if handler.type is None:
+        return True
+    caught = handler.type.elts if isinstance(handler.type, ast.Tuple) else [handler.type]
+    return any(isinstance(t, ast.Name) and t.id in BROAD for t in caught)
+
+
+def _handles(handler: ast.ExceptHandler, line: str) -> bool:
+    if "noqa: BLE001" in line:
+        return True
+    nodes = [n for statement in handler.body for n in ast.walk(statement)]
+    return any(isinstance(n, ast.Raise) for n in nodes) or any(
+        isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in LOGGING for n in nodes
+    )

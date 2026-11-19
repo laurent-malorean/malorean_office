@@ -48,7 +48,7 @@ Une donnée gardée (mémoire, index, fichier) sert un besoin et ne contient que
 ## 5. Erreurs
 
 - **Erreurs métier typées** : une classe d'erreur par cas (`AlreadyExists`, `VersionConflict`, `PageNotFound`…), levée par le domaine ou l'application, traduite en réponse **à un seul endroit** de l'API.
-- **Pas d'`except Exception` ni de `BaseException`** sauf à une frontière (import externe, tâche de fond) avec un commentaire qui dit pourquoi. Jamais pour ignorer une erreur en silence ; au minimum, on la journalise.
+- **Pas d'erreur avalée en silence** : un `except Exception`, `BaseException` ou sans type doit relever l'erreur (`raise`, après avoir nettoyé), la journaliser (`log.exception`…), ou porter sa raison (`# noqa: BLE001 — …`, pour une frontière qui écrit l'échec ailleurs, par exemple dans la page). *Vérifié par : `tests/test_architecture.py`.*
 - **Nettoyer en cas d'échec** : une écriture ratée ne laisse pas de demi-état (fichier temporaire puis remplacement, geste noté puis terminé).
 - **Message lisible** : l'erreur dit ce qui s'est passé et ce qu'on peut faire, pour une personne ou une IA.
 
@@ -96,8 +96,8 @@ Une donnée gardée (mémoire, index, fichier) sert un besoin et ne contient que
 
 | Quand | Quoi |
 |---|---|
-| Avant chaque commit | `ruff --select F`, tests rapides (`.githooks/pre-commit`) |
-| À ajouter | test d'architecture (sens des dépendances), `ruff` C901 / PLR0912 / PLR0913 sans nouvelle alerte |
+| Avant chaque commit | `ruff --select F`, tests rapides (`.githooks/pre-commit`), dont le test d'architecture : sens des dépendances, erreurs avalées en silence |
+| À ajouter | `ruff` C901 / PLR0912 / PLR0913 sans nouvelle alerte |
 | Avant de livrer | tests navigateur (`-m navigateur`), tests de charge si la lecture a changé |
 
 Un nouveau dépassement qui passerait les contrôles est un défaut des contrôles : on les complète.

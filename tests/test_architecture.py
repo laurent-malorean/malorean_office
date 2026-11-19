@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from tests.architecture import import_violations
+from tests.architecture import import_violations, silenced_errors
 
 SRC = Path(__file__).parents[1] / "src" / "wiki"
 
@@ -75,3 +75,40 @@ def test_the_domain_and_the_application_use_only_the_standard_library(tmp_path):
 def test_the_assembly_is_free_to_import_every_layer(tmp_path):
     root = _tree(tmp_path, {"main.py": "from wiki.domain import model\nfrom wiki.application import ports\n"})
     assert import_violations(root) == []
+
+
+def test_no_broad_except_swallows_an_error_in_the_code():
+    assert silenced_errors(SRC) == []
+
+
+def test_a_broad_except_that_ignores_the_error_is_reported(tmp_path):
+    root = _tree(tmp_path, {
+        "a.py": "try:\n    f()\nexcept Exception:\n    pass\n",
+        "b.py": "try:\n    f()\nexcept:\n    x = 1\n",
+        "c.py": "try:\n    f()\nexcept (OSError, BaseException):\n    x = 1\n",
+    })
+    assert silenced_errors(root) == [
+        "a.py:3 : except large qui avale l'erreur en silence",
+        "b.py:3 : except large qui avale l'erreur en silence",
+        "c.py:3 : except large qui avale l'erreur en silence",
+    ]
+
+
+def test_a_broad_except_that_cleans_up_and_raises_again_is_fine(tmp_path):
+    root = _tree(tmp_path, {"a.py": "try:\n    f()\nexcept BaseException:\n    undo()\n    raise\n"})
+    assert silenced_errors(root) == []
+
+
+def test_a_broad_except_that_logs_the_error_is_fine(tmp_path):
+    root = _tree(tmp_path, {"a.py": "try:\n    f()\nexcept Exception:\n    log.exception('en échec')\n"})
+    assert silenced_errors(root) == []
+
+
+def test_a_broad_except_marked_with_its_reason_is_fine(tmp_path):
+    root = _tree(tmp_path, {"a.py": "try:\n    f()\nexcept Exception as e:  # noqa: BLE001 — écrit dans la page\n    text = str(e)\n"})
+    assert silenced_errors(root) == []
+
+
+def test_a_narrow_except_is_not_concerned(tmp_path):
+    root = _tree(tmp_path, {"a.py": "try:\n    f()\nexcept FileNotFoundError:\n    pass\n"})
+    assert silenced_errors(root) == []
