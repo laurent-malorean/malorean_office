@@ -156,6 +156,17 @@ def test_search_covers_every_page_of_the_workspace_best_first(repo):
     assert [r.page.title for r in results] == ["API", "Routes"]
 
 
+def test_search_does_not_open_every_page(repo, monkeypatch):
+    """Garder en mémoire chaque page ouverte pour une recherche finit par remplir la mémoire."""
+    repo.add_page("doc", "accueil/architecture/api/routes", "Routes", "Les routes de l'API.")
+    monkeypatch.setattr(repo, "get_page", lambda *_: pytest.fail("page ouverte"))
+    monkeypatch.setattr(repo, "list_children", lambda *_: pytest.fail("enfants listés page par page"))
+
+    results = SearchPages(repo)("doc", "routes")
+
+    assert [(r.page.title, r.snippet) for r in results] == [("Routes", "Les routes de l'API.")]
+
+
 def test_search_with_empty_query_returns_nothing(repo):
     assert SearchPages(repo)("doc", "   ") == []
 

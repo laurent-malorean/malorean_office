@@ -342,16 +342,28 @@ class Page:
 
     @property
     def outline(self) -> PageOutline:
-        return PageOutline(self.summary, tuple(linked_pages(self.blocks)))
+        return PageOutline(self.summary, tuple(linked_pages(self.blocks)), page_text(self.blocks))
 
 
 @dataclass(frozen=True)
 class PageOutline:
-    """Ce qu'il faut d'une page pour la situer parmi les autres : son titre et les pages qu'elle lie,
-    dans l'ordre de leur premier lien."""
+    """Ce qu'il faut d'une page pour la situer parmi les autres et la retrouver : son titre, les pages
+    qu'elle lie (dans l'ordre de leur premier lien) et son texte brut, bien plus léger que la page analysée."""
 
     summary: PageSummary
     links: tuple[PageId, ...]
+    text: str = ""
+
+
+def page_text(blocks: Iterable[Block]) -> str:
+    """Le texte d'une page, sans mise en forme, sur une ligne."""
+    parts = []
+    for block in blocks:
+        if isinstance(block, CodeBlock):
+            parts.append(block.text)
+        else:
+            parts.append("".join(span.text for span in block_spans(block)))
+    return re.sub(r"\s+", " ", " ".join(parts)).strip()
 
 
 @dataclass(frozen=True)

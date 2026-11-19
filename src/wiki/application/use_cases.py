@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from collections.abc import Collection, Iterator, Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import BinaryIO, Protocol
 
@@ -44,7 +44,7 @@ from wiki.domain.model import (
     page_links,
     page_name,
 )
-from wiki.domain.search import SearchMatch, match_page, query_words
+from wiki.domain.search import SearchMatch, match_outline, query_words
 
 
 @dataclass(frozen=True)
@@ -156,20 +156,9 @@ class SearchPages:
         if not words:
             self._repository.get_workspace(workspace)
             return []
-        matches = [match for page in _all_pages(self._repository, workspace) if (match := match_page(page, words))]
+        matches = [match for page in self._repository.outline(workspace) if (match := match_outline(page, words))]
         matches.sort(key=lambda m: (-m.score, m.page.title.casefold()))
         return matches[: self.LIMIT]
-
-
-def _all_pages(repository: WorkspaceRepository, workspace: str) -> Iterator[Page]:
-    """Toutes les pages d'un workspace, de la page principale aux plus profondes."""
-
-    def visit(page_id: PageId) -> Iterator[Page]:
-        yield repository.get_page(workspace, page_id)
-        for child in repository.list_children(workspace, page_id):
-            yield from visit(child.id)
-
-    return visit(repository.get_workspace(workspace).main_page)
 
 
 class GetPageSource:

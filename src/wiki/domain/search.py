@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import re
 import unicodedata
 from dataclasses import dataclass
 
-from wiki.domain.model import Block, CodeBlock, Page, block_spans
+from wiki.domain.model import Page, PageOutline, PageSummary, page_text  # noqa: F401 (page_text : réexporté)
 
 _TITLE_BONUS = 1000
 _CONTEXT = 60
@@ -14,7 +13,7 @@ _CONTEXT = 60
 
 @dataclass(frozen=True)
 class SearchMatch:
-    page: Page
+    page: PageSummary
     score: int
     snippet: str
 
@@ -28,27 +27,21 @@ def query_words(query: str) -> list[str]:
     return normalize(query).split()
 
 
-def page_text(blocks: tuple[Block, ...]) -> str:
-    parts = []
-    for block in blocks:
-        if isinstance(block, CodeBlock):
-            parts.append(block.text)
-        else:
-            parts.append("".join(span.text for span in block_spans(block)))
-    return re.sub(r"\s+", " ", " ".join(parts)).strip()
-
-
 def match_page(page: Page, words: list[str]) -> SearchMatch | None:
+    return match_outline(page.outline, words)
+
+
+def match_outline(page: PageOutline, words: list[str]) -> SearchMatch | None:
     if not words:
         return None
-    text = page_text(page.blocks)
-    title, body = normalize(page.title), normalize(text)
+    text = page.text
+    title, body = normalize(page.summary.title), normalize(text)
     if not all(word in title or word in body for word in words):
         return None
     score = sum(title.count(word) + body.count(word) for word in words)
     if all(word in title for word in words):
         score += _TITLE_BONUS
-    return SearchMatch(page, score, _snippet(text, body, words))
+    return SearchMatch(page.summary, score, _snippet(text, body, words))
 
 
 def _snippet(text: str, normalized: str, words: list[str]) -> str:
