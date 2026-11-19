@@ -81,6 +81,9 @@ class WorkspaceMemory:
         self.page_titles: Any = None  # les titres de toutes les pages, pour choisir une page (indexes.py)
         self.links: Any = None
         self.texts: Any = None
+        # Vérifier la version puis écrire doit être indivisible entre deux requêtes simultanées sur ce workspace ; une
+        # écriture longue (un déplacement) n'attend que celles de son workspace.
+        self.write_lock = threading.Lock()
 
 
 class WikiFiles:
@@ -89,10 +92,12 @@ class WikiFiles:
         # Les index de chaque workspace, gardés d'un lancement à l'autre dans son dossier : seules les pages modifiées
         # entre-temps sont relues.
         self._keep_indexes = keep_indexes
-        # Vérifier la version puis écrire doit être indivisible entre deux requêtes simultanées.
-        self._write_lock = threading.Lock()
+        self._root_lock = threading.Lock()  # la création d'un workspace compare son nom à tous les autres
         self._memories: dict[str, WorkspaceMemory] = {}
         self._memories_lock = threading.Lock()
+
+    def _write_lock_of(self, workspace: str) -> threading.Lock:
+        return self._memory(workspace).write_lock
 
     def _memory(self, workspace: str) -> WorkspaceMemory:
         with self._memories_lock:
@@ -117,7 +122,7 @@ class WikiFiles:
         return self._load_workspace(self._workspace_dir(name))
 
     def create_workspace(self, name: str, title: str) -> Workspace:
-        with self._write_lock:
+        with self._root_lock:
             # Comparaison sans casse : certains systèmes de fichiers ne distinguent pas les majuscules.
             if any(entry.name.lower() == name.lower() for entry in self._root.iterdir()):
                 raise AlreadyExists(name)
@@ -191,7 +196,7 @@ class WikiFiles:
         self, workspace: str, page_id: PageId, expected_version: str, transform: Callable[[str], str]
     ) -> PageSource:
         path = self._page_file(workspace, page_id)
-        with self._write_lock:
+        with self._write_lock_of(workspace):
             raw = path.read_bytes()
             if _version(raw) != expected_version:
                 raise VersionConflict(str(page_id))

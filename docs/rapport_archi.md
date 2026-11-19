@@ -96,16 +96,11 @@ Le 23 octobre, à 100 000 pages, recherche, choix de page et rétroliens prenaie
 - Piste : regrouper les réglages de `create_app` dans un objet de configuration lu par `main.py`.
 - Effort : **S**.
 
-#### M2. Un seul verrou d'écriture pour tous les workspaces
-- Constat : `FileSystemWorkspaceRepository` crée **un** `threading.Lock` (`files.py:93`), pris par chaque écriture et par le déplacement d'une page (`moves.py:27`, `moves.py:46`), pour tous les workspaces.
-- Impact :
-  - le déplacement d'une page de 50 sous-pages tient le verrou 2,45 s à 100 000 pages : **toutes les écritures de tous les workspaces attendent**, y compris celles d'un petit workspace ;
-  - cela contredit la directive « workspaces indépendants » (`directive.md`) ;
-  - ce même déplacement dépasse son maximum visé (2,0 s) à 100 000 pages ; la recherche (1,98 s) et les rétroliens (1,63 s) sont tout près du leur.
-- Piste :
-  1. Un verrou par workspace (la mémoire l'est déjà : `WorkspaceMemory`).
-  2. Pour le déplacement : interroger l'index des liens plutôt que parcourir, et ne pas tenir le verrou pendant la réécriture des liens.
-  3. Un test de charge avec deux workspaces : une écriture dans l'un n'attend pas le déplacement de l'autre.
+#### M2. Le déplacement d'une page dépasse son maximum à 100 000 pages
+- Constat : déplacer une page de 50 sous-pages prend 2,45 s à 100 000 pages (maximum visé : 2,0 s), contre 0,19 s à 10 000 pages. La recherche (1,98 s) et les rétroliens (1,63 s) sont tout près du leur.
+- Réglé le 28 octobre : le verrou d'écriture était **unique pour tous les workspaces** ; le déplacement tenait donc le verrou 2,45 s et bloquait les écritures de tous les workspaces, ce que la directive « workspaces indépendants » interdit. Il y en a maintenant un par workspace (`WorkspaceMemory.write_lock`) ; un test le vérifie (`tests/infrastructure/test_write_locks.py`) : une écriture dans un autre workspace n'attend pas le déplacement, une écriture dans le même workspace attend.
+- Impact restant : pendant 2,45 s, les écritures **du même workspace** attendent.
+- Piste : interroger l'index des liens plutôt que parcourir le workspace, et ne pas tenir le verrou pendant la réécriture des liens.
 - Effort : **M**.
 
 ### Modéré
@@ -173,7 +168,7 @@ Le 23 octobre, à 100 000 pages, recherche, choix de page et rétroliens prenaie
 
 | # | Problème | Effort |
 |---|---|---|
-| 1 | M2 : un verrou d'écriture par workspace, et un déplacement qui ne parcourt plus tout | M |
+| 1 | M2 : un déplacement qui ne parcourt plus tout le workspace | M |
 | 2 | Mo4 : version exigée pour la suppression et le déplacement | S |
 | 3 | Mo2 : un cas d'usage pour le téléchargement et les pièces jointes, et le test qui l'impose | S |
 | 4 | Mo3 : dossier en double supprimé, spécification technique dans la directive | S |

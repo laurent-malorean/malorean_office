@@ -76,7 +76,7 @@ class PageFiles(WikiFiles):
         parent_file = self._page_file(workspace, page_id.parent)
         folder = parent_file.with_suffix("")
         name = page_id.segments[-1]
-        with self._write_lock:
+        with self._write_lock_of(workspace):
             if folder.is_dir() and any(entry.stem.lower() == name.lower() for entry in folder.iterdir()):
                 raise AlreadyExists(name)
             folder.mkdir(exist_ok=True)
@@ -88,7 +88,7 @@ class PageFiles(WikiFiles):
 
     def discard_page(self, workspace: str, page_id: PageId) -> None:
         path = self._page_file(workspace, page_id)
-        with self._write_lock:
+        with self._write_lock_of(workspace):
             path.unlink()
             self._forget(path)
             folder = path.parent

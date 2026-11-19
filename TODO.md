@@ -129,6 +129,8 @@ Audit du 28 octobre 2026 ; règles dans `spec/code.md`, vocabulaire dans `docs/o
 - [x] 8. `web/app.js` (1 083 lignes) : découpé par sujet en 8 modules (405 lignes pour l'assemblage) ; le test d'architecture limite les fichiers source à 600 lignes
 - [x] 9. Refaire `docs/rapport_archi.md` : refait le 28 octobre sur des mesures (tests, charge à 10 000 et 100 000 pages, couverture), chaque constat du 23 octobre revérifié ; reste ouvert : un seul verrou d'écriture pour tous les workspaces, déplacement à 2,45 s à 100 000 pages
 
+- [x] 10. Un verrou d'écriture par workspace (trouvé en refaisant le rapport d'architecture) : le déplacement d'une page à 100 000 pages (2,45 s) ne bloque plus les écritures des autres workspaces ; test `test_write_locks.py`
+
 ## Plus tard
 
 - [x] Mise en ligne : Tailscale Funnel + `.env` (WIKI_SECURE_COOKIES) — voir docs/chatgpt.md

@@ -112,7 +112,8 @@ class _OtherRequestFirst:
 
 
 def test_trashing_a_page_already_trashed_by_a_concurrent_request_leaves_no_ghost_entry(repo):
-    repo._write_lock = _OtherRequestFirst(lambda: FileSystemWorkspaceRepository(repo._root).trash_page("doc", API))
+    lock = _OtherRequestFirst(lambda: FileSystemWorkspaceRepository(repo._root).trash_page("doc", API))
+    repo._write_lock_of = lambda workspace: lock
 
     with pytest.raises(PageNotFound):
         repo.trash_page("doc", API)
@@ -123,7 +124,8 @@ def test_trashing_a_page_already_trashed_by_a_concurrent_request_leaves_no_ghost
 def test_restoring_an_entry_already_restored_by_a_concurrent_request_is_not_found(repo):
     entry = repo.trash_page("doc", API)
     other = FileSystemWorkspaceRepository(repo._root)
-    repo._write_lock = _OtherRequestFirst(lambda: other.restore_page("doc", entry.id, ARCHI))
+    lock = _OtherRequestFirst(lambda: other.restore_page("doc", entry.id, ARCHI))
+    repo._write_lock_of = lambda workspace: lock
 
     with pytest.raises(TrashEntryNotFound):
         repo.restore_page("doc", entry.id, ARCHI)
@@ -239,7 +241,8 @@ def test_pages_sent_to_the_trash_are_forgotten_from_memory(root, repo):
 def test_restoring_under_a_parent_trashed_meanwhile_is_refused_and_the_entry_stays(root, repo):
     entry = repo.trash_page("doc", API)
     other = FileSystemWorkspaceRepository(repo._root)
-    repo._write_lock = _OtherRequestFirst(lambda: other.trash_page("doc", ARCHI))
+    lock = _OtherRequestFirst(lambda: other.trash_page("doc", ARCHI))
+    repo._write_lock_of = lambda workspace: lock
 
     with pytest.raises(PageNotFound):
         repo.restore_page("doc", entry.id, ARCHI)

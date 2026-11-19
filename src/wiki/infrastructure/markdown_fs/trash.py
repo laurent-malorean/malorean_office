@@ -19,7 +19,7 @@ class TrashFiles(LinkFiles):
     def trash_page(self, workspace: str, page_id: PageId) -> TrashEntry:
         path = self._page_file(workspace, page_id)
         folder = path.with_suffix("")
-        with self._write_lock:
+        with self._write_lock_of(workspace):
             try:
                 title = _title(_read_meta(path), path)
             except FileNotFoundError:  # déjà supprimée par une requête simultanée
@@ -59,14 +59,14 @@ class TrashFiles(LinkFiles):
     def purge_trash(self, workspace: str, entry_id: str) -> None:
         """Supprime pour de bon une entrée de la corbeille : la page, ses enfants et leurs pièces jointes."""
         entry_dir = self._entry_dir(workspace, entry_id)
-        with self._write_lock:
+        with self._write_lock_of(workspace):
             if not (entry_dir / _TRASH_META).is_file():
                 raise TrashEntryNotFound(entry_id)
             shutil.rmtree(entry_dir)
 
     def restore_page(self, workspace: str, entry_id: str, parent_id: PageId) -> PageId:
         entry_dir = self._entry_dir(workspace, entry_id)
-        with self._write_lock:
+        with self._write_lock_of(workspace):
             try:
                 original = self._trash_entry(entry_dir).original
             except (FileNotFoundError, NotADirectoryError):  # absente, ou déjà restaurée par une requête simultanée

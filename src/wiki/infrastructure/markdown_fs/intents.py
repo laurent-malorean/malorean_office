@@ -16,7 +16,7 @@ _JOURNAL = ".intentions-en-cours.json"
 class IntentFiles(WikiFiles):
     def note_intent(self, workspace: str, intent: Mapping[str, str]) -> str:
         intent_id = uuid.uuid4().hex
-        with self._write_lock:
+        with self._write_lock_of(workspace):
             intents = self._intents(workspace)
             intents[intent_id] = dict(intent)
             self._save_intents(workspace, intents)
@@ -26,7 +26,7 @@ class IntentFiles(WikiFiles):
         return list(self._intents(workspace).items())
 
     def clear_intent(self, workspace: str, intent_id: str) -> None:
-        with self._write_lock:
+        with self._write_lock_of(workspace):
             intents = self._intents(workspace)
             intents.pop(intent_id, None)
             self._save_intents(workspace, intents)

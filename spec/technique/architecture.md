@@ -49,7 +49,7 @@ src/wiki/
     markdown_parser.py  Markdown → blocs (+ Markdown de chaque bloc)
     markdown_writer.py  Markdown de chaque bloc → corps de page
     page_links.py       chemins Markdown relatifs ↔ identifiants de page
-    files.py            base : emplacements, mémoire des fichiers lus, verrou et écriture vérifiée
+    files.py            base : emplacements, mémoire des fichiers lus, un verrou d'écriture par workspace, écriture vérifiée
     page_files.py, indexes.py, attachments.py, links.py, trash.py, moves.py, typed_pages.py
                         un rôle du stockage chacun (pages, titres et index, pièces jointes, liens, corbeille, déplacement,
                         pages typées)
@@ -118,7 +118,7 @@ workspaces/
 
 ## Écriture
 
-- **Version** : empreinte (SHA-256 tronquée) du fichier. Toute écriture porte la version lue ; si le fichier a changé (wiki ou éditeur extérieur), refus 409. Vérification et écriture sous un verrou ; écriture atomique (fichier temporaire puis remplacement).
+- **Version** : empreinte (SHA-256 tronquée) du fichier. Toute écriture porte la version lue ; si le fichier a changé (wiki ou éditeur extérieur), refus 409. Vérification et écriture sous le verrou d'écriture du workspace (`WorkspaceMemory.write_lock` : un par workspace, donc une écriture longue, comme un déplacement, n'attend que celles de son workspace ; la création d'un workspace a son propre verrou) ; écriture atomique (fichier temporaire puis remplacement).
 - **Refus 409 dans l'interface** : rien de ce qui a été saisi n'est perdu. Blocs : l'opération est refaite sur la nouvelle version (`web/rebase-edit.js` : blocs retrouvés par leur Markdown, au plus près de leur place ; un bloc remplacé qui a changé ailleurs n'est pas écrasé, le texte saisi est inséré juste avant lui ; un bloc à supprimer ou déplacer qui a changé ailleurs est retrouvé entre ses voisins inchangés : déplacé avec ses changements, ou supprimé après confirmation ; introuvable (voisins changés aussi) : rien n'est fait). Titre : enregistré sur la nouvelle version. Kanban : fusion carte par carte avec la version d'ailleurs (`web/merge-board.js` : une carte, reconnue à son titre, prend le changement fait d'un seul côté — contenu, colonne, ajout, suppression ; l'ordre d'ailleurs, sauf s'il n'a pas changé ; une carte venue de l'autre côté se place après celle qui la précédait) ; le tableau n'est rechargé que si une même carte a changé des deux côtés différemment (ou modifiée d'un côté, supprimée de l'autre), ou si les deux côtés ont changé les colonnes. Carte mentale : l'opération est rejouée (`replay`). Une relecture (titres mis en forme, commentaire signé, changement ailleurs) n'est prise que si rien n'a changé à l'écran depuis qu'elle a été demandée ; sans réponse du serveur (coupure), la carte ou le tableau restent tels quels à l'écran et partent avec l'enregistrement suivant (seul un refus du serveur les recharge).
 - **Blocs** : à la lecture, chaque bloc de premier niveau garde son Markdown d'origine (un élément de liste avec ses sous-éléments). Les opérations du domaine travaillent sur cette suite ; `markdown_writer.assemble` recompose le corps (éléments d'une même liste collés, listes numérotées renumérotées). Recomposer une page relue redonne les mêmes blocs (testé sur tous les exemples).
 - **Page enfant** : création du fichier, puis insertion du lien dans la page d'origine ; si celle-ci a changé entre-temps, la création est défaite.

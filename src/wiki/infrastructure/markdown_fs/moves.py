@@ -24,7 +24,7 @@ class MoveFiles(LinkFiles):
         """Range la page (avec ses sous-pages et ses pièces jointes) sous new_parent, et récrit les liens du
         workspace qui la concernent pour qu'ils mènent toujours aux mêmes pages et aux mêmes fichiers."""
         check_move(page_id, new_parent)
-        with self._write_lock:
+        with self._write_lock_of(workspace):
             source = self._page_file(workspace, page_id)
             parent_file = self._page_file(workspace, new_parent)
             if page_id.parent == new_parent:
@@ -43,7 +43,7 @@ class MoveFiles(LinkFiles):
         return moved
 
     def prepare(self, workspace: str) -> None:
-        with self._write_lock:
+        with self._write_lock_of(workspace):
             journal = self._journal(workspace)
             if journal.is_file():
                 self._finish_move(workspace, json.loads(journal.read_text(encoding="utf-8")))

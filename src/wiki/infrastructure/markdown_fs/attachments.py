@@ -39,7 +39,7 @@ class AttachmentFiles(WikiFiles):
                     if size > max_bytes:
                         raise AttachmentTooLarge(name)
                     out.write(chunk)
-            with self._write_lock:
+            with self._write_lock_of(workspace):
                 final = folder / _free_name(folder, name)
                 os.replace(temporary, final)
         except BaseException:
@@ -70,7 +70,7 @@ class AttachmentFiles(WikiFiles):
 
     def discard_attachment(self, workspace: str, path: str) -> None:
         file = self.attachment_file(workspace, path)
-        with self._write_lock:
+        with self._write_lock_of(workspace):
             file.unlink()
             if not any(file.parent.iterdir()):
                 file.parent.rmdir()
