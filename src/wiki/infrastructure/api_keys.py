@@ -17,6 +17,7 @@ import threading
 from pathlib import Path
 
 from wiki.application.ports import ApiKey
+from wiki.infrastructure.watched_file import WatchedFile
 
 _NAME = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _WORKSPACE = re.compile(r"^(?!\.)[A-Za-z0-9._-]{1,64}$")
@@ -27,10 +28,21 @@ def _fingerprint(key: str) -> str:
     return hashlib.sha256(key.encode()).hexdigest()
 
 
+def _parse(text: str) -> dict[str, tuple[str, str]]:
+    """Nom → (workspace, empreinte). Une ligne sans workspace (ancien format) est ignorée."""
+    keys = {}
+    for line in text.splitlines():
+        parts = line.strip().split(":")
+        if len(parts) == 3 and _NAME.match(parts[0]) and _WORKSPACE.match(parts[1]):
+            keys[parts[0]] = (parts[1], parts[2])
+    return keys
+
+
 class FileApiKeys:
     def __init__(self, path: Path) -> None:
         self._path = path
         self._lock = threading.Lock()
+        self._file = WatchedFile(path, _parse, dict)
 
     def create(self, name: str, workspace: str) -> str:
         """Crée la clé de ce nom pour ce workspace (et remplace l'ancienne s'il y en avait une) ;
@@ -69,15 +81,7 @@ class FileApiKeys:
             return True
 
     def _read(self) -> dict[str, tuple[str, str]]:
-        """Nom → (workspace, empreinte). Une ligne sans workspace (ancien format) est ignorée."""
-        if not self._path.is_file():
-            return {}
-        keys = {}
-        for line in self._path.read_text(encoding="utf-8").splitlines():
-            parts = line.strip().split(":")
-            if len(parts) == 3 and _NAME.match(parts[0]) and _WORKSPACE.match(parts[1]):
-                keys[parts[0]] = (parts[1], parts[2])
-        return keys
+        return dict(self._file.read())
 
     def _write(self, keys: dict[str, tuple[str, str]]) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)

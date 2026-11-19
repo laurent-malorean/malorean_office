@@ -12,12 +12,24 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from wiki.infrastructure.watched_file import WatchedFile
+
+
+def _parse(text: str) -> dict[str, int]:
+    sessions = {}
+    for line in text.splitlines():
+        session_id, sep, expires = line.strip().partition(":")
+        if sep and expires.isdigit():
+            sessions[session_id] = int(expires)
+    return sessions
+
 
 class FileRevokedSessions:
     def __init__(self, path: Path, clock: Callable[[], float] = time.time) -> None:
         self._path = path
         self._clock = clock
         self._lock = threading.Lock()
+        self._file = WatchedFile(path, _parse, dict)
 
     def revoke(self, session_id: str, expires: int) -> None:
         with self._lock:
@@ -26,19 +38,12 @@ class FileRevokedSessions:
             self._write(sessions)
 
     def is_revoked(self, session_id: str) -> bool:
-        return session_id in self._read()
+        return self._file.read().get(session_id, 0) > self._clock()
 
     def _read(self) -> dict[str, int]:
         """Les révocations encore utiles (pas encore expirées)."""
-        if not self._path.is_file():
-            return {}
         now = self._clock()
-        sessions = {}
-        for line in self._path.read_text(encoding="utf-8").splitlines():
-            session_id, sep, expires = line.strip().partition(":")
-            if sep and expires.isdigit() and int(expires) > now:
-                sessions[session_id] = int(expires)
-        return sessions
+        return {session_id: expires for session_id, expires in self._file.read().items() if expires > now}
 
     def _write(self, sessions: dict[str, int]) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)

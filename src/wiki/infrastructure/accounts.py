@@ -16,6 +16,8 @@ import secrets
 import threading
 from pathlib import Path
 
+from wiki.infrastructure.watched_file import WatchedFile
+
 # Paramètres scrypt : coût mémoire ~16 Mo par vérification, raisonnable pour un serveur.
 _N, _R, _P = 2**14, 8, 1
 _LOGIN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
@@ -47,10 +49,20 @@ def verify_password(password: str, stored: str) -> bool:
 _DUMMY = hash_password(secrets.token_hex(8))
 
 
+def _parse(text: str) -> dict[str, str]:
+    accounts = {}
+    for line in text.splitlines():
+        login, sep, stored = line.strip().partition(":")
+        if sep and not login.startswith("#") and _LOGIN.match(login):
+            accounts[login] = stored
+    return accounts
+
+
 class FileAccounts:
     def __init__(self, path: Path) -> None:
         self._path = path
         self._lock = threading.Lock()
+        self._file = WatchedFile(path, _parse, dict)
 
     def check(self, login: str, password: str) -> bool:
         stored = self._read().get(login)
@@ -85,14 +97,7 @@ class FileAccounts:
             return True
 
     def _read(self) -> dict[str, str]:
-        if not self._path.is_file():
-            return {}
-        accounts = {}
-        for line in self._path.read_text(encoding="utf-8").splitlines():
-            login, sep, stored = line.strip().partition(":")
-            if sep and not login.startswith("#") and _LOGIN.match(login):
-                accounts[login] = stored
-        return accounts
+        return dict(self._file.read())
 
     def _write(self, accounts: dict[str, str]) -> None:
         self._path.parent.mkdir(parents=True, exist_ok=True)
