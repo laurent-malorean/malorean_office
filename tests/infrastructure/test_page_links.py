@@ -54,3 +54,12 @@ def test_rebasing_links_leaves_every_kind_of_code_untouched():
     assert rebase_links(markdown, old, new, (old, new)) == markdown.replace(
         "[G](../glossaire.md) et", "[G](glossaire.md) et", 1
     ).replace("- puce\n\n    [G](../glossaire.md)", "- puce\n\n    [G](glossaire.md)")
+
+
+def test_rebasing_keeps_absolute_links_absolute_and_follows_the_moved_pages():
+    from wiki.infrastructure.markdown_fs.page_links import rebase_links
+
+    old, new = PageId.parse("accueil/a/b"), PageId.parse("accueil/b")
+    markdown = "[C](/accueil/a/b/c.md) [G](/accueil/glossaire.md)"
+
+    assert rebase_links(markdown, old, new, (old, new)) == "[C](/accueil/b/c.md) [G](/accueil/glossaire.md)"

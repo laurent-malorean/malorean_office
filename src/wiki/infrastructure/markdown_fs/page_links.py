@@ -66,8 +66,7 @@ def rebase_links(markdown: str, old: PageId, new: PageId, moved: tuple[PageId, P
         return page
 
     def rebase(href: str) -> str:
-        external = href.startswith("/") or _SCHEME.match(href)
-        link = None if external else resolve_page_href(old, href)
+        link = None if _SCHEME.match(href) else resolve_page_href(old, href)
         if link is None:
             return href
         wanted = target(link.target)
@@ -75,6 +74,8 @@ def rebase_links(markdown: str, old: PageId, new: PageId, moved: tuple[PageId, P
         if current is not None and current.target == wanted:
             return href
         fragment = href[len(href.split("#", 1)[0]) :]
+        if href.startswith("/"):  # lien depuis la racine du workspace : il le reste
+            return quote("/" + "/".join(wanted.segments) + _EXTENSION, safe="/") + fragment
         return page_href(new, wanted) + fragment
 
     def rebase_text(text: str) -> str:
