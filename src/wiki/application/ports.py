@@ -393,3 +393,15 @@ class TypedPages(Protocol):
 
 class WorkspaceRepository(Workspaces, PageStore, PageTitles, PageLinks, PageTexts, Indexes, Attachments, Links, Moves, Trash, TypedPages, Protocol):
     """Le stockage complet, fait de ses rôles ; un cas d'usage n'en appelle que quelques-uns."""
+
+
+class Extractor(Protocol):
+    """Le contenu principal d'une page web (sans menus ni publicités), en Markdown."""
+
+    def extract(self, content: bytes, url: str) -> str: ...
+
+
+class Browser(Protocol):
+    """Affiche une page comme un navigateur (JavaScript exécuté) ; rend son HTML. FetchError si impossible."""
+
+    def render(self, url: str) -> bytes: ...

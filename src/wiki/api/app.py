@@ -32,7 +32,7 @@ from wiki.api.security import Clock, InMemoryRevokedSessions, LoginThrottle, Ses
 from wiki.api.trash import trash_routes
 from wiki.application.history import Authors, VersionRecorder
 from wiki.application.ports import Accounts, ApiKey, ApiKeys, History, PageChanges, RevokedSessions, WorkspaceRepository
-from wiki.application.use_cases import ImportPage, ImportPageAtEnd, ImportPdf, ImportPdfAtEnd
+from wiki.application.imports import ImportPage, ImportPageAtEnd, ImportPdf, ImportPdfAtEnd
 
 
 log = logging.getLogger("wiki")

@@ -18,7 +18,7 @@ from wiki.application.ports import (
     VersionConflict,
     WorkspaceNotFound,
 )
-from wiki.application.use_cases import NotAPdf, NotAWebPage
+from wiki.application.imports import NotAPdf, NotAWebPage
 from wiki.domain.kanban import InvalidBoard, NotABoard
 from wiki.domain.mindmap import InvalidMindMap, NodeNotFound, NotAMindMap
 from wiki.domain.editing import AmbiguousSection, InvalidBlockPosition, SectionNotFound

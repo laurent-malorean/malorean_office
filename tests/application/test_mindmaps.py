@@ -6,7 +6,9 @@ import pytest
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.mindmaps import ChangeMindMap, CreateMindMap, OpenMindMap, SaveMindMap
 from wiki.application.ports import VersionConflict
-from wiki.application.use_cases import ChangePropertyNow, CreateChildPage, MovePage, OpenPage
+from wiki.application.ai_writing import ChangePropertyNow
+from wiki.application.reading import OpenPage
+from wiki.application.writing import CreateChildPage, MovePage
 from wiki.domain.mindmap import MindMap, Node, NotAMindMap, Root, add_node
 from wiki.domain.model import InvalidProperty, PageHasNoSubPages, PageId, Property
 

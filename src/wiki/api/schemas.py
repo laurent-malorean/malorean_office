@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from wiki.application.use_cases import BranchView, PageTree, PageView
+from wiki.application.reading import BranchView, PageTree, PageView
 from wiki.domain.editing import BlockEdit, DeleteBlock, InsertBlock, MoveBlock, ReplaceBlock
 from wiki.domain.search import SearchMatch
 from wiki.domain.kanban import is_kanban

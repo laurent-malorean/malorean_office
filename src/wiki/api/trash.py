@@ -8,7 +8,8 @@ from wiki.api.errors import parse_page_id
 from wiki.api.scope import key_workspace
 from wiki.api.schemas import PageSummaryOut, PurgeIn, TrashEntryOut
 from wiki.application.ports import WorkspaceRepository
-from wiki.application.use_cases import DeletePage, ListTrash, OpenPage, PurgeTrash, RestorePage
+from wiki.application.reading import OpenPage
+from wiki.application.trash import DeletePage, ListTrash, PurgeTrash, RestorePage
 
 
 def trash_routes(repository: WorkspaceRepository) -> APIRouter:

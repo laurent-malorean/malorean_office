@@ -1,0 +1,62 @@
+"""Cas d'usage : la corbeille. Mettre une page à la corbeille avec ses sous-pages, la restaurer, supprimer pour de bon."""
+
+from __future__ import annotations
+
+from wiki.application.ports import TrashEntryNotFound, WorkspaceRepository
+from wiki.domain.model import (
+    CannotDeleteMainPage,
+    PageId,
+    TrashEntry,
+)
+
+
+class DeletePage:
+    """Envoie une page et ses pages enfants dans la corbeille ; les liens vers elles ne mènent plus nulle part."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, page_id: PageId) -> TrashEntry:
+        if page_id == self._repository.get_workspace(workspace).main_page:
+            raise CannotDeleteMainPage("la page principale ne peut pas être supprimée")
+        return self._repository.trash_page(workspace, page_id)
+
+
+class ListTrash:
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str) -> list[TrashEntry]:
+        return self._repository.list_trash(workspace)
+
+
+class PurgeTrash:
+    """Supprime pour de bon des entrées de la corbeille : toutes, ou aucune si l'une n'y est pas."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, entry_ids: list[str]) -> None:
+        present = {e.id for e in self._repository.list_trash(workspace)}
+        for entry_id in entry_ids:
+            if entry_id not in present:
+                raise TrashEntryNotFound(entry_id)
+        for entry_id in dict.fromkeys(entry_ids):
+            self._repository.purge_trash(workspace, entry_id)
+
+
+class RestorePage:
+    """Restaure une page avec ses enfants : à sa place si sa page parente existe, sinon sous la page principale
+    (ses liens, et ceux de ses enfants, sont alors récrits pour mener aux mêmes pages)."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, entry_id: str) -> PageId:
+        entry = next((e for e in self._repository.list_trash(workspace) if e.id == entry_id), None)
+        if entry is None:
+            raise TrashEntryNotFound(entry_id)
+        parent = entry.original.parent
+        if parent is None or not self._repository.page_exists(workspace, parent):
+            parent = self._repository.get_workspace(workspace).main_page
+        return self._repository.restore_page(workspace, entry_id, parent)

@@ -7,7 +7,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 from wiki.application.ports import WorkspaceRepository
-from wiki.application.use_cases import CreateChildPage, comment_time
+from wiki.application.kanban_comments import comment_time
+from wiki.application.writing import CreateChildPage
 from wiki.domain.kanban import KANBAN_TYPE, Board, NotABoard, is_kanban, new_board, sign_comments
 from wiki.domain.model import TYPE_PROPERTY, Block, Page, PageId, PageSummary, page_links
 

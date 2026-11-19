@@ -8,14 +8,8 @@ import pytest
 from tests.application.test_import_pdf import Later, Transcriber
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.ports import AlreadyExists, Download, FetchError, ForbiddenAddress, InvalidAddress, VersionConflict
-from wiki.application.use_cases import (
-    ImportPage,
-    ImportPageAtEnd,
-    ImportPdf,
-    NotAWebPage,
-    OpenPage,
-    SetTranscript,
-)
+from wiki.application.imports import ImportPage, ImportPageAtEnd, ImportPdf, NotAWebPage, SetTranscript
+from wiki.application.reading import OpenPage
 from wiki.domain.model import PageId, Property
 
 URL = "https://exemple.org/ddd"

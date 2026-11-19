@@ -7,7 +7,7 @@ import pytest
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.history import OpenVersion, PageHistory, RestoreVersion, VersionNotFound
 from wiki.application.ports import VersionConflict
-from wiki.application.use_cases import OpenPage
+from wiki.application.reading import OpenPage
 from wiki.application.ports import Version
 from wiki.domain.model import PageId
 

@@ -37,7 +37,13 @@ src/wiki/
   application/
     ports.py       interfaces (erreurs métier ; stockage par rôles : Workspaces, PageStore, Attachments,
                    Links, Moves, Trash, TypedPages, PageTitles, PageLinks, PageTexts, Indexes, réunis dans WorkspaceRepository)
-    use_cases.py   un cas d'usage par intention (OpenPage, EditBlocks, CreateChildPage, DeletePage…)
+    reading.py     cas d'usage pour lire et trouver (OpenPage, GetBranch, SearchPages, FindPages, GetBacklinks…)
+    writing.py     modifier une page (EditBlocks, SavePageSource, CreateChildPage, AttachFile, SetProperty, MovePage…)
+    trash.py       la corbeille (DeletePage, RestorePage, PurgeTrash)
+    ai_writing.py  pour une IA, sur la version du moment (AppendToPage, ReplaceSection, ReadPage, CreatePageAtEnd…)
+    imports.py     importer depuis une adresse (ImportPdf, ImportPage, SetTranscript)
+    kanban_comments.py, kanbans.py, mindmaps.py, history.py
+                   commentaires Kanban signés par le wiki, types de page, historique
   infrastructure/markdown_fs/
     markdown_parser.py  Markdown → blocs (+ Markdown de chaque bloc)
     markdown_writer.py  Markdown de chaque bloc → corps de page

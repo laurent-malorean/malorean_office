@@ -9,16 +9,15 @@ import pytest
 
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.ports import VersionConflict
-from wiki.application.use_cases import (
+from wiki.application.ai_writing import (
     AppendToPage,
     CreatePageAtEnd,
-    GetPageSource,
-    OpenPage,
     ReadPage,
     RenamePageNow,
     ReplacePage,
     ReplaceSection,
 )
+from wiki.application.reading import GetPageSource, OpenPage
 from wiki.domain.editing import SectionNotFound
 from wiki.domain.model import PageId
 

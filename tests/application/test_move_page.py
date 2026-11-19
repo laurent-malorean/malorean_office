@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from wiki.application.use_cases import MovePage, OpenPage
+from wiki.application.reading import OpenPage
+from wiki.application.writing import MovePage
 from wiki.domain.model import CannotMovePage, PageId
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 

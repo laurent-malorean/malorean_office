@@ -6,14 +6,8 @@ import pytest
 
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.ports import AlreadyExists, Download, FetchError, VersionConflict
-from wiki.application.use_cases import (
-    TRANSCRIPT_EMPTY,
-    TRANSCRIPT_PENDING,
-    ImportPdf,
-    ImportPdfAtEnd,
-    NotAPdf,
-    OpenPage,
-)
+from wiki.application.imports import TRANSCRIPT_EMPTY, TRANSCRIPT_PENDING, ImportPdf, ImportPdfAtEnd, NotAPdf
+from wiki.application.reading import OpenPage
 from wiki.domain.model import PageId, Property
 
 URL = "https://exemple.org/docs/rapport.pdf"

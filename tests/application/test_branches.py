@@ -4,7 +4,7 @@ import pytest
 
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.ports import PageNotFound
-from wiki.application.use_cases import GetBranch
+from wiki.application.reading import GetBranch
 from wiki.domain.model import PageId, PageLink, Paragraph, Span
 
 

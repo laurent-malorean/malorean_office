@@ -6,7 +6,8 @@ le test le signale, et la marque est à retirer."""
 
 
 from tests.charge.conftest import WORKSPACE, mesurer
-from wiki.application.use_cases import EditBlocks, FindPages, GetBacklinks, GetBranch, OpenPage, SearchPages
+from wiki.application.reading import FindPages, GetBacklinks, GetBranch, OpenPage, SearchPages
+from wiki.application.writing import EditBlocks
 from wiki.domain.editing import InsertBlock
 from wiki.domain.model import PageId
 

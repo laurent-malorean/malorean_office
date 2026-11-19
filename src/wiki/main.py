@@ -32,7 +32,7 @@ from fastapi import FastAPI
 from wiki.api.app import create_app
 from wiki.infrastructure.accounts import FileAccounts
 from wiki.infrastructure.api_keys import FileApiKeys
-from wiki.application.use_cases import ImportPage, ImportPdf
+from wiki.application.imports import ImportPage, ImportPdf
 from wiki.infrastructure.background import ThreadBackground
 from wiki.infrastructure.git_history import GitHistory
 from wiki.infrastructure.page_changes import FilePageChanges

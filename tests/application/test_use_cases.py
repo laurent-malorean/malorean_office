@@ -4,28 +4,25 @@ import pytest
 
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.ports import AlreadyExists, PageNotFound, PropertyNotFound, TrashEntryNotFound, VersionConflict, WorkspaceNotFound
-from wiki.application.use_cases import (
-    CreateChildPage,
-    CreatePageAtEnd,
-    ReadPage,
-    AppendToPage,
-    CreateWorkspace,
+from wiki.application.ai_writing import CreatePageAtEnd, ReadPage, AppendToPage
+from wiki.application.reading import (
     GetBacklinks,
-    LinkToPage,
-    DeletePage,
-    ListTrash,
-    PurgeTrash,
-    RestorePage,
-    EditBlocks,
     FindPages,
     GetPageSource,
     GetPageTree,
     ListWorkspaces,
     OpenPage,
     PageTree,
+    SearchPages,
+)
+from wiki.application.trash import DeletePage, ListTrash, PurgeTrash, RestorePage
+from wiki.application.writing import (
+    CreateChildPage,
+    CreateWorkspace,
+    LinkToPage,
+    EditBlocks,
     RenamePage,
     SavePageSource,
-    SearchPages,
     SetProperty,
     RemoveProperty,
     AttachFile,

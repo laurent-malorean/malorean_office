@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from tests.fakes import InMemoryAccounts, InMemoryWorkspaceRepository
 from wiki.api.app import create_app
 from wiki.application.ports import ApiKey, Download, FetchError
-from wiki.application.use_cases import ImportPage, ImportPdf
+from wiki.application.imports import ImportPage, ImportPdf
 
 KEY = {"Authorization": "Bearer wiki_cle"}
 MCP_HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}

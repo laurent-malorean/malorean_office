@@ -5,7 +5,8 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from wiki.application.ports import LinkFix, PageNotFound
-from wiki.application.use_cases import GetPageTree, PageReading, PageTree, Written
+from wiki.application.ai_writing import PageReading, Written
+from wiki.application.reading import GetPageTree, PageTree
 from wiki.domain.kanban import is_kanban
 from wiki.domain.mindmap import is_mindmap
 from wiki.domain.model import PageId

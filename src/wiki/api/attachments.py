@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from wiki.api.errors import parse_page_id
 from wiki.api.schemas import AttachmentOut
 from wiki.application.ports import AttachmentTooLarge, WorkspaceRepository
-from wiki.application.use_cases import AttachFile
+from wiki.application.writing import AttachFile
 
 
 def attachment_routes(repository: WorkspaceRepository, max_attachment_bytes: int) -> APIRouter:

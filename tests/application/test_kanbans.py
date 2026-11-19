@@ -5,7 +5,8 @@ import pytest
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.kanbans import CreateBoard, OpenBoard, SaveBoard
 from wiki.application.ports import VersionConflict
-from wiki.application.use_cases import CreateChildPage, OpenPage
+from wiki.application.reading import OpenPage
+from wiki.application.writing import CreateChildPage
 from wiki.domain.kanban import Board, Card, Column, NotABoard, new_board
 from wiki.domain.model import PageHasNoSubPages, PageId, Property
 

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from wiki.application.mindmaps import ChangeMindMap, MindMapView, OpenMindMap
 from wiki.application.ports import WorkspaceRepository
-from wiki.application.use_cases import CreatePageAtEnd
+from wiki.application.ai_writing import CreatePageAtEnd
 from wiki.domain.mindmap import (
     MINDMAP_COLORS,
     MINDMAP_TYPE,

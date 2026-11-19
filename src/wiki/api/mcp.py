@@ -39,25 +39,19 @@ from wiki.api.ai_models import (
 from wiki.api.ai_mindmaps import COLOR_FIELD, AiMindMap, AiMindMaps, AiNodeChange
 from wiki.api.scope import check_workspace, key_workspaces
 from wiki.application.ports import WorkspaceNotFound, WorkspaceRepository
-from wiki.application.use_cases import (
+from wiki.application.ai_writing import (
     AppendToPage,
     ChangePropertyNow,
     CreatePageAtEnd,
-    ImportPageAtEnd,
-    ImportPdfAtEnd,
-    GetPageTree,
-    ListWorkspaces,
-    OpenPage,
-    MovePage,
     ReadPage,
     ReplacePage,
-    SearchPages,
-    SetTranscript,
-    DeletePage,
     RenamePageNow,
     ReplaceSection,
-    RestorePage,
 )
+from wiki.application.imports import ImportPageAtEnd, ImportPdfAtEnd, SetTranscript
+from wiki.application.reading import GetPageTree, ListWorkspaces, OpenPage, SearchPages
+from wiki.application.trash import DeletePage, RestorePage
+from wiki.application.writing import MovePage
 from wiki.domain.model import InvalidPageId, PageId
 
 MCP_PATH = "/api/mcp"
