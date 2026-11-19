@@ -49,6 +49,17 @@ def test_going_to_another_page_does_not_wait_for_the_whole_tree(wiki):
     expect(page.locator(".tree-row.current")).to_contain_text("Architecture")
 
 
+def test_download_the_page_as_markdown(wiki):
+    page = wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
+
+    with page.expect_download() as download:
+        page.click("#download-link")
+
+    assert download.value.suggested_filename == "glossaire-metier.md"
+    with open(download.value.path(), encoding="utf-8") as file:
+        assert file.read() == wiki.fichier("accueil/glossaire-metier.md")
+
+
 def test_workspace_switcher(wiki):
     page = wiki.ouvrir("accueil", "Accueil")
 

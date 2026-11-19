@@ -125,7 +125,8 @@ class InMemoryWorkspaceRepository:
         return self.read_source(workspace, page_id)
 
     def read_file(self, workspace, page_id):
-        return self._texts[(workspace, page_id)]
+        page = self.get_page(workspace, page_id)
+        return self._texts.get((workspace, page_id), f"---\ntitle: {page.title}\n---\n{page.markdown}")
 
     def set_properties(self, workspace: str, page_id: str, properties: tuple) -> None:
         pid = PageId.parse(page_id)

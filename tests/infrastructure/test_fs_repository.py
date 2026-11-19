@@ -63,6 +63,13 @@ def test_get_workspace_with_two_main_pages_is_invalid(root, repo):
         repo.get_workspace("double")
 
 
+def test_read_file_gives_the_whole_file_of_the_page(repo):
+    assert repo.read_file("exemple1", PageId.parse("accueil")) == "---\ntitle: Accueil\n---\nBienvenue."
+
+    with pytest.raises(PageNotFound):
+        repo.read_file("exemple1", PageId.parse("accueil/absente"))
+
+
 def test_get_page_reads_title_and_blocks(repo):
     page = repo.get_page("exemple1", PageId.parse("accueil"))
 

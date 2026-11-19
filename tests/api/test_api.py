@@ -40,6 +40,21 @@ def test_every_workspace_is_read_ahead_at_startup(repo, monkeypatch):
     assert sorted(read) == ["doc", "notes"]
 
 
+def test_a_page_is_downloaded_as_its_markdown_file(client, repo):
+    repo.write_file("doc", PageId.parse("accueil/architecture"), "---\ntitle: Architecture\n---\nTexte.\n", repo.read_source("doc", PageId.parse("accueil/architecture")).version)
+
+    response = client.get("/api/workspaces/doc/download/accueil/architecture")
+
+    assert response.status_code == 200
+    assert response.text == "---\ntitle: Architecture\n---\nTexte.\n"
+    assert response.headers["content-type"] == "text/markdown; charset=utf-8"
+    assert response.headers["content-disposition"] == "attachment; filename*=utf-8''architecture.md"
+
+
+def test_downloading_an_unknown_page_is_404(client):
+    assert client.get("/api/workspaces/doc/download/accueil/absente").status_code == 404
+
+
 def test_list_workspaces(client):
     response = client.get("/api/workspaces")
 

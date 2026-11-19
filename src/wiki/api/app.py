@@ -10,6 +10,7 @@ import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
@@ -282,6 +283,16 @@ def create_app(
     @app.get("/api/workspaces/{workspace}/pages/{page_id:path}", response_model_exclude_none=True)
     def page(workspace: str, page_id: str) -> PageOut:
         return PageOut.of(open_page(workspace, parse_page_id(page_id)))
+
+    @app.get("/api/workspaces/{workspace}/download/{page_id:path}")
+    def download(workspace: str, page_id: str) -> Response:
+        """Le fichier Markdown de la page, à enregistrer (titre et propriétés compris, sans les sous-pages)."""
+        page = parse_page_id(page_id)
+        return Response(
+            repository.read_file(workspace, page),
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": f"attachment; filename*=utf-8''{quote(page.segments[-1])}.md"},
+        )
 
     @app.get("/api/workspaces/{workspace}/source/{page_id:path}")
     def source(workspace: str, page_id: str) -> SourceOut:

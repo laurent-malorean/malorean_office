@@ -261,6 +261,7 @@ function closeMenus() {
 const editButton = $("edit-button");
 const historyButton = $("history-button");
 const moveButton = $("move-button");
+const downloadLink = $("download-link");
 const movePicker = $("move-picker");
 const historyList = $("history-list");
 const deleteButton = $("delete-button");
@@ -304,6 +305,8 @@ function renderPage(workspace, page, root) {
   trashLink.classList.remove("current");
   editButton.hidden = false;
   historyButton.hidden = false;
+  downloadLink.hidden = false;
+  downloadLink.href = `/api/workspaces/${encodeURIComponent(workspace)}/download/${page.id.split("/").map(encodeURIComponent).join("/")}`;
   moveButton.hidden = page.id === root.id; // la page principale ne se déplace pas
   moveButton.onclick = (event) => {
     event.stopPropagation();
@@ -642,6 +645,7 @@ function renderError(message) {
   deleteButton.hidden = true;
   historyButton.hidden = true;
   moveButton.hidden = true;
+  downloadLink.hidden = true;
   content.replaceChildren(el("h1", {}, ["Erreur"]), el("p", { class: "error" }, [message]), el("p", {}, [el("a", { href: "#/" }, ["Retour à l'accueil"])]));
 }
 
@@ -656,6 +660,7 @@ async function renderTrash(workspace) {
   deleteButton.hidden = true;
   historyButton.hidden = true;
   moveButton.hidden = true;
+  downloadLink.hidden = true;
   outline.hidden = true;
   outlineButton.hidden = true;
   trashLink.classList.add("current");

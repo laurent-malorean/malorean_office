@@ -189,6 +189,9 @@ class FileSystemWorkspaceRepository:
         page = self._load(self._page_file(workspace, page_id), page_id)
         return PageSource(page.markdown, page.version)
 
+    def read_file(self, workspace: str, page_id: PageId) -> str:
+        return self._page_file(workspace, page_id).read_text(encoding="utf-8")
+
     def write_source(self, workspace: str, page_id: PageId, markdown: str, expected_version: str) -> PageSource:
         def replace_body(text: str) -> str:
             header, _ = split_header(text)

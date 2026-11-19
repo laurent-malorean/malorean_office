@@ -209,6 +209,10 @@ class WorkspaceRepository(Protocol):
 
     def read_source(self, workspace: str, page_id: PageId) -> PageSource: ...
 
+    def read_file(self, workspace: str, page_id: PageId) -> str:
+        """Le fichier Markdown entier de la page, en-tête (titre, propriétés) compris."""
+        ...
+
     def write_source(self, workspace: str, page_id: PageId, markdown: str, expected_version: str) -> PageSource:
         """Remplace le Markdown de la page ; VersionConflict si elle a changé depuis expected_version."""
         ...
