@@ -418,3 +418,15 @@ def test_a_node_dragged_out_as_a_root_keeps_its_note_and_color(wiki):
     page.mouse.up()
 
     saved(wiki, "- Racine\n- Idée <!-- couleur: rouge -->\n  > Sa note.\n")
+
+
+def test_the_title_of_a_node_shows_its_formatting_and_its_links_lead_to_pages(wiki):
+    page, _ = open_map(wiki, "- Voir **le glossaire** : [Glossaire](../glossaire-metier.md)\n")
+    node = page.locator(".mindmap-node").first
+
+    expect(node.locator(".mindmap-title strong")).to_have_text("le glossaire")
+    expect(node.locator(".mindmap-title a")).to_have_text("Glossaire")
+
+    node.locator(".mindmap-title a").click()
+
+    expect(page.locator("h1")).to_have_text("Glossaire métier")

@@ -185,6 +185,7 @@ Pas de soulignement.
 - **Écart entre deux frères** : 12 px, 20 px si l'un d'eux a une note.
 - Une racine a une **bordure 3 fois plus épaisse** que les autres nœuds.
 - **Taille selon le niveau** : racine (niveau 1) 20 % plus grande que le niveau 2 ; niveau 3 20 % plus petit que le niveau 2 ; niveau 4 et au-delà 20 % plus petits que le niveau 3.
+- Le titre d'un nœud s'affiche **mis en forme** (gras, italique…) et ses **liens** vers des pages du wiki s'ouvrent d'un clic (un lien vers une page absente est marqué comme tel).
 - **Double-clic sur le vide** : nouvelle racine à cet endroit. **Double-clic sur un nœud** (ou F2) : modifier son texte.
 - **Clic droit sur un nœud** (sur écran tactile : **appui long**) : un menu pour sa **couleur** (celles des canevas Obsidian : rouge, orange, jaune, vert, cyan, violet, ou sans couleur ; elle ne vaut que pour ce nœud), et pour ajouter un enfant, ajouter un frère, modifier, supprimer.
 - Pendant la saisie, **Maj+Entrée** ajoute une ligne : les lignes sous le titre forment la **note** du nœud (Markdown : puces, gras, liens…), affichée sous le titre, en plus petit. Entrée valide.

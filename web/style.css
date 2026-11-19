@@ -769,6 +769,8 @@ dialog.confirm p { margin: 0 0 20px; color: var(--muted); }
 .mindmap-node.drop-after { box-shadow: 0 3px 0 0 var(--fg); }
 .mindmap-node { width: max-content; text-align: left; }
 .mindmap-note { margin-top: 4px; font-size: 0.85em; font-weight: normal; color: var(--muted); white-space: normal; max-width: 40ch; }
+.mindmap-title p { margin: 0; }
+.mindmap-title a, .mindmap-note a { color: inherit; }
 .mindmap-note > :first-child { margin-top: 0; }
 .mindmap-note > :last-child { margin-bottom: 0; }
 .mindmap-note ul, .mindmap-note ol { margin: 0; padding-left: 1.2em; }

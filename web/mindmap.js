@@ -76,7 +76,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
 
   let saving = Promise.resolve();
   function save({ reload = false } = {}) {
-    const snapshot = JSON.parse(JSON.stringify(roots, (key, value) => (key === "note_blocks" ? undefined : value)));
+    const snapshot = JSON.parse(JSON.stringify(roots, (key, value) => (key.endsWith("_blocks") ? undefined : value)));
     saving = saving.then(async () => {
       try {
         version = (await api(url, { method: "PUT", body: { version, roots: snapshot } })).version;
@@ -117,7 +117,9 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
       const element = el("div", { class: classes.filter(Boolean).join(" "), "data-path": key, "data-level": Math.min(path.length, 4) });
       if (editing && samePath(path, editing.path)) element.append(textInput(node));
       else {
-        element.append(el("div", { class: "mindmap-title" }, [node.text]));
+        // Le titre mis en forme (gras, liens…) par le serveur ; à défaut (tout juste saisi), son texte.
+        const title = node.title_blocks?.length ? renderBlocks(node.title_blocks, { workspace }) : [node.text];
+        element.append(el("div", { class: "mindmap-title" }, title));
         if (node.note_blocks?.length) element.append(el("div", { class: "mindmap-note" }, renderBlocks(node.note_blocks, { workspace })));
       }
       nodes.append(element);
@@ -269,8 +271,8 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
       if (note) node.note = note;
       else delete node.note;
       selected = path;
-      // Une note modifiée est relue après l'enregistrement : le serveur la donne mise en forme.
-      if (changed || isNew) save({ reload: noteChanged });
+      // Titre ou note modifiés : relus après l'enregistrement, le serveur les donne mis en forme.
+      if (changed || isNew) save({ reload: true });
       render();
       surface.focus();
       then?.();
@@ -442,6 +444,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   surface.addEventListener("pointerdown", (event) => {
     if (event.target.closest(".mindmap-menu")) return;
     closeMenu();
+    if (event.target.closest("a")) return; // un lien d'un titre ou d'une note : il s'ouvre, le nœud ne bouge pas
     if (event.button !== 0 || event.target.closest(".mindmap-toolbar, .mindmap-input")) return;
     surface.focus();
     pointers.set(event.pointerId, [event.clientX, event.clientY]);

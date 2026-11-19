@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from wiki.application.ports import WorkspaceRepository
 from wiki.application.use_cases import CreateChildPage
 from wiki.domain.mindmap import MINDMAP_TYPE, TYPE_PROPERTY, MindMap, Node, NotAMindMap, Path, is_mindmap
-from wiki.domain.model import Block, Page, PageId, PageSummary
+from wiki.domain.model import Block, Page, PageId, PageSummary, page_links
 
 
 @dataclass(frozen=True)
@@ -19,6 +19,10 @@ class MindMapView:
     mindmap: MindMap
     # La note de chaque nœud qui en a une, en blocs, par chemin du nœud (racine, enfant, petit-enfant…).
     notes: Mapping[tuple[int, ...], tuple[Block, ...]] = field(default_factory=dict)
+    # Le titre de chaque nœud, mis en forme (gras, liens…), par chemin du nœud.
+    titles: Mapping[tuple[int, ...], tuple[Block, ...]] = field(default_factory=dict)
+    # Les pages absentes vers lesquelles mènent des liens des titres ou des notes.
+    missing_pages: frozenset[PageId] = frozenset()
 
 
 class CreateMindMap:
@@ -38,12 +42,13 @@ class OpenMindMap:
     def __call__(self, workspace: str, page_id: PageId) -> MindMapView:
         page = _mindmap_page(self._repository, workspace, page_id)
         mindmap, version = self._repository.read_mindmap(workspace, page_id)
-        notes = {
-            path: self._repository.blocks_of(workspace, page_id, node.note)
-            for path, node in _nodes(mindmap)
-            if node.note
-        }
-        return MindMapView(page.summary, version, mindmap, notes)
+        nodes = list(_nodes(mindmap))
+        blocks_of = lambda markdown: self._repository.blocks_of(workspace, page_id, markdown)  # noqa: E731
+        notes = {path: blocks_of(node.note) for path, node in nodes if node.note}
+        titles = {path: blocks_of(node.text) for path, node in nodes}
+        linked = {target for blocks in (*notes.values(), *titles.values()) for target in page_links(blocks)}
+        missing = frozenset(t for t in linked if not self._repository.page_exists(workspace, t))
+        return MindMapView(page.summary, version, mindmap, notes, titles, missing)
 
 
 class SaveMindMap:

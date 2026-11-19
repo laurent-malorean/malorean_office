@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-
 from fastapi import APIRouter
 from pydantic import BaseModel
 
@@ -12,10 +10,6 @@ from wiki.api.schemas import BlockOut, ChildPageIn, PageSummaryOut, block_out
 from wiki.application.mindmaps import CreateMindMap, MindMapView, OpenMindMap, SaveMindMap
 from wiki.application.ports import WorkspaceRepository
 from wiki.domain.mindmap import MindMap, Node, Root
-from wiki.domain.model import Block
-
-
-Notes = Mapping[tuple[int, ...], tuple[Block, ...]]
 
 
 class NodeIO(BaseModel):
@@ -23,11 +17,12 @@ class NodeIO(BaseModel):
     children: list[NodeIO] = []
     note: str | None = None  # Markdown sous le titre
     note_blocks: list[BlockOut] | None = None  # la note mise en forme, pour l'affichage (en lecture seule)
+    title_blocks: list[BlockOut] | None = None  # le titre mis en forme, pour l'affichage (en lecture seule)
     color: str | None = None  # une couleur des canevas Obsidian : rouge, orange, jaune, vert, cyan, violet
 
     @classmethod
-    def of(cls, node: Node, path: tuple[int, ...], notes: Notes) -> NodeIO:
-        return cls(**_fields(node, path, notes))
+    def of(cls, node: Node, path: tuple[int, ...], view: MindMapView) -> NodeIO:
+        return cls(**_fields(node, path, view))
 
     def node(self) -> Node:
         return Node(self.text, tuple(c.node() for c in self.children), self.note or "", self.color or "")
@@ -38,14 +33,19 @@ class RootIO(NodeIO):
     y: float
 
     @classmethod
-    def of_root(cls, root: Root, index: int, notes: Notes) -> RootIO:
-        return cls(x=root.x, y=root.y, **_fields(root.node, (index,), notes))
+    def of_root(cls, root: Root, index: int, view: MindMapView) -> RootIO:
+        return cls(x=root.x, y=root.y, **_fields(root.node, (index,), view))
 
 
-def _fields(node: Node, path: tuple[int, ...], notes: Notes) -> dict:
-    fields: dict = {"text": node.text, "children": [NodeIO.of(c, (*path, i), notes) for i, c in enumerate(node.children)]}
+def _fields(node: Node, path: tuple[int, ...], view: MindMapView) -> dict:
+    missing = view.missing_pages
+    fields: dict = {
+        "text": node.text,
+        "children": [NodeIO.of(c, (*path, i), view) for i, c in enumerate(node.children)],
+        "title_blocks": [block_out(b, missing) for b in view.titles.get(path, ())],
+    }
     if node.note:
-        fields |= {"note": node.note, "note_blocks": [block_out(b) for b in notes.get(path, ())]}
+        fields |= {"note": node.note, "note_blocks": [block_out(b, missing) for b in view.notes.get(path, ())]}
     if node.color:
         fields["color"] = node.color
     return fields
@@ -60,7 +60,7 @@ class MindMapOut(BaseModel):
     @classmethod
     def of(cls, view: MindMapView) -> MindMapOut:
         return cls(id=str(view.page.id), title=view.page.title, version=view.version,
-                   roots=[RootIO.of_root(r, i, view.notes) for i, r in enumerate(view.mindmap.roots)])
+                   roots=[RootIO.of_root(r, i, view) for i, r in enumerate(view.mindmap.roots)])
 
 
 class MindMapIn(BaseModel):

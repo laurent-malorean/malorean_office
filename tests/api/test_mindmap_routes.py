@@ -30,6 +30,14 @@ def client(root: Path):
         yield client
 
 
+def without_display(nodes):
+    """Les nœuds sans leur mise en forme pour l'affichage (titres et notes en blocs)."""
+    return [
+        {k: (without_display(v) if k == "children" else v) for k, v in n.items() if k not in ("title_blocks", "note_blocks")}
+        for n in nodes
+    ]
+
+
 def create(client):
     version = client.get("/api/workspaces/doc/pages/accueil").json()["version"]
     return client.post("/api/workspaces/doc/mindmaps/accueil", json={"title": "Lancement produit", "position": 1, "version": version})
@@ -57,7 +65,7 @@ def test_save_then_open_a_mindmap(root, client):
 
     assert saved.status_code == 200
     again = client.get("/api/workspaces/doc/mindmap/accueil/lancement-produit").json()
-    assert again["roots"] == ROOTS and again["version"] == saved.json()["version"]
+    assert without_display(again["roots"]) == ROOTS and again["version"] == saved.json()["version"]
     assert "- Objectifs\n  - Clients\n    - PME\n- Risques\n" in (root / "doc/wiki/accueil/lancement-produit.md").read_text(encoding="utf-8")
 
 
@@ -111,3 +119,17 @@ def test_the_color_of_a_node_is_saved_and_an_unknown_one_refused(client):
     assert opened["roots"][0]["color"] == "rouge"
     assert "color" not in opened["roots"][0]["children"][0]
     assert wrong.status_code == 422
+
+
+def test_the_title_of_a_node_is_given_formatted_with_its_links(client):
+    create(client)
+    version = client.get("/api/workspaces/doc/mindmap/accueil/lancement-produit").json()["version"]
+    roots = [{"x": 0, "y": 0, "text": "Voir **l'accueil** : [Accueil](../accueil.md)", "children": []}]
+
+    client.put("/api/workspaces/doc/mindmap/accueil/lancement-produit", json={"version": version, "roots": roots})
+
+    root = client.get("/api/workspaces/doc/mindmap/accueil/lancement-produit").json()["roots"][0]
+    assert root["text"] == "Voir **l'accueil** : [Accueil](../accueil.md)"  # le Markdown, pour le modifier
+    spans = root["title_blocks"][0]["spans"]
+    assert {"text": "l'accueil", "marks": ["bold"]} in spans
+    assert spans[-1]["link"] == {"type": "page", "page": "accueil", "exists": True}
