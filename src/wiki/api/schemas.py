@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel
@@ -269,6 +270,26 @@ class PropertyOut(BaseModel):
     @classmethod
     def of(cls, prop: Property) -> PropertyOut:
         return cls(name=prop.name, value=prop.value, editable=prop.editable)
+
+
+class VersionOut(BaseModel):
+    id: str
+    date: datetime
+    author: str
+    message: str
+
+
+class OldPageOut(BaseModel):
+    """Une ancienne version d'une page, à afficher sans la modifier."""
+
+    title: str
+    properties: list[PropertyOut]
+    blocks: list[BlockOut]
+
+
+class RestoreIn(BaseModel):
+    # Version actuelle de la page (celle affichée) : refusé si elle a changé entre-temps.
+    version: str
 
 
 class AttachmentOut(BaseModel):

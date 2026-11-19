@@ -55,7 +55,15 @@ Projet
 - Ses propres enregistrements ne déclenchent pas ce bandeau.
 - Un onglet caché ne reçoit rien ; il se met à jour quand on y revient.
 
-### 1.6 Fil d'Ariane
+### 1.6 Historique d'une page
+
+- Chaque modification d'une page devient une **version** : la date, **qui** l'a faite (la personne connectée, la clé d'API d'une IA, ou « hors du wiki » pour Obsidian ou une modification à la main) et les pages concernées. Des modifications rapprochées (une saisie bloc par bloc) font une seule version.
+- Le bouton **« Historique »** d'une page liste ses versions, la plus récente d'abord ; on en **ouvre** une pour la lire, sans la modifier.
+- On peut **restaurer** une version : titre, propriétés et contenu reviennent tels qu'ils étaient. C'est une nouvelle version : on ne perd jamais rien.
+- L'historique suit une page passée par la corbeille.
+- Un workspace qui se trouve déjà dans un autre dépôt git (les workspaces d'exemple du code) n'a pas d'historique propre.
+
+### 1.7 Fil d'Ariane
 
 - Au-dessus de chaque page s'affiche un fil d'Ariane : le chemin de la page principale jusqu'à la page courante, en suivant le rangement.
 

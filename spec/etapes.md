@@ -251,3 +251,9 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Une page ouverte se met à jour quand elle change ailleurs (IA, Obsidian, à la main, autre onglet) ; pendant une saisie, un bandeau propose de recharger.
     - Le serveur prévient les navigateurs (server-sent events) ; les changements de fichiers sont signalés par le système (watchfiles), sans relecture en boucle.
     - Connexion ouverte seulement quand l'onglet est visible (limite de 6 connexions par site en http).
+
+36. **Historique des pages (git)** — *terminée*
+    - Un dépôt git par workspace ; une version après chaque modification (après 3 s de calme), signée : personne, clé d'API, ou « hors du wiki ».
+    - Bouton « Historique » : liste des versions, lecture d'une ancienne version, restauration (une nouvelle version : rien n'est perdu).
+    - Pas d'historique pour un workspace déjà dans un autre dépôt git (workspaces d'exemple du dépôt du code).
+    - En attendant, sur malorean : sauvegarde par cron toutes les 5 minutes (même dépôt, repris par le wiki).

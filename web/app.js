@@ -294,12 +294,15 @@ function renderBreadcrumb(workspace, items, root) {
 
 function closeMenus() {
   setMenuOpen(false);
+  historyList.hidden = true;
   if (outlineIsOverlay()) setOutlineOpen(false);
   for (const menu of breadcrumb.querySelectorAll(".crumb-menu")) menu.hidden = true;
   for (const button of breadcrumb.querySelectorAll("button.crumb")) button.setAttribute("aria-expanded", "false");
 }
 
 const editButton = $("edit-button");
+const historyButton = $("history-button");
+const historyList = $("history-list");
 const deleteButton = $("delete-button");
 const trashLink = $("trash-link");
 
@@ -340,6 +343,12 @@ function renderPage(workspace, page, root) {
   document.title = page.title;
   trashLink.classList.remove("current");
   editButton.hidden = false;
+  historyButton.hidden = false;
+  historyButton.onclick = (event) => {
+    event.stopPropagation();
+    if (historyList.hidden) openHistory(workspace, page, root);
+    else historyList.hidden = true;
+  };
   // La page principale ne peut pas être supprimée.
   deleteButton.hidden = page.id === root.id;
   deleteButton.onclick = async () => {
@@ -424,6 +433,63 @@ function showChangedBanner() {
     el("button", { type: "button", onclick: () => route() }, ["Recharger"]),
   ]);
   content.before(banner); // hors du contenu : il reste quand la saisie se ferme et que la page se redessine
+}
+
+// --- Historique : les versions de la page, en ouvrir une, la restaurer ---
+
+const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+
+async function openHistory(workspace, page, root) {
+  const path = page.id.split("/").map(encodeURIComponent).join("/");
+  historyList.replaceChildren(el("div", { class: "history-empty" }, ["Chargement…"]));
+  historyList.hidden = false;
+  try {
+    const versions = await api(`/workspaces/${encodeURIComponent(workspace)}/history/${path}`);
+    historyList.replaceChildren(
+      ...(versions.length
+        ? versions.map((version) =>
+            el("button", { type: "button", role: "menuitem", class: "history-item", onclick: () => showOldVersion(workspace, page, root, version) }, [
+              el("span", { class: "history-date" }, [dateFormat.format(new Date(version.date))]),
+              el("span", { class: "history-author" }, [version.author]),
+              el("span", { class: "history-message" }, [version.message]),
+            ]),
+          )
+        : [el("div", { class: "history-empty" }, ["Aucune version enregistrée pour l'instant."])]),
+    );
+  } catch (error) {
+    historyList.replaceChildren(el("div", { class: "history-empty" }, [error.message]));
+  }
+}
+
+async function showOldVersion(workspace, page, root, version) {
+  historyList.hidden = true;
+  const path = page.id.split("/").map(encodeURIComponent).join("/");
+  let old;
+  try {
+    old = await api(`/workspaces/${encodeURIComponent(workspace)}/versions/${version.id}/${path}`);
+  } catch (error) {
+    notify(error.message, "error");
+    return;
+  }
+  const restore = async () => {
+    try {
+      await api(`/workspaces/${encodeURIComponent(workspace)}/versions/${version.id}/restore/${path}`, { method: "POST", body: { version: page.version } });
+      notify("Version restaurée.");
+    } catch (error) {
+      notify(error.message, "error");
+    }
+    route();
+  };
+  editButton.hidden = true;
+  content.replaceChildren(
+    el("div", { class: "old-version-banner", role: "status" }, [
+      el("span", {}, [`Version du ${dateFormat.format(new Date(version.date))}, par ${version.author}.`]),
+      el("button", { type: "button", onclick: restore }, ["Restaurer cette version"]),
+      el("button", { type: "button", onclick: () => route() }, ["Revenir à la page actuelle"]),
+    ]),
+    el("h1", { class: "page-title" }, [old.title]),
+    el("div", { class: "blocks old-version" }, renderBlocks(old.blocks, { workspace, page })),
+  );
 }
 
 // Page importée d'un PDF : tant que la transcription n'est pas prête, la page se relit d'elle-même
@@ -558,6 +624,7 @@ function renderError(message) {
   breadcrumb.replaceChildren();
   editButton.hidden = true;
   deleteButton.hidden = true;
+  historyButton.hidden = true;
   content.replaceChildren(el("h1", {}, ["Erreur"]), el("p", { class: "error" }, [message]), el("p", {}, [el("a", { href: "#/" }, ["Retour à l'accueil"])]));
 }
 
@@ -570,6 +637,7 @@ async function renderTrash(workspace) {
   document.title = "Corbeille";
   editButton.hidden = true;
   deleteButton.hidden = true;
+  historyButton.hidden = true;
   outline.hidden = true;
   outlineButton.hidden = true;
   trashLink.classList.add("current");

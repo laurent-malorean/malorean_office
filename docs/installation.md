@@ -126,6 +126,12 @@ Si le mode avec modèle tient confortablement, l'activer dans `.env` puis relanc
 WIKI_PDF_LAYOUT=1
 ```
 
+## Historique des pages
+
+Le wiki garde l'historique de chaque workspace dans git : `git` doit être installé sur la machine (`git --version`, sinon `sudo apt install git`). Rien à configurer : le dépôt de chaque workspace est créé à la première modification (ou repris s'il existe déjà).
+
+Si une sauvegarde par cron (`git add -A && git commit` toutes les 5 minutes) avait été mise en place avant, elle peut rester (elle complète) ou être retirée : `crontab -e`, supprimer la ligne.
+
 ## Mettre à jour
 
 Recopier le projet, **sans écraser les pages** écrites sur le Raspberry Pi :

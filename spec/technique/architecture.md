@@ -107,6 +107,15 @@ workspaces/
 - `/api/gpt/openapi.json` est public (ChatGPT l'importe par son adresse) et annonce `WIKI_PUBLIC_URL` comme serveur. Les écritures portent `x-openai-isConsequential: false` (« Toujours autoriser » possible).
 - Exposition : Tailscale Funnel (HTTPS public vers `127.0.0.1:8090`), `WIKI_SECURE_COOKIES=1`.
 
+## Historique (git)
+
+- Un dépôt git par workspace, dans son dossier (`.git`, caché : ignoré par le wiki et par Obsidian) ; créé au premier enregistrement, ou repris s'il existe (sauvegarde par cron). Rien d'historisé pour un workspace déjà dans un autre dépôt git (dépôt du code). Fichiers temporaires et `.obsidian/` exclus (`.git/info/exclude`).
+- `GitHistory` (`infrastructure/git_history.py`, commande `git`) : `record` (un commit de tout le workspace, auteur donné, rien si inchangé), `versions` (`git log --follow` : suit la corbeille), `page_at` (fichier tel qu'il était, à son chemin d'alors ; identifiant de version vérifié : 40 caractères hexadécimaux, jamais une option de git).
+- Quand et qui (`application/history.py`) : `VersionRecorder` écoute les changements de pages (le même `ChangeHub` que la mise à jour en direct) et enregistre une version par workspace après `history_calm` secondes de calme (3 s). `Authors` : une écriture par le wiki (méthode POST/PUT/PATCH/DELETE, workspace dans l'adresse ou clé d'API) note son auteur ; sinon « hors du wiki ».
+- Consulter : `PageHistory`, `OpenVersion` (page reconstruite depuis le texte d'alors : `page_from_text`), `RestoreVersion` (`write_file` : tout le fichier, avec contrôle de version).
+- Routes : `GET /api/workspaces/{ws}/history/{page}`, `GET /api/workspaces/{ws}/versions/{id}/{page}`, `POST /api/workspaces/{ws}/versions/{id}/restore/{page}` `{version}`.
+- Front : bouton « Historique » (liste), ancienne version affichée en lecture seule avec un bandeau « Restaurer cette version » / « Revenir à la page actuelle ».
+
 ## Mise à jour en direct (server-sent events)
 
 - `FilePageChanges` (`infrastructure/page_changes.py`, watchfiles : inotify sous Linux, pas de relecture en boucle) signale chaque fichier de page (.md visible) créé, modifié ou supprimé, quelle qu'en soit l'origine.

@@ -28,6 +28,10 @@ from wiki.api.schemas import (
     PageOut,
     PageSummaryOut,
     PageTreeOut,
+    OldPageOut,
+    RestoreIn,
+    VersionOut,
+    block_out,
     ImportIn,
     WebImportOut,
     AttachmentOut,
@@ -44,7 +48,7 @@ from wiki.api.schemas import (
     WorkspaceIn,
     WorkspaceOut,
 )
-from wiki.application.history import Authors, VersionRecorder
+from wiki.application.history import Authors, OpenVersion, PageHistory, RestoreVersion, VersionRecorder
 from wiki.application.ports import Accounts, ApiKey, ApiKeys, AttachmentTooLarge, History, PageChanges, RevokedSessions, WorkspaceRepository
 from wiki.application.use_cases import (
     CreateChildPage,
@@ -303,6 +307,32 @@ def create_app(
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
+
+    # --- Historique ---
+
+    @app.get("/api/workspaces/{workspace}/history/{page_id:path}")
+    def page_history(workspace: str, page_id: str) -> list[VersionOut]:
+        if history is None:
+            return []
+        versions = PageHistory(repository, history)(workspace, parse_page_id(page_id))
+        return [VersionOut(id=v.id, date=v.date, author=v.author, message=v.message) for v in versions]
+
+    @app.get("/api/workspaces/{workspace}/versions/{version_id}/{page_id:path}", response_model_exclude_none=True)
+    def old_version(workspace: str, version_id: str, page_id: str) -> OldPageOut:
+        if history is None:
+            raise HTTPException(status_code=404, detail="Pas d'historique.")
+        page = OpenVersion(repository, history)(workspace, parse_page_id(page_id), version_id)
+        return OldPageOut(
+            title=page.title,
+            properties=[PropertyOut.of(p) for p in page.properties],
+            blocks=[block_out(b) for b in page.blocks],
+        )
+
+    @app.post("/api/workspaces/{workspace}/versions/{version_id}/restore/{page_id:path}")
+    def restore_version(workspace: str, version_id: str, page_id: str, body: RestoreIn) -> SourceOut:
+        if history is None:
+            raise HTTPException(status_code=404, detail="Pas d'historique.")
+        return SourceOut.of(RestoreVersion(repository, history)(workspace, parse_page_id(page_id), version_id, body.version))
 
     @app.delete("/api/workspaces/{workspace}/pages/{page_id:path}")
     def delete(workspace: str, page_id: str) -> TrashEntryOut:

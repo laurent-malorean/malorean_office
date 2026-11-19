@@ -45,6 +45,8 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 33. Importer un PDF depuis son adresse (« /pdf », API, ChatGPT, MCP)
 - [x] 34. Importer une page web depuis son adresse (import_page, set_transcript)
 - [x] 35. Mise à jour en direct des pages ouvertes (server-sent events)
+- [x] 36. Historique des pages (git) : versions signées, consulter, restaurer
+- [ ] Sauvegarde hors du Pi (envoi du dépôt git ailleurs)
 
 ## Finitions
 
