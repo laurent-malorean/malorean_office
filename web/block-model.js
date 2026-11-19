@@ -20,6 +20,7 @@ const BLOCK_COMMANDS = [
   { icon: "📄", label: "Page", keys: "sous-page enfant nouvelle", page: "page" },
   { icon: "🧠", label: "MindMapping", keys: "carte mentale mind map mindmap", page: "mindmap" },
   { icon: "▦", label: "Kanban", keys: "tableau trello taches colonnes cartes", page: "kanban" },
+  { icon: "👥", label: "CRM", keys: "crm clients contacts personnes prospects actions", page: "crm" },
   { icon: "📎", label: "Pièce jointe", keys: "fichier image document attachment upload", attach: true },
   { icon: "📑", label: "PDF depuis une adresse", keys: "pdf import adresse url source lien", importPdf: true },
   { icon: "H1", label: "Titre 1", keys: "heading h1", template: "# " },

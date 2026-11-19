@@ -10,6 +10,7 @@ import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { attachMindMap } from "./mindmap.js";
 import { attachKanban } from "./kanban.js";
+import { attachCrm, attachCrmPerson } from "./crm.js";
 import { renderProperties } from "./properties.js";
 import { onSessionExpired, watchWorkspace } from "./live.js";
 import { loadConfig } from "./config.js";
@@ -420,6 +421,8 @@ function renderPage(workspace, page, root) {
   showOfflineButton(workspace, page, root);
   if (page.mindmap) return renderMindMapPage(workspace, page);
   if (page.kanban) return renderKanbanPage(workspace, page);
+  if (page.crm) return renderCrmPage(workspace, page, attachCrm, (changed) => changed.startsWith(`${page.id}/`) || changed === page.id);
+  if (page.crm_person) return renderCrmPage(workspace, page, attachCrmPerson, (changed) => changed === page.id);
   const blocks = el("div", { class: "blocks" }, renderBlocks(page.blocks, { workspace, page }));
   // Une page enfant est un bloc comme un autre, à l'endroit de son lien. Celles qui n'ont pas de lien
   // (fichiers ajoutés à la main) s'affichent de la même façon, à la fin de la page.
@@ -472,6 +475,22 @@ function renderKanbanPage(workspace, page) {
     .then((board) => {
       // Changé ailleurs (une IA, un autre onglet, Obsidian) : le tableau se met à jour.
       watch(workspace, (changed) => changed === page.id && board.refresh(), () => board.refresh());
+    })
+    .catch((error) => renderError(error.message));
+}
+
+// Un CRM (ses personnes) ou la fiche d'une personne : son titre, puis l'écran du CRM (crm.js) à la place des blocs.
+// concerns(page changée) : ce changement la concerne-t-elle ? (un CRM suit aussi ses personnes).
+function renderCrmPage(workspace, page, attach, concerns) {
+  editButton.hidden = Boolean(page.crm); // un CRM n'a pas de texte ; une personne se modifie aussi en Markdown
+  outline.hidden = true;
+  outlineButton.hidden = true;
+  const surface = el("div", { class: "crm-page" });
+  content.replaceChildren(editableTitle(workspace, page), surface);
+  attach({ container: surface, workspace, pageId: page.id, api })
+    .then((screen) => {
+      // Changé ailleurs (une IA, un autre onglet, Obsidian) : l'écran se met à jour.
+      watch(workspace, (changed) => concerns(changed) && screen.refresh(), () => screen.refresh());
     })
     .catch((error) => renderError(error.message));
 }
@@ -889,11 +908,11 @@ function setOfflineButton(kept) {
   offlineButton.classList.toggle("active", kept);
 }
 
-// Une page de texte (ni la page principale, gardée d'office, ni une carte, ni un tableau) se met hors connexion ;
+// Une page de texte (ni la page principale, gardée d'office, ni une carte, ni un tableau, ni le CRM) se met hors connexion ;
 // une page déjà gardée a sa copie renouvelée à chaque affichage, la page principale aussi.
 async function showOfflineButton(workspace, page, root) {
   const isMain = page.id === root.id;
-  offlineButton.hidden = isMain || Boolean(page.mindmap || page.kanban);
+  offlineButton.hidden = isMain || Boolean(page.mindmap || page.kanban || page.crm || page.crm_person);
   try {
     if (isMain) await offline.keepMain(workspace, page);
     const kept = await offline.isKept(workspace, page.id);

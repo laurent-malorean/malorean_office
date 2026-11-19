@@ -19,6 +19,7 @@ from wiki.application.ports import (
     WorkspaceNotFound,
 )
 from wiki.application.imports import NotAPdf, NotAWebPage
+from wiki.domain.crm import InvalidAction, NotACrm, NotAPerson
 from wiki.domain.kanban import InvalidBoard, NotABoard
 from wiki.domain.mindmap import InvalidMindMap, NodeNotFound, NotAMindMap
 from wiki.domain.editing import AmbiguousSection, InvalidBlockPosition, SectionNotFound
@@ -50,6 +51,9 @@ _ERRORS: list[tuple[type[Exception], int, str]] = [
     (PageHasNoSubPages, 422, "{error}."),
     (InvalidBoard, 422, "tableau refusé : {error}"),
     (NotABoard, 422, "{error}"),
+    (InvalidAction, 422, "action refusée : {error}"),
+    (NotACrm, 422, "{error}"),
+    (NotAPerson, 422, "{error}"),
     (SectionNotFound, 422, "Section introuvable : {error}."),
     (AmbiguousSection, 422, "Section ambiguë : {error}."),
     (InvalidWorkspace, 422, "workspace invalide : {error}"),

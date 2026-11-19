@@ -1,4 +1,4 @@
-// Éditeur de blocs : ce qui se crée à l'endroit d'un bloc. Une page enfant (page, carte mentale, tableau Kanban),
+// Éditeur de blocs : ce qui se crée à l'endroit d'un bloc. Une page enfant (page, carte mentale, tableau Kanban, CRM),
 // dont le lien apparaît à cet endroit, puis qu'on ouvre ; une pièce jointe ; une page faite d'un PDF (« /pdf »).
 //
 // ctx : { api, workspace, page() (la page affichée), insertEditorAt(position, élément), setEditor(éditeur ou null),
@@ -12,6 +12,7 @@ const NEW_PAGE = {
   page: { route: "children", icon: "📄", label: "Titre de la nouvelle page", created: "Page" },
   mindmap: { route: "mindmaps", icon: "🧠", label: "Nom de la carte mentale", created: "Carte mentale" },
   kanban: { route: "kanbans", icon: "▦", label: "Nom du tableau", created: "Tableau" },
+  crm: { route: "crms", icon: "👥", label: "Nom du CRM", created: "CRM" },
 };
 
 export function blockCreation(ctx) {

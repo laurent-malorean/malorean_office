@@ -922,3 +922,55 @@ dialog.kanban-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 /* Sans réseau : ni arbre, ni recherche, ni corbeille, ni déconnexion, ni création de workspace. */
 .offline .tree, .offline .search, .offline .search-results, .offline .trash-link, .offline .menu-new, .offline .menu-sep { display: none !important; }
 .offline .offline-section { flex: 1; max-height: none; border-top: 0; }
+
+/* CRM : la page d'un CRM (ses personnes) et la fiche d'une personne. IN (vers nous) en bleu, OUT (vers elle) en vert. */
+.crm-toolbar { display: flex; gap: 8px; margin: 8px 0 12px; flex-wrap: wrap; }
+.crm-search { flex: 1; min-width: 200px; }
+.crm-search, .crm-input, .crm-textarea { padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); font: inherit; font-size: 14px; }
+.crm-textarea { width: 100%; resize: vertical; }
+.crm-adding { margin-bottom: 8px; }
+.crm-adding .crm-input { width: 100%; }
+.crm-people { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.crm-person { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(100px, 1fr) minmax(160px, 2fr); gap: 12px; padding: 8px 6px; border-bottom: 1px solid var(--border); color: var(--fg); text-decoration: none; }
+.crm-person:hover { background: var(--hover); }
+.crm-person-name { font-weight: 600; overflow-wrap: anywhere; }
+.crm-person-meta, .crm-person-latest { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.crm-person-latest.late, .crm-action.late .crm-action-line { color: var(--error); }
+@media (max-width: 640px) { .crm-person { grid-template-columns: 1fr; gap: 2px; } }
+.crm-empty { color: var(--muted); }
+.crm-company { margin: 4px 0 12px; color: var(--muted); }
+.crm-fields { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 0 8px; }
+.crm-fields dt { color: var(--muted); padding: 3px 0; }
+.crm-fields dd { margin: 0; }
+.crm-field { border: 0; background: none; color: var(--fg); font: inherit; padding: 3px 4px; border-radius: 4px; cursor: text; text-align: left; overflow-wrap: anywhere; }
+.crm-field:hover { background: var(--hover); }
+.crm-field.empty { color: var(--muted); }
+.crm-section { margin-top: 16px; }
+.crm-section h2, .crm-actions-head h2 { margin: 0 0 8px; font-size: 18px; }
+.crm-section h3 { margin: 0 0 6px; font-size: 15px; color: var(--muted); }
+.crm-section-head { display: flex; align-items: baseline; gap: 8px; }
+.crm-notes > :first-child { margin-top: 0; }
+.crm-buttons { display: flex; gap: 8px; margin-top: 6px; }
+.crm-actions-head { display: flex; align-items: center; gap: 8px; margin-top: 24px; flex-wrap: wrap; }
+.crm-actions-head h2 { flex: 1; margin: 0; }
+.button.crm-in, .crm-toggle.in.chosen { color: rgb(var(--color-blue-rgb)); border-color: rgb(var(--color-blue-rgb)); }
+.button.crm-out, .crm-toggle.out.chosen { color: rgb(var(--color-green-rgb)); border-color: rgb(var(--color-green-rgb)); }
+.crm-action-list { list-style: none; margin: 0; padding: 0; }
+.crm-action { display: flex; gap: 8px; width: 100%; padding: 6px; border: 0; border-radius: 4px; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.crm-action:hover { background: var(--hover); }
+.crm-action-line { overflow-wrap: anywhere; }
+.crm-direction { width: 1em; font-weight: 700; }
+.crm-direction.in { color: rgb(var(--color-blue-rgb)); }
+.crm-direction.out { color: rgb(var(--color-green-rgb)); }
+dialog.crm-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; padding: 20px 24px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--fg); box-shadow: var(--shadow); }
+dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.crm-dialog-head { display: flex; align-items: center; justify-content: space-between; }
+.crm-dialog-head h2 { margin: 0; font-size: 20px; }
+.crm-toggles { display: flex; gap: 8px; margin: 12px 0; }
+.crm-toggle { flex: 1; padding: 8px; border: 2px solid var(--border); border-radius: 6px; background: none; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
+.crm-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.crm-row .crm-label { flex: 1; min-width: 140px; }
+.crm-label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+.crm-label .crm-input, .crm-label .crm-textarea { color: var(--fg); }
+.crm-meta { color: var(--muted); font-size: 13px; }
+.crm-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }

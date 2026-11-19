@@ -23,7 +23,7 @@ Référence fonctionnelle : `spec/spec-fonctionnelles.md`. Périmètre et décis
 - Variables d'environnement, ou fichier `.env` à la racine (exclu de git) : `WIKI_WORKSPACES` (racine des workspaces, défaut `workspaces/`), `WIKI_ACCOUNTS` (comptes, défaut `_SECRET/comptes.txt`), `WIKI_SECRET_KEY` (signature des sessions, créée dans `.env` au premier lancement), `WIKI_SECURE_COOKIES=1` (en HTTPS), `WIKI_API_KEYS` (clés d'API, défaut `_SECRET/cles-api.txt`), `WIKI_WEB` (front), `WIKI_HOST` (défaut 127.0.0.1).
 - Comptes : `uv run wiki-compte ajouter <login>` (voir `docs/connexion.md`). Clés d'API : `uv run wiki-cle creer <nom> --workspace <ws> [--workspace <ws2>…]`, `wiki-cle workspaces <nom> <ws>…` (voir `docs/chatgpt.md`).
 - Tests : `uv run pytest` (tout) ; `uv run pytest -m "not navigateur"` (rapides, sans navigateur) ; `uv run pytest -m charge` (tests de charge, seulement sur demande : un workspace de 10 000 pages généré, `WIKI_CHARGE_PAGES` pour en changer ; durée maximale par opération, résumé des durées et de la mémoire à la fin ; une opération encore trop lente est marquée échec attendu, `xfail` strict, à retirer quand elle passe).
-- Tests de l'interface sans navigateur : `tests/interface/*.test.mjs`, lancés par `node --test` (sans outil de construction : les modules de `web/` s'importent tels quels) et joués par pytest (`tests/interface/test_interface.py`, ignoré si Node manque). Logique sans écran à tester ainsi : `rebase-edit.js`, `merge-board.js`, `save-queue.js`, `text-editing.js`, `mindmap-tree.js` (arbre de la carte), `kanban-board.js` (déplacements du tableau).
+- Tests de l'interface sans navigateur : `tests/interface/*.test.mjs`, lancés par `node --test` (sans outil de construction : les modules de `web/` s'importent tels quels) et joués par pytest (`tests/interface/test_interface.py`, ignoré si Node manque). Logique sans écran à tester ainsi : `rebase-edit.js`, `merge-board.js`, `save-queue.js`, `text-editing.js`, `mindmap-tree.js` (arbre de la carte), `kanban-board.js` (déplacements du tableau), `crm-model.js` (règles de l'écran du CRM).
 - Contrôles avant chaque commit : `.githooks/pre-commit` (activé par `git config core.hooksPath .githooks`) : analyse du code (`ruff check --select F`), puis tests rapides (`-m 'not navigateur'`), et, sur demande, les tests dans le navigateur (`WIKI_NAVIGATEUR=1`, ou `git config wiki.navigateur true`) ; un échec refuse le commit.
 - Première installation du navigateur de test : `uv run playwright install chromium` (téléchargé dans le cache de la machine, hors du projet).
 
@@ -43,7 +43,7 @@ src/wiki/
     trash.py       la corbeille (DeletePage, RestorePage, PurgeTrash)
     ai_writing.py  pour une IA, sur la version du moment (AppendToPage, ReplaceSection, ReadPage, CreatePageAtEnd…)
     imports.py     importer depuis une adresse (ImportPdf, ImportPage, SetTranscript)
-    kanban_comments.py, kanbans.py, mindmaps.py, history.py
+    kanban_comments.py, kanbans.py, mindmaps.py, crm.py, history.py
                    commentaires Kanban signés par le wiki, types de page, historique
   infrastructure/markdown_fs/
     markdown_parser.py  Markdown → blocs (+ Markdown de chaque bloc)
@@ -57,7 +57,7 @@ src/wiki/
   api/
     schemas.py     contrats JSON (pydantic) et conversion depuis le domaine
     app.py         assemblage : connexion (sessions, clés d'API), limites, cycle de vie, serveur MCP
-    pages.py, trash.py, history.py, attachments.py, mindmaps.py, kanbans.py
+    pages.py, trash.py, history.py, attachments.py, mindmaps.py, kanbans.py, crm.py
                    routes par sujet (APIRouter), qui n'appellent que des cas d'usage
     errors.py      erreurs métier → codes HTTP
     mcp.py         serveur MCP (outils pour les IA) ; ai_models.py, ai_mindmaps.py : ses réponses
@@ -270,6 +270,16 @@ Codes d'erreur : 401 connexion requise ou identifiants incorrects, 429 trop d'es
 - Commentaires signés par le wiki (`domain/kanban.py` `sign_comments`) : un commentaire déjà là reste tel quel (même carte déplacée) ; un nouveau prend l'auteur connecté (session ou « clé <nom> ») et l'heure du wiki ; l'auteur modifie (date gardée) ou supprime les siens ; celui d'un autre ne change ni ne disparaît, sauf avec sa carte (`ForeignComment`, 422). Appliqué par `SaveBoard` (interface) et, sur une page Kanban, par `SavePageSource`, `ReplacePage`, `ReplaceSection`, `AppendToPage` (IA, auteur passé par le serveur MCP) : le tableau signé est alors écrit par `write_typed`.
 - Cas d'usage `application/kanbans.py` : `CreateBoard` (la page naît avec ses trois colonnes, en une écriture : `typed_text`), `OpenBoard` (descriptions en blocs, pages absentes), `SaveBoard`. Routes `api/kanbans.py` : `POST /api/workspaces/{ws}/kanbans/{parent}`, `GET|PUT /api/workspaces/{ws}/kanban/{page}`. `PageOut.kanban`.
 - Front Kanban en trois parties : `web/kanban-board.js` (le modèle : toutes les opérations sur le tableau, sans écran, testé par `node --test`), `web/kanban-view.js` (l'affichage : tableau et carte ouverte construits d'après l'état, chaque geste appelle une action), `web/kanban.js` (l'écran : état de la saisie, gestes → opérations du modèle, enregistrement) : glisser-déposer HTML (cartes, colonnes), fenêtre de la carte (`<dialog>`), tableau enregistré entier après chaque changement, par `web/synced-document.js` comme la carte.
+
+
+## CRM (types de page)
+
+- Spécification : `spec/crm.md`. Livré : personnes et actions (livrable 46 de `TODO.md`) ; entreprises, NODATA en page et gestes sur plusieurs fichiers à venir.
+- Deux types : `crm` (le CRM, sans texte) et `crm-personne` (une personne, rangée sous son CRM). Le CRM refuse toute autre sous-page (`check_can_have_sub_pages`) : ses personnes sont créées par `CreatePerson`, directement avec `create_page`, sans lien dans le CRM (sa liste est calculée). Plusieurs CRM par workspace.
+- Domaine `domain/crm.py` : `Action(direction, status, date, title, channel, description, author, company)` (IN/OUT ; TODO, Progress, WaitingFor, Done, Cancel ; date `AAAA-MM-JJ`), `Person(notes, actions)` ; `initial_status` (IN → TODO, OUT → choisi ou Done), `ordered` (en cours puis terminées, chacune de la plus récente à la plus ancienne), `add_action`, `update_action` (auteur et entreprise gardés), `delete_action` (par la place dans cet ordre) ; `company_of` (propriété `entreprise`, NODATA sans elle).
+- Champs d'une personne (fonction, email, telephone, linkedin) : des propriétés de sa page, modifiées par la route des propriétés. Format `markdown_fs/crm_format.py` : notes, `## Actions`, `### date · sens · statut · titre`, `<!-- canal: … · auteur: … · entreprise: … -->`, description ; un `###` illisible (statut inconnu) reste du texte de l'action d'avant.
+- Cas d'usage `application/crm.py` : `CreateCrm`, `OpenCrm` (personnes, entreprise, fonction, dernière action, lus à chaque ouverture), `CreatePerson`, `OpenPerson`, `AddAction` (auteur = la personne connectée, entreprise du moment), `UpdateAction`, `DeleteAction`, `SaveNotes` : chacun n'écrit que le fichier de la personne (`write_typed`, version vérifiée, une version d'historique). Routes `api/crm.py` : `POST /api/workspaces/{ws}/crms/{parent}`, `GET …/crm/{crm}`, `POST …/crm-people/{crm}`, `GET …/crm-person/{personne}`, `POST|PUT|DELETE …/crm-actions/{personne}` (`?index=` pour modifier ou supprimer), `PUT …/crm-notes/{personne}`. `PageOut.crm`, `PageOut.crm_person`.
+- Front : `web/crm-model.js` (sans écran, testé par `node --test`) et `web/crm.js` (page du CRM, fiche personne, fenêtre d'une action) ; chaque geste est envoyé avec la version, puis la fiche est relue ; un 409 relit la fiche.
 
 
 ## Pages hors connexion

@@ -135,11 +135,13 @@ CRM (un ou plusieurs par workspace)
 Les listes affichées sur les fiches (personnes d'une entreprise, dernières actions) sont **calculées** à l'affichage, jamais recopiées dans les fichiers : chaque information n'est écrite qu'à un endroit.
 
 ```
-clients.md                          type: crm
-clients/entreprises/nodata.md       type: crm-entreprise
-clients/entreprises/acme.md         type: crm-entreprise
-clients/personnes/jean-dupont.md    type: crm-personne
+clients.md                 type: crm
+clients/jean-dupont.md     type: crm-personne
+clients/acme.md            type: crm-entreprise
+clients/nodata.md          type: crm-entreprise
 ```
+
+Entreprises et personnes sont rangées directement sous le CRM, distinguées par leur type.
 
 **Entreprise** — les champs en propriétés, les notes en contenu :
 

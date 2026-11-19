@@ -22,6 +22,7 @@ from wiki.api.attachments import attachment_routes
 from wiki.api.errors import install_error_handlers
 from wiki.api.events import ChangeHub
 from wiki.api.history import history_routes
+from wiki.api.crm import crm_routes
 from wiki.api.kanbans import kanban_routes
 from wiki.api.limits import BodySizeLimit
 from wiki.api.mcp import MCP_PATH, create_mcp
@@ -260,6 +261,7 @@ def create_app(
     install_error_handlers(app)
     app.include_router(mindmap_routes(repository))
     app.include_router(kanban_routes(repository))
+    app.include_router(crm_routes(repository))
     app.include_router(page_routes(repository, hub, pdf_import, page_import))
     app.include_router(history_routes(repository, history))
     app.include_router(trash_routes(repository))

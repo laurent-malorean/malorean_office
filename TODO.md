@@ -60,6 +60,52 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [ ] Cartes mentales : branches des deux côtés de la racine, recherche dans la carte, flèches du clavier, boutons + enfant / + frère sur écran tactile, liste ↔ carte
 - [ ] Sauvegarde hors du Pi (envoi du dépôt git ailleurs)
 
+## CRM
+
+Détail et décisions : `spec/crm.md`. Cinq livrables, chacun utilisable seul, dans cet ordre.
+
+- [x] 46. CRM — personnes et actions
+  - [x] Type de page « CRM » : « /crm » demande un nom, crée le CRM à l'endroit de la commande (personnes sans entreprise : NODATA ; sa page arrive avec le 48) ; plusieurs CRM par workspace, indépendants
+  - [x] Type de page « personne » : prénom et nom obligatoires, autres champs facultatifs (fonction, e-mail, téléphone, LinkedIn, notes) ; deux personnes d'un même CRM ne portent pas le même nom
+  - [x] Format Markdown de la personne : propriétés, notes, `## Actions` et `### date · sens · statut · titre` avec ses informations en commentaire ; relu tel quel depuis Obsidian
+  - [x] Action : sens IN/OUT, statut, date (`2026-10-26`, aujourd'hui par défaut), titre, canal, description ; auteur et entreprise fixés par le wiki
+  - [x] Statuts : IN naît en TODO ; OUT au choix, Done par défaut ; passage libre d'un statut à l'autre
+  - [x] Créer, modifier, supprimer (avec confirmation) une action ; un seul fichier modifié, une version
+  - [x] Page CRM : liste des personnes, recherche par nom, « Nouvelle personne »
+  - [x] Fiche personne : détail modifiable, actions en cours puis terminées, chaque groupe du plus récent au plus ancien ; boutons « + IN » et « + OUT »
+  - [x] Fenêtre action : création et modification, titre saisi d'office, Entrée enregistre
+  - [x] Mise à jour en direct d'une fiche ouverte, historique, recherche du wiki, corbeille d'une personne avec ses actions
+  - [x] Une page CRM ou personne n'a pas de sous-pages autres que celles du CRM
+  - [x] Spec technique à jour (le manuel ne décrit pas les types de page)
+- [ ] 47. CRM — actions en cours
+  - [ ] Sur la page CRM, toutes les actions TODO, Progress et WaitingFor du CRM, groupées par statut
+  - [ ] Dans chaque groupe, par date à faire, la plus ancienne d'abord ; action en retard marquée
+  - [ ] Ligne : date · sens · titre — personne (entreprise) ; un clic ouvre la fenêtre action
+  - [ ] Changer le statut directement sur la ligne
+  - [ ] Liste calculée à l'affichage, jamais écrite dans un fichier ; mise à jour en direct
+- [ ] 48. CRM — entreprises
+  - [ ] Type de page « entreprise » : nom obligatoire, autres champs facultatifs (site, secteur, adresse, téléphone, notes) ; deux entreprises d'un même CRM ne portent pas le même nom
+  - [ ] NODATA : toujours présente, ni renommée ni supprimée
+  - [ ] Rattacher une personne à une entreprise à sa création ou après ; sans entreprise, NODATA
+  - [ ] Changer d'entreprise : nouvelle entreprise et date, l'ancienne gardée dans le parcours ; un seul fichier modifié
+  - [ ] Fiche entreprise : détail modifiable, personnes par ordre alphabétique avec leurs 10 dernières actions et « Toutes les actions », « Nouvelle personne » rattachée
+  - [ ] « Anciens contacts » (replié) : personnes passées par l'entreprise et leurs actions faites pendant ce temps
+  - [ ] Page CRM : liste des entreprises, « Nouvelle entreprise »
+  - [ ] E-mail déjà connu signalé à la saisie, sans bloquer
+- [ ] 49. CRM — gestes sur plusieurs fichiers
+  - [ ] Une intention = une version : tous les fichiers touchés enregistrés ensemble, en un commit
+  - [ ] Geste interrompu (coupure, arrêt du serveur) terminé au lancement suivant (journal du workspace)
+  - [ ] Renommer une entreprise : corrige son nom chez ses personnes actuelles et anciennes (parcours, actions)
+  - [ ] Supprimer une entreprise : corbeille, ses personnes passent à NODATA, leur parcours garde l'ancienne
+  - [ ] Restaurer une entreprise : ne rattache pas les personnes passées à NODATA
+  - [ ] `docs/migration.md` à jour si besoin
+- [ ] 50. CRM — IA (MCP), peut avancer au fil des livrables
+  - [ ] Lire un CRM : personnes, entreprises, actions en cours
+  - [ ] Créer et modifier une personne, une entreprise ; changer d'entreprise
+  - [ ] Créer et modifier une action, changer son statut ; auteur = la clé d'API
+  - [ ] Aucune suppression définitive par une IA
+  - [ ] `docs/mcp.md` à jour dans le même commit
+
 ## Finitions
 
 - [x] Mettre à jour le Manuel complet (ce qui est pris en charge)

@@ -116,6 +116,8 @@ def test_get_page_with_breadcrumb_and_children(client):
         "properties": [],
         "mindmap": False,
         "kanban": False,
+        "crm": False,
+        "crm_person": False,
         "transcript_pending": False,
     }
 

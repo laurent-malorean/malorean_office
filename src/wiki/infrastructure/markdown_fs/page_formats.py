@@ -7,8 +7,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from wiki.domain.crm import PERSON_TYPE
 from wiki.domain.kanban import KANBAN_TYPE
 from wiki.domain.mindmap import MINDMAP_TYPE
+from wiki.infrastructure.markdown_fs.crm_format import person_file, read_person
 from wiki.infrastructure.markdown_fs.kanban_format import board_file, read_board
 from wiki.infrastructure.markdown_fs.mindmap_format import mindmap_file, read_mindmap
 
@@ -22,4 +24,5 @@ class PageFormat:
 PAGE_FORMATS: dict[str, PageFormat] = {
     KANBAN_TYPE: PageFormat(read_board, board_file),
     MINDMAP_TYPE: PageFormat(read_mindmap, mindmap_file),
+    PERSON_TYPE: PageFormat(read_person, person_file),
 }
