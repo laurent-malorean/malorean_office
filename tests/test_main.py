@@ -189,7 +189,7 @@ def test_starting_the_wiki_does_not_load_the_pdf_library():
     import subprocess
     import sys
 
-    code = "import sys, wiki.main; print(any(m in sys.modules for m in ('pymupdf4llm', 'onnxruntime', 'pymupdf', 'trafilatura')))"
+    code = "import sys, wiki.main; print(any(m in sys.modules for m in ('pymupdf4llm', 'onnxruntime', 'pymupdf', 'trafilatura', 'playwright')))"
     loaded = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.strip()
 
     assert loaded == "False"
@@ -207,6 +207,18 @@ def test_the_page_import_is_wired(setup):
 
     assert response.status_code == 422
     assert "réseau local" in response.json()["detail"]
+
+
+@pytest.mark.parametrize(("value", "on"), [(None, False), ("0", False), ("1", True)])
+def test_the_browser_import_is_on_only_when_the_setting_says_so(monkeypatch, value, on):
+    from wiki.infrastructure.web_browser import BrowserRenderer
+    from wiki.main import page_browser
+
+    monkeypatch.delenv("WIKI_IMPORT_NAVIGATEUR", raising=False)
+    if value is not None:
+        monkeypatch.setenv("WIKI_IMPORT_NAVIGATEUR", value)
+
+    assert isinstance(page_browser(), BrowserRenderer) is on
 
 
 def test_a_change_made_in_the_wiki_becomes_a_git_version_signed_by_its_author(setup):

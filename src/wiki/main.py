@@ -13,6 +13,9 @@ Configuration (variables d'environnement, ou fichier .env à la racine du projet
                          de mémoire au plus ; risqué sur un Raspberry Pi 3) ; défaut : mode léger (~200 Mo)
     FORWARDED_ALLOW_IPS  relais dont on croit l'adresse du visiteur (X-Forwarded-For) ; défaut : la machine
                          elle-même (Tailscale Funnel), en IPv4 comme en IPv6
+    WIKI_IMPORT_NAVIGATEUR  1 : import des pages web construites en JavaScript avec un navigateur sans écran
+                         (~450 à 650 Mo de mémoire le temps d'un import ; trop pour un Raspberry Pi 3) ;
+                         défaut : désactivé
 """
 
 from __future__ import annotations
@@ -36,6 +39,7 @@ from wiki.infrastructure.git_history import GitHistory
 from wiki.infrastructure.page_changes import FilePageChanges
 from wiki.infrastructure.pdf_transcript import PdfTranscriber
 from wiki.infrastructure.revoked_sessions import FileRevokedSessions
+from wiki.infrastructure.web_browser import BrowserRenderer
 from wiki.infrastructure.web_extract import WebExtractor
 from wiki.infrastructure.web_fetch import HttpFetcher
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
@@ -99,6 +103,11 @@ class HideApiKeys(logging.Filter):
         return True
 
 
+def page_browser() -> BrowserRenderer | None:
+    """Le navigateur pour importer les pages construites en JavaScript, si le réglage l'active."""
+    return BrowserRenderer() if os.environ.get("WIKI_IMPORT_NAVIGATEUR") == "1" else None
+
+
 def build_app(
     workspaces_root: Path | None = None, accounts_path: Path | None = None, env_file: Path = ENV_FILE
 ) -> FastAPI:
@@ -119,7 +128,9 @@ def build_app(
         ThreadBackground(),
         max_attachment_bytes,
     )
-    page_import = ImportPage(repository, fetcher, WebExtractor(), pdf_import, max_attachment_bytes)
+    page_import = ImportPage(
+        repository, fetcher, WebExtractor(), pdf_import, max_attachment_bytes, browser=page_browser()
+    )
     return create_app(
         repository,
         web_dir=Path(os.environ.get("WIKI_WEB", WEB_DIR)),

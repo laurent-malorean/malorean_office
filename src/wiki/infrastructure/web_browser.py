@@ -1,5 +1,5 @@
 """Affichage d'une page dans un navigateur sans écran (Playwright, Chromium), pour les pages construites en
-JavaScript. Fonctionnalité facultative (import_navigateur dans fonctionnalites.toml) : gourmande, mesurée à
+JavaScript. Fonctionnalité facultative (WIKI_IMPORT_NAVIGATEUR=1 dans .env) : gourmande, mesurée à
 ~450 à 650 Mo de mémoire le temps de l'affichage (~1 s), rendus ensuite.
 
 Comme pour le téléchargement simple, rien ne doit atteindre le réseau local : chaque requête de la page
