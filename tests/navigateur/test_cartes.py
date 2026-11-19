@@ -503,3 +503,42 @@ def test_a_branch_folds_and_unfolds_and_stays_folded(wiki):
 
     expect(page.locator(".mindmap-node", has_text="A21")).to_be_visible()
     assert wiki.fichier(FILE) == before  # replier ne change pas la carte
+
+
+def test_the_whole_mindmap_is_exported_as_a_png_image(wiki, tmp_path):
+    import struct
+
+    page, _ = open_map(wiki, "- Objectifs <!-- couleur: vert -->\n  - Clients\n    > Une note.\n  - Partenaires\n")
+    page.get_by_role("button", name="Zoom avant").click()  # le zoom de l'écran ne change pas l'image
+
+    with page.expect_download() as download:
+        page.get_by_role("button", name="Exporter en image").click()
+    path = tmp_path / "carte.png"
+    download.value.save_as(path)
+    data = path.read_bytes()
+
+    assert download.value.suggested_filename == "Lancement.png"
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    width, height = struct.unpack(">II", data[16:24])
+    assert width > 400 and height > 100
+    # L'image n'est pas vide : beaucoup de pixels diffèrent du fond (coin en haut à gauche), dont du vert (la racine).
+    import base64
+    counts = page.evaluate("""async (src) => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
+        const context = canvas.getContext("2d");
+        context.drawImage(image, 0, 0);
+        const pixels = context.getImageData(0, 0, image.width, image.height).data;
+        const [r0, g0, b0] = pixels;
+        let different = 0, green = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+            const [r, g, b] = [pixels[i], pixels[i + 1], pixels[i + 2]];
+            if (Math.abs(r - r0) + Math.abs(g - g0) + Math.abs(b - b0) > 30) different++;
+            if (g > 150 && r < 80 && b < 120) green++;
+        }
+        return { different, green };
+    }""", "data:image/png;base64," + base64.b64encode(data).decode())
+    assert counts["different"] > 2000
+    assert counts["green"] > 50

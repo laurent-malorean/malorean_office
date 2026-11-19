@@ -298,3 +298,4 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Format : liste à puces + place des racines dans l'en-tête ; ChatGPT sait qu'une page est une carte.
     - Plus tard : replier une branche, liens vers des pages dans un nœud, annuler, couleurs, export en image, outils MCP dédiés.
     - IA : outils dédiés (MCP et API du GPT) pour lire, créer et modifier une carte nœud par nœud ; la place des racines est protégée.
+    - Puis : réordonner les frères (bords haut et bas d'un nœud), titres mis en forme avec liens, mise à jour en direct (changement refait sur la nouvelle version en cas de conflit), Ctrl+Z, replier une branche (retenu dans le navigateur), export PNG.
