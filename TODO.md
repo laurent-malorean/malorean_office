@@ -246,7 +246,7 @@ Le Kanban et le CRM partagent le plus de code possible, sans dégrader sa qualit
 - [x] Corps d'une carte commun : description, checklists, commentaires, tags, rang et couleur écrits pareil par une carte de Kanban et une action du CRM ; signature des commentaires d'une page commune (aucun changement de comportement)
 - [x] Kanban : une page par carte sous le tableau, colonnes dans la page du tableau ; chaque geste n'écrit que la carte touchée (et le rang de ses voisines) ; colonne renommée ou supprimée en un geste ; ancien tableau rangé en pages à sa première ouverture ; plus de fusion du tableau ; écran, spec, migration, tests
 - [x] IA : outils dédiés pour le Kanban (lire un tableau, ajouter, modifier, déplacer une carte) ; `docs/mcp.md`
-- [ ] Mesurer de nouveau la part de code commun
+- [x] Mesurer de nouveau la part de code commun — règle fixée : un module qui n'existe que pour les cartes et les actions compte comme commun, le code général du wiki n'est compté nulle part. Avant : 676 lignes communes, CRM 17,6 % (3 846), Kanban 58,9 % (1 148). Après : 753 lignes communes, CRM 19,6 % (3 850), Kanban 46,6 % (1 617) ; le Kanban a grandi (une page par carte, routes par carte, outils IA, file d'enregistrement)
 
 ## Planning mensuel (décidé avec toi, pas commencé)
 
