@@ -332,6 +332,7 @@ def test_a_project_unfolds_on_its_open_actions_most_late_first(wiki):
 
     lines = page.locator(".crm-projects .crm-action-line")
     expect(lines).to_have_text([re.compile("Relancer Acme"), re.compile("Envoyer le devis")])
+    expect(lines.first).to_have_text(f"{three_days_ago} · OUT · TODO · Jean Dupont · NODATA · Relancer Acme")
     expect(page.locator(".crm-projects .crm-action-badge.late")).to_have_text("En retard de 3 jours")
     page.locator(".crm-projects .crm-action").first.click()
     expect(page.get_by_label("Titre de l'action")).to_have_value("Relancer Acme")

@@ -21,6 +21,11 @@ export const directionLabel = (direction) => (direction === "IN" ? "← IN" : "O
 // Une ligne d'action : date · sens · statut · titre (sans sens, il n'est pas écrit).
 export const actionLine = (a) => [a.date, a.direction, a.status, a.title].filter(Boolean).join(" · ");
 
+// Une ligne d'action là où l'on ne sait pas de qui il s'agit (onglet Projets) : sa personne et son entreprise avant son
+// titre ; une action sans personne n'en dit rien.
+export const actionLineWithPerson = (a) =>
+  [a.date, a.direction, a.status, ...(a.person ? [a.person.title, a.company || "NODATA"] : []), a.title].filter(Boolean).join(" · ");
+
 // Une personne dans une liste à choisir : son nom et son entreprise (NODATA si elle n'en a pas).
 export const personLabel = (p) => `${p.title} · ${p.company || "NODATA"}`;
 

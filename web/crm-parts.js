@@ -15,7 +15,7 @@ import { editableText } from "./editable-text.js";
 import { lineInput } from "./line-input.js";
 import { checklistsSection, commentsSection, tagsSection } from "./kanban-view.js";
 import * as checklists from "./kanban-board.js";
-import { actionLine, changeLabel, directionLabel, initialStatus, isOpen, personLabel } from "./crm-model.js";
+import { actionLine, actionLineWithPerson, changeLabel, directionLabel, initialStatus, isOpen, personLabel } from "./crm-model.js";
 import { dueFlag } from "./due.js";
 import { duePill } from "./board-view.js";
 import { dateTime, today } from "./dates.js";
@@ -53,7 +53,8 @@ export function projectTag(project) {
 }
 
 // Une liste d'actions (fiches, personne dépliée du CRM) : un clic en ouvre une (open). empty : sans action.
-export function actionItems(actions, open, empty) {
+// withPerson : chaque ligne dit aussi la personne et l'entreprise de l'action (là où l'écran ne les dit pas déjà).
+export function actionItems(actions, open, empty, { withPerson = false } = {}) {
   if (!actions.length) return el("p", { class: "crm-empty" }, [empty]);
   const day = today();
   return el("ul", { class: "crm-action-list" }, actions.map((a) => {
@@ -63,7 +64,7 @@ export function actionItems(actions, open, empty) {
     return el("li", {}, [
       el("button", { type: "button", class: `crm-action${due.kind === "later" ? "" : ` ${due.kind}`}`, onclick: () => open(a) }, [
         el("span", { class: `crm-direction ${a.direction.toLowerCase()}`, "aria-hidden": "true" }, [{ IN: "←", OUT: "→" }[a.direction] ?? ""]),
-        el("span", { class: "crm-action-line" }, [actionLine(a)]),
+        el("span", { class: "crm-action-line" }, [(withPerson ? actionLineWithPerson : actionLine)(a)]),
         ...flag,
       ]),
     ]);

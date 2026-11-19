@@ -68,7 +68,7 @@ export function projectsPanel({ api, workspace, pageId, reload, onShow, openActi
         el("button", { type: "button", class: "button danger crm-project-remove", "aria-label": `Supprimer ${project.title}`, onclick: () => confirmRemove(project, mine.length) }, ["Supprimer"]),
       ]),
       ...(paletteOf === project.id ? [palette(project, (color) => ((paletteOf = null), change(project, { color }, "Couleur changée.")))] : []),
-      ...(isUnfolded ? [el("div", { class: "crm-project-actions" }, [actionItems(openByUrgency(mine), openAction, "Aucune action en cours.")])] : []),
+      ...(isUnfolded ? [el("div", { class: "crm-project-actions" }, [actionItems(openByUrgency(mine), openAction, "Aucune action en cours.", { withPerson: true })])] : []),
     ]);
   }
 
