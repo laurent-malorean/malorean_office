@@ -134,7 +134,9 @@ def test_create_page_with_content(repo, client):
     )
 
     assert response.status_code == 201
-    assert response.json() == {"workspace": "doc", "page": "accueil/python-3-14", "title": "Python 3.14"}
+    assert response.json() == {
+        "workspace": "doc", "page": "accueil/python-3-14", "title": "Python 3.14", "fixed_links": [], "broken_links": []
+    }
     assert repo.read_source("doc", PageId.parse("accueil/python-3-14")).markdown == "## Nouveautés\\n\\n- a"
     assert repo.read_source("doc", PageId.parse("accueil")).markdown.endswith("[Python 3.14](accueil/python-3-14)")
 
@@ -186,3 +188,17 @@ def test_set_then_remove_a_page_property(client):
 def test_property_of_another_workspace_does_not_exist(client):
     body = {"workspace": "notes", "page": "index", "name": "source", "value": "x"}
     assert client.post("/api/gpt/property", json=body, headers=KEY).status_code == 404
+
+
+def test_writes_fix_links_and_report_broken_ones(repo, client):
+    # Stockage de test : « /accueil » tient lieu de lien mal écrit, que le wiki corrige.
+    links = "[Accueil](/accueil) [Absente](accueil/absente)"
+    report = {"fixed_links": [{"written": "/accueil", "fixed": "accueil"}], "broken_links": ["accueil/absente"]}
+
+    created = client.post("/api/gpt/pages", json={"workspace": "doc", "parent": "accueil", "title": "Livre", "markdown": links}, headers=KEY).json()
+    appended = client.post("/api/gpt/append", json={"workspace": "doc", "page": "accueil", "markdown": links}, headers=KEY).json()
+    version = client.get("/api/gpt/page", params={"workspace": "doc", "page": "accueil"}, headers=KEY).json()["version"]
+    replaced = client.put("/api/gpt/page", json={"workspace": "doc", "page": "accueil", "markdown": links, "version": version}, headers=KEY).json()
+
+    for result in (created, appended, replaced):
+        assert {k: result[k] for k in report} == report

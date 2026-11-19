@@ -21,7 +21,9 @@ from starlette.routing import BaseRoute
 from wiki.api.errors import error_message
 from wiki.api.gpt import (
     DESCRIPTION,
+    CreatedPage,
     ImportedPage,
+    LinkReport,
     PageContent,
     PageRef,
     Saved,
@@ -41,9 +43,10 @@ from wiki.application.use_cases import (
     GetPageTree,
     MovePage,
     ReadPage,
-    SavePageSource,
+    ReplacePage,
     SearchEverywhere,
     SetTranscript,
+    Written,
 )
 from wiki.domain.model import InvalidPageId, PageId
 
@@ -79,7 +82,7 @@ def create_mcp(
     get_tree = GetPageTree(repository)
     search = SearchEverywhere(repository)
     read = ReadPage(repository)
-    save_source = SavePageSource(repository)
+    replace = ReplacePage(repository)
     create_at_end = CreatePageAtEnd(repository)
     append = AppendToPage(repository)
     change_property = ChangePropertyNow(repository)
@@ -116,12 +119,14 @@ def create_mcp(
         markdown: str = "",
         properties: dict[str, str] | None = None,
         workspace: str | None = None,
-    ) -> PageRef:
+    ) -> CreatedPage:
         name = target(ctx, workspace)
 
-        def create() -> PageRef:
-            child = create_at_end(name, parse(parent), title, markdown, properties or {}).page
-            return PageRef(workspace=name, page=str(child.id), title=child.title)
+        def create() -> CreatedPage:
+            created = create_at_end(name, parse(parent), title, markdown, properties or {})
+            return CreatedPage(
+                workspace=name, page=str(created.page.id), title=created.page.title, **LinkReport.of(created.links)
+            )
 
         return run(create)
 
@@ -129,16 +134,14 @@ def create_mcp(
                  annotations=WRITE)
     def append_to_page(page: str, markdown: str, ctx: Context, workspace: str | None = None) -> Saved:
         name = target(ctx, workspace)
-        return run(lambda: Saved(workspace=name, page=page, version=append(name, parse(page), markdown).version))
+        return run(lambda: saved(name, page, append(name, parse(page), markdown)))
 
     @server.tool(description="Remplace tout le contenu d'une page (sans le titre). Lire la page d'abord (read_page) "
                  "et donner sa version : si la page a changé entre-temps, c'est refusé et il faut la relire.",
                  annotations=OVERWRITE)
     def replace_page(page: str, markdown: str, version: str, ctx: Context, workspace: str | None = None) -> Saved:
         name = target(ctx, workspace)
-        return run(lambda: Saved(
-            workspace=name, page=page, version=save_source(name, parse(page), markdown, version).version
-        ))
+        return run(lambda: saved(name, page, replace(name, parse(page), markdown, version)))
 
     @server.tool(description="Ajoute ou change une propriété texte d'une page (par exemple « source » : l'adresse "
                  "d'où vient le contenu), ou la retire avec value à null. Le reste de la page ne change pas.",
@@ -243,6 +246,10 @@ def target(ctx: Context, workspace: str | None) -> str:
     except WorkspaceNotFound as error:
         raise ToolError(error_message(error) or str(error)) from None
     return workspace
+
+
+def saved(workspace: str, page: str, written: Written) -> Saved:
+    return Saved(workspace=workspace, page=page, version=written.version, **LinkReport.of(written.links))
 
 
 def parse(raw: str) -> PageId:

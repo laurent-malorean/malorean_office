@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from wiki.api.errors import install_error_handlers, parse_page_id
 from wiki.api.scope import check_workspace, key_workspace
-from wiki.application.ports import WorkspaceRepository
+from wiki.application.ports import LinkFix, WorkspaceRepository
 from wiki.application.use_cases import (
     AppendToPage,
     ChangePropertyNow,
@@ -25,7 +25,7 @@ from wiki.application.use_cases import (
     PageReading,
     PageTree,
     ReadPage,
-    SavePageSource,
+    ReplacePage,
     SearchEverywhere,
     SetTranscript,
 )
@@ -37,7 +37,13 @@ workspace de la clé est accessible et il peut être omis dans les requêtes. Le
 titres (# à #####), puces, listes numérotées, cases à cocher (- [ ]), citations, callouts Obsidian
 (> [!note] Titre), blocs de code, séparateurs, gras, italique, barré, code, liens. Une page peut aussi
 porter des propriétés texte (nom → valeur), comme dans Obsidian ; quand le contenu vient d'internet,
-indiquer son adresse dans la propriété « source »."""
+indiquer son adresse dans la propriété « source ».
+
+Liens entre pages : le chemin d'une page dans l'API (« accueil/livre/texte ») n'est pas son lien Markdown.
+Un lien s'écrit relativement au dossier de la page qui le contient, avec « .md » : depuis la page
+« accueil/livre », la sous-page « accueil/livre/texte » s'écrit [Texte](livre/texte.md). Un lien écrit avec
+le chemin complet est corrigé par le wiki (fixed_links dans la réponse) ; un lien vers une page qui n'existe
+pas est signalé (broken_links) : le corriger."""
 
 WORKSPACE_FIELD = "Workspace ; facultatif : par défaut, celui de la clé d'API."
 PROPERTIES_FIELD = (
@@ -158,10 +164,35 @@ class PropertyChange(BaseModel):
     value: str | None = Field(description="Nouvelle valeur (texte sur une ligne) ; null pour retirer la propriété.")
 
 
-class Saved(BaseModel):
+class FixedLink(BaseModel):
+    written: str
+    fixed: str
+
+
+class LinkReport(BaseModel):
+    """Liens d'un Markdown écrit par l'IA, vérifiés par le wiki."""
+
+    fixed_links: list[FixedLink] = Field(
+        [], description="Liens écrits avec le chemin de la page dans le workspace, corrigés en lien relatif."
+    )
+    broken_links: list[str] = Field([], description="Liens vers des pages qui n'existent pas : à corriger.")
+
+    @staticmethod
+    def of(links: LinkFix) -> dict:
+        return {
+            "fixed_links": [FixedLink(written=w, fixed=f) for w, f in links.fixed],
+            "broken_links": list(links.broken),
+        }
+
+
+class Saved(LinkReport):
     workspace: str
     page: str
     version: str
+
+
+class CreatedPage(PageRef, LinkReport):
+    pass
 
 
 def tree_out(workspace: str, root: PageTree) -> Tree:
@@ -210,7 +241,7 @@ def create_gpt_app(
     get_tree = GetPageTree(repository)
     search = SearchEverywhere(repository)
     read = ReadPage(repository)
-    save_source = SavePageSource(repository)
+    replace = ReplacePage(repository)
     create_at_end = CreatePageAtEnd(repository)
     change_property = ChangePropertyNow(repository)
     set_transcript = SetTranscript(repository)
@@ -285,10 +316,12 @@ def create_gpt_app(
         "Pour une page faite d'une adresse (page web ou PDF), utiliser importPage à la place.",
         openapi_extra=WRITE,
     )
-    def create_page(request: Request, body: NewPage) -> PageRef:
+    def create_page(request: Request, body: NewPage) -> CreatedPage:
         workspace = target(request, body.workspace)
-        child = create_at_end(workspace, parse_page_id(body.parent), body.title, body.markdown, body.properties).page
-        return PageRef(workspace=workspace, page=str(child.id), title=child.title)
+        created = create_at_end(workspace, parse_page_id(body.parent), body.title, body.markdown, body.properties)
+        return CreatedPage(
+            workspace=workspace, page=str(created.page.id), title=created.page.title, **LinkReport.of(created.links)
+        )
 
     @app.post(
         "/append",
@@ -299,7 +332,7 @@ def create_gpt_app(
     def append_to_page(request: Request, body: Append) -> Saved:
         workspace = target(request, body.workspace)
         written = append(workspace, parse_page_id(body.page), body.markdown)
-        return Saved(workspace=workspace, page=body.page, version=written.version)
+        return Saved(workspace=workspace, page=body.page, version=written.version, **LinkReport.of(written.links))
 
     @app.put(
         "/page",
@@ -310,8 +343,8 @@ def create_gpt_app(
     )
     def replace_page(request: Request, body: Replace) -> Saved:
         workspace = target(request, body.workspace)
-        source = save_source(workspace, parse_page_id(body.page), body.markdown, body.version)
-        return Saved(workspace=workspace, page=body.page, version=source.version)
+        written = replace(workspace, parse_page_id(body.page), body.markdown, body.version)
+        return Saved(workspace=workspace, page=body.page, version=written.version, **LinkReport.of(written.links))
 
     @app.post(
         "/import-page",

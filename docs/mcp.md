@@ -24,6 +24,7 @@ Sans clé valable : refus (« Connexion requise »).
 - **Un workspace par clé** : la clé ne voit que son workspace ; les autres sont « introuvables ». Le paramètre `workspace` des outils est donc facultatif : par défaut, celui de la clé.
 - Les **consignes d'utilisation** sont envoyées par le serveur à la connexion : chercher puis lire avant de répondre, citer les pages, ne remplacer une page que sur demande, indiquer la **source** d'un contenu venu d'internet, et pour une adresse (page web ou PDF), toujours `import_page` (jamais `create_page` avec un lien), puis `set_transcript` si le wiki n'a pas pu récupérer le contenu.
 - Une erreur métier (page introuvable, titre déjà pris, page modifiée entre-temps…) revient à l'IA sous forme de message lisible.
+- **Liens entre pages** : le chemin d'une page dans les outils (`accueil/livre/texte`) n'est pas son lien Markdown. Un lien s'écrit relativement au dossier de la page qui le contient : depuis `accueil/livre`, la sous-page `accueil/livre/texte` s'écrit `[Texte](livre/texte.md)`. `create_page`, `append_to_page` et `replace_page` corrigent un lien écrit avec le chemin complet, et signalent les liens vers des pages absentes (voir « Liens vérifiés » ci-dessous).
 
 ## Outils
 
@@ -44,6 +45,13 @@ Sans clé valable : refus (« Connexion requise »).
 Tous les outils acceptent aussi `workspace`, facultatif avec une clé d'API. Les outils de lecture sont marqués « lecture seule » ; `replace_page` est marqué « destructif ».
 
 **Pages** : une page se désigne par son chemin dans le workspace, par exemple `accueil/architecture` (donné par `search_pages`, `get_page_tree` ou `read_page`).
+
+**Liens vérifiés** : la réponse de `create_page`, `append_to_page` et `replace_page` contient aussi :
+
+| Champ | Sens |
+|---|---|
+| `fixed_links` | liens écrits avec le chemin de la page dans le workspace, corrigés par le wiki : `written` (écrit), `fixed` (enregistré) |
+| `broken_links` | liens vers des pages qui n'existent pas, enregistrés tels quels : à corriger |
 
 **Réponse de `import_page`** :
 

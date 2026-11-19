@@ -140,3 +140,22 @@ def test_the_ai_is_told_to_import_an_address_rather_than_link_it(client):
 
     assert "import_page" in instructions
     assert "import_page" in tools["create_page"]["description"]
+
+
+# Stockage de test : « /accueil/architecture » tient lieu de lien mal écrit, que le wiki corrige.
+LINKS = "[Archi](/accueil/architecture) [Absente](accueil/absente)"
+LINK_REPORT = {
+    "fixed_links": [{"written": "/accueil/architecture", "fixed": "accueil/architecture"}],
+    "broken_links": ["accueil/absente"],
+}
+
+
+def test_writes_fix_links_and_report_broken_ones(client, repo):
+    created = call(client, "create_page", parent="accueil", title="Livre", markdown=LINKS)["structuredContent"]
+    appended = call(client, "append_to_page", page="accueil", markdown=LINKS)["structuredContent"]
+    version = call(client, "read_page", page="accueil")["structuredContent"]["version"]
+    replaced = call(client, "replace_page", page="accueil", markdown=LINKS, version=version)["structuredContent"]
+
+    for result in (created, appended, replaced):
+        assert {k: result[k] for k in LINK_REPORT} == LINK_REPORT
+    assert repo.read_source("doc", PageId.parse("accueil")).markdown == "[Archi](accueil/architecture) [Absente](accueil/absente)"
