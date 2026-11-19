@@ -14,7 +14,7 @@ wheels/
 
 # Comptes, clés d'API (secrets)
 _SECRET/
-CLZEF
+
 
 # Configuration locale (clé de signature des sessions, réglages)
 .env
