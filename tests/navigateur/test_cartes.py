@@ -190,3 +190,15 @@ def test_the_size_of_a_node_depends_on_its_level(wiki):
 
     base = size("Niveau deux")
     assert [round(size(t) / base, 2) for t in ("Niveau un", "Niveau trois", "Niveau quatre", "Niveau cinq")] == [1.2, 0.8, 0.64, 0.64]
+
+
+def test_a_node_is_at_least_ten_characters_wide(wiki):
+    wiki.ecrire(FILE, "---\ntitle: Lancement\ntype: mindmapping\nracines: [{x: 40, y: 40}, {x: 40, y: 200}]\n---\n"
+                "- A\n- 0000000000\n")
+    wiki.ecrire("accueil/glossaire-metier.md", wiki.fichier("accueil/glossaire-metier.md") + "\n[Lancement](glossaire-metier/lancement.md)\n")
+    page = wiki.ouvrir("accueil/glossaire-metier/lancement", "Lancement")
+
+    short = page.locator(".mindmap-node").get_by_text("A", exact=True).bounding_box()["width"]
+    ten = page.locator(".mindmap-node", has_text="0000000000").bounding_box()["width"]
+
+    assert abs(short - ten) <= 1

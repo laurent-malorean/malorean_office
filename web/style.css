@@ -751,7 +751,9 @@ dialog.confirm p { margin: 0 0 20px; color: var(--muted); }
   cursor: pointer;
   user-select: none;
 }
-.mindmap-node.root { font-weight: 600; border-width: 2px; }
+/* Au moins la largeur de 10 caractères (à la taille du nœud), plus ses marges intérieures et sa bordure. */
+.mindmap-node { min-width: calc(10ch + 26px); }
+.mindmap-node.root { font-weight: 600; border-width: 2px; min-width: calc(10ch + 28px); }
 /* Taille selon le niveau : la racine 20 % plus grande, puis 20 % plus petite à chaque niveau après le deuxième. */
 .mindmap-node[data-level="1"] { font-size: 1.2em; }
 .mindmap-node[data-level="3"] { font-size: 0.8em; }
