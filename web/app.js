@@ -4,6 +4,7 @@
 import { $, el, pageHref } from "./dom.js";
 import { renderBlocks } from "./render.js";
 import { clearSearch, initSearch, setSearchWorkspace } from "./search.js";
+import { closeSourceEditor, hasUnsavedChanges, openSourceEditor } from "./source-editor.js";
 
 const content = $("content");
 const breadcrumb = $("breadcrumb");
@@ -13,11 +14,19 @@ const tree = $("tree");
 const workspaceButton = $("workspace-button");
 const workspaceMenu = $("workspace-menu");
 
-async function api(path) {
-  const response = await fetch(`/api${path}`);
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.detail || response.statusText);
-  return body;
+async function api(path, { method = "GET", body } = {}) {
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = response.status === 204 ? null : await response.json();
+  if (!response.ok) {
+    const error = new Error(typeof data?.detail === "string" ? data.detail : response.statusText);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
 }
 
 // --- Pages dépliées dans l'arborescence (mémorisées dans ce navigateur seulement) ---
@@ -193,8 +202,25 @@ function closeMenus() {
   for (const button of breadcrumb.querySelectorAll("button.crumb")) button.setAttribute("aria-expanded", "false");
 }
 
+const editButton = $("edit-button");
+
 function renderPage(workspace, page, root) {
   document.title = page.title;
+  editButton.hidden = false;
+  editButton.onclick = () =>
+    openSourceEditor({
+      api,
+      workspace,
+      pageId: page.id,
+      title: page.title,
+      container: content,
+      onClose: route,
+    })
+      .then(() => {
+        outline.hidden = true;
+        outlineButton.hidden = true;
+      })
+      .catch((error) => renderError(error.message));
   renderBreadcrumb(workspace, page.breadcrumb, root);
   const children = page.children.length
     ? [
@@ -286,12 +312,32 @@ outlineButton.addEventListener("click", (event) => {
 
 function renderError(message) {
   breadcrumb.replaceChildren();
+  editButton.hidden = true;
   content.replaceChildren(el("h1", {}, ["Erreur"]), el("p", { class: "error" }, [message]), el("p", {}, [el("a", { href: "#/" }, ["Retour à l'accueil"])]));
 }
 
 // --- Navigation ---
 
+// Quitter une page en cours de modification demande confirmation.
+let currentHash = location.hash;
+
+function guardNavigation() {
+  if (location.hash === currentHash) return true;
+  if (hasUnsavedChanges() && !confirm("Abandonner les modifications non enregistrées ?")) {
+    history.pushState(null, "", currentHash);
+    return false;
+  }
+  closeSourceEditor();
+  currentHash = location.hash;
+  return true;
+}
+
+window.addEventListener("beforeunload", (event) => {
+  if (hasUnsavedChanges()) event.preventDefault();
+});
+
 async function route() {
+  currentHash = location.hash;
   closeMenus();
   setSidebarOpen(false);
   const [workspace, ...rest] = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
@@ -321,5 +367,5 @@ async function route() {
 }
 
 initSearch(api);
-window.addEventListener("hashchange", route);
+window.addEventListener("hashchange", () => guardNavigation() && route());
 route();

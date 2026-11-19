@@ -384,13 +384,13 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 .outline-list a:hover { background: var(--hover); color: var(--fg); }
 .outline-list a.active { color: var(--fg); border-left-color: var(--fg); border-radius: 0 4px 4px 0; }
 
-.outline-button {
+.topbar-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.icon-button, .outline-button {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
   width: 28px;
   height: 28px;
-  margin-left: auto;
   border: 0;
   border-radius: 4px;
   background: none;
@@ -399,6 +399,9 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
   cursor: pointer;
 }
 .outline-button[hidden] { display: none; }
+.icon-button { border: 0; border-radius: 4px; background: none; color: var(--muted); padding: 0; cursor: pointer; }
+.icon-button[hidden] { display: none; }
+.icon-button:hover, .icon-button[aria-pressed="true"] { background: var(--hover); color: var(--fg); }
 .outline-button:hover, .outline-button[aria-expanded="true"] { background: var(--hover); color: var(--fg); }
 
 @media (max-width: 1100px) {
@@ -424,6 +427,40 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 
 .empty { color: var(--muted); }
 .error { color: var(--error); }
+
+/* Édition */
+
+.editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.editor-hint { color: var(--muted); font-size: 13px; }
+.button {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  padding: 5px 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.button:hover { background: var(--hover); }
+.button.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.button.primary:hover { opacity: 0.88; }
+.button:disabled { opacity: 0.5; cursor: default; }
+.source-textarea {
+  width: 100%;
+  min-height: 300px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--code-bg);
+  color: var(--fg);
+  font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  resize: vertical;
+  overflow: hidden;
+}
+.source-textarea:focus { outline: 2px solid var(--selected); }
+.editor-status { min-height: 1.6em; margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+.editor-status.error { color: var(--error); }
+.editor-status .button { margin-left: 8px; }
 
 /* Petit écran : la barre latérale devient un panneau qu'on ouvre */
 
