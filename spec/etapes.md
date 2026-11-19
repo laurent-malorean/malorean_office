@@ -1,0 +1,33 @@
+# Étapes de développement
+
+Historique et plan des versions successives. Référence fonctionnelle complète : `spec-fonctionnelles.md`.
+
+---
+
+## Étape 1 — Tranche minimale en lecture seule *(en cours)*
+
+**Objectif** : poser l'architecture complète (API sans interface + front web) sur un périmètre réduit, et la tester sur un workspace d'exemple.
+
+**Inclus**
+- Plusieurs workspaces, chacun avec sa page principale.
+- Pages enfants à toute profondeur.
+- Un seul type de bloc : le paragraphe, avec gras et italique.
+- Navigation par le fil d'Ariane et par la liste des pages enfants affichée sous la page.
+- Tout contenu non encore pris en charge (titre, puce, etc.) s'affiche comme du texte brut, sans erreur.
+- Un fichier modifié à la main est visible au rechargement de la page.
+
+**Exclus** : écriture, titres, puces, listes numérotées, cases à cocher, citations, callouts, blocs de code, séparateurs, liens dans le texte, barré, code dans la ligne, recherche, corbeille.
+
+**Décisions prises pendant l'étape**
+- Port du serveur : 8090.
+- Les pages enfants sont affichées par ordre alphabétique de titre.
+
+---
+
+## Étapes suivantes *(ordre indicatif, à confirmer)*
+
+1. Les autres types de blocs : titres, puces, listes numérotées, cases à cocher, citations, callouts, blocs de code, séparateurs.
+2. Les autres mises en forme : barré, code dans la ligne, liens externes, liens vers une page.
+3. La recherche.
+4. L'écriture : création de pages, édition des blocs, création de workspace.
+5. La suppression et la corbeille.
