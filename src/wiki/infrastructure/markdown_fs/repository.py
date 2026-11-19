@@ -192,12 +192,13 @@ class FileSystemWorkspaceRepository:
         entry_dir = self._workspace_dir(workspace) / _TRASH / entry_id
         if not entry_id or entry_id.startswith(".") or "/" in entry_id:
             raise TrashEntryNotFound(entry_id)
-        folder = self._page_file(workspace, parent_id).with_suffix("")
         with self._write_lock:
             try:
                 original = self._trash_entry(entry_dir).original
-            except FileNotFoundError:  # absente, ou déjà restaurée par une requête simultanée
+            except (FileNotFoundError, NotADirectoryError):  # absente, ou déjà restaurée par une requête simultanée
                 raise TrashEntryNotFound(entry_id) from None
+            # Sous le verrou : la page parente peut avoir été supprimée entre-temps.
+            folder = self._page_file(workspace, parent_id).with_suffix("")
             name = original.segments[-1]
             if folder.is_dir() and any(
                 entry.name.lower() in (name.lower(), f"{name}{_EXTENSION}".lower()) for entry in folder.iterdir()

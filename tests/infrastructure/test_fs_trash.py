@@ -248,3 +248,22 @@ def test_memory_of_pages_is_bounded(root, repo, monkeypatch):
         repo.get_page("doc", PageId.parse(page_id))
 
     assert len(repo._pages) <= 2
+
+
+def test_restoring_under_a_parent_trashed_meanwhile_is_refused_and_the_entry_stays(root, repo):
+    entry = repo.trash_page("doc", API)
+    other = FileSystemWorkspaceRepository(repo._root)
+    repo._write_lock = _OtherRequestFirst(lambda: other.trash_page("doc", ARCHI))
+
+    with pytest.raises(PageNotFound):
+        repo.restore_page("doc", entry.id, ARCHI)
+
+    assert entry.id in [e.id for e in repo.list_trash("doc")]
+    assert not (root / "doc/accueil/architecture").exists()
+
+
+def test_a_bin_entry_id_that_is_a_plain_file_is_not_found(root, repo):
+    write(root, "doc/.corbeille/parasite", "x")
+
+    with pytest.raises(TrashEntryNotFound):
+        repo.restore_page("doc", "parasite", ARCHI)
