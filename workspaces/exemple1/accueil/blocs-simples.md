@@ -1,5 +1,6 @@
 ---
 title: Blocs simples
+source: https://wwww.com.fr
 ---
 Cette page montre les blocs **à plat** : ils ne contiennent pas d'autres blocs.
 
@@ -7,7 +8,7 @@ Cette page montre les blocs **à plat** : ils ne contiennent pas d'autres blocs.
 
 - [x] Écrire la spécification
 - [x] Poser l'architecture
-- [ ] Ajouter l'édition par blocs
+- [x] Ajouter l'édition par blocs
 - [ ] Ouvrir la **corbeille**
 
 ## Citation
