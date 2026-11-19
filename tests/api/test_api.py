@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.api.app import create_app
 from wiki.application.ports import InvalidWorkspace
-from wiki.domain.model import Mark, Page, PageId, Paragraph, Span
+from wiki.domain.model import Heading, Mark, Page, PageId, Paragraph, Span
 
 
 @pytest.fixture
@@ -107,3 +107,13 @@ def test_unknown_page_is_404(client):
 
 def test_malformed_page_id_is_404(client):
     assert client.get("/api/workspaces/doc/pages/accueil/.cache").status_code == 404
+
+
+def test_heading_block_serialization(repo, client):
+    repo._pages[("doc", PageId.parse("accueil"))] = Page(
+        PageId.parse("accueil"), "Accueil", (Heading(2, (Span("Partie"),)),)
+    )
+
+    blocks = client.get("/api/workspaces/doc/pages/accueil").json()["blocks"]
+
+    assert blocks == [{"type": "heading", "level": 2, "spans": [{"text": "Partie", "marks": []}]}]

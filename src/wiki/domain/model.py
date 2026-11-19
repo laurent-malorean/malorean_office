@@ -62,8 +62,21 @@ class Paragraph:
     spans: tuple[Span, ...]
 
 
+HEADING_LEVELS = range(1, 6)
+
+
+@dataclass(frozen=True)
+class Heading:
+    level: int
+    spans: tuple[Span, ...]
+
+    def __post_init__(self) -> None:
+        if self.level not in HEADING_LEVELS:
+            raise ValueError(f"niveau de titre hors limites : {self.level}")
+
+
 # Union des types de blocs ; s'étend à chaque nouveau type.
-Block = Paragraph
+Block = Paragraph | Heading
 
 
 @dataclass(frozen=True)

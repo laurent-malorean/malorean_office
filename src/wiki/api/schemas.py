@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from wiki.application.use_cases import PageTree, PageView
-from wiki.domain.model import Block, Paragraph, PageSummary, Span, Workspace
+from wiki.domain.model import Block, Heading, Paragraph, PageSummary, Span, Workspace
 
 
 class WorkspaceOut(BaseModel):
@@ -52,14 +52,22 @@ class ParagraphOut(BaseModel):
     spans: list[SpanOut]
 
 
+class HeadingOut(BaseModel):
+    type: Literal["heading"] = "heading"
+    level: int
+    spans: list[SpanOut]
+
+
 # Union des blocs exposés ; s'étend à chaque nouveau type.
-BlockOut = ParagraphOut
+BlockOut = ParagraphOut | HeadingOut
 
 
 def block_out(block: Block) -> BlockOut:
     match block:
         case Paragraph(spans=spans):
             return ParagraphOut(spans=[SpanOut.of(s) for s in spans])
+        case Heading(level=level, spans=spans):
+            return HeadingOut(level=level, spans=[SpanOut.of(s) for s in spans])
     raise TypeError(f"bloc non exposé : {type(block).__name__}")
 
 

@@ -8,7 +8,7 @@ import yaml
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
-from wiki.domain.model import Block, Mark, Paragraph, Span
+from wiki.domain.model import HEADING_LEVELS, Block, Heading, Mark, Paragraph, Span
 
 _md = MarkdownIt("commonmark")
 
@@ -55,6 +55,10 @@ def parse_blocks(source: str) -> tuple[Block, ...]:
             blocks.append(Paragraph(_parse_inline(tokens[i + 1])))
             i += 3
             continue
+        if token.type == "heading_open" and _heading_level(token) in HEADING_LEVELS:
+            blocks.append(Heading(_heading_level(token), _parse_inline(tokens[i + 1])))
+            i += 3
+            continue
         # Bloc non pris en charge : on garde sa source telle quelle.
         start, end = token.map or (0, 0)
         raw = "\n".join(lines[start:end]).rstrip()
@@ -62,6 +66,10 @@ def parse_blocks(source: str) -> tuple[Block, ...]:
             blocks.append(Paragraph((Span(raw),)))
         i = _skip_block(tokens, i)
     return tuple(blocks)
+
+
+def _heading_level(token: Token) -> int:
+    return int(token.tag[1:])
 
 
 def _skip_block(tokens: list[Token], i: int) -> int:

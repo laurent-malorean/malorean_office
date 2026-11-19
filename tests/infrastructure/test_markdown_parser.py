@@ -1,4 +1,4 @@
-from wiki.domain.model import Mark, Paragraph, Span
+from wiki.domain.model import Heading, Mark, Paragraph, Span
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_blocks, split_front_matter
 
 B = frozenset({Mark.BOLD})
@@ -36,6 +36,7 @@ def test_nested_marks_accumulate():
 def test_unsupported_block_is_kept_as_raw_text_paragraph():
     source = "Avant.\n\n- un\n- deux\n\nAprès."
 
+
     assert parse_blocks(source) == (
         Paragraph((Span("Avant."),)),
         Paragraph((Span("- un\n- deux"),)),
@@ -43,8 +44,26 @@ def test_unsupported_block_is_kept_as_raw_text_paragraph():
     )
 
 
-def test_unsupported_heading_is_kept_as_raw_text_paragraph():
-    assert parse_blocks("# Titre") == (Paragraph((Span("# Titre"),)),)
+def test_headings_level_1_to_5_become_heading_blocks():
+    assert parse_blocks("# Un\n\n## Deux\n\n##### Cinq") == (
+        Heading(1, (Span("Un"),)),
+        Heading(2, (Span("Deux"),)),
+        Heading(5, (Span("Cinq"),)),
+    )
+
+
+def test_heading_keeps_inline_marks():
+    assert parse_blocks("## Le **cœur** du sujet") == (
+        Heading(2, (Span("Le "), Span("cœur", B), Span(" du sujet"))),
+    )
+
+
+def test_heading_level_6_is_not_supported_and_kept_as_raw_text():
+    assert parse_blocks("###### Six") == (Paragraph((Span("###### Six"),)),)
+
+
+def test_setext_heading_is_recognised():
+    assert parse_blocks("Titre\n=====") == (Heading(1, (Span("Titre"),)),)
 
 
 def test_unsupported_inline_element_keeps_its_text():
