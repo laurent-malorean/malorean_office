@@ -83,21 +83,10 @@ def test_web_api_import(client, repo):
     assert response.json() == {"id": "accueil/article", "title": "Article", "content_imported": True, "reason": None, "pending": False}
 
 
-def test_chatgpt_import_says_why_the_content_is_missing(client):
-    response = client.post("/api/gpt/import-page", json={"workspace": "doc", "url": "https://exemple.org/app", "title": "App"}, headers=KEY)
+def test_mcp_import_says_why_the_content_is_missing(client):
+    result = mcp(client, "import_page", url="https://exemple.org/app", title="App")["structuredContent"]
 
-    assert response.status_code == 201
-    body = response.json()
-    assert body["page"] == "accueil/app" and body["content_imported"] is False and "JavaScript" in body["reason"]
-
-
-def test_chatgpt_gives_its_own_transcript(client, repo):
-    client.post("/api/gpt/import-page", json={"workspace": "doc", "url": "https://exemple.org/prive", "title": "Privé"}, headers=KEY)
-
-    response = client.post("/api/gpt/transcript", json={"workspace": "doc", "page": "accueil/prive", "markdown": "Ce que j'ai lu."}, headers=KEY)
-
-    assert response.status_code == 200
-    assert "## Transcript\n\nCe que j'ai lu." in repo.read_source("doc", PageId.parse("accueil/prive")).markdown
+    assert result["page"] == "accueil/app" and result["content_imported"] is False and "JavaScript" in result["reason"]
 
 
 def test_mcp_import_and_transcript(client, repo):

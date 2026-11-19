@@ -56,11 +56,7 @@
 
 ## Pour une IA, par MCP (plugin ChatGPT, Claude…)
 
-Les mêmes opérations que pour le GPT ci-dessous, sauf la liste des workspaces : chercher, arborescence, lire une page, créer une page, ajouter à une page, remplacer une page, changer une propriété. Détail : `docs/mcp.md`. Une clé d'API ne donne accès qu'à un workspace. La clé se donne dans l'en-tête ou dans l'adresse du serveur.
-
-## Pour ChatGPT (GPT personnalisé, jusqu'au 11 décembre 2026)
-
-Une clé d'API donne accès à un ou plusieurs workspaces ; sans précision, le premier est utilisé.
+Seul accès des IA (l'ancienne API pour un GPT personnalisé a été retirée). Détail : `docs/mcp.md`. Une clé d'API donne accès à un ou plusieurs workspaces ; chaque opération dit sur lequel elle porte. La clé se donne dans l'en-tête ou dans l'adresse du serveur.
 
 - Lister les workspaces
   - Connaître les workspaces de la clé et le titre de leur page principale.

@@ -1,4 +1,4 @@
-"""Cartes mentales pour une IA (serveur MCP et API du GPT) : la carte en arbre, chaque nœud désigné par son chemin
+"""Cartes mentales pour une IA (serveur MCP) : la carte en arbre, chaque nœud désigné par son chemin
 (« 0 » la première racine, « 0.1 » son deuxième enfant…), et les opérations nœud par nœud."""
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from wiki.domain.mindmap import (
 )
 from wiki.domain.model import PageId, PageSummary
 
-NODE_FIELD = "Chemin du nœud, donné par readMindMap / read_mindmap : « 0 » la première racine, « 0.1 » son deuxième enfant."
+NODE_FIELD = "Chemin du nœud, donné par read_mindmap : « 0 » la première racine, « 0.1 » son deuxième enfant."
 COLOR_FIELD = f"Couleur : {', '.join(MINDMAP_COLORS)} ; « » pour la retirer."
 
 
@@ -68,7 +68,7 @@ def _written(path: Path) -> str:
 
 
 class AiMindMaps:
-    """Les opérations, partagées par le serveur MCP et l'API du GPT."""
+    """Les opérations nœud par nœud du serveur MCP."""
 
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._open = OpenMindMap(repository)

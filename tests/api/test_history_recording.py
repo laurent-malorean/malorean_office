@@ -31,6 +31,16 @@ def setup():
         yield client, changes, history
 
 
+MCP_HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json",
+               "Authorization": "Bearer wiki_cle"}
+
+
+def append_by_mcp(client, workspace, page):
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": {"name": "append_to_page", "arguments": {"workspace": workspace, "page": page, "markdown": "Ajout."}}}
+    assert client.post("/api/mcp", json=body, headers=MCP_HEADERS).status_code == 200
+
+
 def wait_for(history, count=1):
     for _ in range(100):
         if len(history.records) >= count:
@@ -52,7 +62,7 @@ def test_a_change_made_in_the_browser_is_signed_by_the_person(setup):
 
 def test_a_change_made_by_an_ai_is_signed_by_its_key(setup):
     client, changes, history = setup
-    client.post("/api/gpt/append", json={"page": "accueil", "markdown": "Ajout."}, headers={"Authorization": "Bearer wiki_cle"})
+    append_by_mcp(client, "doc", "accueil")
 
     changes.pending.put(PageChange("doc", PageId.parse("accueil")))
 
@@ -61,8 +71,7 @@ def test_a_change_made_by_an_ai_is_signed_by_its_key(setup):
 
 def test_a_change_made_by_an_ai_in_another_workspace_of_its_key_is_signed_by_it(setup):
     client, changes, history = setup
-    client.post("/api/gpt/append", json={"workspace": "notes", "page": "index", "markdown": "Ajout."},
-                headers={"Authorization": "Bearer wiki_cle"})
+    append_by_mcp(client, "notes", "index")
 
     changes.pending.put(PageChange("notes", PageId.parse("index")))
 

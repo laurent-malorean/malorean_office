@@ -17,7 +17,7 @@ Référence fonctionnelle : `spec/spec-fonctionnelles.md`. Périmètre et décis
 - Lancement : `uv run wiki` → serveur uvicorn sur le port **8090**.
 - Cible de production : Raspberry Pi OS (Linux), service systemd `uv run --no-dev wiki`, publié par Tailscale Funnel (voir `docs/installation.md`).
 - Développement : `uv run uvicorn wiki.main:build_app --factory --reload --reload-dir src --port 8090`.
-- Variables d'environnement, ou fichier `.env` à la racine (exclu de git) : `WIKI_WORKSPACES` (racine des workspaces, défaut `workspaces/`), `WIKI_ACCOUNTS` (comptes, défaut `_SECRET/comptes.txt`), `WIKI_SECRET_KEY` (signature des sessions, créée dans `.env` au premier lancement), `WIKI_SECURE_COOKIES=1` (en HTTPS), `WIKI_API_KEYS` (clés d'API, défaut `_SECRET/cles-api.txt`), `WIKI_PUBLIC_URL` (adresse publique annoncée à ChatGPT), `WIKI_WEB` (front), `WIKI_HOST` (défaut 127.0.0.1).
+- Variables d'environnement, ou fichier `.env` à la racine (exclu de git) : `WIKI_WORKSPACES` (racine des workspaces, défaut `workspaces/`), `WIKI_ACCOUNTS` (comptes, défaut `_SECRET/comptes.txt`), `WIKI_SECRET_KEY` (signature des sessions, créée dans `.env` au premier lancement), `WIKI_SECURE_COOKIES=1` (en HTTPS), `WIKI_API_KEYS` (clés d'API, défaut `_SECRET/cles-api.txt`), `WIKI_WEB` (front), `WIKI_HOST` (défaut 127.0.0.1).
 - Comptes : `uv run wiki-compte ajouter <login>` (voir `docs/connexion.md`). Clés d'API : `uv run wiki-cle creer <nom> --workspace <ws> [--workspace <ws2>…]`, `wiki-cle workspaces <nom> <ws>…` (voir `docs/chatgpt.md`).
 - Tests : `uv run pytest` (tout) ; `uv run pytest -m "not navigateur"` (rapides, sans navigateur).
 - Première installation du navigateur de test : `uv run playwright install chromium` (téléchargé dans le cache de la machine, hors du projet).
@@ -95,20 +95,19 @@ workspaces/
 - Un intergiciel refuse (401) toute route `/api/` sans session valide, sauf connexion et déconnexion. Le front statique est public : il ne contient aucune donnée.
 - Après 5 échecs en 5 minutes depuis une même adresse : refus (429) jusqu'à la fin de la fenêtre.
 - Un compte voit tous les workspaces.
-- Clés d'API (accès des IA) : `_SECRET/cles-api.txt`, une ligne `nom:ws1,ws2…:empreinte SHA-256` (le premier workspace par défaut ; `set_workspaces` les change sans changer la clé) (la clé, longue et aléatoire, n'est montrée qu'à sa création ; une ligne de l'ancien format sans workspace est ignorée). Envoyée en `Authorization: Bearer <clé>`, elle ouvre l'API **pour ses seuls workspaces** (`api/scope.py`) : le middleware range les workspaces de la clé dans `request.state.workspaces` (None pour une session) et les note tous comme modifiés par la clé quand elle écrit (historique) ; une dépendance commune à toutes les routes refuse un autre workspace dans l'adresse par un 404 « introuvable » (on ne révèle pas qu'il existe) ; la liste des workspaces est filtrée ; créer un workspace est refusé (403). Côté GPT et MCP, le workspace est facultatif et vaut par défaut le premier de la clé ; la recherche sans workspace couvre tous ceux de la clé (`SearchEverywhere(among=…)`) ; MCP `list_workspaces`. Commande `wiki-cle` (voir `docs/chatgpt.md`).
+- Clés d'API (accès des IA) : `_SECRET/cles-api.txt`, une ligne `nom:ws1,ws2…:empreinte SHA-256` (le premier workspace par défaut ; `set_workspaces` les change sans changer la clé) (la clé, longue et aléatoire, n'est montrée qu'à sa création ; une ligne de l'ancien format sans workspace est ignorée). Envoyée en `Authorization: Bearer <clé>`, elle ouvre l'API **pour ses seuls workspaces** (`api/scope.py`) : le middleware range les workspaces de la clé dans `request.state.workspaces` (None pour une session) et les note tous comme modifiés par la clé quand elle écrit (historique) ; une dépendance commune à toutes les routes refuse un autre workspace dans l'adresse par un 404 « introuvable » (on ne révèle pas qu'il existe) ; la liste des workspaces est filtrée ; créer un workspace est refusé (403). Côté MCP, le workspace est facultatif et vaut par défaut le premier de la clé ; la recherche sans workspace couvre tous ceux de la clé (`SearchEverywhere(among=…)`) ; MCP `list_workspaces`. Commande `wiki-cle` (voir `docs/chatgpt.md`).
 
 ## Serveur MCP (plugin ChatGPT, Claude…)
 
 - `src/wiki/api/mcp.py` : SDK officiel `mcp` (2.x, `MCPServer`), transport *Streamable HTTP* sans état et en JSON (`stateless_http`, `json_response`), routes ajoutées à l'application principale à `/api/mcp` et `/api/mcp/{clé}`. Le gestionnaire de sessions du SDK tourne dans le `lifespan` de FastAPI.
-- Six outils : `search_pages`, `get_page_tree`, `read_page`, `create_page`, `append_to_page`, `replace_page`, mêmes cas d'usage et mêmes modèles de réponse que `gpt.py` ; annotations lecture / écriture / écrasement. Les consignes d'utilisation sont dans les `instructions` du serveur.
+- Six outils : `search_pages`, `get_page_tree`, `read_page`, `create_page`, `append_to_page`, `replace_page`, mêmes cas d'usage que l'API principale, modèles de réponse dans `api/ai_models.py` ; annotations lecture / écriture / écrasement. Les consignes d'utilisation sont dans les `instructions` du serveur.
 - Protection : le middleware de l'API (`/api/…`). La clé vient de `Authorization: Bearer`, sinon de l'adresse `/api/mcp/<clé>` : ChatGPT n'accepte, pour un serveur MCP, que l'absence d'authentification ou OAuth 2.1. La clé apparaît donc dans les journaux d'accès.
 - Workspace : celui de la clé ; une personne connectée doit le préciser. Erreurs métier → `ToolError` avec le même message que l'API HTTP (`errors.error_message`).
 - La protection contre le *DNS rebinding* du SDK est désactivée : le Host vaut l'adresse publique du tunnel, et l'accès dépend de la clé.
 
-## ChatGPT (GPT personnalisé avec Actions, jusqu'au 11 décembre 2026)
+## ChatGPT
 
-- `src/wiki/api/gpt.py`, monté sous `/api/gpt` : sept opérations simples pour une IA (listWorkspaces, searchPages, getPageTree, readPage, createPage, appendToPage, replacePage), paramètres en clair, descriptions destinées au modèle. Mêmes cas d'usage que l'API principale.
-- `/api/gpt/openapi.json` est public (ChatGPT l'importe par son adresse) et annonce `WIKI_PUBLIC_URL` comme serveur. Les écritures portent `x-openai-isConsequential: false` (« Toujours autoriser » possible).
+- Par le serveur MCP seulement (plugin ChatGPT). L'ancienne API pour un GPT personnalisé avec Actions (`/api/gpt`) a été retirée.
 - Exposition : Tailscale Funnel (HTTPS public vers `127.0.0.1:8090`), `WIKI_SECURE_COOKIES=1`.
 
 ## Déplacer une page
@@ -116,7 +115,7 @@ workspaces/
 - `check_move` (domaine) : ni la page principale, ni sous elle-même ou une de ses sous-pages.
 - `MovePage` (cas d'usage) : retire le bloc de la page (`is_page_block` : paragraphe fait du seul lien vers elle) de l'ancienne page parente, déplace, puis ajoute son lien à la fin de la nouvelle ; si le déplacement est refusé (nom pris), le bloc revient.
 - `move_page` (dépôt) : déplace le fichier et le dossier (sous-pages, pièces jointes) ; récrit les liens de la page et de ses sous-pages (`_rebase_links`) et ceux de toutes les autres pages du workspace vers elle (`_rebase_links_to`, via `rebase_links` qui suit aussi les pièces jointes).
-- Routes : `POST /api/workspaces/{ws}/move/{page}` `{parent}` ; GPT `movePage` ; MCP `move_page`. Front : bouton « Déplacer… », choix de la page de destination avec recherche (sans la page, ses sous-pages ni sa page parente actuelle).
+- Routes : `POST /api/workspaces/{ws}/move/{page}` `{parent}` ; MCP `move_page`. Front : bouton « Déplacer… », choix de la page de destination avec recherche (sans la page, ses sous-pages ni sa page parente actuelle).
 
 ## Historique (git)
 
@@ -144,15 +143,15 @@ workspaces/
 ## Liens écrits par une IA
 
 - `fix_links` (`markdown_fs/page_links.py`, port `WorkspaceRepository.fix_links`) : un lien qui ne mène à aucune page depuis la page source, mais dont le chemin est celui d'une page du workspace (avec ou sans `.md`, ancre gardée), est récrit en lien relatif ; un lien `.md` vers une page absente est relevé. Liens externes, ancres seules, fichiers joints et code : inchangés. Même parcours des liens que `rebase_links` (`_map_hrefs`).
-- `AppendToPage`, `ReplacePage`, `CreatePageAtEnd` (IA) : `Written(version, links)` / `Created(page, links)` ; réponses MCP et GPT : `fixed_links` [{written, fixed}], `broken_links`.
+- `AppendToPage`, `ReplacePage`, `CreatePageAtEnd` (IA) : `Written(version, links)` / `Created(page, links)` ; réponses MCP : `fixed_links` [{written, fixed}], `broken_links`.
 - `CreatePageAtEnd(section=…)` : `section_end` (`domain/editing.py`) : fin de la section d'un titre (avant le titre suivant de même niveau ou supérieur) ; `SectionNotFound`, `AmbiguousSection` (422).
-- `ReadPage` : `PageReading.links` ; `read_page` / `readPage` : `links_to_fix`, `broken_links`, `unlinked_children`.
-- Section : `section_range` / `replace_section` (`domain/editing.py`). `ReplaceSection` (MCP `replace_section`, GPT `replaceSection`, `POST /api/gpt/section`) : sur la version du moment ; `AppendToPage(section=…)`.
+- `ReadPage` : `PageReading.links` ; `read_page` : `links_to_fix`, `broken_links`, `unlinked_children`.
+- Section : `section_range` / `replace_section` (`domain/editing.py`). `ReplaceSection` (MCP `replace_section`) : sur la version du moment ; `AppendToPage(section=…)`.
 - Ce qu'une réécriture fait perdre (`ReplacePage`, `ReplaceSection`) : `Written.removed` (blocs absents après, 80 caractères, 20 au plus) et `Written.unlinked` (sous-pages liées avant, plus après) ; réponses : `removed_blocks`, `unlinked_children`.
-- Suppression définitive : `purge_trash` (dépôt, supprime le dossier de l'entrée), `PurgeTrash` (toutes les entrées ou aucune) ; `POST /api/workspaces/{ws}/trash/purge` `{ids}` (204), 403 pour une clé d'API ; pas d'outil MCP ni d'action GPT. Front : cases à cocher, « Tout sélectionner », confirmation par `web/confirm.js` (`<dialog>`).
-- `RenamePageNow` (MCP `rename_page`, GPT `renamePage`) ; `DeletePage` / `RestorePage` (MCP `delete_page` / `restore_page`, GPT `trashPage` / `restorePage`) ; `trashPage` demande confirmation dans ChatGPT (`x-openai-isConsequential: true`). Propriété `transcript: wiki` (texte récupéré par le wiki, pages web et PDF) ou `ia`.
+- Suppression définitive : `purge_trash` (dépôt, supprime le dossier de l'entrée), `PurgeTrash` (toutes les entrées ou aucune) ; `POST /api/workspaces/{ws}/trash/purge` `{ids}` (204), 403 pour une clé d'API ; pas d'outil MCP. Front : cases à cocher, « Tout sélectionner », confirmation par `web/confirm.js` (`<dialog>`).
+- `RenamePageNow` (MCP `rename_page`) ; `DeletePage` / `RestorePage` (MCP `delete_page` / `restore_page`). Propriété `transcript: wiki` (texte récupéré par le wiki, pages web et PDF) ou `ia`.
 - `SetTranscript` : remplace la section `## Transcript` (jusqu'au titre de niveau 2 suivant), ou l'ajoute ; puis `transcript: ia`.
-- Routes : `POST /api/workspaces/{ws}/web-imports/{page}` ; GPT `importPage`, `setTranscript` ; MCP `import_page`, `set_transcript`.
+- Routes : `POST /api/workspaces/{ws}/web-imports/{page}` ; MCP `import_page`, `set_transcript`.
 
 ## Import de PDF depuis une adresse
 
@@ -160,7 +159,7 @@ workspaces/
 - Page créée en une écriture : propriété `source`, `## Raw` (lien vers le PDF joint), `## Transcript` (`_Transcription en cours…_`). Le PDF est ensuite rangé avec la page, puis la transcription est lancée en arrière-plan (`ThreadBackground` : une tâche à la fois) ; elle remplace le message d'attente (la page a pu changer : relue et réessayée ; supprimée : abandon).
 - Téléchargement (`infrastructure/web_fetch.py`) : http/https seulement ; chaque nom résolu doit donner des adresses publiques (`ipaddress.is_global` : ni la machine, ni le réseau local, ni Tailscale) ; redirections (5 au plus) revérifiées ; connexion à l'adresse vérifiée (certificat vérifié pour le nom) ; taille (`WIKI_MAX_ATTACHMENT_MB`) et durée limitées.
 - Transcription (`infrastructure/pdf_transcript.py`, pymupdf4llm, licence AGPL) : mode léger par défaut (~200 Mo de mémoire au plus, mesuré sur 15 pages) ; `WIKI_PDF_LAYOUT=1` active le modèle de mise en page ONNX (meilleurs titres, ~500 Mo : risqué sur un Pi 3). Jamais d'OCR. Titres descendus de deux niveaux (sous `## Transcript`).
-- Routes : `POST /api/workspaces/{ws}/imports/{page}` `{url, title, position, version}` ; GPT `importPdf` ; MCP `import_pdf`.
+- Routes : `POST /api/workspaces/{ws}/imports/{page}` `{url, title, position, version}` ; MCP `import_pdf`.
 - Front : « /pdf » (adresse puis titre) ; une page en attente de transcription se relit toutes les 3 s (jamais pendant une modification).
 
 ## Pièces jointes
@@ -203,7 +202,6 @@ workspaces/
 | GET | `/api/workspaces/{ws}/trash` | corbeille |
 | GET | `/api/workspaces/{ws}/backlinks/{page}` | pages qui pointent vers la page |
 | GET | `/api/workspaces/{ws}/link/{page}?target=` | Markdown d'un lien de page vers target |
-| — | `/api/gpt/…` | opérations pour ChatGPT (voir ci-dessus) |
 | — | `/api/mcp`, `/api/mcp/<clé>` | serveur MCP (voir ci-dessus) |
 | POST | `/api/workspaces/{ws}/trash/{entrée}/restore` | restaurer |
 
@@ -226,7 +224,7 @@ Codes d'erreur : 401 connexion requise ou identifiants incorrects, 429 trop d'es
 - Format `markdown_fs/mindmap_format.py` : liste à puces ↔ arbres ; `racines: [{x: …, y: …}]` sur une ligne d'en-tête (`with_yaml_property`), le reste de l'en-tête gardé. Dépôt : `read_mindmap`, `write_mindmap` (version vérifiée).
 - Cas d'usage `application/mindmaps.py` : `CreateMindMap` (sous-page avec `type: mindmapping`), `OpenMindMap`, `SaveMindMap`. Routes `api/mindmaps.py` : `POST /api/workspaces/{ws}/mindmaps/{parent}`, `GET|PUT /api/workspaces/{ws}/mindmap/{page}` (carte entière en JSON). `PageOut.mindmap`, `read_page.mindmap`.
 - Front `web/mindmap.js` (module à part) : nœuds posés puis mesurés, enfants rangés à droite (hauteur des branches), liens en courbes SVG ; carte enregistrée entière après chaque changement, enregistrements en file.
-- Pour une IA : opérations nœud par nœud dans le domaine (`add_node`, `update_node`, `move_node`, `delete_node`, chemins `0.1`), `ChangeMindMap` (version du moment), `api/ai_mindmaps.py` partagé par MCP (`read_mindmap`, `create_mindmap`, `*_mindmap_node`) et GPT (`readMindMap`, `createMindMap`, `*MindMapNode`). `racines` refusée par `set_page_property` sur une carte.
+- Pour une IA : opérations nœud par nœud dans le domaine (`add_node`, `update_node`, `move_node`, `delete_node`, chemins `0.1`), `ChangeMindMap` (version du moment), `api/ai_mindmaps.py` pour MCP (`read_mindmap`, `create_mindmap`, `*_mindmap_node`). `racines` refusée par `set_page_property` sur une carte.
 
 ## Kanban (type de page)
 

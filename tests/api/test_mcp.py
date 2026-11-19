@@ -279,3 +279,10 @@ def test_reading_a_kanban_says_it_is_one(client, repo):
 
     assert call(client, "read_page", page="accueil/architecture")["structuredContent"]["kanban"] is True
     assert call(client, "read_page", page="accueil")["structuredContent"]["kanban"] is False
+
+
+def test_the_former_chatgpt_api_is_gone(client):
+    """Seul le serveur MCP sert les IA : l'ancienne API du GPT (Actions) n'existe plus, même avec une clé."""
+    assert client.get("/api/gpt/openapi.json").status_code == 401
+    assert client.get("/api/gpt/workspaces", headers=KEY).status_code == 404
+    assert client.post("/api/gpt/append", json={"workspace": "doc", "page": "accueil", "markdown": "x"}, headers=KEY).status_code == 404

@@ -1,7 +1,7 @@
 # Brancher le wiki sur ChatGPT
 
-> [!warning] Les GPT personnalisés disparaissent le 11 décembre 2026
-> OpenAI les remplace par des **plugins**, et les actions d'un GPT ne passent pas dans le plugin. Le wiki se branche donc sur ChatGPT par un **plugin relié à son serveur MCP** (étapes 3 à 5). L'ancien GPT avec Actions est décrit en annexe, il ne marche que jusqu'au 11 décembre.
+> [!note] Seulement par le serveur MCP
+> Le wiki se branche sur ChatGPT par un **plugin relié à son serveur MCP** (étapes 3 à 5). L'ancienne API pour un GPT personnalisé avec Actions (`/api/gpt`) a été retirée.
 
 Un plugin ChatGPT appelle le **serveur MCP** du wiki : il peut chercher, lire, créer des pages et y écrire, **dans les workspaces de sa clé** (un ou plusieurs). Il faut trois choses : une **clé d'API**, un **tunnel** qui rend le wiki joignable depuis internet en HTTPS, et le **plugin** lui-même.
 
@@ -63,10 +63,9 @@ tailscale funnel status
 sudo tailscale funnel --https=443 off
 ```
 
-**Déclarer l'adresse publique au wiki** : ajouter dans le fichier `.env` à la racine du projet, puis relancer le wiki (`sudo systemctl restart wiki`, voir [installation.md](installation.md)) :
+**Déclarer le HTTPS au wiki** : ajouter dans le fichier `.env` à la racine du projet, puis relancer le wiki (`sudo systemctl restart wiki`, voir [installation.md](installation.md)) :
 
 ```sh
-WIKI_PUBLIC_URL=https://<machine>.<tailnet>.ts.net
 WIKI_SECURE_COOKIES=1
 ```
 
@@ -126,7 +125,3 @@ Le même serveur MCP fonctionne avec d'autres IA (Claude, par exemple) : leur do
 | Outils anciens ou manquants après une mise à jour | *Actualiser* le plugin dans chatgpt.com/plugins |
 | « existe déjà à cet endroit » | une page voisine porte déjà ce titre |
 | « modifiée entre-temps » | la page a changé depuis sa lecture : la relire avant de la remplacer |
-
-## Annexe : l'ancien GPT avec Actions (jusqu'au 11 décembre 2026)
-
-Tant que les GPT existent et si le compte peut encore en créer : *Explorer les GPT* → *Créer* → *Configurer* → *Créer une action* → *Importer depuis une URL* : `https://<machine>.<tailnet>.ts.net/api/gpt/openapi.json` ; *Authentification* → *Clé API* → **Bearer** → la clé de l'étape 1. Le schéma n'annonce l'adresse du wiki que si `WIKI_PUBLIC_URL` est dans `.env` (voir étape 2). Ne pas utiliser *Migrer vers un plugin* : le plugin obtenu perd les actions ; créer plutôt le plugin des étapes 3 à 5.

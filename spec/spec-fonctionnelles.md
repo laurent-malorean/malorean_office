@@ -133,7 +133,7 @@ Pas de soulignement.
 - À la lecture, une IA voit ce qui est à réparer : liens à corriger, liens cassés, sous-pages sans lien (affichées en bas de la page).
 - Une IA peut **modifier une seule section** d'une page (sous un titre) ou **ajouter sous un titre**, sans réécrire la page entière.
 - Quand une IA réécrit une page ou une section, la réponse dit **ce qui a disparu** (début des blocs) et quelles **sous-pages ne sont plus liées**.
-- Une IA peut **renommer** une page, la **mettre à la corbeille** (seulement sur demande ; avec le GPT, ChatGPT demande confirmation) et la **restaurer**.
+- Une IA peut **renommer** une page, la **mettre à la corbeille** (seulement sur demande) et la **restaurer**.
 
 ### 2.6 Importer un PDF depuis son adresse
 

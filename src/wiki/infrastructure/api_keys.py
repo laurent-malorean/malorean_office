@@ -1,4 +1,4 @@
-"""Clés d'API, pour les IA (par exemple un GPT de ChatGPT) : une ligne « nom:workspaces:empreinte » par clé,
+"""Clés d'API, pour les IA (par exemple ChatGPT par le serveur MCP) : une ligne « nom:workspaces:empreinte » par clé,
 les workspaces séparés par des virgules (le premier sert par défaut).
 
 Une clé ne donne accès qu'à ses workspaces. Elle est longue et tirée au hasard : une empreinte SHA-256

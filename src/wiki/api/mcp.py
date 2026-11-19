@@ -1,5 +1,5 @@
-"""Serveur MCP, pour brancher le wiki sur une IA (plugin ChatGPT, Claude…) : les mêmes opérations que
-les routes du GPT (/api/gpt), sous forme d'outils MCP.
+"""Serveur MCP, pour brancher le wiki sur une IA (plugin ChatGPT, Claude…) : les opérations du wiki sous forme
+d'outils MCP, décrites pour une IA.
 
 Servi en « Streamable HTTP » à /api/mcp, protégé comme le reste de l'API. La clé d'API se donne par
 « Authorization: Bearer <clé> », ou, pour une IA qui ne sait pas envoyer d'en-tête, dans l'adresse :
@@ -20,7 +20,7 @@ from starlette.requests import Request
 from starlette.routing import BaseRoute
 
 from wiki.api.errors import error_message
-from wiki.api.gpt import (
+from wiki.api.ai_models import (
     DESCRIPTION,
     CreatedPage,
     ImportedPage,

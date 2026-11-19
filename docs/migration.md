@@ -20,6 +20,7 @@
 
 ## Actions à faire à la main
 
+- **API du GPT retirée** : `/api/gpt` n'existe plus, seul le serveur MCP sert les IA. Supprimer le GPT personnalisé dans ChatGPT s'il en reste un, *Actualiser* le plugin (descriptions des outils retouchées), et retirer `WIKI_PUBLIC_URL` du `.env` : il ne sert plus.
 - **Mots de passe de 12 caractères au moins** : les nouveaux mots de passe doivent faire 12 caractères ou plus. Les mots de passe existants restent valables, mais un mot de passe plus court est à changer, sur le Pi : `uv run --no-dev wiki-compte ajouter <login>`.
 
 En cas de problème : remettre la sauvegarde (`tar xzf ~/wiki-sauvegarde-….tgz -C ~/wiki`) et l'ancien code.

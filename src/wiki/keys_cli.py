@@ -1,4 +1,4 @@
-"""Gestion des clés d'API (accès des IA, par exemple un GPT de ChatGPT) en ligne de commande.
+"""Gestion des clés d'API (accès des IA, par exemple ChatGPT par le serveur MCP) en ligne de commande.
 Une clé ne donne accès qu'à ses workspaces ; le premier sert par défaut.
 
     uv run wiki-cle creer <nom> --workspace <ws> [--workspace <ws2>…]

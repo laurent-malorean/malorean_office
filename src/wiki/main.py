@@ -4,7 +4,6 @@ Configuration (variables d'environnement, ou fichier .env à la racine du projet
     WIKI_WORKSPACES      racine des workspaces (défaut : workspaces/)
     WIKI_ACCOUNTS        fichier des comptes (défaut : _SECRET/comptes.txt)
     WIKI_API_KEYS        fichier des clés d'API, pour les IA (défaut : _SECRET/cles-api.txt)
-    WIKI_PUBLIC_URL      adresse publique du site (ex. https://machine.tailnet.ts.net), annoncée à ChatGPT
     WIKI_SECRET_KEY      clé de signature des sessions (créée dans .env au premier lancement)
     WIKI_SECURE_COOKIES  1 quand le site est servi en HTTPS
     WIKI_HOST            adresse d'écoute (défaut : 127.0.0.1)
@@ -158,7 +157,6 @@ def build_app(
         web_dir=Path(os.environ.get("WIKI_WEB", WEB_DIR)),
         accounts=accounts,
         api_keys=FileApiKeys(api_keys_file()),
-        public_url=os.environ.get("WIKI_PUBLIC_URL"),
         secret_key=key,
         secure_cookies=os.environ.get("WIKI_SECURE_COOKIES") == "1",
         # À côté des comptes, dans le dossier des secrets.

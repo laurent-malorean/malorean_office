@@ -18,7 +18,6 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 from fastapi.staticfiles import StaticFiles
 
-from wiki.api.gpt import create_gpt_app
 from wiki.api.mcp import MCP_PATH, create_mcp
 from wiki.api.errors import install_error_handlers, parse_page_id
 from wiki.api.events import ChangeHub, page_events
@@ -102,7 +101,7 @@ ATTACHMENT_ROUTE = re.compile(r"^/api/workspaces/[^/]+/attachments/")
 WRITING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 SESSION_DURATION = 12 * 3600
 # Seules routes de l'API accessibles sans être connecté.
-PUBLIC_ROUTES = {"/api/connexion", "/api/deconnexion", "/api/gpt/openapi.json"}
+PUBLIC_ROUTES = {"/api/connexion", "/api/deconnexion"}
 
 
 class FreshStaticFiles(StaticFiles):
@@ -122,7 +121,6 @@ def create_app(
     accounts: Accounts,
     secret_key: str,
     api_keys: ApiKeys | None = None,
-    public_url: str | None = None,
     secure_cookies: bool = False,
     revoked_sessions: RevokedSessions | None = None,
     max_attachment_bytes: int = DEFAULT_MAX_ATTACHMENT_BYTES,
@@ -493,9 +491,6 @@ def create_app(
     def rename(workspace: str, page_id: str, body: TitleIn) -> TitleOut:
         source = rename_page(workspace, parse_page_id(page_id), body.title, body.version)
         return TitleOut(title=open_page(workspace, parse_page_id(page_id)).page.title, version=source.version)
-
-    # Routes pour un GPT de ChatGPT (Actions), sous la même protection.
-    app.mount("/api/gpt", create_gpt_app(repository, public_url, pdf_import_at_end, page_import_at_end))
 
     # Serveur MCP (plugin ChatGPT, Claude…), sous la même protection.
     app.router.routes.extend(mcp_routes)

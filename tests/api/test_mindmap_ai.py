@@ -78,22 +78,3 @@ def test_errors_are_explained_to_the_ai(client):
     for result, words in ((unknown, "introuvable"), (loop, "propre branche"), (color, "couleur"), (not_a_map, "carte mentale"),
                           (roots, "racines")):
         assert result["isError"] is True and words in result["content"][0]["text"]
-
-
-def test_the_gpt_api_offers_the_same_operations(root, client):
-    assert client.post("/api/gpt/mindmaps", json={"workspace": "doc", "parent": "accueil", "title": "Plan"}, headers=KEY).status_code == 201
-    page = {"workspace": "doc", "page": "accueil/plan"}
-
-    added = client.post("/api/gpt/mindmap/nodes", json={**page, "text": "Objectifs"}, headers=KEY).json()
-    client.post("/api/gpt/mindmap/nodes", json={**page, "text": "Clients", "parent_node": "0"}, headers=KEY)
-    client.post("/api/gpt/mindmap/nodes", json={**page, "text": "Risques"}, headers=KEY)
-    client.post("/api/gpt/mindmap/node/move", json={**page, "node": "1", "new_parent_node": "0"}, headers=KEY)
-    client.post("/api/gpt/mindmap/node", json={**page, "node": "0", "color": "cyan"}, headers=KEY)
-    client.post("/api/gpt/mindmap/node/delete", json={**page, "node": "0.0"}, headers=KEY)
-    read = client.get("/api/gpt/mindmap", params=page, headers=KEY).json()
-
-    assert added["node"] == "0"
-    assert body(root) == "- Objectifs <!-- couleur: cyan -->\n  - Risques\n"
-    assert read["nodes"][0]["children"] == [{"node": "0.0", "text": "Risques", "children": []}]
-    unknown = client.post("/api/gpt/mindmap/node/delete", json={**page, "node": "9"}, headers=KEY)
-    assert unknown.status_code == 404

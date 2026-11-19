@@ -70,18 +70,6 @@ def test_mcp_searches_only_the_workspace_given(client):
     assert [r["workspace"] for r in found] == ["notes"]
 
 
-def test_gpt_lists_and_searches_the_workspaces_of_the_key(client):
-    listed = client.get("/api/gpt/workspaces", headers=KEY).json()
-    found = client.get("/api/gpt/search", params={"q": "dragon", "workspace": "notes"}, headers=KEY).json()
-    other = client.get("/api/gpt/page", params={"workspace": "notes", "page": "index"}, headers=KEY)
-    hidden = client.get("/api/gpt/page", params={"workspace": "prive", "page": "index"}, headers=KEY)
-
-    assert [w["workspace"] for w in listed] == ["doc", "notes"]
-    assert [r["workspace"] for r in found] == ["notes"]
-    assert other.status_code == 200
-    assert hidden.status_code == 404
-
-
 def test_the_web_api_shows_only_the_workspaces_of_the_key(client):
     assert [w["name"] for w in client.get("/api/workspaces", headers=KEY).json()] == ["doc", "notes"]
     assert client.get("/api/workspaces/notes/pages/index", headers=KEY).status_code == 200

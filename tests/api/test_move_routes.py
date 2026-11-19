@@ -49,13 +49,6 @@ def test_impossible_moves_are_explained(client):
     assert "principale" in response.json()["detail"]
 
 
-def test_move_by_chatgpt(client):
-    response = client.post("/api/gpt/move", json={"workspace": "doc", "page": "accueil/b", "parent": "accueil/a"}, headers=KEY)
-
-    assert response.status_code == 200
-    assert response.json()["page"] == "accueil/a/b"
-
-
 def test_move_by_mcp(client):
     body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
             "params": {"name": "move_page", "arguments": {"workspace": "doc", "page": "accueil/b", "parent": "accueil/a"}}}
