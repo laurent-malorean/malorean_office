@@ -5,6 +5,8 @@ from wiki.application.ports import AlreadyExists, PageNotFound, VersionConflict,
 from wiki.application.use_cases import (
     CreateChildPage,
     CreateWorkspace,
+    GetBacklinks,
+    LinkToPage,
     DeletePage,
     ListTrash,
     RestorePage,
@@ -283,3 +285,31 @@ def test_restoring_where_the_name_is_taken_is_refused(repo):
 
     with pytest.raises(AlreadyExists):
         RestorePage(repo)("doc", entry.id)
+
+
+def test_backlinks_are_the_pages_linking_to_a_page(repo):
+    repo.set_blocks("doc", "accueil", (Paragraph((Span("x", link=PageLink(ARCHI)),)),))
+    repo.set_blocks("doc", "accueil/glossaire", (Paragraph((Span("y", link=PageLink(ARCHI)),)),))
+    repo.set_blocks("doc", "accueil/architecture/api", (Paragraph((Span("z", link=PageLink(API)),)),))
+
+    assert GetBacklinks(repo)("doc", ARCHI) == [summary("accueil", "Accueil"), summary("accueil/glossaire", "Glossaire")]
+
+
+def test_a_page_linking_to_itself_is_not_a_backlink(repo):
+    repo.set_blocks("doc", "accueil/architecture", (Paragraph((Span("moi", link=PageLink(ARCHI)),)),))
+
+    assert GetBacklinks(repo)("doc", ARCHI) == []
+
+
+def test_backlinks_of_an_unknown_page(repo):
+    with pytest.raises(PageNotFound):
+        GetBacklinks(repo)("doc", PageId.parse("accueil/absente"))
+
+
+def test_link_to_page_gives_the_markdown_of_a_link_from_one_page_to_another(repo):
+    assert LinkToPage(repo)("doc", PageId.parse("accueil"), ARCHI) == "[Architecture](accueil/architecture)"
+
+
+def test_link_to_an_unknown_page_is_refused(repo):
+    with pytest.raises(PageNotFound):
+        LinkToPage(repo)("doc", PageId.parse("accueil"), PageId.parse("accueil/absente"))

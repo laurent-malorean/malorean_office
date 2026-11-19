@@ -11,6 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from wiki.api.schemas import (
     BlockEditIn,
     ChildPageIn,
+    LinkMarkdownOut,
     PageOut,
     PageSummaryOut,
     PageTreeOut,
@@ -36,11 +37,13 @@ from wiki.application.use_cases import (
     CreateChildPage,
     CreateWorkspace,
     DeletePage,
+    GetBacklinks,
     EditBlocks,
     GetPageSource,
     GetPageTree,
     GetWorkspace,
     ListTrash,
+    LinkToPage,
     ListWorkspaces,
     OpenPage,
     RenamePage,
@@ -68,6 +71,8 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     delete_page = DeletePage(repository)
     list_trash = ListTrash(repository)
     restore_page = RestorePage(repository)
+    get_backlinks = GetBacklinks(repository)
+    link_to_page = LinkToPage(repository)
 
     @app.exception_handler(WorkspaceNotFound)
     @app.exception_handler(PageNotFound)
@@ -158,6 +163,14 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     def restore(workspace: str, entry_id: str) -> PageSummaryOut:
         page_id = restore_page(workspace, entry_id)
         return PageSummaryOut.of(open_page(workspace, page_id).page.summary)
+
+    @app.get("/api/workspaces/{workspace}/backlinks/{page_id:path}")
+    def backlinks(workspace: str, page_id: str) -> list[PageSummaryOut]:
+        return [PageSummaryOut.of(s) for s in get_backlinks(workspace, _page_id(page_id))]
+
+    @app.get("/api/workspaces/{workspace}/link/{page_id:path}")
+    def link(workspace: str, page_id: str, target: str) -> LinkMarkdownOut:
+        return LinkMarkdownOut(markdown=link_to_page(workspace, _page_id(page_id), _page_id(target)))
 
     @app.put("/api/workspaces/{workspace}/title/{page_id:path}")
     def rename(workspace: str, page_id: str, body: TitleIn) -> TitleOut:

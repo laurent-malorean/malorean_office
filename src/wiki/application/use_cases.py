@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from wiki.application.ports import TrashEntryNotFound, VersionConflict, WorkspaceRepository
@@ -96,20 +97,24 @@ class SearchPages:
         self._repository = repository
 
     def __call__(self, workspace: str, query: str) -> list[SearchMatch]:
-        main_page = self._repository.get_workspace(workspace).main_page
         words = query_words(query)
         if not words:
+            self._repository.get_workspace(workspace)
             return []
-        pages = (self._repository.get_page(workspace, page_id) for page_id in self._all_pages(workspace, main_page))
-        matches = [match for page in pages if (match := match_page(page, words))]
+        matches = [match for page in _all_pages(self._repository, workspace) if (match := match_page(page, words))]
         matches.sort(key=lambda m: (-m.score, m.page.title.casefold()))
         return matches[: self.LIMIT]
 
-    def _all_pages(self, workspace: str, page_id: PageId) -> list[PageId]:
-        pages = [page_id]
-        for child in self._repository.list_children(workspace, page_id):
-            pages.extend(self._all_pages(workspace, child.id))
-        return pages
+
+def _all_pages(repository: WorkspaceRepository, workspace: str) -> Iterator[Page]:
+    """Toutes les pages d'un workspace, de la page principale aux plus profondes."""
+
+    def visit(page_id: PageId) -> Iterator[Page]:
+        yield repository.get_page(workspace, page_id)
+        for child in repository.list_children(workspace, page_id):
+            yield from visit(child.id)
+
+    return visit(repository.get_workspace(workspace).main_page)
 
 
 class GetPageSource:
@@ -224,3 +229,33 @@ class RestorePage:
         if parent is None or not self._repository.page_exists(workspace, parent):
             parent = self._repository.get_workspace(workspace).main_page
         return self._repository.restore_page(workspace, entry_id, parent)
+
+
+class GetBacklinks:
+    """Les pages qui contiennent un lien vers cette page (elle-même exceptée)."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, page_id: PageId) -> list[PageSummary]:
+        self._repository.get_page(workspace, page_id)
+        return sorted(
+            (
+                page.summary
+                for page in _all_pages(self._repository, workspace)
+                if page.id != page_id and page_id in page_links(page.blocks)
+            ),
+            key=lambda summary: summary.title.casefold(),
+        )
+
+
+class LinkToPage:
+    """Le Markdown d'un lien vers une page existante, à écrire dans une autre page ; le texte est son titre."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, source: PageId, target: PageId) -> str:
+        self._repository.get_page(workspace, source)
+        title = self._repository.get_page(workspace, target).title
+        return self._repository.link_markdown(source, target, title)

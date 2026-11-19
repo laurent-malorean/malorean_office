@@ -84,3 +84,15 @@ def test_commands_apply_the_operations():
     assert ReplaceBlock(0, "x").apply(CHUNKS) == ("x", "b", "c")
     assert DeleteBlock(2).apply(CHUNKS) == ("a", "b")
     assert MoveBlock(0, 1).apply(CHUNKS) == ("b", "a", "c")
+
+
+def test_replace_several_consecutive_blocks_at_once():
+    assert replace_block(CHUNKS, 0, "a\n  b", count=2) == ("a\n  b", "c")
+    assert ReplaceBlock(1, "x", count=2).apply(CHUNKS) == ("a", "x")
+
+
+def test_replacing_more_blocks_than_there_are_is_refused():
+    with pytest.raises(InvalidBlockPosition):
+        replace_block(CHUNKS, 2, "x", count=2)
+    with pytest.raises(InvalidBlockPosition):
+        replace_block(CHUNKS, 0, "x", count=0)

@@ -231,6 +231,10 @@ class TrashEntryOut(BaseModel):
         )
 
 
+class LinkMarkdownOut(BaseModel):
+    markdown: str
+
+
 class ChildPageIn(BaseModel):
     title: str
     position: int
@@ -242,6 +246,7 @@ class BlockEditIn(BaseModel):
     position: int
     markdown: str = ""
     offset: int = 0
+    count: int = 1
     version: str
 
     def command(self) -> BlockEdit:
@@ -249,7 +254,7 @@ class BlockEditIn(BaseModel):
             case "insert":
                 return InsertBlock(self.position, self.markdown)
             case "replace":
-                return ReplaceBlock(self.position, self.markdown)
+                return ReplaceBlock(self.position, self.markdown, self.count)
             case "delete":
                 return DeleteBlock(self.position)
             case "move":

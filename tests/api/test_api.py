@@ -364,3 +364,29 @@ def test_deleting_the_main_page_is_422(client):
 
 def test_restoring_an_unknown_entry_is_404(client):
     assert client.post("/api/workspaces/doc/trash/inconnue/restore").status_code == 404
+
+
+def test_replace_several_blocks_through_the_api(repo, client):
+    repo.set_chunks("doc", "accueil", ("- a", "- b", "c"))
+
+    response = edit(client, {"action": "replace", "position": 0, "count": 2, "markdown": "- a\n  - b"})
+
+    assert response.json()["sources"] == ["- a\n  - b", "c"]
+
+
+def test_backlinks(repo, client):
+    repo.set_blocks("doc", "accueil", (Paragraph((Span("x", link=PageLink(PageId.parse("accueil/architecture"))),)),))
+
+    response = client.get("/api/workspaces/doc/backlinks/accueil/architecture")
+
+    assert response.json() == [{"id": "accueil", "title": "Accueil"}]
+
+
+def test_link_markdown(client):
+    response = client.get("/api/workspaces/doc/link/accueil", params={"target": "accueil/architecture/api"})
+
+    assert response.json() == {"markdown": "[API](accueil/architecture/api)"}
+
+
+def test_link_markdown_to_unknown_page_is_404(client):
+    assert client.get("/api/workspaces/doc/link/accueil", params={"target": "accueil/absente"}).status_code == 404

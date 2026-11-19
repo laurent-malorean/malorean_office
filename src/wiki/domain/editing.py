@@ -23,12 +23,14 @@ def insert_block(chunks: Chunks, position: int, markdown: str) -> Chunks:
     return (*chunks[:position], markdown.strip("\n"), *chunks[position:])
 
 
-def replace_block(chunks: Chunks, position: int, markdown: str) -> Chunks:
-    """Un bloc remplacé par un texte vide est supprimé."""
+def replace_block(chunks: Chunks, position: int, markdown: str, count: int = 1) -> Chunks:
+    """Remplace count blocs consécutifs (un seul par défaut) ; un texte vide les supprime.
+    Plusieurs blocs : par exemple une puce qui rejoint, en sous-élément, la puce du dessus."""
     _check(position, len(chunks))
-    if not markdown.strip():
-        return delete_block(chunks, position)
-    return (*chunks[:position], markdown.strip("\n"), *chunks[position + 1 :])
+    if count < 1 or position + count > len(chunks):
+        raise InvalidBlockPosition(f"impossible de remplacer {count} bloc(s) à partir de {position}")
+    replacement = (markdown.strip("\n"),) if markdown.strip() else ()
+    return (*chunks[:position], *replacement, *chunks[position + count :])
 
 
 def delete_block(chunks: Chunks, position: int) -> Chunks:
@@ -67,9 +69,10 @@ class InsertBlock:
 class ReplaceBlock:
     position: int
     markdown: str
+    count: int = 1
 
     def apply(self, chunks: Chunks) -> Chunks:
-        return replace_block(chunks, self.position, self.markdown)
+        return replace_block(chunks, self.position, self.markdown, self.count)
 
 
 @dataclass(frozen=True)
