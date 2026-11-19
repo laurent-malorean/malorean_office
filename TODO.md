@@ -169,7 +169,7 @@ Chaque tâche est un commit, tests d'abord, sans changer ce que voit l'utilisate
 - [x] 5. Signer et dater les commentaires : une seule fonction pour la carte et pour l'action
 - [x] 6. Saisie d'un texte sur une ligne (Entrée valide, Échap annule) : un seul composant (`inlineInput`, `nameInput`, ligne d'ajout rapide)
 - [x] 7. Texte mis en forme qu'on modifie, avec la dictée : un seul composant (description d'une carte, notes d'une fiche)
-- [ ] 8. « Ma semaine » : utiliser le squelette de colonne partagé
+- [x] 8. « Ma semaine » : utiliser le squelette de colonne partagé
 - [ ] 9. Doublons du serveur relevés par la revue (contrôle du type d'une page, suppressions en plusieurs étapes…) : les revérifier un par un avant d'y toucher
 
 ## CRM — retard des actions

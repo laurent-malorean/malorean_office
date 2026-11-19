@@ -1,7 +1,7 @@
 // CRM : l'onglet « Ma semaine ». Les actions en cours rangées par jour, du lundi au dimanche (les sept toujours là), avec
 // une colonne « En retard » à gauche (les actions d'avant le lundi affiché). Les cartes sont celles du Kanban.
 
-import { cardList } from "./board-view.js";
+import { boardColumn } from "./board-view.js";
 import { addDays, weekColumns, weekStart } from "./crm-model.js";
 import { el } from "./dom.js";
 
@@ -24,12 +24,11 @@ export function weekPanel({ card, accepts, onDrop, onAdd }) {
       el("h2", { class: "kanban-column-title crm-week-title" }, [isLate ? "En retard" : dayLabel(key)]),
       el("span", { class: "kanban-count" }, [String(cards.length)]),
     ]);
-    const list = cardList(cards.map(card), { accepts: () => !isLate && accepts(), onDrop: () => onDrop(key) });
-    return el("section", { class: `kanban-column crm-week-column${isLate ? " late" : ""}${key === day ? " today" : ""}`, "data-day": isLate ? "" : key }, [
-      header,
-      list,
-      ...(isLate ? [] : [el("button", { type: "button", class: "kanban-add-card", "aria-label": "Ajouter une action", onclick: () => onAdd(key) }, ["+ Ajouter une action"])]),
-    ]);
+    const add = el("button", { type: "button", class: "kanban-add-card", "aria-label": "Ajouter une action", onclick: () => onAdd(key) }, ["+ Ajouter une action"]);
+    return boardColumn({
+      header, tiles: cards.map(card), footer: isLate ? [] : [add], accepts: () => !isLate && accepts(), onDrop: () => onDrop(key),
+      className: `crm-week-column${isLate ? " late" : ""}${key === day ? " today" : ""}`, attributes: { "data-day": isLate ? "" : key },
+    });
   }
 
   function draw() {

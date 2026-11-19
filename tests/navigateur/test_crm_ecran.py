@@ -820,3 +820,17 @@ def test_cancelling_the_edit_of_the_notes_changes_nothing_and_the_draft_survives
     expect(page.get_by_role("textbox", name="Notes")).to_have_count(0)
     expect(page.get_by_text("Pas de notes.")).to_be_visible()
     assert "Brouillon" not in wiki.fichier(JEAN)
+
+
+def test_a_card_dropped_anywhere_on_a_day_takes_its_date_but_not_on_the_late_column(wiki):
+    monday = monday_of(DAY)
+    wednesday = monday + timedelta(days=2)
+    page = open_week(wiki, ("a", "Appel", "OUT", "TODO", (monday + timedelta(days=1)).isoformat()),
+                     ("b", "Retard", "OUT", "TODO", (monday - timedelta(days=3)).isoformat()))
+
+    page.locator(".crm-week-column .kanban-card", has_text="Appel").drag_to(day_column(page, wednesday).locator(".kanban-column-header"))
+
+    saved(wiki, f"{ACTIONS}/a.md", f"date: '{wednesday.isoformat()}'")
+    page.locator(".crm-week-column .kanban-card", has_text="Appel").drag_to(page.locator(".crm-week-column.late .kanban-column-header"))
+    page.wait_for_timeout(500)
+    assert f"date: '{wednesday.isoformat()}'" in wiki.fichier(f"{ACTIONS}/a.md")  # « En retard » ne reçoit rien

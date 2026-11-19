@@ -121,7 +121,7 @@ CRM (un ou plusieurs par workspace)
 - **Onglet Ma semaine** (à droite de Kanban) : les actions **en cours** (TODO, Progress, WaitingFor) du CRM rangées par jour. **Huit colonnes** : **« En retard »** à gauche (les actions en cours datées d'**avant le lundi affiché**, la plus ancienne d'abord), puis **lundi → dimanche**, les sept toujours visibles même vides, le jour d'aujourd'hui mis en évidence. Les cartes sont **celles du Kanban** (date, sens, titre, personne, projet, pastilles de retard). Un clic ouvre la fenêtre de l'action.
   - **Flèches** « ‹ » et « › » : semaine précédente et suivante ; un bouton **« Aujourd'hui »** revient à la semaine en cours. Le titre dit les dates (« Semaine du 26 oct. au 1 nov. »).
   - **Les filtres du Kanban** (projets, recherche, personne, entreprise) valent aussi pour la semaine.
-  - **Glisser une carte** sur un jour change sa **date** (un seul fichier écrit) ; on ne dépose pas dans « En retard ».
+  - **Glisser une carte** sur un jour change sa **date** (un seul fichier écrit) ; elle est reçue **n'importe où sur la colonne du jour** (en-tête, bas, jour vide) ; on ne dépose pas dans « En retard ».
   - **« + Ajouter une action »** au pied de chaque jour : la date de ce jour est préremplie, le statut est TODO.
 - **Onglet Personnes** : une recherche par nom, « Nouvelle personne », et le tableau des personnes : nom (lien vers sa fiche), fonction et entreprise, **nombre d'actions en cours**.
   - Une personne **se déplie** sur la liste de ses actions (en cours d'abord) ; un clic sur une action ouvre **la même fenêtre** que dans le Kanban. Une personne dépliée le reste quand la page se met à jour.
