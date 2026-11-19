@@ -19,8 +19,21 @@ export const actionLine = (a) => `${a.date} · ${a.direction} · ${a.status} · 
 // Les actions en cours et les terminées, dans l'ordre du serveur.
 export const splitActions = (actions) => ({ open: actions.filter((a) => isOpen(a.status)), closed: actions.filter((a) => !isOpen(a.status)) });
 
-// En retard : en cours, et à faire avant aujourd'hui.
-export const isLate = (action, day) => isOpen(action.status) && action.date < day;
+// Le retard d'une action en cours : de combien de jours sa date est passée (0 le jour même, et pour une action terminée
+// ou annulée, qui n'est jamais en retard). Des jours calendaires : le changement d'heure ne les décale pas.
+const DAY_MS = 86_400_000;
+const dayNumber = (day) => Math.floor(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / DAY_MS);
+export const lateDays = (action, day) => (isOpen(action.status) && action.date < day ? dayNumber(day) - dayNumber(action.date) : 0);
+
+// En retard : en cours, et à faire avant aujourd'hui (à partir du jour qui suit sa date).
+export const isLate = (action, day) => lateDays(action, day) > 0;
+
+// À faire aujourd'hui : en cours, et datée du jour ; demain elle sera en retard.
+export const isDueToday = (action, day) => isOpen(action.status) && action.date === day;
+
+export const lateLabel = (days) => `En retard de ${days} jour${days > 1 ? "s" : ""}`;
+
+export const lateCount = (actions, day) => actions.filter((a) => isLate(a, day)).length;
 
 const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
@@ -53,4 +66,8 @@ export const actionsOf = (actions, personId) => actions.filter((a) => a.person?.
 
 export const openCount = (actions) => actions.filter((a) => isOpen(a.status)).length;
 
-export const openLabel = (count) => (count === 0 ? "Aucune action en cours" : `${count} action${count > 1 ? "s" : ""} en cours`);
+// La bannière du CRM : les actions en cours, et combien sont en retard.
+export function openLabel(count, late = 0) {
+  if (count === 0) return "Aucune action en cours";
+  return `${count} action${count > 1 ? "s" : ""} en cours${late > 0 ? ` · ${late} en retard` : ""}`;
+}

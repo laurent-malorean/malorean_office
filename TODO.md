@@ -131,6 +131,13 @@ Audit du 28 octobre 2026 ; règles dans `spec/code.md`, vocabulaire dans `docs/o
 
 - [x] 10. Un verrou d'écriture par workspace (trouvé en refaisant le rapport d'architecture) : le déplacement d'une page à 100 000 pages (2,45 s) ne bloque plus les écritures des autres workspaces ; test `test_write_locks.py`
 
+## CRM — retard des actions
+
+Détail : `spec/crm.md` (§ 2.0). Une action en cours est en retard à partir du jour qui suit sa date ; « à faire aujourd'hui » le jour même ; jamais pour Done ni Cancel.
+
+- [x] 17. Retard — règles sans écran (`crm-model.js`, testées avec `node --test`) : jours de retard, à faire aujourd'hui, nombre d'actions en retard, libellés (« En retard de 1 jour », « de 3 jours »), bannière « N actions en cours · M en retard »
+- [ ] 18. Retard — sur le Kanban des actions : pastille rouge « En retard de N jours » et fond léger, pastille orange « À faire aujourd'hui », chiffre rouge dans l'en-tête de chaque colonne, mention dans la bannière ; tests navigateur
+
 ## Dictée vocale
 
 Saisir à la voix dans les champs de texte (description d'une action CRM, notes, carte et commentaires Kanban, Markdown d'une page, bloc de page) ; sur Mac, iPhone et iPad, dans Safari comme depuis l'écran d'accueil. Premier moteur : la reconnaissance du navigateur, texte en direct. Essai : `poc/` (non commité).

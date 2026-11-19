@@ -68,6 +68,9 @@ Code : `Board`, `Column`, `Card`, `Checklist`, `Comment`.
 | **Action** | Un échange entre nous et **une personne précise** : sens, statut, date, titre, canal, description. Auteur et entreprise sont fixés par le wiki. |
 | **Sens** | **IN** : de la personne vers nous. **OUT** : de nous vers la personne. |
 | **Statut** | TODO, Progress, WaitingFor, Done, Cancel. On passe librement de l'un à l'autre. |
+| **Date** (d'une action) | Pour une action en cours, la date où elle est à faire (la date butoir) ; pour une action terminée, le jour où elle a été faite. | `Action.date` |
+| **En retard** | Une action **en cours** dont la date est passée, à partir du jour qui suit sa date. Une action terminée (Done) ou annulée (Cancel) n'est jamais en retard. | `isLate` (interface) |
+| **À faire aujourd'hui** | Une action en cours dont la date est aujourd'hui : pas encore en retard, mais c'est le dernier jour. | `isDueToday` (interface) |
 | **En cours** / **terminée** | En cours : TODO, Progress, WaitingFor. Terminée : Done, Cancel. |
 
 Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company` du domaine.
