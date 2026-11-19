@@ -1,6 +1,7 @@
 """CRM : le panneau d'une action existante s'enregistre à chaque geste, comme une carte de Kanban, sans bouton
 « Enregistrer » ; celui-ci ne sert plus qu'à créer une action."""
 
+import pytest
 from playwright.sync_api import expect
 
 from tests.navigateur.test_crm_ecran import ACTIONS, DEVIS, board_column, open_board, saved
@@ -100,3 +101,20 @@ def test_a_deleted_action_is_not_saved_again_when_its_window_closes(wiki):
     expect(board_column(page, "TODO").locator(".kanban-card")).to_have_count(0)
     page.wait_for_timeout(500)
     assert not (wiki.racine / "exemple1" / "wiki" / FILE).exists()
+
+
+# Sans service worker : les requêtes qu'il laisse passer échappent parfois à la coupure du test.
+@pytest.mark.browser_context_args(service_workers="block")
+def test_after_a_network_cut_the_change_is_saved_with_the_next_gesture_like_a_kanban_card(wiki):
+    page, panel = open_action(wiki)
+    cut = "**/api/workspaces/*/crm-action/**"
+    page.route(cut, lambda route: route.abort() if route.request.method == "PUT" else route.continue_())
+
+    panel.get_by_label("Statut").select_option("Progress")
+    expect(page.locator(".toast.error").first).to_contain_text("Le changement sera enregistré au prochain geste.")
+
+    page.unroute(cut)
+    panel.get_by_label("Canal").select_option("e-mail")
+
+    saved(wiki, FILE, "statut: Progress\n")
+    saved(wiki, FILE, "canal: e-mail\n")

@@ -23,7 +23,6 @@ const SHELL = [
   "dates.js",
   "due.js",
   "inline-edit.js",
-  "save-chain.js",
   "kanban-filter.js",
   "line-input.js",
   "modal.js",

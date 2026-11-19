@@ -19,7 +19,7 @@ import { actionLine, changeLabel, directionLabel, initialStatus, isOpen, personL
 import { dueFlag } from "./due.js";
 import { duePill } from "./board-view.js";
 import { dateTime, today } from "./dates.js";
-import { saveChain } from "./save-chain.js";
+import { pendingSaves } from "./pending-saves.js";
 
 // Un geste envoyé au serveur, puis l'écran relu (reload). Changé ailleurs entre-temps (409) : relu aussi, le geste
 // est à refaire. Rend true si le geste est fait.
@@ -70,8 +70,8 @@ export function actionItems(actions, open, empty) {
   }));
 }
 
-// Ouvrir une action existante dans la fenêtre, la modifier (enregistrée à chaque geste) ou l'envoyer à la corbeille,
-// puis relire l'écran. lists() : { statuses, channels } de l'écran.
+// Ouvrir une action existante dans la fenêtre, la modifier (enregistrée à chaque geste, par la même file qu'une carte de
+// Kanban : pending-saves.js) ou l'envoyer à la corbeille, puis relire l'écran. lists() : { statuses, channels } de l'écran.
 export function actionOpener({ dialog, api, workspace, reload, lists }) {
   return (a) => {
     const url = pageUrl(workspace, "crm-action", a.id);
@@ -84,12 +84,17 @@ export function actionOpener({ dialog, api, workspace, reload, lists }) {
         throw error;
       }
     };
+    const saves = pendingSaves({
+      kept: (error) => notify(`${error.message} Le changement sera enregistré au prochain geste.`, "error"),
+      refused: (error) => (notify(error.message, "error"), reload()),
+      saved: () => reload(),
+    });
     openActionDialog(dialog, { ...a }, {
       ...lists(),
       workspace,
       history: () => api(workspaceUrl(workspace, `crm-action-history/${a.id}`)),
       email: a.person && (async () => (await api(workspaceUrl(workspace, `crm-person/${a.person.id}`))).fields.email),
-      save: (body) => send(() => put(body), null, reload),
+      save: (body) => saves.run(() => put(body)),
       remove: () => send(() => api(url, { method: "DELETE" }), "Action envoyée à la corbeille.", reload),
     });
   };
@@ -170,13 +175,14 @@ const addTypedComment = (dialog, a) => checklists.addComment(a, login(), dateTim
 function autoSave(dialog, save, read, restore) {
   const a = read();
   const kept = { title: a.title, date: a.date };
-  const chain = saveChain(save, actionBody(a));
+  let last = JSON.stringify(actionBody(a)); // le dernier corps envoyé : un geste qui ne change rien n'envoie rien
   let live = true;
   const commit = () => {
     if (!live) return;
     const now = read();
     for (const name of ["title", "date"]) now[name].trim() ? (kept[name] = now[name]) : restore(name, (now[name] = kept[name]));
-    chain(actionBody(now));
+    const body = actionBody(now);
+    if (JSON.stringify(body) !== last) (last = JSON.stringify(body)), save(body);
   };
   dialog.onclose = () => (live && (addTypedComment(dialog, read()), commit()), (live = false));
   return { commit, pause: () => (live = false), resume: () => (live = true) };

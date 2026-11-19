@@ -253,7 +253,7 @@ Le Kanban et le CRM partagent le plus de code possible, sans dégrader sa qualit
 Ce que le Kanban et le CRM font de la même façon passe par le même code (sans changement de comportement visible, sauf indiqué).
 
 - [x] Une page vérifiée d'après son type (tableau, carte, CRM, personne, entreprise, action, projet) et les cartes ou les actions lues en laissant de côté celles rendues illisibles, par les mêmes fonctions ; une action supprimée pendant la lecture du CRM est laissée de côté, comme une carte
-- [ ] La fenêtre d'une action du CRM enregistre geste par geste par la même file que le Kanban : sans réponse du serveur, le geste repart avec le suivant ; refusé, l'écran est relu
+- [x] La fenêtre d'une action du CRM enregistre geste par geste par la même file que le Kanban : sans réponse du serveur, le geste repart avec le suivant ; refusé, l'écran est relu
 - [ ] Mesurer de nouveau la part de code commun (même règle que la mesure précédente)
 
 ## Planning mensuel (décidé avec toi, pas commencé)
