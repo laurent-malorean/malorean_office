@@ -12,7 +12,9 @@ Configuration (variables d'environnement, ou fichier .env à la racine du projet
 
 from __future__ import annotations
 
+import logging
 import os
+import re
 import secrets
 from pathlib import Path
 
@@ -70,10 +72,25 @@ def workspaces_dir() -> Path:
     return Path(os.environ.get("WIKI_WORKSPACES", DEFAULT_WORKSPACES_ROOT))
 
 
+class HideApiKeys(logging.Filter):
+    """Masque la clé d'API donnée dans l'adresse du serveur MCP (/api/mcp/<clé>) dans le journal des requêtes."""
+
+    _KEY_IN_PATH = re.compile(r"(/api/mcp/)[^/?\s]+")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                self._KEY_IN_PATH.sub(r"\1•••", arg) if isinstance(arg, str) else arg for arg in record.args
+            )
+        record.msg = self._KEY_IN_PATH.sub(r"\1•••", str(record.msg))
+        return True
+
+
 def build_app(
     workspaces_root: Path | None = None, accounts_path: Path | None = None, env_file: Path = ENV_FILE
 ) -> FastAPI:
     key = secret_key(env_file)
+    logging.getLogger("uvicorn.access").addFilter(HideApiKeys())
     root = workspaces_root or workspaces_dir()
     accounts_path = accounts_path or accounts_file()
     accounts = FileAccounts(accounts_path)

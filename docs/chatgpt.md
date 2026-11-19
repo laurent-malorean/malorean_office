@@ -98,7 +98,7 @@ Si l'option n'existe pas, le compte ne permet pas de brancher un serveur MCP per
 
 Les consignes d'utilisation (chercher puis lire avant de répondre, ne remplacer une page que sur demande…) sont envoyées par le wiki lui-même : rien à coller.
 
-La clé étant dans l'adresse, elle apparaît dans les messages du wiki (`journalctl -u wiki`). Si elle fuit, la recréer (étape 1) et changer l'adresse du plugin.
+La clé est dans l'adresse, mais le wiki la masque dans ses messages (`journalctl -u wiki` affiche `/api/mcp/•••`). Elle reste connue de ChatGPT : si elle fuit, la recréer (étape 1) et changer l'adresse du plugin. Quand ChatGPT propose l'authentification *Bearer*, la préférer.
 
 Après une mise à jour du wiki qui change les outils, ouvrir le plugin dans chatgpt.com/plugins → **Actualiser**.
 

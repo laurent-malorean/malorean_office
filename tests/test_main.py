@@ -86,3 +86,18 @@ def test_api_keys_and_public_address_are_wired(setup, monkeypatch):
 
     assert client.get("/api/gpt/workspaces", headers={"Authorization": f"Bearer {key}"}).status_code == 200
     assert client.get("/api/gpt/openapi.json").json()["servers"] == [{"url": "https://wiki.exemple.ts.net/api/gpt"}]
+
+
+def test_api_keys_in_mcp_addresses_never_reach_the_logs():
+    import logging
+
+    from wiki.main import HideApiKeys
+
+    record = logging.LogRecord(
+        "uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+        ("1.2.3.4:5", "POST", "/api/mcp/wiki_secret-Cle_123?x=1", "1.1", 200), None,
+    )
+
+    assert HideApiKeys().filter(record)
+    assert "wiki_secret" not in record.getMessage()
+    assert "/api/mcp/•••?x=1" in record.getMessage()

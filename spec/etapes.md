@@ -215,3 +215,6 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 29. **Avant la mise en ligne : création de page en une étape** — *terminée*
     - Une page créée par ChatGPT ou par MCP avec son contenu est écrite en une seule fois : plus de page vide si la deuxième étape échouait.
     - Si la page parente a changé entre-temps, rien n'est créé.
+
+30. **Avant la mise en ligne : clé MCP masquée dans les journaux** — *terminée*
+    - La clé d'API donnée dans l'adresse du serveur MCP est remplacée par `•••` dans le journal des requêtes du wiki.
