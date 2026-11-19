@@ -11,6 +11,11 @@
   <div class="layout">
     <aside id="sidebar" class="sidebar" aria-label="Navigation">
       <div id="sidebar-title" class="sidebar-title"></div>
+      <div class="search">
+        <input id="search" class="search-input" type="search" placeholder="Rechercher" aria-label="Rechercher dans le workspace" autocomplete="off">
+        <kbd class="search-key" aria-hidden="true">⌘K</kbd>
+      </div>
+      <div id="search-results" class="search-results" role="listbox" aria-label="Résultats de recherche" hidden></div>
       <nav id="tree" class="tree" aria-label="Pages du workspace"></nav>
       <div class="switcher">
         <ul id="workspace-menu" class="workspace-menu" role="menu" hidden></ul>

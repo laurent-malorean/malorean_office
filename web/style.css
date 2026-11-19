@@ -71,6 +71,35 @@ button { font: inherit; color: inherit; }
   color: var(--muted);
 }
 
+.search { position: relative; padding: 4px 8px 8px; }
+.search-input {
+  width: 100%;
+  padding: 5px 40px 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+.search-input:focus { outline: 2px solid var(--selected); outline-offset: 0; }
+.search-input::-webkit-search-cancel-button { display: none; }
+.search-key {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-60%);
+  font: 11px inherit;
+  color: var(--muted);
+  pointer-events: none;
+}
+.search-results { flex: 1; overflow-y: auto; padding: 0 6px 12px; }
+.search-result { display: block; padding: 6px 8px; border-radius: 4px; text-decoration: none; }
+.search-result:hover, .search-result:focus { background: var(--hover); outline: none; }
+.search-title { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.search-snippet { display: block; color: var(--muted); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.search-results mark { background: rgba(255, 212, 0, 0.35); color: inherit; border-radius: 2px; }
+.search-empty { color: var(--muted); padding: 6px 8px; margin: 0; }
+
 .tree { flex: 1; overflow-y: auto; padding: 0 6px 12px; }
 .tree ul { list-style: none; margin: 0; padding: 0; }
 

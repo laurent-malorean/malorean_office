@@ -3,6 +3,7 @@
 
 import { $, el, pageHref } from "./dom.js";
 import { renderBlocks } from "./render.js";
+import { clearSearch, initSearch, setSearchWorkspace } from "./search.js";
 
 const content = $("content");
 const breadcrumb = $("breadcrumb");
@@ -309,6 +310,8 @@ async function route() {
       api(`/workspaces/${encodeURIComponent(workspace)}/tree`),
       api(`/workspaces/${encodeURIComponent(workspace)}/pages/${rest.map(encodeURIComponent).join("/")}`),
     ]);
+    setSearchWorkspace(workspace);
+    clearSearch();
     renderSwitcher(workspaces, workspace);
     renderTree(workspace, root, pageId);
     renderPage(workspace, page, root);
@@ -317,5 +320,6 @@ async function route() {
   }
 }
 
+initSearch(api);
 window.addEventListener("hashchange", route);
 route();
