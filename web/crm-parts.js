@@ -7,7 +7,7 @@ import { dictatable } from "./dictation-button.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
-import { actionLine, initialStatus, isLate, today } from "./crm-model.js";
+import { actionLine, initialStatus, isDueToday, lateDays, lateLabel, today } from "./crm-model.js";
 
 // Un geste envoyé au serveur, puis l'écran relu (reload). Changé ailleurs entre-temps (409) : relu aussi, le geste
 // est à refaire. Rend true si le geste est fait.
@@ -30,14 +30,21 @@ export const actionBody = (a) => ({ direction: a.direction, status: a.status, da
 export function actionItems(actions, open, empty) {
   if (!actions.length) return el("p", { class: "crm-empty" }, [empty]);
   const day = today();
-  return el("ul", { class: "crm-action-list" }, actions.map((a) =>
-    el("li", {}, [
-      el("button", { type: "button", class: `crm-action${isLate(a, day) ? " late" : ""}`, onclick: () => open(a) }, [
+  return el("ul", { class: "crm-action-list" }, actions.map((a) => {
+    const late = lateDays(a, day);
+    const due = isDueToday(a, day);
+    // La ligne garde sa date ; la pastille dit le retard (rouge) ou que c'est pour aujourd'hui (ambre), comme sur les cartes.
+    const flag = late
+      ? [el("span", { class: "crm-action-badge late" }, [lateLabel(late)])]
+      : due ? [el("span", { class: "crm-action-badge today" }, ["À faire aujourd'hui"])] : [];
+    return el("li", {}, [
+      el("button", { type: "button", class: `crm-action${late ? " late" : ""}${due ? " today" : ""}`, onclick: () => open(a) }, [
         el("span", { class: `crm-direction ${a.direction.toLowerCase()}`, "aria-hidden": "true" }, [a.direction === "IN" ? "←" : "→"]),
         el("span", { class: "crm-action-line" }, [actionLine(a)]),
+        ...flag,
       ]),
-    ]),
-  ));
+    ]);
+  }));
 }
 
 // Ouvrir une action existante dans la fenêtre, la modifier ou l'envoyer à la corbeille, puis relire l'écran.

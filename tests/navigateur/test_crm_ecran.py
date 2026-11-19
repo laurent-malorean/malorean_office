@@ -2,6 +2,7 @@
 actions (IN, OUT), en cours puis terminées ; une action (une page du dossier des actions) s'ajoute, se modifie et va à
 la corbeille depuis une fenêtre, qui ouvre aussi sa page ; la page du CRM montre le Kanban des actions."""
 
+import colorsys
 import re
 from datetime import date, timedelta
 
@@ -421,3 +422,41 @@ def test_each_column_counts_its_late_actions_and_the_banner_counts_them_all(wiki
     expect(board_column(page, "Progress").locator(".crm-late-count")).to_have_count(0)
     expect(board_column(page, "Done").locator(".crm-late-count")).to_have_count(0)
     expect(page.locator(".crm-open-count")).to_have_text("4 actions en cours · 2 en retard")
+
+
+def hue_and_saturation(page, locator):
+    """La teinte (0 à 360°) et la saturation (0 à 1) du fond d'un élément."""
+    red, green, blue = map(int, re.findall(r"\d+", locator.evaluate("e => getComputedStyle(e).backgroundColor"))[:3])
+    hue, _, saturation = colorsys.rgb_to_hls(red / 255, green / 255, blue / 255)
+    return hue * 360, saturation
+
+
+def test_the_late_flag_is_a_vivid_red_and_the_due_today_flag_an_amber(wiki):
+    """Le plus urgent doit être le plus rouge : un retard terne à côté d'un orange vif se lirait comme moins grave."""
+    page = open_board_with_deadlines(wiki)
+
+    late_hue, late_saturation = hue_and_saturation(page, page.locator(".crm-card-badge.late").first)
+    due_hue, _ = hue_and_saturation(page, page.locator(".crm-card-badge.today").first)
+    count_hue, count_saturation = hue_and_saturation(page, page.locator(".crm-late-count").first)
+
+    assert late_hue < 10 or late_hue > 350  # rouge
+    assert late_saturation > 0.7  # franc
+    assert 30 <= due_hue <= 50  # ambre, nettement plus jaune que le rouge
+    assert (count_hue < 10 or count_hue > 350) and count_saturation > 0.7  # le chiffre des colonnes est du même rouge
+
+
+def test_a_person_sheet_flags_late_and_due_today_actions_with_the_same_flags(wiki):
+    day = date.today()
+    page = open_jean(
+        wiki,
+        ("retard", "Relancer Acme", "OUT", "TODO", (day - timedelta(days=3)).isoformat()),
+        ("aujourdhui", "Envoyer le devis", "OUT", "Progress", TODAY),
+        ("fait", "Appel passé", "OUT", "Done", (day - timedelta(days=10)).isoformat()),
+    )
+
+    late = page.locator(".crm-action", has_text="Relancer Acme")
+    expect(late.locator(".crm-action-badge")).to_have_text("En retard de 3 jours")
+    expect(late.locator(".crm-action-line")).to_contain_text((day - timedelta(days=3)).isoformat())  # la ligne garde sa date
+    due = page.locator(".crm-action", has_text="Envoyer le devis")
+    expect(due.locator(".crm-action-badge")).to_have_text("À faire aujourd'hui")
+    expect(page.locator(".crm-action", has_text="Appel passé").locator(".crm-action-badge")).to_have_count(0)

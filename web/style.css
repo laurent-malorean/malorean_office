@@ -945,7 +945,6 @@ dialog.kanban-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-person-meta { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
 .crm-person-open { color: var(--muted); font-size: 14px; }
 .crm-person-actions { padding: 0 6px 8px 42px; }
-.crm-action.late .crm-action-line { color: var(--error); }
 @media (max-width: 640px) { .crm-person-row { grid-template-columns: 24px 1fr max-content; } .crm-person-meta { display: none; } }
 .crm-empty { color: var(--muted); }
 .crm-company { margin: 4px 0 12px; color: var(--muted); }
@@ -969,6 +968,7 @@ dialog.kanban-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-action { display: flex; gap: 8px; width: 100%; padding: 6px; border: 0; border-radius: 4px; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
 .crm-action:hover { background: var(--hover); }
 .crm-action-line { overflow-wrap: anywhere; }
+.crm-action-badge { margin-left: auto; align-self: flex-start; white-space: nowrap; }
 .crm-direction { width: 1em; font-weight: 700; }
 .crm-direction.in { color: rgb(var(--color-blue-rgb)); }
 .crm-direction.out { color: rgb(var(--color-green-rgb)); }
@@ -989,12 +989,14 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-card.in { border-left: 4px solid rgb(var(--color-blue-rgb)); }
 .crm-card.out { border-left: 4px solid rgb(var(--color-green-rgb)); }
 .crm-card-date { color: var(--muted); font-size: 12px; }
-.crm-card.late { background: color-mix(in srgb, var(--error) 9%, var(--bg)); }
-.crm-card.today { background: color-mix(in srgb, #ea580c 11%, var(--bg)); }
-.crm-card-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; color: #ffffff; font-size: 12px; font-weight: 600; line-height: 1.5; }
-.crm-card-badge.late { background: var(--error); }
-.crm-card-badge.today { background: #ea580c; }
-.crm-late-count { min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--error); color: #ffffff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
+/* Retard : un rouge franc ; à faire aujourd'hui : un ambre, nettement plus jaune. Le plus urgent est le plus rouge. */
+:root { --late: #dc2626; --due: #f59e0b; }
+.crm-card.late { background: color-mix(in srgb, var(--late) 10%, var(--bg)); }
+.crm-card.today { background: color-mix(in srgb, var(--due) 14%, var(--bg)); }
+.crm-card-badge, .crm-action-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; color: #ffffff; font-size: 12px; font-weight: 600; line-height: 1.5; }
+.crm-card-badge.late, .crm-action-badge.late { background: var(--late); }
+.crm-card-badge.today, .crm-action-badge.today { background: var(--due); color: #1c1202; }
+.crm-late-count { min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--late); color: #ffffff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
 .crm-card-person { margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 /* Entreprises du CRM : l'onglet, la fiche d'une entreprise, le parcours et le changement d'entreprise d'une personne. */
 .crm-companies { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
