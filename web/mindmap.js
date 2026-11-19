@@ -19,6 +19,8 @@ import { el } from "./dom.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
+import * as mapTree from "./mindmap-tree.js";
+import { countNodes, inTree, isInside, round, samePath } from "./mindmap-tree.js";
 import { saveQueue } from "./save-queue.js";
 
 // Écart entre deux colonnes : 30 % de la plus grande hauteur que parcourt un lien entre elles, de 48 à 200 px
@@ -89,11 +91,9 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
 
   // --- Arbre : accès par chemin ---
 
-  const nodeAt = (path) => path.slice(1).reduce((node, i) => node.children[i], roots[path[0]]);
-  const siblingsOf = (path) => (path.length === 1 ? roots : nodeAt(path.slice(0, -1)).children);
-  const inTree = (tree, path) => path.slice(1).reduce((node, i) => node?.children[i], tree[path[0]]);
-  const isInside = (path, ancestor) => ancestor.length <= path.length && ancestor.every((v, i) => path[i] === v);
-  const samePath = (a, b) => a && b && a.length === b.length && a.every((v, i) => v === b[i]);
+  // L'arbre lui-même, sans l'écran : mindmap-tree.js.
+  const nodeAt = (path) => mapTree.nodeAt(roots, path);
+  const siblingsOf = (path) => mapTree.siblingsOf(roots, path);
 
   // --- Enregistrement : un à la fois, dans l'ordre ---
   // replay(arbre) : refait le changement sur une autre version de la carte. Si la carte a changé ailleurs
@@ -461,12 +461,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     surface.focus();
   }
 
-  // Retire de l'arbre le nœud de ce chemin, s'il porte encore ce titre.
-  function removeIn(tree, path, text) {
-    const list = path.length === 1 ? tree : inTree(tree, path.slice(0, -1))?.children;
-    if (!list || list[path.at(-1)]?.text !== text) return false;
-    list.splice(path.at(-1), 1);
-  }
+  const removeIn = mapTree.removeIn;
 
   // --- Menu du clic droit : couleur du nœud, et les actions ---
 
@@ -551,24 +546,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   // drop : { path, place } — place « child » (devenir son enfant), « before » ou « after » (se placer au-dessus
   // ou en dessous de lui) ; null : sur le vide.
   function moveNode(path, drop, dropX, dropY) {
-    const node = nodeAt(path);
-    if (!drop && path.length === 1) {
-      Object.assign(roots[path[0]], { x: round(dropX), y: round(dropY) });
-    } else {
-      if (drop && drop.place === "child" && samePath(drop.path, path.slice(0, -1))) return false; // rien ne change
-      if (drop && drop.place !== "child" && samePath(drop.path, path)) return false;
-      const target = drop && nodeAt(drop.path);
-      siblingsOf(path).splice(path.at(-1), 1); // les chemins changent : la cible est retrouvée par elle-même
-      const { x, y, ...moved } = node; // une racine qui rejoint un parent n'a plus de place à elle
-      if (!drop) {
-        roots.push({ ...moved, x: round(dropX), y: round(dropY) });
-      } else if (drop.place === "child") {
-        target.children.push(moved);
-      } else {
-        const where = locate(target);
-        where.list.splice(where.index + (drop.place === "after" ? 1 : 0), 0, moved);
-      }
-    }
+    if (!mapTree.moveNode(roots, path, drop, dropX, dropY)) return false; // rien ne change
     selected = null;
     save();
     render();
@@ -666,19 +644,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     return { path, place };
   }
 
-  // La liste (racines, ou enfants d'un parent) qui contient ce nœud, et sa place dans cette liste.
-  function locate(target) {
-    const search = (list) => {
-      const index = list.indexOf(target);
-      if (index >= 0) return { list, index };
-      for (const node of list) {
-        const found = search(node.children);
-        if (found) return found;
-      }
-      return null;
-    };
-    return search(roots);
-  }
+  const locate = (target) => mapTree.locate(roots, target);
 
   const distance = () => {
     const [[x1, y1], [x2, y2]] = [...pointers.values()];
@@ -846,10 +812,4 @@ function withStyles(element) {
   return copy;
 }
 
-function countNodes(node) {
-  return 1 + node.children.reduce((sum, child) => sum + countNodes(child), 0);
-}
 
-function round(value, digits = 1) {
-  return Number(value.toFixed(digits));
-}

@@ -1,0 +1,48 @@
+// Les modules de l'interface sans écran : opération refaite sur une page changée ailleurs, fusion de tableaux,
+// file d'enregistrement, mise en forme de la saisie.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { rebaseEdit } from "../../web/rebase-edit.js";
+import { mergeBoard } from "../../web/merge-board.js";
+import { saveQueue } from "../../web/save-queue.js";
+import { indent, outdent, toggleWrap } from "../../web/text-editing.js";
+
+test("une modification de bloc est refaite à la place où le bloc se trouve maintenant", () => {
+  const before = ["a", "b"];
+  const after = ["ajouté", "a", "b"];
+  assert.deepEqual(rebaseEdit({ action: "replace", position: 1, markdown: "B" }, before, after).edit.position, 2);
+  assert.deepEqual(rebaseEdit({ action: "insert", position: 2, markdown: "c" }, before, after).edit.position, 3);
+});
+
+test("un bloc remplacé qui a changé ailleurs n'est pas écrasé : le texte saisi est gardé à côté", () => {
+  const rebased = rebaseEdit({ action: "replace", position: 0, markdown: "le mien" }, ["a"], ["le leur"]);
+  assert.deepEqual(rebased, { edit: { action: "insert", position: 0, markdown: "le mien" }, kept: true });
+  assert.equal(rebaseEdit({ action: "delete", position: 0 }, ["a"], ["le leur"]), null);
+});
+
+test("deux tableaux changés chacun dans sa colonne sont fusionnés ; une même colonne des deux côtés, non", () => {
+  const base = [{ title: "A", cards: [] }, { title: "B", cards: [] }];
+  const mine = [{ title: "A", cards: [{ title: "x" }] }, { title: "B", cards: [] }];
+  const theirs = [{ title: "A", cards: [] }, { title: "B", cards: [{ title: "y" }] }];
+  assert.deepEqual(mergeBoard(base, mine, theirs), [mine[0], theirs[1]]);
+  assert.equal(mergeBoard(base, mine, [{ title: "A", cards: [{ title: "z" }] }, base[1]]), null);
+});
+
+test("une tâche en échec est signalée et la suivante part quand même", async () => {
+  const reported = [];
+  const done = [];
+  const queue = saveQueue((error) => reported.push(error.message));
+  queue(async () => {
+    throw new Error("coupure");
+  });
+  await queue(async () => done.push("suivante"));
+  assert.deepEqual([reported, done], [["coupure"], ["suivante"]]);
+});
+
+test("Tab décale une puce sous la précédente, Maj+Tab la remonte ; ⌘B met en gras la sélection", () => {
+  const state = { value: "- a\n- b", start: 5, end: 5 };
+  const indented = indent(state, 1);
+  assert.equal(indented.value, "- a\n  - b");
+  assert.equal(outdent(indented, 1).value, "- a\n- b");
+  assert.equal(toggleWrap({ value: "un mot", start: 3, end: 6 }, "**").value, "un **mot**");
+});

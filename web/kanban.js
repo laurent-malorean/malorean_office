@@ -8,6 +8,7 @@ import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
 import { saveQueue } from "./save-queue.js";
 import { mergeBoard } from "./merge-board.js";
+import * as boardModel from "./kanban-board.js";
 
 const COLORS = [
   ["rouge", "Rouge"],
@@ -248,11 +249,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
 
   function moveColumn(from, to) {
     dragging = null;
-    const target = to > from ? to - 1 : to;
-    if (target === from) return render();
-    const [column] = columns.splice(from, 1);
-    columns.splice(target, 0, column);
-    save();
+    boardModel.moveColumn(columns, from, to) ? save() : render();
   }
 
   // --- Cartes ---
@@ -264,12 +261,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
 
   function moveCard(from, toColumn, toIndex) {
     dragging = null;
-    let index = toIndex;
-    if (from.column === toColumn && from.index < toIndex) index -= 1;
-    if (from.column === toColumn && from.index === index) return render();
-    const [card] = columns[from.column].cards.splice(from.index, 1);
-    columns[toColumn].cards.splice(index, 0, card);
-    save();
+    boardModel.moveCard(columns, from, toColumn, toIndex) ? save() : render();
   }
 
   // --- La carte ouverte ---
