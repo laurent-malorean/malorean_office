@@ -32,6 +32,8 @@ Projet
 - Une page contient une **suite ordonnée de blocs** (voir section 2).
 - Une page **ne contient pas d'autres pages**. Elle y renvoie par des **liens**.
 - Une page créée depuis une autre page est **rangée sous celle-ci** : elle en devient l'enfant. Ce rangement est fixé à la création.
+- Créer une page enfant **ajoute automatiquement un lien** vers elle dans la page d'origine.
+- Deux pages rangées sous la même page ne peuvent pas porter **le même nom** : la création est **refusée**. Des titres qui ne diffèrent que par les majuscules, les accents ou la ponctuation comptent comme le même nom.
 - Si on supprime le lien qui mène à une page enfant, la page enfant **reste rangée** sous sa page d'origine.
 - Une page **ne se déplace pas** dans cette version.
 
@@ -48,6 +50,13 @@ Projet
 - Le contenu d'une page est **du Markdown**. C'est sa forme de référence.
 - Le **bloc** est l'unité de découpage de ce Markdown. Il permet de manipuler le contenu morceau par morceau, par exemple monter ou descendre un bloc dans la page.
 - Les blocs se suivent **dans un seul ordre**, comme les éléments d'un fichier Markdown.
+
+### 2.1 bis Modifier une page
+
+- Deux façons de modifier une page **coexistent** :
+  - modifier **tout le Markdown** de la page d'un coup ;
+  - modifier **bloc par bloc**, comme dans Notion : modifier un bloc, **insérer un bloc entre deux blocs**, supprimer un bloc, le monter ou le descendre.
+- L'usage principal attendu : on crée une page, puis on la complète **bloc par bloc**.
 
 ### 2.2 Types de blocs
 

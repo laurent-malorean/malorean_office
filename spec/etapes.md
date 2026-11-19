@@ -49,10 +49,29 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 
 ---
 
-## Étapes suivantes *(ordre indicatif, à confirmer)*
+## Étapes suivantes *(validées, une capacité visible par étape)*
 
-1. Les autres types de blocs : puces, listes numérotées, cases à cocher, citations, callouts, blocs de code, séparateurs.
-2. Les autres mises en forme : barré, code dans la ligne, liens externes, liens vers une page.
-3. La recherche.
-4. L'écriture : création de pages, édition des blocs, création de workspace.
-5. La suppression et la corbeille.
+### Lecture : finir l'affichage
+
+3. **Puces et listes numérotées**, imbricables (seuls blocs qui en contiennent d'autres).
+4. **Blocs simples à plat** : case à cocher (affichée, pas encore cliquable), citation, séparateur, bloc de code.
+5. **Callouts** au format Obsidian : type, couleur, icône, titre facultatif.
+6. **Mises en forme en ligne** : barré, code dans la ligne, liens externes.
+7. **Liens vers une page du workspace** ; un lien vers une page absente s'affiche comme cassé.
+8. **Recherche** dans un workspace.
+
+### Écriture : ouvrir par le plus simple
+
+9. **Modifier tout le Markdown d'une page** dans une zone de texte ; enregistrement refusé si le fichier a changé entre-temps.
+10. **Modifier le titre d'une page** (le nom du fichier ne change pas).
+11. **Créer une page enfant** : nom de fichier dérivé du titre, refus si le nom existe déjà sous la même page, lien ajouté automatiquement dans la page d'origine.
+12. **Créer un workspace** avec sa page principale.
+13. **Édition par blocs**, comme dans Notion : modifier un bloc, insérer un bloc entre deux blocs, supprimer, monter, descendre. Coexiste avec la modification du Markdown entier. Le choix d'un front sans build y sera réexaminé.
+
+### Suppression
+
+14. **Corbeille** : suppression avec les enfants, liens qui ne mènent plus nulle part, restauration avec les enfants, rangement sous la page principale si le parent est encore dans la corbeille ; la page principale ne peut pas être supprimée.
+
+### À part
+
+- **Connexion et sécurité de l'API** : obligatoires avant toute mise en ligne sur un serveur accessible, au plus tard avant d'y ouvrir l'écriture.
