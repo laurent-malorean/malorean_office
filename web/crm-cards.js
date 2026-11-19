@@ -32,7 +32,7 @@ export function actionCard(a, day, { projects, open, onDragStart }) {
     onOpen: () => open(a),
     onDragStart: () => onDragStart(a),
   });
-  if (a.color) { // sa couleur : un bandeau en haut de la carte
+  if (a.color) { // sa couleur : toute la carte en prend la teinte
     tile.dataset.color = a.color;
     tile.style.setProperty("--action-color", projectColor(a.color));
   }

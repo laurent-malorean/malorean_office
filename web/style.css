@@ -1003,12 +1003,14 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-board .kanban-column { flex: 1 0 272px; max-width: 544px; } /* de la place : jusqu'au double, sans dépasser l'écran */
 .crm-card.in { border-left: 4px solid rgb(var(--color-blue-rgb)); }
 .crm-card.out { border-left: 4px solid rgb(var(--color-green-rgb)); }
-.crm-card[data-color] { border-top: 4px solid var(--action-color); }
 .crm-card-date { color: var(--muted); font-size: 12px; }
 /* Retard : un rouge franc ; à faire aujourd'hui : un ambre, nettement plus jaune. Le plus urgent est le plus rouge. */
 :root { --late: #dc2626; --due: #f59e0b; }
 .crm-card.late { background: color-mix(in srgb, var(--late) 10%, var(--bg)); }
 .crm-card.today { background: color-mix(in srgb, var(--due) 14%, var(--bg)); }
+/* Sa couleur teinte toute la carte (après le retard : la pastille dit encore le retard) ; le bord gauche reste celui de son sens. */
+.crm-card[data-color] { background: color-mix(in srgb, var(--action-color) 18%, var(--bg)); border-top-color: var(--action-color); border-right-color: var(--action-color); border-bottom-color: var(--action-color); }
+.crm-card[data-color]:not(.in):not(.out) { border-left-color: var(--action-color); }
 .crm-project-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .crm-filter-pill { padding: 3px 13px; border: 1px solid color-mix(in srgb, var(--project) 55%, var(--bg)); border-radius: 999px; background: color-mix(in srgb, var(--project) 14%, var(--bg)); color: var(--fg); font: inherit; font-size: 13px; cursor: pointer; }
 .crm-filter-pill[aria-pressed="true"] { border-color: var(--project); background: var(--project); color: var(--ink); font-weight: 600; }
