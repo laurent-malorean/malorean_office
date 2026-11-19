@@ -65,6 +65,11 @@ def test_the_front_itself_needs_no_login(client):
     assert client.get("/").status_code == 200
 
 
+def test_the_browser_checks_the_front_for_a_new_version_on_every_load(client):
+    # Sinon, après une mise à jour, le navigateur garde l'ancienne interface.
+    assert client.get("/").headers["cache-control"] == "no-cache"
+
+
 def test_wrong_password_is_refused(client):
     response = login(client, "faux")
 

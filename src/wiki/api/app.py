@@ -66,6 +66,16 @@ SESSION_DURATION = 12 * 3600
 PUBLIC_ROUTES = {"/api/connexion", "/api/deconnexion", "/api/gpt/openapi.json"}
 
 
+class FreshStaticFiles(StaticFiles):
+    """Le front, que le navigateur revérifie à chaque chargement (réponse « inchangé » s'il est à jour) :
+    après une mise à jour du wiki, la nouvelle interface est prise sans vider le cache."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def create_app(
     repository: WorkspaceRepository,
     web_dir: Path | None = None,
@@ -267,6 +277,6 @@ def create_app(
     app.router.routes.extend(mcp_routes)
 
     if web_dir is not None:
-        app.mount("/", StaticFiles(directory=web_dir, html=True), name="web")
+        app.mount("/", FreshStaticFiles(directory=web_dir, html=True), name="web")
 
     return app
