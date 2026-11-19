@@ -12,6 +12,7 @@ import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
@@ -48,6 +49,24 @@ WRITING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 SESSION_DURATION = 12 * 3600
 # Seules routes de l'API accessibles sans être connecté.
 PUBLIC_ROUTES = {"/api/connexion", "/api/deconnexion"}
+
+
+# Les pages du wiki ne chargent que ce qui vient de lui ; les styles posés sur les éléments (barre d'avancement,
+# retrait de l'arborescence) et les images data: (export de la carte mentale en PNG) sont permis.
+CONTENT_SECURITY_POLICY = (
+    "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
+    "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+)
+
+
+def cross_site(request: Request) -> bool:
+    """La requête vient-elle d'un autre site ? D'après Sec-Fetch-Site (donné par le navigateur), sinon d'après Origin ;
+    sans l'un ni l'autre (une IA, un outil), non."""
+    site = request.headers.get("sec-fetch-site")
+    if site:
+        return site not in ("same-origin", "none")
+    origin = request.headers.get("origin")
+    return bool(origin) and urlsplit(origin).netloc != request.headers.get("host", "")
 
 
 class FreshStaticFiles(StaticFiles):
@@ -140,6 +159,11 @@ def create_app(
 
     @app.middleware("http")
     async def require_login(request: Request, call_next):
+        if request.url.path.startswith("/api/") and request.method in WRITING_METHODS and cross_site(request):
+            # Une écriture venue d'un autre site, avec le cookie de la personne : refusée. Une IA, elle, s'identifie
+            # par sa clé, qu'une page d'un autre site ne peut pas joindre à son insu.
+            if request.cookies.get(SESSION_COOKIE) is not None or api_key(request) is None:
+                return JSONResponse(status_code=403, content={"detail": "Requête venue d'un autre site : refusée."})
         if request.url.path.startswith("/api/") and request.url.path not in PUBLIC_ROUTES:
             login = session_login(request)
             workspaces = None
@@ -155,6 +179,23 @@ def create_app(
                 for workspace in workspaces:
                     authors.note(workspace, login)
         return await call_next(request)
+
+    # En-têtes de sécurité sur toutes les réponses : le wiki ne s'affiche pas dans le cadre d'un autre site, et ses
+    # pages ne chargent que ce qui vient de lui. Une réponse qui a déjà les siens (pièce jointe : sandbox) les garde.
+    security_headers = {
+        "Content-Security-Policy": CONTENT_SECURITY_POLICY,
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+        **({"Strict-Transport-Security": "max-age=31536000"} if secure_cookies else {}),
+    }
+
+    @app.middleware("http")
+    async def add_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        for name, value in security_headers.items():
+            response.headers.setdefault(name, value)
+        return response
 
     def session_login(request: Request) -> str | None:
         """Le login d'une session valide : bien signée, pas expirée, pas fermée, et dont le compte

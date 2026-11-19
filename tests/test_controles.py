@@ -33,10 +33,10 @@ def run_hook(tmp_path, env=None, git_config=None):
     calls = tmp_path / "appels.txt"
     (fake_bin / "uv").write_text(f'#!/bin/sh\necho "$*" >> {calls}\n', encoding="utf-8")
     (fake_bin / "uv").chmod(0o755)
-    if git_config is not None:
+    if git_config is not None:  # le réglage de la machine, quel qu'il soit vraiment
         (fake_bin / "git").write_text(
             "#!/bin/sh\n"
-            f'if [ "$1" = "config" ]; then echo {git_config}; exit 0; fi\n'
+            f'if [ "$1" = "config" ]; then echo "{git_config}"; exit 0; fi\n'
             'exec /usr/bin/git "$@"\n', encoding="utf-8")
         (fake_bin / "git").chmod(0o755)
     subprocess.run([str(HOOK)], env={**os.environ, "PATH": f"{fake_bin}:{os.environ['PATH']}", **(env or {})}, check=True)
@@ -45,6 +45,7 @@ def run_hook(tmp_path, env=None, git_config=None):
 
 def test_the_browser_tests_run_only_when_asked(tmp_path):
     """Les tests dans le navigateur (plus d'une minute) : seulement sur demande, pour ce commit ou pour la machine."""
-    assert not any("-m navigateur" in call for call in run_hook(tmp_path / "défaut", env={"WIKI_NAVIGATEUR": ""}))
-    assert any("-m navigateur" in call for call in run_hook(tmp_path / "ce-commit", env={"WIKI_NAVIGATEUR": "1"}))
+    assert not any("-m navigateur" in call for call in run_hook(tmp_path / "défaut", env={"WIKI_NAVIGATEUR": ""}, git_config=""))
+    assert any("-m navigateur" in call for call in run_hook(tmp_path / "ce-commit", env={"WIKI_NAVIGATEUR": "1"}, git_config=""))
+    assert not any("-m navigateur" in call for call in run_hook(tmp_path / "pas-ce-commit", env={"WIKI_NAVIGATEUR": "0"}, git_config="true"))
     assert any("-m navigateur" in call for call in run_hook(tmp_path / "machine", env={"WIKI_NAVIGATEUR": ""}, git_config="true"))
