@@ -109,8 +109,10 @@ def create_mcp(
         return run(lambda: page_content(name, page, read(name, parse(page))))
 
     @server.tool(description="Crée une page sous une page existante (un lien vers elle est ajouté à la fin de la "
-                 "page parente), avec éventuellement son contenu Markdown et ses propriétés (dont « source »). Refusé si une page voisine porte déjà "
-                 "ce titre. Pour une page faite d'une adresse (page web ou PDF), utiliser import_page à la place.",
+                 "page parente, ou à la fin de la section « section », un titre de la page parente comme « FR »), avec "
+                 "éventuellement son contenu Markdown et ses propriétés (dont « source »). Refusé si une page voisine porte "
+                 "déjà ce titre, ou si la section est absente ou en double. Pour une page faite d'une adresse (page web ou "
+                 "PDF), utiliser import_page à la place.",
                  annotations=WRITE)
     def create_page(
         parent: str,
@@ -118,12 +120,13 @@ def create_mcp(
         ctx: Context,
         markdown: str = "",
         properties: dict[str, str] | None = None,
+        section: str | None = None,
         workspace: str | None = None,
     ) -> CreatedPage:
         name = target(ctx, workspace)
 
         def create() -> CreatedPage:
-            created = create_at_end(name, parse(parent), title, markdown, properties or {})
+            created = create_at_end(name, parse(parent), title, markdown, properties or {}, section)
             return CreatedPage(
                 workspace=name, page=str(created.page.id), title=created.page.title, **LinkReport.of(created.links)
             )

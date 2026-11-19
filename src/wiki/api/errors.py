@@ -19,7 +19,7 @@ from wiki.application.ports import (
     WorkspaceNotFound,
 )
 from wiki.application.use_cases import NotAPdf, NotAWebPage
-from wiki.domain.editing import InvalidBlockPosition
+from wiki.domain.editing import AmbiguousSection, InvalidBlockPosition, SectionNotFound
 from wiki.domain.model import CannotDeleteMainPage, CannotMovePage, InvalidAttachment, InvalidPageId, InvalidProperty, InvalidTitle, PageId
 
 # (erreur, code HTTP, message) ; {error} est remplacé par le détail de l'erreur.
@@ -42,6 +42,8 @@ _ERRORS: list[tuple[type[Exception], int, str]] = [
     (CannotDeleteMainPage, 422, "La page principale ne peut pas être supprimée."),
     (CannotMovePage, 422, "Déplacement impossible : {error}."),
     (InvalidBlockPosition, 422, "{error}"),
+    (SectionNotFound, 422, "Section introuvable : {error}."),
+    (AmbiguousSection, 422, "Section ambiguë : {error}."),
     (InvalidWorkspace, 422, "workspace invalide : {error}"),
 ]
 

@@ -159,3 +159,14 @@ def test_writes_fix_links_and_report_broken_ones(client, repo):
     for result in (created, appended, replaced):
         assert {k: result[k] for k in LINK_REPORT} == LINK_REPORT
     assert repo.read_source("doc", PageId.parse("accueil")).markdown == "[Archi](accueil/architecture) [Absente](accueil/absente)"
+
+
+def test_create_a_page_under_a_heading_of_its_parent(client, repo):
+    repo.set_chunks("doc", "accueil", ("## FR", "a", "## EN"))
+
+    call(client, "create_page", parent="accueil", title="Texte", section="FR")
+    missing = call(client, "create_page", parent="accueil", title="Autre", section="JP")
+
+    assert repo.get_page("doc", PageId.parse("accueil")).block_sources == ("## FR", "a", "[Texte](accueil/texte)", "## EN")
+    assert missing["isError"] is True
+    assert "JP" in missing["content"][0]["text"]

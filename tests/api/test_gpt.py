@@ -202,3 +202,15 @@ def test_writes_fix_links_and_report_broken_ones(repo, client):
 
     for result in (created, appended, replaced):
         assert {k: result[k] for k in report} == report
+
+
+def test_create_a_page_under_a_heading_of_its_parent(repo, client):
+    repo.set_chunks("doc", "accueil", ("## FR", "a", "## EN"))
+    body = {"workspace": "doc", "parent": "accueil", "title": "Texte", "section": "FR"}
+
+    assert client.post("/api/gpt/pages", json=body, headers=KEY).status_code == 201
+    missing = client.post("/api/gpt/pages", json={**body, "title": "Autre", "section": "JP"}, headers=KEY)
+
+    assert repo.get_page("doc", PageId.parse("accueil")).block_sources == ("## FR", "a", "[Texte](accueil/texte)", "## EN")
+    assert missing.status_code == 422
+    assert "JP" in missing.json()["detail"]

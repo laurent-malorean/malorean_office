@@ -45,6 +45,10 @@ Un lien s'écrit relativement au dossier de la page qui le contient, avec « .md
 le chemin complet est corrigé par le wiki (fixed_links dans la réponse) ; un lien vers une page qui n'existe
 pas est signalé (broken_links) : le corriger."""
 
+SECTION_FIELD = (
+    "Titre de la page parente sous lequel ranger le lien de la nouvelle page (ex. « FR ») : à la fin de cette "
+    "section. Facultatif : à la fin de la page parente par défaut. Refusé si le titre est absent ou en double."
+)
 WORKSPACE_FIELD = "Workspace ; facultatif : par défaut, celui de la clé d'API."
 PROPERTIES_FIELD = (
     "Propriétés texte de la page (nom → valeur), facultatives. Quand le contenu vient d'internet, "
@@ -101,6 +105,7 @@ class NewPage(BaseModel):
     title: str
     markdown: str = Field("", description="Contenu Markdown de la page (facultatif).")
     properties: dict[str, str] = Field({}, description=PROPERTIES_FIELD)
+    section: str | None = Field(None, description=SECTION_FIELD)
 
 
 class PageRef(BaseModel):
@@ -312,13 +317,15 @@ def create_gpt_app(
         status_code=201,
         operation_id="createPage",
         description="Crée une page sous une page existante (un lien vers elle est ajouté à la fin de la page "
-        "parente), avec éventuellement son contenu Markdown et ses propriétés (dont « source »). Refusé si une page voisine porte déjà ce titre. "
+        "parente, ou à la fin de la section donnée par section), avec éventuellement son contenu Markdown et ses propriétés (dont « source »). Refusé si une page voisine porte déjà ce titre. "
         "Pour une page faite d'une adresse (page web ou PDF), utiliser importPage à la place.",
         openapi_extra=WRITE,
     )
     def create_page(request: Request, body: NewPage) -> CreatedPage:
         workspace = target(request, body.workspace)
-        created = create_at_end(workspace, parse_page_id(body.parent), body.title, body.markdown, body.properties)
+        created = create_at_end(
+            workspace, parse_page_id(body.parent), body.title, body.markdown, body.properties, body.section
+        )
         return CreatedPage(
             workspace=workspace, page=str(created.page.id), title=created.page.title, **LinkReport.of(created.links)
         )
