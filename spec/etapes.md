@@ -127,6 +127,15 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Restauration refusée si une page porte déjà ce nom à l'endroit visé ; la page reste alors dans la corbeille.
     - Chaque workspace a sa propre corbeille, qui ne se vide pas.
 
+### Compléments
+
+15. **Menu « / » et bouton « + »**, comme dans Notion. — *terminée*
+    - Taper « / » au début d'un bloc ouvre un menu : texte, page, titres 1 à 3, puce, liste numérotée, case à cocher, citation, callout, bloc de code, séparateur.
+    - Le menu se filtre en tapant (sans tenir compte des accents) ; flèches pour choisir, Entrée ou Tab pour valider, Échap pour fermer le menu seulement.
+    - Choisir un type de bloc met en place sa syntaxe Markdown dans le bloc ; le séparateur est inséré aussitôt ; « Page » demande un titre et crée la page enfant à cet endroit.
+    - Le « + » de la poignée ouvre ce même menu : on y ajoute un bloc ou une page.
+    - Un menu ouvert puis abandonné n'ajoute rien.
+
 ### À part
 
 - **Connexion et sécurité de l'API** : obligatoires avant toute mise en ligne sur un serveur accessible, au plus tard avant d'y ouvrir l'écriture.

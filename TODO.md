@@ -23,6 +23,10 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 
 - [x] 14. Corbeille : supprimer avec les enfants, liens cassés, restaurer
 
+## Compléments
+
+- [x] 15. Menu « / » et bouton « + » (blocs et pages)
+
 ## Finitions
 
 - [x] Mettre à jour le Manuel complet (ce qui est pris en charge)
