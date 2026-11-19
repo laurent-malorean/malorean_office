@@ -60,6 +60,14 @@ uv run wiki
 
 Le wiki écoute sur http://127.0.0.1:8090, c'est-à-dire seulement sur la machine elle-même. Tailscale Funnel le publie ensuite sur internet (voir [chatgpt.md](chatgpt.md)).
 
+Pour l'ouvrir aussi depuis les autres machines du réseau local (par exemple http://malorean.local:8090), ajouter dans le fichier `.env` du projet, puis relancer le wiki :
+
+```sh
+WIKI_HOST=0.0.0.0
+```
+
+Une fois `WIKI_SECURE_COOKIES=1` ajouté pour Tailscale Funnel, la connexion ne marche plus qu'en HTTPS, donc par l'adresse en `.ts.net` : le navigateur refuse le cookie de session sur une adresse en `http://`.
+
 ## 6. Le lancer au démarrage (service systemd)
 
 Pour que le wiki tourne en permanence et redémarre tout seul (après une coupure de courant, un plantage…), créer le fichier `/etc/systemd/system/wiki.service`. Remplacer `pi` par le nom de l'utilisateur, et `/home/pi/wiki` par le dossier du projet :
