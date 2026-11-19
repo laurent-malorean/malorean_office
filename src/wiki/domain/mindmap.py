@@ -7,14 +7,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
-from wiki.domain.model import InvalidProperty, Page
+from wiki.domain.model import CANVAS_COLORS, TYPE_PROPERTY, InvalidProperty, Page
 
-TYPE_PROPERTY = "type"
 MINDMAP_TYPE = "mindmapping"
 # La place des racines, dans l'en-tête : gérée par la carte, pas une propriété qu'on modifie à la main.
 ROOTS_PROPERTY = "racines"
 # Les couleurs des canevas Obsidian, dans leur ordre (1 à 6).
-MINDMAP_COLORS = ("rouge", "orange", "jaune", "vert", "cyan", "violet")
+MINDMAP_COLORS = CANVAS_COLORS
 
 
 class InvalidMindMap(ValueError):

@@ -281,6 +281,10 @@ class Property:
 
 # Le titre est aussi dans l'en-tête, mais il se modifie comme titre, pas comme propriété.
 TITLE_PROPERTY = "title"
+# Le type d'une page : absent pour une page ordinaire, sinon « mindmapping », « kanban »…
+TYPE_PROPERTY = "type"
+# Les couleurs des canevas Obsidian, dans leur ordre (1 à 6) : celles des nœuds de cartes et des cartes de Kanban.
+CANVAS_COLORS = ("rouge", "orange", "jaune", "vert", "cyan", "violet")
 
 
 def clean_property(name: str, value: str) -> tuple[str, str]:
