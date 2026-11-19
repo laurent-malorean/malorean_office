@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass, replace
 
 from wiki.domain.days import is_day
-from wiki.domain.model import CANVAS_COLORS, TYPE_PROPERTY, Page, PageType
+from wiki.domain.model import CANVAS_COLORS, Page, PageType, page_type
 
 KANBAN_TYPE = "kanban"
 DEFAULT_COLUMNS = ("À faire", "En cours", "Fait")
@@ -23,7 +23,7 @@ class NotABoard(ValueError):
 
 
 def is_kanban(page: Page) -> bool:
-    return any(p.name == TYPE_PROPERTY and p.value == KANBAN_TYPE for p in page.properties)
+    return page_type(page) == KANBAN_TYPE
 
 
 def _line(text: str, what: str) -> str:

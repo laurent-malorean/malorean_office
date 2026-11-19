@@ -31,11 +31,11 @@ from wiki.application.crm import (
     SaveNotes,
     UpdateAction,
 )
-from wiki.application.crm_common import ProjectLine
+from wiki.application.crm_common import ProjectLine, project_id_of
 from wiki.application.crm_order import OrderActions
 from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
 from wiki.application.ports import WorkspaceRepository
-from wiki.domain.crm import CHANNELS, PROJECT_COLORS, PROJECTS_FOLDER, STATUSES, Action
+from wiki.domain.crm import CHANNELS, PROJECT_COLORS, STATUSES, Action
 from wiki.domain.kanban import Checklist, ChecklistItem, Comment
 
 
@@ -113,7 +113,7 @@ class ActionOut(BaseModel):
         return cls(id=str(entry.id), version=entry.version, direction=a.direction, status=a.status, date=a.date,
                    title=a.title, channel=a.channel, description=a.description, author=a.author,
                    company=titles.get(a.company, a.company), person=PageSummaryOut.of(person) if person else None,
-                   project_id=str(entry.id.parent.parent.child(PROJECTS_FOLDER[0]).child(a.project)) if a.project else None,
+                   project_id=str(project_id_of(entry.id, a.project)) if a.project else None,
                    checklists=[ChecklistModel.of(c) for c in a.checklists], comments=[CommentModel.of(c) for c in a.comments], rank=a.rank)
 
 

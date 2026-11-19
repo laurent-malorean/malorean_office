@@ -8,8 +8,8 @@ from dataclasses import dataclass, field
 
 from wiki.application.ports import WorkspaceRepository
 from wiki.application.writing import CreateChildPage
-from wiki.domain.mindmap import MINDMAP_TYPE, TYPE_PROPERTY, MindMap, Node, NotAMindMap, Path, is_mindmap
-from wiki.domain.model import Block, Page, PageId, PageSummary, page_links
+from wiki.domain.mindmap import MINDMAP_TYPE, MindMap, Node, NotAMindMap, Path, is_mindmap
+from wiki.domain.model import TYPE_PROPERTY, Block, Page, PageId, PageSummary, page_links
 
 
 @dataclass(frozen=True)

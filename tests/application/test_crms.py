@@ -882,3 +882,14 @@ def test_ordering_leaves_an_action_alone_when_its_rank_does_not_change_and_refus
         OrderActions(repo)("doc", CRM, [JEAN])
     with pytest.raises(NotAnAction):
         OrderActions(repo)("doc", PageId.parse("accueil/autre"), [first])
+
+
+def test_the_page_of_an_action_is_checked_once_for_every_use_case_that_needs_one(repo):
+    from wiki.application.crm_common import action_page
+
+    jean(repo)
+    action = add(repo).id
+
+    assert action_page(repo, "doc", action).id == action
+    with pytest.raises(NotAnAction, match="n'est pas une action"):
+        action_page(repo, "doc", JEAN)

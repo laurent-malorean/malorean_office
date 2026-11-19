@@ -21,7 +21,7 @@ from wiki.domain.kanban import (
     sign_comment,
     split_card_text,
 )
-from wiki.domain.model import TYPE_PROPERTY, Page, PageType
+from wiki.domain.model import TYPE_PROPERTY, Page, PageType, page_type
 
 CRM_TYPE = "crm"
 FOLDER_TYPE = "crm-dossier"
@@ -110,7 +110,7 @@ class InvalidProject(ValueError):
 
 
 def _is(page: Page, kind: str) -> bool:
-    return any(p.name == TYPE_PROPERTY and p.value == kind for p in page.properties)
+    return page_type(page) == kind
 
 
 def is_crm(page: Page) -> bool:

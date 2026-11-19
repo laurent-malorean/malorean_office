@@ -11,7 +11,6 @@ from wiki.application.ai_writing import CreatePageAtEnd
 from wiki.domain.mindmap import (
     MINDMAP_COLORS,
     MINDMAP_TYPE,
-    TYPE_PROPERTY,
     Node,
     Path,
     add_node,
@@ -20,7 +19,7 @@ from wiki.domain.mindmap import (
     parse_node_path,
     update_node,
 )
-from wiki.domain.model import PageId, PageSummary
+from wiki.domain.model import TYPE_PROPERTY, PageId, PageSummary
 
 NODE_FIELD = "Chemin du nœud, donné par read_mindmap : « 0 » la première racine, « 0.1 » son deuxième enfant."
 COLOR_FIELD = f"Couleur : {', '.join(MINDMAP_COLORS)} ; « » pour la retirer."

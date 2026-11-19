@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
-from wiki.domain.model import CANVAS_COLORS, TYPE_PROPERTY, Page, PageType
+from wiki.domain.model import CANVAS_COLORS, Page, PageType, page_type
 
 MINDMAP_TYPE = "mindmapping"
 # La place des racines, dans l'en-tête : gérée par la carte, pas une propriété qu'on modifie à la main.
@@ -25,7 +25,7 @@ class NotAMindMap(ValueError):
 
 
 def is_mindmap(page: Page) -> bool:
-    return any(p.name == TYPE_PROPERTY and p.value == MINDMAP_TYPE for p in page.properties)
+    return page_type(page) == MINDMAP_TYPE
 
 
 PAGE_TYPE = PageType(MINDMAP_TYPE, "une carte mentale", {

@@ -5,8 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
+from wiki.application.crm_common import action_page
 from wiki.application.ports import History, WorkspaceRepository
-from wiki.domain.crm import Action, InvalidAction, NotAnAction, action_changes, action_of, is_action
+from wiki.domain.crm import Action, InvalidAction, action_changes, action_of
 from wiki.domain.model import PageId
 
 
@@ -27,9 +28,7 @@ class ActionHistory:
         self._history = history
 
     def __call__(self, workspace: str, action_id: PageId) -> list[ActionChange]:
-        page = self._repository.get_page(workspace, action_id)
-        if not is_action(page):
-            raise NotAnAction(f"« {page.title} » n'est pas une action d'un CRM")
+        action_page(self._repository, workspace, action_id)
         groups: list[list[ActionChange]] = []  # un groupe par version, pour garder l'ordre statut puis date
         previous: Action | None = None
         for version in reversed(self._history.versions(workspace, action_id)):

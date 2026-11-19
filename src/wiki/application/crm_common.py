@@ -16,6 +16,7 @@ from wiki.domain.crm import (
     InvalidAction,
     NotACompany,
     NotACrm,
+    NotAnAction,
     NotAPerson,
     NotAProject,
     action_of,
@@ -154,6 +155,18 @@ def person_page(repository: WorkspaceRepository, workspace: str, page_id: PageId
     page = repository.get_page(workspace, page_id)
     if not is_person(page):
         raise NotAPerson(f"« {page.title} » n'est pas une personne d'un CRM")
+    return page
+
+
+def project_id_of(action_id: PageId, project: str) -> PageId:
+    """La page du projet (son nom) d'une action : dans le dossier des projets du CRM de l'action."""
+    return crm_of(action_id).child(PROJECTS_FOLDER[0]).child(project)
+
+
+def action_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
+    page = repository.get_page(workspace, page_id)
+    if not is_action(page):
+        raise NotAnAction(f"« {page.title} » n'est pas une action d'un CRM")
     return page
 
 

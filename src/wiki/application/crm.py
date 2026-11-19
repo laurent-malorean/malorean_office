@@ -27,10 +27,8 @@ from wiki.domain.crm import (
     PEOPLE_FOLDER,
     PERSON_FIELDS,
     PERSON_TYPE,
-    PROJECTS_FOLDER,
     Action,
     Career,
-    NotAnAction,
     NotAPerson,
     action_of,
     action_properties,
@@ -38,7 +36,6 @@ from wiki.domain.crm import (
     change_company,
     company_of,
     initial_status,
-    is_action,
     is_company,
     is_open,
     is_person,
@@ -57,8 +54,8 @@ from wiki.domain.model import (
 )
 
 from wiki.application.crm_common import (
-    ActionEntry, ProjectLine, actions_of, clean_fields, company_in, company_page, company_ref, crm_of, crm_page, folder_of, pages_of,
-    person_page, project_in, project_lines, property_of, titles_of,
+    ActionEntry, ProjectLine, action_page, actions_of, clean_fields, company_in, company_page, company_ref, crm_of, crm_page, folder_of, pages_of,
+    person_page, project_id_of, project_in, project_lines, property_of, titles_of,
 )
 from wiki.application.crm_projects import DELETE_PROJECT, delete_project
 
@@ -350,11 +347,9 @@ class UpdateAction:
         """fields : sens, statut, date, titre, canal et description ; l'auteur, l'entreprise et la personne sont ceux de
         l'action. checklists, comments : les nouveaux ; sans eux (None), ceux de l'action restent. Les commentaires
         sont signés author et datés par le wiki (sign_action_comments)."""
-        page = self._repository.get_page(workspace, action_id)
-        if not is_action(page):
-            raise NotAnAction(f"« {page.title} » n'est pas une action d'un CRM")
+        page = action_page(self._repository, workspace, action_id)
         if fields.project:
-            project_in(self._repository, workspace, crm_of(action_id), crm_of(action_id).child(PROJECTS_FOLDER[0]).child(fields.project))
+            project_in(self._repository, workspace, crm_of(action_id), project_id_of(action_id, fields.project))
         current = action_of(page)
         signed = current.comments if comments is None else sign_action_comments(current.comments, comments, author, self._clock.now())
         after = updated(current, replace(fields, checklists=current.checklists if checklists is None else checklists, comments=signed))
@@ -372,9 +367,7 @@ class ChangeAction:
         self._update = UpdateAction(repository)
 
     def __call__(self, workspace: str, action_id: PageId, **changes: str | None) -> str:
-        page = self._repository.get_page(workspace, action_id)
-        if not is_action(page):
-            raise NotAnAction(f"« {page.title} » n'est pas une action d'un CRM")
+        page = action_page(self._repository, workspace, action_id)
         current = action_of(page)
         given = {name: value for name, value in changes.items() if value is not None}
         fields = {name: getattr(current, name) for name in self._FIELDS}
@@ -388,9 +381,7 @@ class DeleteAction:
         self._repository = repository
 
     def __call__(self, workspace: str, action_id: PageId) -> TrashEntry:
-        page = self._repository.get_page(workspace, action_id)
-        if not is_action(page):
-            raise NotAnAction(f"« {page.title} » n'est pas une action d'un CRM")
+        action_page(self._repository, workspace, action_id)
         return self._repository.trash_page(workspace, action_id)
 
 
