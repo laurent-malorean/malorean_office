@@ -1,0 +1,89 @@
+"""Modèle métier : workspaces, pages, blocs. Aucune entrée/sortie."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import StrEnum
+
+
+class InvalidPageId(ValueError):
+    pass
+
+
+@dataclass(frozen=True)
+class PageId:
+    """Position d'une page dans le rangement : de la page principale à la page elle-même."""
+
+    segments: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not self.segments:
+            raise InvalidPageId("identifiant de page vide")
+        for segment in self.segments:
+            if not segment or segment.startswith(".") or "/" in segment or "\\" in segment:
+                raise InvalidPageId(f"segment invalide : {segment!r}")
+
+    @classmethod
+    def parse(cls, raw: str) -> PageId:
+        return cls(tuple(raw.split("/")))
+
+    def __str__(self) -> str:
+        return "/".join(self.segments)
+
+    @property
+    def parent(self) -> PageId | None:
+        if len(self.segments) == 1:
+            return None
+        return PageId(self.segments[:-1])
+
+    @property
+    def lineage(self) -> tuple[PageId, ...]:
+        return tuple(PageId(self.segments[: i + 1]) for i in range(len(self.segments)))
+
+    def child(self, segment: str) -> PageId:
+        return PageId((*self.segments, segment))
+
+
+class Mark(StrEnum):
+    BOLD = "bold"
+    ITALIC = "italic"
+
+
+@dataclass(frozen=True)
+class Span:
+    """Morceau de texte portant ses mises en forme."""
+
+    text: str
+    marks: frozenset[Mark] = field(default_factory=frozenset)
+
+
+@dataclass(frozen=True)
+class Paragraph:
+    spans: tuple[Span, ...]
+
+
+# Union des types de blocs ; s'étend à chaque nouveau type.
+Block = Paragraph
+
+
+@dataclass(frozen=True)
+class PageSummary:
+    id: PageId
+    title: str
+
+
+@dataclass(frozen=True)
+class Page:
+    id: PageId
+    title: str
+    blocks: tuple[Block, ...]
+
+    @property
+    def summary(self) -> PageSummary:
+        return PageSummary(self.id, self.title)
+
+
+@dataclass(frozen=True)
+class Workspace:
+    name: str
+    main_page: PageId
