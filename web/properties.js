@@ -112,7 +112,8 @@ export function renderProperties({ workspace, page, api, onSaved }) {
     section.classList.toggle("collapsed", !open);
     toggle.setAttribute("aria-expanded", String(open));
   };
-  setOpen(rememberedOpen());
+  // Sans propriété, rien à replier : le bouton d'ajout reste visible.
+  setOpen(rememberedOpen() || !page.properties.length);
   toggle.addEventListener("click", () => {
     const open = section.classList.contains("collapsed");
     setOpen(open);

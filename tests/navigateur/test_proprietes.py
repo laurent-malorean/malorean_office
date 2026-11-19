@@ -82,3 +82,13 @@ def test_escape_cancels_an_edit(wiki):
 
     expect(page.locator(".property[data-name='source'] .property-value")).to_have_text("x")
     assert wiki.fichier(PAGE) == before
+
+
+def test_the_add_button_stays_visible_on_a_page_without_properties_even_if_folded_elsewhere(wiki):
+    avec_entete(wiki, "source: x\n")
+    page = wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
+    page.click(".properties-toggle")  # replié
+
+    wiki.ouvrir("accueil", "Accueil")
+
+    expect(page.locator(".property-add")).to_be_visible()
