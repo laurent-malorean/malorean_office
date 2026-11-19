@@ -207,7 +207,7 @@ def test_markdown_of_a_page_already_read_is_not_read_again(root, repo, monkeypat
 
 
 def test_listing_children_reads_only_their_titles(root, repo, monkeypatch):
-    from wiki.infrastructure.markdown_fs import repository
+    from wiki.infrastructure.markdown_fs import files as repository  # là où les pages sont lues
 
     parsed = []
     parse = repository.parse_document
@@ -221,7 +221,7 @@ def test_listing_children_reads_only_their_titles(root, repo, monkeypatch):
 
 def test_only_the_pages_opened_most_recently_stay_in_memory(root, monkeypatch):
     """Une page analysée pèse bien plus que son fichier : seules les dernières ouvertes sont gardées."""
-    from wiki.infrastructure.markdown_fs import repository
+    from wiki.infrastructure.markdown_fs import files as repository  # là où les pages sont lues
 
     monkeypatch.setattr(repository, "_MAX_OPEN_PAGES", 2)
     repo = FileSystemWorkspaceRepository(root)
@@ -258,7 +258,7 @@ def test_outline_lists_every_page_with_its_title_and_links(root, repo, tmp_path_
 
 
 def count_parsing(monkeypatch) -> list:
-    from wiki.infrastructure.markdown_fs import repository
+    from wiki.infrastructure.markdown_fs import files as repository  # là où les pages sont lues
 
     parsed = []
     parse = repository.parse_document
@@ -315,7 +315,7 @@ def test_outline_of_unknown_workspace(repo):
 
 
 def test_outline_reads_again_only_the_pages_that_changed(root, repo, monkeypatch):
-    from wiki.infrastructure.markdown_fs import repository
+    from wiki.infrastructure.markdown_fs import files as repository  # là où les pages sont lues
 
     old = time.time() - 60
     for page in root.rglob("*.md"):

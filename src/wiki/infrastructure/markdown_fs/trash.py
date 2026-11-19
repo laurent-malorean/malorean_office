@@ -1,0 +1,111 @@
+"""La corbeille d'un workspace : une page et ses enfants y passent, en ressortent (à leur place ou ailleurs), ou sont
+supprimés pour de bon."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+from datetime import UTC, datetime
+from pathlib import Path
+
+from wiki.application.ports import AlreadyExists, PageNotFound, TrashEntryNotFound
+from wiki.domain.model import PageId, TrashEntry
+from wiki.infrastructure.markdown_fs.files import _EXTENSION, _TRASH, _TRASH_META, _read_meta, _title
+from wiki.infrastructure.markdown_fs.links import LinkFiles
+
+
+class TrashFiles(LinkFiles):
+    def trash_page(self, workspace: str, page_id: PageId) -> TrashEntry:
+        path = self._page_file(workspace, page_id)
+        folder = path.with_suffix("")
+        with self._write_lock:
+            try:
+                title = _title(_read_meta(path), path)
+            except FileNotFoundError:  # déjà supprimée par une requête simultanée
+                raise PageNotFound(str(page_id)) from None
+            deleted_at = datetime.now(UTC)
+            entry_id = f"{deleted_at:%Y%m%dT%H%M%S%f}-{page_id.segments[-1]}"
+            entry_dir = self._workspace_dir(workspace) / _TRASH / entry_id
+            entry_dir.mkdir(parents=True)
+            try:
+                os.replace(path, entry_dir / path.name)
+                if folder.is_dir():
+                    os.replace(folder, entry_dir / folder.name)
+                # En dernier : une entrée n'existe dans la corbeille qu'avec sa fiche.
+                (entry_dir / _TRASH_META).write_text(
+                    json.dumps({"original": str(page_id), "title": title, "deleted_at": deleted_at.isoformat()}),
+                    encoding="utf-8",
+                )
+            except BaseException:
+                # Échec en cours de route : tout revient à sa place, rien ne reste dans la corbeille.
+                for moved, origin in ((entry_dir / path.name, path), (entry_dir / folder.name, folder)):
+                    if moved.exists():
+                        os.replace(moved, origin)
+                shutil.rmtree(entry_dir, ignore_errors=True)
+                raise
+            if not any(path.parent.iterdir()):  # dossier des enfants devenu vide
+                path.parent.rmdir()
+            self._forget(path)
+        return self._trash_entry(entry_dir)
+
+    def list_trash(self, workspace: str) -> list[TrashEntry]:
+        trash = self._workspace_dir(workspace) / _TRASH
+        if not trash.is_dir():
+            return []
+        entries = [self._trash_entry(d) for d in trash.iterdir() if (d / _TRASH_META).is_file()]
+        return sorted(entries, key=lambda e: e.id, reverse=True)
+
+    def purge_trash(self, workspace: str, entry_id: str) -> None:
+        """Supprime pour de bon une entrée de la corbeille : la page, ses enfants et leurs pièces jointes."""
+        entry_dir = self._workspace_dir(workspace) / _TRASH / entry_id
+        if not entry_id or entry_id.startswith(".") or "/" in entry_id:
+            raise TrashEntryNotFound(entry_id)
+        with self._write_lock:
+            if not (entry_dir / _TRASH_META).is_file():
+                raise TrashEntryNotFound(entry_id)
+            shutil.rmtree(entry_dir)
+
+    def restore_page(self, workspace: str, entry_id: str, parent_id: PageId) -> PageId:
+        entry_dir = self._workspace_dir(workspace) / _TRASH / entry_id
+        if not entry_id or entry_id.startswith(".") or "/" in entry_id:
+            raise TrashEntryNotFound(entry_id)
+        with self._write_lock:
+            try:
+                original = self._trash_entry(entry_dir).original
+            except (FileNotFoundError, NotADirectoryError):  # absente, ou déjà restaurée par une requête simultanée
+                raise TrashEntryNotFound(entry_id) from None
+            # Sous le verrou : la page parente peut avoir été supprimée entre-temps.
+            folder = self._page_file(workspace, parent_id).with_suffix("")
+            name = original.segments[-1]
+            if folder.is_dir() and any(
+                entry.name.lower() in (name.lower(), f"{name}{_EXTENSION}".lower()) for entry in folder.iterdir()
+            ):
+                raise AlreadyExists(name)
+            folder.mkdir(exist_ok=True)
+            page_file = f"{name}{_EXTENSION}"
+            moves = [(entry_dir / page_file, folder / page_file), (entry_dir / name, folder / name)]
+            try:
+                for source, destination in moves:
+                    if source.exists():
+                        os.replace(source, destination)
+                (entry_dir / _TRASH_META).unlink()
+            except BaseException:
+                # Échec en cours de route : l'entrée reste entière dans la corbeille, restaurable plus tard.
+                for source, destination in moves:
+                    if destination.exists() and not source.exists():
+                        os.replace(destination, source)
+                if not any(folder.iterdir()):
+                    folder.rmdir()
+                raise
+            # Ce qui reste (fichiers ajoutés par le système, comme .DS_Store) n'empêche pas la restauration.
+            shutil.rmtree(entry_dir, ignore_errors=True)
+            restored = parent_id.child(name)
+            if restored != original:
+                self._rebase_links(folder / f"{name}{_EXTENSION}", original, restored)
+        return restored
+
+    def _trash_entry(self, entry_dir: Path) -> TrashEntry:
+        meta = json.loads((entry_dir / _TRASH_META).read_text(encoding="utf-8"))
+        pages = sum(1 for f in entry_dir.rglob(f"*{_EXTENSION}") if not f.name.startswith("."))
+        return TrashEntry(entry_dir.name, PageId.parse(meta["original"]), meta["title"], meta["deleted_at"], pages)

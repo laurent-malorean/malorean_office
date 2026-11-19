@@ -31,16 +31,25 @@ src/wiki/
     editing.py     opérations d'édition par blocs (insérer, remplacer, supprimer, déplacer)
     search.py      règles de recherche (normalisation, correspondance, score, extrait)
   application/
-    ports.py       interface du stockage (WorkspaceRepository) et erreurs métier
+    ports.py       interfaces (erreurs métier ; stockage par rôles : Workspaces, PageStore, PageIndex, Attachments,
+                   Links, Moves, Trash, TypedPages, réunis dans WorkspaceRepository)
     use_cases.py   un cas d'usage par intention (OpenPage, EditBlocks, CreateChildPage, DeletePage…)
   infrastructure/markdown_fs/
     markdown_parser.py  Markdown → blocs (+ Markdown de chaque bloc)
     markdown_writer.py  Markdown de chaque bloc → corps de page
     page_links.py       chemins Markdown relatifs ↔ identifiants de page
-    repository.py       lecture/écriture des fichiers, versions, corbeille
+    files.py            base : emplacements, mémoire des fichiers lus, verrou et écriture vérifiée
+    page_files.py, outlines.py, attachments.py, links.py, trash.py, moves.py, typed_pages.py
+                        un rôle du stockage chacun (pages, résumés, pièces jointes, liens, corbeille, déplacement,
+                        pages typées)
+    repository.py       FileSystemWorkspaceRepository : les rôles réunis (port WorkspaceRepository)
   api/
     schemas.py     contrats JSON (pydantic) et conversion depuis le domaine
-    app.py         routes FastAPI ; erreurs métier → codes HTTP
+    app.py         assemblage : connexion (sessions, clés d'API), limites, cycle de vie, serveur MCP
+    pages.py, trash.py, history.py, attachments.py, mindmaps.py, kanbans.py
+                   routes par sujet (APIRouter), qui n'appellent que des cas d'usage
+    errors.py      erreurs métier → codes HTTP
+    mcp.py         serveur MCP (outils pour les IA) ; ai_models.py, ai_mindmaps.py : ses réponses
   main.py          point d'assemblage (API + stockage), lancement du serveur
 web/               front statique, modules ES sans build
   app.js           navigation, barre latérale, fil d'Ariane, table des matières, corbeille

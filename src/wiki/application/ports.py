@@ -193,12 +193,22 @@ class LinkFix:
     broken: tuple[str, ...] = ()
 
 
-class WorkspaceRepository(Protocol):
+class Workspaces(Protocol):
+    """Les workspaces : les lister, en ouvrir un, en créer un."""
+
     def list_workspaces(self) -> list[Workspace]:
         """Workspaces valides uniquement."""
         ...
 
     def get_workspace(self, name: str) -> Workspace: ...
+
+    def create_workspace(self, name: str, title: str) -> Workspace:
+        """Crée le workspace et sa page principale ; AlreadyExists si le nom est pris."""
+        ...
+
+
+class PageStore(Protocol):
+    """Les pages : les lire, les écrire (version vérifiée), les créer, leurs enfants."""
 
     def get_page(self, workspace: str, page_id: PageId) -> Page: ...
 
@@ -208,14 +218,6 @@ class WorkspaceRepository(Protocol):
 
     def has_children(self, workspace: str, page_id: PageId) -> bool:
         """Sans lire les sous-pages."""
-        ...
-
-    def save_outlines(self) -> None:
-        """Garde les résumés des pages pour le prochain lancement (rien à faire pour un stockage sans lancement)."""
-        ...
-
-    def outline(self, workspace: str) -> list[PageOutline]:
-        """Toutes les pages du workspace, chaque page avant ses enfants : titre et pages liées, sans le reste."""
         ...
 
     def read_source(self, workspace: str, page_id: PageId) -> PageSource: ...
@@ -234,12 +236,54 @@ class WorkspaceRepository(Protocol):
         """Remplace le contenu par ces blocs (Markdown de chacun) ; VersionConflict comme write_source."""
         ...
 
+    def write_file(self, workspace: str, page_id: PageId, text: str, expected_version: str) -> PageSource:
+        """Remplace tout le fichier (en-tête compris) ; VersionConflict comme write_source."""
+        ...
+
+    def write_title(self, workspace: str, page_id: PageId, title: str, expected_version: str) -> PageSource:
+        """Change le titre sans changer l'identifiant de la page ; VersionConflict comme write_source."""
+        ...
+
+    def write_property(
+        self, workspace: str, page_id: PageId, name: str, value: str | None, expected_version: str
+    ) -> PageSource:
+        """Ajoute ou change une propriété texte, ou la retire (value None) ; VersionConflict comme write_source."""
+        ...
+
     def create_page(
         self, workspace: str, page_id: PageId, title: str, markdown: str = "", properties: Mapping[str, str] = {}
     ) -> None:
         """Crée une page sous sa page parente, avec son contenu et ses propriétés, en une fois ;
         AlreadyExists si une page voisine porte ce nom."""
         ...
+
+    def discard_page(self, workspace: str, page_id: PageId) -> None:
+        """Défait la création d'une page qui vient d'être créée (sans passer par la corbeille)."""
+        ...
+
+    def page_from_text(self, workspace: str, page_id: PageId, text: str) -> Page:
+        """La page que donnerait ce contenu de fichier (en-tête compris) : pour afficher une ancienne version."""
+        ...
+
+    def blocks_of(self, workspace: str, page_id: PageId, markdown: str) -> tuple[Block, ...]:
+        """Ce Markdown en blocs, comme s'il était écrit dans la page (ses liens partent d'elle)."""
+        ...
+
+
+class PageIndex(Protocol):
+    """Les résumés de toutes les pages d'un workspace (titre, liens, texte) : arborescence, recherche, rétroliens."""
+
+    def outline(self, workspace: str) -> list[PageOutline]:
+        """Toutes les pages du workspace, chaque page avant ses enfants : titre et pages liées, sans le reste."""
+        ...
+
+    def save_outlines(self) -> None:
+        """Garde les résumés des pages pour le prochain lancement (rien à faire pour un stockage sans lancement)."""
+        ...
+
+
+class Attachments(Protocol):
+    """Les pièces jointes d'une page."""
 
     def save_attachment(self, workspace: str, page_id: PageId, name: str, content: BinaryIO, max_bytes: int) -> str:
         """Range un fichier joint avec la page ; un nom déjà pris reçoit un numéro (« rapport 1.pdf »).
@@ -258,36 +302,49 @@ class WorkspaceRepository(Protocol):
 
     def discard_attachment(self, workspace: str, path: str) -> None: ...
 
-    def move_page(self, workspace: str, page_id: PageId, new_parent: PageId) -> PageId:
-        """Range la page (sous-pages et pièces jointes comprises) sous new_parent ; les liens du workspace qui la
-        concernent sont récrits. AlreadyExists si le nom est pris ; CannotMovePage si c'est impossible."""
-        ...
 
-    def page_from_text(self, workspace: str, page_id: PageId, text: str) -> Page:
-        """La page que donnerait ce contenu de fichier (en-tête compris) : pour afficher une ancienne version."""
-        ...
-
-    def write_file(self, workspace: str, page_id: PageId, text: str, expected_version: str) -> PageSource:
-        """Remplace tout le fichier (en-tête compris) ; VersionConflict comme write_source."""
-        ...
-
-    def write_property(
-        self, workspace: str, page_id: PageId, name: str, value: str | None, expected_version: str
-    ) -> PageSource:
-        """Ajoute ou change une propriété texte, ou la retire (value None) ; VersionConflict comme write_source."""
-        ...
-
-    def discard_page(self, workspace: str, page_id: PageId) -> None:
-        """Défait la création d'une page qui vient d'être créée (sans passer par la corbeille)."""
-        ...
+class Links(Protocol):
+    """Les liens entre pages, écrits dans le format du stockage."""
 
     def link_markdown(self, source: PageId, target: PageId, text: str) -> str:
         """Le Markdown d'un lien vers target, écrit dans la page source."""
         ...
 
-    def blocks_of(self, workspace: str, page_id: PageId, markdown: str) -> tuple[Block, ...]:
-        """Ce Markdown en blocs, comme s'il était écrit dans la page (ses liens partent d'elle)."""
+    def fix_links(self, workspace: str, source: PageId, markdown: str) -> LinkFix:
+        """Corrige les liens d'un Markdown destiné à la page source, écrits avec le chemin d'une page du workspace
+        au lieu du chemin relatif ; signale ceux qui mènent à des pages absentes."""
         ...
+
+
+class Moves(Protocol):
+    """Ranger une page sous une autre."""
+
+    def move_page(self, workspace: str, page_id: PageId, new_parent: PageId) -> PageId:
+        """Range la page (sous-pages et pièces jointes comprises) sous new_parent ; les liens du workspace qui la
+        concernent sont récrits. AlreadyExists si le nom est pris ; CannotMovePage si c'est impossible."""
+        ...
+
+
+class Trash(Protocol):
+    """La corbeille d'un workspace."""
+
+    def trash_page(self, workspace: str, page_id: PageId) -> TrashEntry:
+        """Envoie la page et ses pages enfants dans la corbeille du workspace."""
+        ...
+
+    def list_trash(self, workspace: str) -> list[TrashEntry]: ...
+
+    def purge_trash(self, workspace: str, entry_id: str) -> None:
+        """Supprime pour de bon une entrée de la corbeille ; TrashEntryNotFound si elle n'y est pas."""
+        ...
+
+    def restore_page(self, workspace: str, entry_id: str, parent_id: PageId) -> PageId:
+        """Range la page (et ses enfants) sous parent_id ; AlreadyExists si le nom y est pris."""
+        ...
+
+
+class TypedPages(Protocol):
+    """Les pages d'un type (Kanban, carte mentale), lues et écrites dans leur format."""
 
     def board_of(self, markdown: str) -> Board:
         """Ce Markdown (le corps d'une page) lu comme un Kanban."""
@@ -310,29 +367,6 @@ class WorkspaceRepository(Protocol):
         nouvelle version."""
         ...
 
-    def fix_links(self, workspace: str, source: PageId, markdown: str) -> LinkFix:
-        """Corrige les liens d'un Markdown destiné à la page source, écrits avec le chemin d'une page du workspace
-        au lieu du chemin relatif ; signale ceux qui mènent à des pages absentes."""
-        ...
 
-    def trash_page(self, workspace: str, page_id: PageId) -> TrashEntry:
-        """Envoie la page et ses pages enfants dans la corbeille du workspace."""
-        ...
-
-    def list_trash(self, workspace: str) -> list[TrashEntry]: ...
-
-    def purge_trash(self, workspace: str, entry_id: str) -> None:
-        """Supprime pour de bon une entrée de la corbeille ; TrashEntryNotFound si elle n'y est pas."""
-        ...
-
-    def restore_page(self, workspace: str, entry_id: str, parent_id: PageId) -> PageId:
-        """Range la page (et ses enfants) sous parent_id ; AlreadyExists si le nom y est pris."""
-        ...
-
-    def create_workspace(self, name: str, title: str) -> Workspace:
-        """Crée le workspace et sa page principale ; AlreadyExists si le nom est pris."""
-        ...
-
-    def write_title(self, workspace: str, page_id: PageId, title: str, expected_version: str) -> PageSource:
-        """Change le titre sans changer l'identifiant de la page ; VersionConflict comme write_source."""
-        ...
+class WorkspaceRepository(Workspaces, PageStore, PageIndex, Attachments, Links, Moves, Trash, TypedPages, Protocol):
+    """Le stockage complet, fait de ses rôles ; un cas d'usage n'en appelle que quelques-uns."""

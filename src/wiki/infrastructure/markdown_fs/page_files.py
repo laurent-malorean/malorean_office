@@ -1,0 +1,126 @@
+"""Les pages : les lire, les écrire (Markdown, blocs, titre, propriétés, fichier entier), les créer, leurs enfants."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from pathlib import Path
+
+from wiki.application.ports import AlreadyExists, InvalidWorkspace, PageNotFound, WorkspaceNotFound
+from wiki.domain.model import Block, Page, PageId, PageSource, PageSummary
+from wiki.infrastructure.markdown_fs.files import WikiFiles, _EXTENSION, _is_page_file, _title, _version, _write_atomically
+from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_property, with_title, without_property
+from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
+from wiki.infrastructure.markdown_fs.markdown_writer import assemble
+from wiki.infrastructure.markdown_fs.page_links import resolve_href
+
+
+class PageFiles(WikiFiles):
+    def get_page(self, workspace: str, page_id: PageId) -> Page:
+        return self._load(self._page_file(workspace, page_id), page_id)
+
+    def read_source(self, workspace: str, page_id: PageId) -> PageSource:
+        page = self._load(self._page_file(workspace, page_id), page_id)
+        return PageSource(page.markdown, page.version)
+
+    def read_file(self, workspace: str, page_id: PageId) -> str:
+        return self._page_file(workspace, page_id).read_text(encoding="utf-8")
+
+    def blocks_of(self, workspace: str, page_id: PageId, markdown: str) -> tuple[Block, ...]:
+        return parse_document(markdown, resolve_link=lambda href: resolve_href(page_id, href))[0]
+
+    def write_source(self, workspace: str, page_id: PageId, markdown: str, expected_version: str) -> PageSource:
+        def replace_body(text: str) -> str:
+            header, _ = split_header(text)
+            body = markdown.strip("\n")
+            return header + (body + "\n" if body else "")
+
+        return self._rewrite(workspace, page_id, expected_version, replace_body)
+
+    def write_blocks(
+        self, workspace: str, page_id: PageId, chunks: tuple[str, ...], expected_version: str
+    ) -> PageSource:
+        return self.write_source(workspace, page_id, assemble(chunks), expected_version)
+
+    def write_title(self, workspace: str, page_id: PageId, title: str, expected_version: str) -> PageSource:
+        def replace_title(text: str) -> str:
+            header, body = split_header(text)
+            return with_title(header, title) + body
+
+        return self._rewrite(workspace, page_id, expected_version, replace_title)
+
+    def page_from_text(self, workspace: str, page_id: PageId, text: str) -> Page:
+        path = self._page_file(workspace, page_id)
+        meta, body = split_front_matter(text)
+        blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_href(page_id, href))
+        return Page(page_id, _title(meta, path), blocks, _version(text.encode()), chunks, body, read_properties(meta))
+
+    def write_file(self, workspace: str, page_id: PageId, text: str, expected_version: str) -> PageSource:
+        return self._rewrite(workspace, page_id, expected_version, lambda _: text)
+
+    def write_property(
+        self, workspace: str, page_id: PageId, name: str, value: str | None, expected_version: str
+    ) -> PageSource:
+        def replace_property(text: str) -> str:
+            header, body = split_header(text)
+            return (without_property(header, name) if value is None else with_property(header, name, value)) + body
+
+        return self._rewrite(workspace, page_id, expected_version, replace_property)
+
+    def create_page(
+        self, workspace: str, page_id: PageId, title: str, markdown: str = "", properties: Mapping[str, str] = {}
+    ) -> None:
+        """Crée le fichier de la page, avec son titre et son contenu, en une seule écriture."""
+        if page_id.parent is None:
+            raise InvalidWorkspace("un workspace n'a qu'une page principale")
+        parent_file = self._page_file(workspace, page_id.parent)
+        folder = parent_file.with_suffix("")
+        name = page_id.segments[-1]
+        with self._write_lock:
+            if folder.is_dir() and any(entry.stem.lower() == name.lower() for entry in folder.iterdir()):
+                raise AlreadyExists(name)
+            folder.mkdir(exist_ok=True)
+            body = markdown.strip("\n")
+            header = with_title("", title)
+            for key, value in properties.items():
+                header = with_property(header, key, value)
+            _write_atomically(folder / f"{name}{_EXTENSION}", header + (body + "\n" if body else ""))
+
+    def discard_page(self, workspace: str, page_id: PageId) -> None:
+        path = self._page_file(workspace, page_id)
+        with self._write_lock:
+            path.unlink()
+            self._forget(path)
+            folder = path.parent
+            if not any(folder.iterdir()):
+                folder.rmdir()
+
+    def page_exists(self, workspace: str, page_id: PageId) -> bool:
+        try:
+            self._page_file(workspace, page_id)
+        except (WorkspaceNotFound, PageNotFound, InvalidWorkspace):
+            return False
+        return True
+
+    def list_children(self, workspace: str, page_id: PageId) -> list[PageSummary]:
+        folder = self._page_file(workspace, page_id).with_suffix("")
+        if not folder.is_dir():
+            return []
+        children = [
+            PageSummary(page_id.child(file.stem), self._title_of(file, page_id.child(file.stem)))
+            for file in folder.iterdir()
+            if _is_page_file(file) and self._is_inside_root(file)
+        ]
+        return sorted(children, key=lambda child: child.title.casefold())
+
+    def has_children(self, workspace: str, page_id: PageId) -> bool:
+        folder = self._page_file(workspace, page_id).with_suffix("")
+        try:
+            with os.scandir(folder) as entries:
+                return any(
+                    entry.name.endswith(_EXTENSION) and not entry.name.startswith(".") and entry.is_file()
+                    and (not entry.is_symlink() or self._is_inside_root(Path(entry.path)))
+                    for entry in entries
+                )
+        except (FileNotFoundError, NotADirectoryError):
+            return False

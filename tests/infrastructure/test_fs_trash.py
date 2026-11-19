@@ -155,7 +155,7 @@ def test_page_restored_elsewhere_keeps_its_links_and_those_of_its_children_worki
 
 
 def test_a_trashing_that_fails_halfway_puts_everything_back(root, repo, monkeypatch):
-    from wiki.infrastructure.markdown_fs import repository
+    from wiki.infrastructure.markdown_fs import trash as repository  # là où les pages vont à la corbeille
 
     replace = os.replace
 
@@ -192,7 +192,7 @@ def test_restoring_while_a_concurrent_request_just_restored_the_entry_is_not_fou
 
 
 def test_trashing_while_a_concurrent_request_just_trashed_the_page_is_not_found(repo, monkeypatch):
-    from wiki.infrastructure.markdown_fs import repository
+    from wiki.infrastructure.markdown_fs import trash as repository  # là où les pages vont à la corbeille
 
     read_meta = repository._read_meta
 
@@ -256,7 +256,7 @@ def test_a_bin_entry_id_that_is_a_plain_file_is_not_found(root, repo):
 
 
 def test_a_restore_that_fails_halfway_leaves_the_entry_whole_in_the_bin(root, repo, monkeypatch):
-    from wiki.infrastructure.markdown_fs import repository
+    from wiki.infrastructure.markdown_fs import trash as repository  # là où les pages vont à la corbeille
 
     entry = repo.trash_page("doc", ARCHI)
     replace = os.replace
