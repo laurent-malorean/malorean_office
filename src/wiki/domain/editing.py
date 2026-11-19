@@ -6,6 +6,7 @@ Ces opérations travaillent sur cette suite et en rendent une nouvelle.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 Chunks = tuple[str, ...]
@@ -13,6 +14,38 @@ Chunks = tuple[str, ...]
 
 class InvalidBlockPosition(ValueError):
     pass
+
+
+class SectionNotFound(ValueError):
+    pass
+
+
+class AmbiguousSection(ValueError):
+    pass
+
+
+_HEADING = re.compile(r"^(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$")
+
+
+def _heading(chunk: str) -> tuple[int, str] | None:
+    """(niveau, texte) d'un bloc titre ; None pour un autre bloc."""
+    match = _HEADING.match(chunk.strip()) if "\n" not in chunk.strip() else None
+    return (len(match[1]), match[2].strip()) if match else None
+
+
+def section_end(chunks: Chunks, title: str) -> int:
+    """La position qui suit le dernier bloc de la section de ce titre : avant le titre suivant de même niveau ou
+    de niveau supérieur, sinon la fin de la page. Titre comparé sans les dièses, espaces ni majuscules."""
+    wanted = title.strip().lstrip("#").strip().casefold()
+    found = [(n, h[0]) for n, chunk in enumerate(chunks) if (h := _heading(chunk)) and h[1].casefold() == wanted]
+    if not found:
+        raise SectionNotFound(f"pas de titre « {title.strip()} » dans la page")
+    if len(found) > 1:
+        raise AmbiguousSection(f"plusieurs titres « {title.strip()} » dans la page")
+    start, level = found[0]
+    return next(
+        (n for n in range(start + 1, len(chunks)) if (h := _heading(chunks[n])) and h[0] <= level), len(chunks)
+    )
 
 
 def insert_block(chunks: Chunks, position: int, markdown: str) -> Chunks:

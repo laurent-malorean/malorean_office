@@ -10,6 +10,7 @@ import pytest
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.ports import VersionConflict
 from wiki.application.use_cases import AppendToPage, CreatePageAtEnd, GetPageSource, OpenPage, ReplacePage
+from wiki.domain.editing import SectionNotFound
 from wiki.domain.model import PageId
 
 ACCUEIL = PageId.parse("accueil")
@@ -60,3 +61,22 @@ def test_links_of_a_new_page_are_fixed_and_broken_ones_reported(repo):
     assert result.page.id == PageId.parse("accueil/notes")
     assert GetPageSource(repo)("doc", result.page.id).markdown == FIXED
     check_links(result)
+
+
+# --- Sous-page rangée sous un titre de la page parente ---
+
+
+def test_a_new_page_can_be_linked_at_the_end_of_a_section(repo):
+    repo.set_chunks("doc", "accueil", ("Intro.", "## FR", "[Texte 1](accueil/texte-1)", "## EN"))
+
+    CreatePageAtEnd(repo)("doc", ACCUEIL, "Texte 2", section="FR")
+
+    assert OpenPage(repo)("doc", ACCUEIL).page.block_sources == (
+        "Intro.", "## FR", "[Texte 1](accueil/texte-1)", "[Texte 2](accueil/texte-2)", "## EN",
+    )
+
+
+def test_a_missing_section_creates_nothing(repo):
+    with pytest.raises(SectionNotFound):
+        CreatePageAtEnd(repo)("doc", ACCUEIL, "Texte 2", section="JP")
+    assert not repo.page_exists("doc", PageId.parse("accueil/texte-2"))

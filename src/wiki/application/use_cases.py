@@ -20,7 +20,7 @@ from wiki.application.ports import (
     Transcriber,
 )
 from wiki.application.ports import PropertyNotFound, TrashEntryNotFound, VersionConflict, WorkspaceRepository
-from wiki.domain.editing import BlockEdit, InsertBlock, insert_block
+from wiki.domain.editing import BlockEdit, InsertBlock, insert_block, section_end
 from wiki.domain.model import (
     CannotDeleteMainPage,
     InvalidProperty,
@@ -465,21 +465,26 @@ class ReadPage:
 
 
 class CreatePageAtEnd:
-    """Crée une page enfant dont le lien s'ajoute à la fin de la page parente, sur sa version du moment
-    (pour une IA qui ne suit pas les versions)."""
+    """Crée une page enfant dont le lien s'ajoute à la fin de la page parente, ou à la fin d'une de ses sections
+    (sous un titre), sur sa version du moment (pour une IA qui ne suit pas les versions)."""
 
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._create = CreateChildPage(repository)
         self._repository = repository
 
     def __call__(
-        self, workspace: str, parent_id: PageId, title: str, markdown: str = "", properties: Mapping[str, str] = {}
+        self,
+        workspace: str,
+        parent_id: PageId,
+        title: str,
+        markdown: str = "",
+        properties: Mapping[str, str] = {},
+        section: str | None = None,
     ) -> Created:
         parent = self._repository.get_page(workspace, parent_id)
+        position = section_end(parent.block_sources, section) if section else len(parent.block_sources)
         links = self._repository.fix_links(workspace, parent_id.child(page_name(clean_title(title))), markdown)
-        child = self._create(
-            workspace, parent_id, title, len(parent.block_sources), parent.version, links.markdown, properties
-        )
+        child = self._create(workspace, parent_id, title, position, parent.version, links.markdown, properties)
         return Created(child, links)
 
 

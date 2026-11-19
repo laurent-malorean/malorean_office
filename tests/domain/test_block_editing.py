@@ -1,6 +1,9 @@
 import pytest
 
 from wiki.domain.editing import (
+    AmbiguousSection,
+    SectionNotFound,
+    section_end,
     DeleteBlock,
     InsertBlock,
     InvalidBlockPosition,
@@ -96,3 +99,33 @@ def test_replacing_more_blocks_than_there_are_is_refused():
         replace_block(CHUNKS, 2, "x", count=2)
     with pytest.raises(InvalidBlockPosition):
         replace_block(CHUNKS, 0, "x", count=0)
+
+
+# --- Fin d'une section : là où se range le lien d'une sous-page créée « sous un titre » ---
+
+PAGE = ("Intro.", "## FR", "Texte 1", "### Notes", "n", "## EN", "Text 1", "# Annexe", "a")
+
+
+@pytest.mark.parametrize(
+    ("title", "end"),
+    [
+        ("FR", 5),  # avant le titre suivant de même niveau ; ses sous-titres en font partie
+        ("EN", 7),  # avant un titre de niveau supérieur
+        ("Annexe", 9),  # jusqu'à la fin de la page
+        ("Notes", 5),
+        ("  fr ", 5),  # sans tenir compte des espaces ni des majuscules
+        ("## FR", 5),  # avec les dièses du titre
+    ],
+)
+def test_a_section_ends_before_the_next_heading_of_the_same_or_a_higher_level(title, end):
+    assert section_end(PAGE, title) == end
+
+
+def test_a_missing_section_is_refused():
+    with pytest.raises(SectionNotFound, match="JP"):
+        section_end(PAGE, "JP")
+
+
+def test_an_ambiguous_section_is_refused():
+    with pytest.raises(AmbiguousSection, match="FR"):
+        section_end(("## FR", "a", "## FR", "b"), "FR")
