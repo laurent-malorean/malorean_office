@@ -21,6 +21,7 @@ from wiki.domain.model import (
     BulletItem,
     Callout,
     CodeBlock,
+    ColumnMarker,
     Divider,
     LinkDefinitions,
     ExternalLink,
@@ -237,6 +238,14 @@ class DividerOut(BaseModel):
     type: Literal["divider"] = "divider"
 
 
+class ColumnsOut(BaseModel):
+    """Un repère de colonnes : role « start », « column » (avec son titre) ou « end »."""
+
+    type: Literal["columns"] = "columns"
+    role: str
+    title: str
+
+
 class DefinitionsOut(BaseModel):
     """Adresses de liens écrites à part : à ne pas afficher."""
 
@@ -255,6 +264,7 @@ BlockOut = (
     | CalloutOut
     | CodeOut
     | DividerOut
+    | ColumnsOut
     | DefinitionsOut
 )
 CalloutOut.model_rebuild()  # un callout contient des blocs, dont d'autres callouts
@@ -294,6 +304,8 @@ def _leaf_out(block: Block, spans_out: Callable[[tuple[Span, ...]], list[SpanOut
             return CodeOut(text=text)
         case Divider():
             return DividerOut()
+        case ColumnMarker(role=role, title=title):
+            return ColumnsOut(role=role, title=title)
         case LinkDefinitions(text=text):
             return DefinitionsOut(text=text)
     raise TypeError(f"bloc non exposé : {type(block).__name__}")

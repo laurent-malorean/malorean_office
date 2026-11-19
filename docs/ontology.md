@@ -27,6 +27,8 @@ Les noms de la colonne « Dans le code » sont ceux des classes et des types ; l
 | Concept | Définition | Dans le code |
 |---|---|---|
 | **Bloc** | Un élément de premier niveau du contenu : paragraphe, titre, puce, liste numérotée, case à cocher, citation, callout, code, séparateur. Garde son Markdown d'origine. | `Block` (`Paragraph`, `Heading`, …) |
+| **Colonnes** | Des blocs mis côte à côte, chacun sous le titre de sa colonne, entre un repère d'ouverture et un repère de fin. Sur un petit écran, les colonnes passent les unes sous les autres. Dans un autre outil Markdown, on lit les mêmes blocs à la suite. | `groupColumns` |
+| **Repère de colonne** | Une ligne seule, propre au wiki, qui ouvre les colonnes (`:::colonnes`), commence une colonne (`::: colonne Titre`) ou ferme les colonnes (`:::`). C'est un bloc, qu'on modifie ou supprime comme les autres. | `ColumnMarker` |
 | **Propriété** | Un couple nom / valeur dans l'en-tête de la page, comme Obsidian. Le titre n'en est pas une. | `Property` |
 | **Type de page** | Ce qui fait d'une page autre chose qu'une page ordinaire : sa propriété `type`. Une page d'un type n'a pas de sous-pages ; tout son contenu est dans son fichier, dans un format à lui. | `PageType` |
 | **Pièce jointe** | Un fichier déposé sur une page, rangé avec elle. | `Attachments` |
@@ -135,6 +137,7 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 - **Action** : une action du CRM (IN / OUT) **≠** un geste de la personne ou de l'IA, qui s'appelle **intention**.
 - **Projet** : un projet **du CRM** (regroupe des actions, a une couleur) **≠** le « Projet » de la section 1 (réunit des workspaces, presque inutilisé). Dire « projet du CRM » quand le doute est possible.
 - **Carte** : une carte de Kanban **≠** une carte mentale. Dire « carte mentale » en entier ; « carte » seule = Kanban.
+- **Séparateur** : le trait horizontal d'un bloc `---` **≠** un repère de colonne (`:::`). Dire « séparateur » pour le trait, « repère de colonne » pour les colonnes.
 - **Fiche** : une page d'un CRM **≠** une page ordinaire.
 - **Entreprise / NODATA** : NODATA n'est pas une entreprise, c'est l'absence d'entreprise.
 - **Dictée** : saisie à la voix dans un champ **≠** transcription (le texte d'un PDF ou d'une page web importés). Dire « dictée » pour la voix, « transcription » pour un import.

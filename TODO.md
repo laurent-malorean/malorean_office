@@ -177,6 +177,13 @@ Décidées avec toi ; pas retenues pour l'instant : actions récurrentes, projet
 - [x] 66. Mode sombre — contrôle des couleurs des projets et des pastilles de retard (contraste), corrections
 - [x] 67. Onglet « Ma semaine » dans chaque CRM : une colonne par jour, du lundi au dimanche (toujours les sept), plus une colonne « En retard » à gauche ; seulement les actions en cours (TODO, Progress, WaitingFor) ; mêmes cartes que le Kanban ; flèches semaine précédente et suivante, bouton « Aujourd'hui », jour courant mis en évidence ; même filtre par projets ; glisser une carte d'un jour à l'autre change sa date ; « + Ajouter une action » au pied de chaque jour avec la date préremplie
 
+## Planning mensuel (décidé avec toi, pas commencé)
+
+Une commande « /task_monthly » du menu « / » de l'éditeur, dans n'importe quelle page : elle crée une **nouvelle page** (sous la page courante) titrée « AAAA-MM. Task » (ex. « 2026-11. Task »), après avoir demandé le mois (par défaut le mois à venir). Si la page existe déjà, on ne l'écrase pas.
+
+- [x] 73. Colonnes dans une page : un séparateur propre au wiki (`:::colonnes` / `::: colonne Titre` / `:::`), lu et écrit par le wiki, repli en listes à la suite hors du wiki et sur petit écran
+- [ ] 74. « /task_monthly » : page « AAAA-MM. Task » : « Month » (niveau 2) avec 3 colonnes (Début mois, Fin mois, Sans récurrence) ; « Week » avec une sous-section par semaine qui touche le mois, même à cheval, 5 colonnes lundi à vendredi ; « Days » et « Tasks » avec 5 cases vides chacun ; aucune tâche par défaut
+
 ## Dictée vocale
 
 Saisir à la voix dans les champs de texte (description d'une action CRM, notes, carte et commentaires Kanban, Markdown d'une page, bloc de page) ; sur Mac, iPhone et iPad, dans Safari comme depuis l'écran d'accueil. Premier moteur : la reconnaissance du navigateur, texte en direct. Essai : `poc/` (non commité).

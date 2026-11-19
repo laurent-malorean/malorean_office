@@ -2,6 +2,7 @@
 
 import { pageUrl } from "./api-client.js";
 import { calloutIcons } from "./callout-icons.js";
+import { groupColumns } from "./column-groups.js";
 import { el, pageHref } from "./dom.js";
 
 // Mises en forme en ligne : une marque = une balise.
@@ -58,8 +59,16 @@ const blockRenderers = {
   quote: (block, ctx) => el("blockquote", { class: "block-quote" }, renderSpans(block.spans, ctx)),
   code: (block) => el("pre", { class: "block-code" }, [el("code", {}, [block.text])]),
   divider: () => el("hr", { class: "block-divider" }),
+  // Un repère de colonnes hors de colonnes (ou ouvrant/fermant des colonnes) : une ligne discrète, modifiable.
+  columns: (block) => el("div", { class: `block-columns-mark role-${block.role}` }, [columnsMarkLabel[block.role](block)]),
   // Adresses de liens écrites à part : gardées dans la page, jamais affichées (comme dans Obsidian).
   definitions: () => el("div", { class: "block-definitions", hidden: true }),
+};
+
+const columnsMarkLabel = {
+  start: () => "Colonnes",
+  column: (block) => block.title || "Colonne",
+  end: () => "Fin des colonnes",
 };
 
 // Callouts : même structure, mêmes icônes et mêmes couleurs que dans Obsidian (couleurs dans la feuille de style).
@@ -109,24 +118,58 @@ function renderBlock(block, ctx) {
   return render(block, ctx);
 }
 
-// Rend une suite de blocs. Au premier niveau, chaque bloc porte sa position (data-block).
-export function renderBlocks(blocks, ctx = {}, { nested = false } = {}) {
+// Un bloc, avec sa position dans la page au premier niveau (data-block).
+function blockNode({ block, index }, ctx, nested) {
+  const node = renderBlock(block, ctx);
+  if (!nested && node.nodeType === Node.ELEMENT_NODE) node.dataset.block = index;
+  return node;
+}
+
+// Des colonnes : l'ouverture, les blocs avant la première colonne, puis les colonnes côte à côte, puis la fin.
+function renderColumns({ start, before, columns, end }, ctx) {
+  const title = (marker) => {
+    const node = blockNode(marker, ctx, false);
+    node.classList.add("block-column-title");
+    return node;
+  };
+  return el("section", { class: "block-columns" }, [
+    blockNode(start, ctx, false),
+    ...renderItems(before, ctx, false),
+    el("div", { class: "columns-row" }, columns.map(({ marker, items }) =>
+      el("div", { class: "block-column" }, [title(marker), ...renderItems(items, ctx, false)]),
+    )),
+    ...(end ? [blockNode(end, ctx, false)] : []),
+  ]);
+}
+
+// Rend des éléments { block, index } ou { columns } ; les éléments de liste consécutifs de même type vont dans une même liste.
+function renderItems(items, ctx, nested) {
   const nodes = [];
   let list = null;
-  blocks.forEach((block, index) => {
-    const node = renderBlock(block, ctx);
-    if (!nested && node.nodeType === Node.ELEMENT_NODE) node.dataset.block = index;
-    const listTag = listTags[block.type];
+  for (const item of items) {
+    if (item.columns) {
+      list = null;
+      nodes.push(renderColumns(item.columns, ctx));
+      continue;
+    }
+    const node = blockNode(item, ctx, nested);
+    const listTag = listTags[item.block.type];
     if (!listTag) {
       list = null;
       nodes.push(node);
-      return;
+      continue;
     }
     if (!list || list.tagName.toLowerCase() !== listTag) {
       list = el(listTag, { class: "block-list" });
       nodes.push(list);
     }
     list.append(node);
-  });
+  }
   return nodes;
+}
+
+// Rend une suite de blocs. Au premier niveau, chaque bloc porte sa position (data-block) et les colonnes sont groupées.
+export function renderBlocks(blocks, ctx = {}, { nested = false } = {}) {
+  const items = nested ? blocks.map((block, index) => ({ block, index })) : groupColumns(blocks);
+  return renderItems(items, ctx, nested);
 }

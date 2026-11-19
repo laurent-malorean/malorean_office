@@ -189,6 +189,15 @@ class Divider:
 
 
 @dataclass(frozen=True)
+class ColumnMarker:
+    """Repère de colonnes, propre au wiki : « start » ouvre les colonnes, « column » en commence une (avec son titre),
+    « end » les ferme. Un bloc comme les autres : les blocs entre deux repères sont ceux de la colonne."""
+
+    role: str  # "start" | "column" | "end"
+    title: str = ""
+
+
+@dataclass(frozen=True)
 class LinkDefinitions:
     """Adresses de liens écrites à part (« [1]: https://… ») : gardées dans la page, jamais affichées."""
 
@@ -196,7 +205,7 @@ class LinkDefinitions:
 
 
 # Union des types de blocs ; s'étend à chaque nouveau type.
-Block = Paragraph | Heading | BulletItem | NumberedItem | Todo | Quote | Callout | CodeBlock | Divider | LinkDefinitions
+Block = Paragraph | Heading | BulletItem | NumberedItem | Todo | Quote | Callout | CodeBlock | Divider | ColumnMarker | LinkDefinitions
 
 
 def block_spans(block: Block) -> Iterator[Span]:

@@ -17,6 +17,7 @@ from wiki.domain.model import (
     BulletItem,
     Callout,
     CodeBlock,
+    ColumnMarker,
     Divider,
     ExternalLink,
     Heading,
@@ -59,6 +60,9 @@ _LIST_ITEM_TYPES = {"bullet_list_open": BulletItem, "ordered_list_open": Numbere
 
 _CHECKBOX = re.compile(r"^\[([ xX])\](?: |$)")
 _CALLOUT_HEADER = re.compile(r"^\[!([^\]\s]+)\]([+-]?)[ \t]*(.*)$")
+_COLUMNS_START = re.compile(r"^:::[ \t]*colonnes[ \t]*$")
+_COLUMN = re.compile(r"^:::[ \t]*colonne(?:[ \t]+(.*?))?[ \t]*$")
+_COLUMNS_END = re.compile(r"^:::[ \t]*$")
 _SCHEME = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*):")
 _EXTERNAL_SCHEMES = {"http", "https", "mailto"}
 
@@ -138,7 +142,8 @@ class _Parser:
         chunk = self._chunk(token)
         match token.type:
             case "paragraph_open":
-                return [(Paragraph(self._inline(tokens[1])), chunk)]
+                marker = _column_marker(chunk)
+                return [(marker or Paragraph(self._inline(tokens[1])), chunk)]
             case "heading_open" if _heading_level(token) in HEADING_LEVELS:
                 return [(Heading(_heading_level(token), self._inline(tokens[1])), chunk)]
             case "bullet_list_open" | "ordered_list_open":
@@ -286,6 +291,16 @@ class _Parser:
         if scheme:
             return ExternalLink(href) if scheme.group(1).lower() in _EXTERNAL_SCHEMES else None
         return self._resolve_link(href) if self._resolve_link else None
+
+
+def _column_marker(line: str) -> ColumnMarker | None:
+    """Le repère de colonnes que dit cette ligne seule, ou None."""
+    if _COLUMNS_START.match(line):
+        return ColumnMarker("start")
+    if _COLUMNS_END.match(line):
+        return ColumnMarker("end")
+    column = _COLUMN.match(line)
+    return ColumnMarker("column", column.group(1) or "") if column else None
 
 
 def _checkbox_or_item(item: ListItem) -> list[Block]:

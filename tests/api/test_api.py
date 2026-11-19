@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from tests.fakes import InMemoryAccounts, InMemoryWorkspaceRepository
 from wiki.api.app import create_app
 from wiki.application.ports import InvalidWorkspace
-from wiki.domain.model import BulletItem, Callout, CodeBlock, ExternalLink, PageLink, Divider, Heading, Mark, NumberedItem, Page, PageId, Paragraph, Property, Quote, Span, Todo
+from wiki.domain.model import BulletItem, Callout, ColumnMarker, CodeBlock, ExternalLink, PageLink, Divider, Heading, Mark, NumberedItem, Page, PageId, Paragraph, Property, Quote, Span, Todo
 
 
 @pytest.fixture
@@ -231,6 +231,22 @@ def test_flat_blocks_serialization(repo, client):
         {"type": "quote", "spans": [{"text": "cité", "marks": []}]},
         {"type": "code", "text": "x = 1"},
         {"type": "divider"},
+    ]
+
+
+def test_column_markers_serialization(repo, client):
+    repo._pages[("doc", PageId.parse("accueil"))] = Page(
+        PageId.parse("accueil"),
+        "Accueil",
+        (ColumnMarker("start"), ColumnMarker("column", "Début mois"), ColumnMarker("end")),
+    )
+
+    blocks = client.get("/api/workspaces/doc/pages/accueil").json()["blocks"]
+
+    assert blocks == [
+        {"type": "columns", "role": "start", "title": ""},
+        {"type": "columns", "role": "column", "title": "Début mois"},
+        {"type": "columns", "role": "end", "title": ""},
     ]
 
 

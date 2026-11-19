@@ -104,8 +104,11 @@ Projet
 | Callout | selon le modèle d'Obsidian (voir 2.3) ; peut contenir tous les blocs |
 | Bloc de code | sans précision de langage |
 | Séparateur horizontal | |
+| Repère de colonnes | `:::colonnes` (ouvre), `::: colonne Titre` (commence une colonne), `:::` (ferme) ; chacun sur sa ligne, entouré de lignes vides |
 
 **Imbrication** : les puces et les listes numérotées peuvent contenir d'autres éléments ; un callout peut contenir tous les blocs, y compris d'autres callouts. Tous les autres blocs sont à plat.
+
+**Colonnes** : les blocs entre `::: colonne Titre` et le repère suivant forment une colonne ; les colonnes s'affichent côte à côte, chacune sous son titre, et passent les unes sous les autres sur un petit écran. Les repères sont des blocs : on les modifie ou on les supprime comme les autres. Hors du wiki, ils se lisent comme des lignes de texte et les blocs restent à la suite.
 
 ### 2.3 Callout
 

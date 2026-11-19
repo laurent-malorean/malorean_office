@@ -654,6 +654,17 @@ dialog.confirm p.confirm-type { margin: 0 0 8px; }
 .confirm-input { width: 100%; box-sizing: border-box; margin: 0 0 20px; }
 .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
+/* Colonnes d'une page : côte à côte, empilées sur un petit écran */
+.block-columns { margin: 16px 0; }
+.columns-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+.block-column { min-width: 0; }
+.block-column-title { margin: 0 0 8px; padding: 4px 8px; border-radius: 4px; background: var(--hover); font-weight: 600; }
+.block-columns-mark { font-size: 12px; color: var(--muted); }
+.block-columns-mark.role-column { font-size: inherit; }
+@media (max-width: 700px) {
+  .columns-row { grid-auto-flow: row; grid-auto-columns: auto; gap: 8px; }
+}
+
 /* Petit écran : la barre latérale devient un panneau qu'on ouvre */
 
 @media (max-width: 760px) {

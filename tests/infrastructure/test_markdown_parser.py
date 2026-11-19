@@ -1,7 +1,7 @@
 import pytest
 
 
-from wiki.domain.model import BulletItem, Callout, ExternalLink, CodeBlock, Divider, Heading, Mark, NumberedItem, Paragraph, Quote, Span, Todo
+from wiki.domain.model import BulletItem, Callout, ColumnMarker, ExternalLink, CodeBlock, Divider, Heading, Mark, NumberedItem, Paragraph, Quote, Span, Todo
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_blocks, split_front_matter
 
 B = frozenset({Mark.BOLD})
@@ -338,3 +338,26 @@ def test_a_non_breaking_space_alone_is_an_empty_line():
         Paragraph((Span(" "),)),
         Paragraph((Span("Après."),)),
     )
+
+
+def test_column_markers_are_blocks_of_their_own():
+    source = ":::colonnes\n\n::: colonne Début mois\n\n- [ ] a\n\n::: colonne Fin mois\n\n:::"
+    assert parse_blocks(source) == (
+        ColumnMarker("start"),
+        ColumnMarker("column", "Début mois"),
+        Todo(False, (Span("a"),)),
+        ColumnMarker("column", "Fin mois"),
+        ColumnMarker("end"),
+    )
+
+
+def test_a_column_without_title_and_spaces_after_the_colons_are_accepted():
+    assert parse_blocks(":::  colonnes\n\n:::colonne\n\n:::  ") == (
+        ColumnMarker("start"),
+        ColumnMarker("column", ""),
+        ColumnMarker("end"),
+    )
+
+
+def test_a_text_that_only_starts_with_colons_stays_a_paragraph():
+    assert parse_blocks("::: autre chose") == (Paragraph((Span("::: autre chose"),)),)
