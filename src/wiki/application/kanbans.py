@@ -1,0 +1,73 @@
+"""Kanban : un type de page du wiki (voir domain/kanban.py). Un tableau se crée sous une page, comme une sous-page,
+avec trois colonnes ; il s'ouvre et s'enregistre entier."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+
+from wiki.application.ports import WorkspaceRepository
+from wiki.application.use_cases import CreateChildPage
+from wiki.domain.kanban import KANBAN_TYPE, Board, NotABoard, is_kanban, new_board
+from wiki.domain.model import TYPE_PROPERTY, Block, Page, PageId, PageSummary, page_links
+
+
+@dataclass(frozen=True)
+class BoardView:
+    page: PageSummary
+    version: str
+    board: Board
+    # La description de chaque carte qui en a une, en blocs, par (colonne, carte).
+    descriptions: Mapping[tuple[int, int], tuple[Block, ...]] = field(default_factory=dict)
+    # Les pages absentes vers lesquelles mènent des liens des descriptions.
+    missing_pages: frozenset[PageId] = frozenset()
+
+
+class CreateBoard:
+    """Crée un tableau sous une page, à un endroit de celle-ci (son lien y apparaît), avec ses trois colonnes."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+        self._create = CreateChildPage(repository)
+
+    def __call__(self, workspace: str, parent_id: PageId, title: str, position: int, version: str) -> PageSummary:
+        page = self._create(workspace, parent_id, title, position, version, "", {TYPE_PROPERTY: KANBAN_TYPE})
+        _, created = self._repository.read_board(workspace, page.id)
+        self._repository.write_board(workspace, page.id, new_board(), created)
+        return page
+
+
+class OpenBoard:
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, page_id: PageId) -> BoardView:
+        page = _board_page(self._repository, workspace, page_id)
+        board, version = self._repository.read_board(workspace, page_id)
+        descriptions = {
+            (i, j): self._repository.blocks_of(workspace, page_id, card.description)
+            for i, column in enumerate(board.columns)
+            for j, card in enumerate(column.cards)
+            if card.description
+        }
+        linked = {target for blocks in descriptions.values() for target in page_links(blocks)}
+        missing = frozenset(t for t in linked if not self._repository.page_exists(workspace, t))
+        return BoardView(page.summary, version, board, descriptions, missing)
+
+
+class SaveBoard:
+    """Enregistre le tableau entier, à condition que la page n'ait pas changé entre-temps ; rend la nouvelle version."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, page_id: PageId, board: Board, version: str) -> str:
+        _board_page(self._repository, workspace, page_id)
+        return self._repository.write_board(workspace, page_id, board, version)
+
+
+def _board_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
+    page = repository.get_page(workspace, page_id)
+    if not is_kanban(page):
+        raise NotABoard(f"« {page.title} » n'est pas un tableau Kanban")
+    return page

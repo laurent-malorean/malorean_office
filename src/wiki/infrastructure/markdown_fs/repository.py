@@ -36,12 +36,14 @@ from wiki.application.ports import (
     VersionConflict,
     WorkspaceNotFound,
 )
+from wiki.domain.kanban import Board
 from wiki.domain.mindmap import MindMap
 from wiki.domain.model import Block, InvalidPageId, Page, PageId, PageOutline, PageSource, PageSummary, TrashEntry, Workspace
 from wiki.domain.model import check_move
 from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_property, with_title, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
+from wiki.infrastructure.markdown_fs.kanban_format import board_file, read_board
 from wiki.infrastructure.markdown_fs.mindmap_format import mindmap_file, read_mindmap
 from wiki.infrastructure.markdown_fs.page_links import file_href, fix_links, page_href, rebase_links, resolve_href
 from wiki.infrastructure.watched_file import file_stamp
@@ -240,6 +242,13 @@ class FileSystemWorkspaceRepository:
 
     def blocks_of(self, workspace: str, page_id: PageId, markdown: str) -> tuple[Block, ...]:
         return parse_document(markdown, resolve_link=lambda href: resolve_href(page_id, href))[0]
+
+    def read_board(self, workspace: str, page_id: PageId) -> tuple[Board, str]:
+        raw = self._page_file(workspace, page_id).read_bytes()
+        return read_board(raw.decode("utf-8")), _version(raw)
+
+    def write_board(self, workspace: str, page_id: PageId, board: Board, expected_version: str) -> str:
+        return self._rewrite(workspace, page_id, expected_version, lambda text: board_file(text, board)).version
 
     def read_mindmap(self, workspace: str, page_id: PageId) -> tuple[MindMap, str]:
         raw = self._page_file(workspace, page_id).read_bytes()

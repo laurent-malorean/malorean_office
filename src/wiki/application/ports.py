@@ -8,6 +8,7 @@ from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from typing import Any, BinaryIO
 from typing import Protocol
 
+from wiki.domain.kanban import Board
 from wiki.domain.mindmap import MindMap
 from wiki.domain.model import Block, Page, PageId, PageOutline, PageSource, PageSummary, TrashEntry, Workspace
 
@@ -286,6 +287,14 @@ class WorkspaceRepository(Protocol):
 
     def blocks_of(self, workspace: str, page_id: PageId, markdown: str) -> tuple[Block, ...]:
         """Ce Markdown en blocs, comme s'il était écrit dans la page (ses liens partent d'elle)."""
+        ...
+
+    def read_board(self, workspace: str, page_id: PageId) -> tuple[Board, str]:
+        """Le Kanban de la page, et sa version."""
+        ...
+
+    def write_board(self, workspace: str, page_id: PageId, board: Board, expected_version: str) -> str:
+        """Enregistre le Kanban (l'en-tête est gardé) ; VersionConflict si la page a changé. Rend la nouvelle version."""
         ...
 
     def read_mindmap(self, workspace: str, page_id: PageId) -> tuple[MindMap, str]:

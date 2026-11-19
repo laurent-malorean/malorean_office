@@ -19,9 +19,10 @@ from wiki.application.ports import (
     WorkspaceNotFound,
 )
 from wiki.application.use_cases import NotAPdf, NotAWebPage
-from wiki.domain.mindmap import InvalidMindMap, MindMapHasNoSubPages, NodeNotFound, NotAMindMap
+from wiki.domain.kanban import InvalidBoard, NotABoard
+from wiki.domain.mindmap import InvalidMindMap, NodeNotFound, NotAMindMap
 from wiki.domain.editing import AmbiguousSection, InvalidBlockPosition, SectionNotFound
-from wiki.domain.model import CannotDeleteMainPage, CannotMovePage, InvalidAttachment, InvalidPageId, InvalidProperty, InvalidTitle, PageId
+from wiki.domain.model import PageHasNoSubPages, CannotDeleteMainPage, CannotMovePage, InvalidAttachment, InvalidPageId, InvalidProperty, InvalidTitle, PageId
 
 # (erreur, code HTTP, message) ; {error} est remplacé par le détail de l'erreur.
 _ERRORS: list[tuple[type[Exception], int, str]] = [
@@ -46,7 +47,9 @@ _ERRORS: list[tuple[type[Exception], int, str]] = [
     (InvalidMindMap, 422, "carte refusée : {error}"),
     (NodeNotFound, 404, "nœud introuvable : {error}"),
     (NotAMindMap, 422, "{error}"),
-    (MindMapHasNoSubPages, 422, "{error}."),
+    (PageHasNoSubPages, 422, "{error}."),
+    (InvalidBoard, 422, "tableau refusé : {error}"),
+    (NotABoard, 422, "{error}"),
     (SectionNotFound, 422, "Section introuvable : {error}."),
     (AmbiguousSection, 422, "Section ambiguë : {error}."),
     (InvalidWorkspace, 422, "workspace invalide : {error}"),

@@ -115,6 +115,7 @@ def test_get_page_with_breadcrumb_and_children(client):
         "unlinked_children": [{"id": "accueil/architecture/api", "title": "API"}],
         "properties": [],
         "mindmap": False,
+        "kanban": False,
     }
 
 

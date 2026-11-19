@@ -7,8 +7,8 @@ from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.mindmaps import ChangeMindMap, CreateMindMap, OpenMindMap, SaveMindMap
 from wiki.application.ports import VersionConflict
 from wiki.application.use_cases import ChangePropertyNow, CreateChildPage, MovePage, OpenPage
-from wiki.domain.mindmap import MindMap, MindMapHasNoSubPages, Node, NotAMindMap, Root, add_node
-from wiki.domain.model import InvalidProperty, PageId, Property
+from wiki.domain.mindmap import MindMap, Node, NotAMindMap, Root, add_node
+from wiki.domain.model import InvalidProperty, PageHasNoSubPages, PageId, Property
 
 ACCUEIL = PageId.parse("accueil")
 CARTE = PageId.parse("accueil/lancement-produit")
@@ -77,9 +77,9 @@ def test_a_mindmap_has_no_sub_pages(repo):
     create(repo)
     repo.add_page("doc", "accueil/notes", "Notes")
 
-    with pytest.raises(MindMapHasNoSubPages):
+    with pytest.raises(PageHasNoSubPages):
         CreateChildPage(repo)("doc", CARTE, "Sous-page", 0, version(repo, CARTE))
-    with pytest.raises(MindMapHasNoSubPages):
+    with pytest.raises(PageHasNoSubPages):
         MovePage(repo)("doc", PageId.parse("accueil/notes"), CARTE)
     assert not repo.page_exists("doc", PageId.parse("accueil/lancement-produit/sous-page"))
 

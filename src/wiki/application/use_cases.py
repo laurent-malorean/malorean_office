@@ -21,7 +21,7 @@ from wiki.application.ports import (
     Transcriber,
 )
 from wiki.application.ports import PropertyNotFound, TrashEntryNotFound, VersionConflict, WorkspaceRepository
-from wiki.domain.mindmap import check_can_have_sub_pages, check_editable_property
+from wiki.domain.mindmap import check_editable_property
 from wiki.domain.editing import BlockEdit, InsertBlock, insert_block, replace_section, section_end
 from wiki.domain.model import (
     CannotDeleteMainPage,
@@ -37,6 +37,7 @@ from wiki.domain.model import (
     clean_property,
     attachment_name,
     check_move,
+    check_can_have_sub_pages,
     clean_title,
     file_links,
     is_page_block,

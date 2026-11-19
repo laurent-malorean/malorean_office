@@ -285,6 +285,22 @@ TITLE_PROPERTY = "title"
 TYPE_PROPERTY = "type"
 # Les couleurs des canevas Obsidian, dans leur ordre (1 à 6) : celles des nœuds de cartes et des cartes de Kanban.
 CANVAS_COLORS = ("rouge", "orange", "jaune", "vert", "cyan", "violet")
+_TYPE_NAMES = {"mindmapping": "une carte mentale", "kanban": "un tableau Kanban"}
+
+
+class PageHasNoSubPages(ValueError):
+    pass
+
+
+def page_type(page: "Page") -> str:
+    return next((p.value for p in page.properties if p.name == TYPE_PROPERTY), "")
+
+
+def check_can_have_sub_pages(page: "Page") -> None:
+    """Une page d'un type (carte mentale, Kanban…) n'a pas de sous-pages : tout son contenu est dans son fichier."""
+    kind = page_type(page)
+    if kind:
+        raise PageHasNoSubPages(f"« {page.title} » est {_TYPE_NAMES.get(kind, f'une page « {kind} »')} : elle n'a pas de sous-pages")
 
 
 def clean_property(name: str, value: str) -> tuple[str, str]:

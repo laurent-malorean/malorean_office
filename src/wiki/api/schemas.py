@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from wiki.application.use_cases import PageTree, PageView
 from wiki.domain.editing import BlockEdit, DeleteBlock, InsertBlock, MoveBlock, ReplaceBlock
 from wiki.domain.search import SearchMatch
+from wiki.domain.kanban import is_kanban
 from wiki.domain.mindmap import is_mindmap
 from wiki.domain.model import (
     Block,
@@ -404,6 +405,7 @@ class PageOut(BaseModel):
     unlinked_children: list[PageSummaryOut]
     properties: list[PropertyOut]
     mindmap: bool = False  # une carte mentale : elle s'ouvre dans l'éditeur de carte
+    kanban: bool = False  # un tableau Kanban : il s'ouvre dans le tableau
 
     @classmethod
     def of(cls, view: PageView) -> PageOut:
@@ -418,4 +420,5 @@ class PageOut(BaseModel):
             unlinked_children=[PageSummaryOut.of(s) for s in view.unlinked_children],
             properties=[PropertyOut.of(p) for p in view.page.properties],
             mindmap=is_mindmap(view.page),
+            kanban=is_kanban(view.page),
         )
