@@ -15,6 +15,8 @@ from wiki.domain.model import (
     callout_kind,
     clean_title,
     page_links,
+    order_children,
+    PageSummary,
     page_name,
 )
 
@@ -84,3 +86,25 @@ def test_titles_differing_only_by_case_accents_or_punctuation_give_the_same_name
 def test_title_without_any_letter_or_digit_cannot_give_a_name():
     with pytest.raises(InvalidTitle):
         page_name("!!! ???")
+
+
+def _summary(page_id: str, title: str) -> PageSummary:
+    return PageSummary(PageId.parse(page_id), title)
+
+
+def _link_to(page_id: str) -> Paragraph:
+    return Paragraph((Span(page_id, link=PageLink(PageId.parse(page_id))),))
+
+
+def test_children_follow_the_order_of_the_links_in_their_parent():
+    children = [_summary("a/b", "B"), _summary("a/c", "C"), _summary("a/z", "Z")]
+    blocks = (_link_to("a/z"), Paragraph((Span("texte"),)), BulletItem((), (BulletItem(_link_to("a/c").spans),)))
+
+    assert order_children(children, blocks) == [_summary("a/z", "Z"), _summary("a/c", "C"), _summary("a/b", "B")]
+
+
+def test_children_without_link_come_last_in_alphabetical_order():
+    children = [_summary("a/x", "x"), _summary("a/b", "B"), _summary("a/m", "M")]
+    blocks = (_link_to("a/m"), _link_to("ailleurs"), _link_to("a/m"))
+
+    assert order_children(children, blocks) == [_summary("a/m", "M"), _summary("a/b", "B"), _summary("a/x", "x")]

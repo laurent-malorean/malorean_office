@@ -86,6 +86,22 @@ def test_page_tree_covers_the_whole_workspace(repo):
     )
 
 
+def link_to(page_id: str) -> Paragraph:
+    return Paragraph((Span(page_id, link=PageLink(PageId.parse(page_id))),))
+
+
+def test_children_follow_the_order_of_the_links_in_the_parent_page(repo):
+    repo.add_page("doc", "accueil/zebre", "Zèbre")
+    repo.set_blocks("doc", "accueil", (link_to("accueil/zebre"), link_to("accueil/glossaire")))
+
+    view = OpenPage(repo)("doc", PageId.parse("accueil"))
+    tree = GetPageTree(repo)("doc")
+
+    expected = ("Zèbre", "Glossaire", "Architecture")
+    assert tuple(c.title for c in view.children) == expected
+    assert tuple(c.page.title for c in tree.children) == expected
+
+
 def test_page_tree_of_unknown_workspace(repo):
     with pytest.raises(WorkspaceNotFound):
         GetPageTree(repo)("inconnu")

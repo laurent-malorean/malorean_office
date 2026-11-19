@@ -21,7 +21,7 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 
 **Décisions prises pendant l'étape**
 - Port du serveur : 8090.
-- Les pages enfants sont affichées par ordre alphabétique de titre.
+- Les pages enfants sont affichées par ordre alphabétique de titre (remplacé à l'étape 24 : ordre des liens dans la page parente).
 - Lancement par un simple serveur web Python, sans Docker.
 - À l'ouverture du site, on arrive sur la page principale du premier workspace.
 - Dans la barre latérale, le chemin vers la page ouverte est toujours déplié ; les autres dépliages sont mémorisés dans le navigateur.
@@ -182,6 +182,10 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Pour ChatGPT, le workspace devient facultatif : par défaut, celui de la clé. Un GPT = une clé = un workspace.
     - Le workspace est rangé avec l'empreinte de la clé, dans le même fichier secret, hors de git.
     - Les personnes connectées voient toujours tous les workspaces. Les anciennes clés sans workspace sont refusées : à recréer.
+
+24. **Ordre des pages enfants** — *terminée*
+    - Les pages enfants (barre latérale, bas de page, menus du fil d'Ariane) suivent l'ordre de leurs liens dans la page parente.
+    - Celles qui n'ont pas de lien dans la page parente viennent ensuite, par ordre alphabétique.
 
 ### À part
 

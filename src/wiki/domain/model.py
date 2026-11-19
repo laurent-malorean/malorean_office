@@ -193,12 +193,23 @@ def block_spans(block: Block) -> Iterator[Span]:
 
 
 def page_links(blocks: Iterable[Block]) -> set[PageId]:
-    return {
-        span.link.target
-        for block in blocks
-        for span in block_spans(block)
-        if isinstance(span.link, PageLink)
-    }
+    return set(linked_pages(blocks))
+
+
+def linked_pages(blocks: Iterable[Block]) -> list[PageId]:
+    """Les pages liées, dans l'ordre de leur premier lien."""
+    return list(
+        dict.fromkeys(
+            span.link.target for block in blocks for span in block_spans(block) if isinstance(span.link, PageLink)
+        )
+    )
+
+
+def order_children(children: Iterable[PageSummary], parent_blocks: Iterable[Block]) -> list[PageSummary]:
+    """Les pages enfants dans l'ordre de leurs liens dans la page parente ; celles sans lien
+    viennent ensuite, par ordre alphabétique."""
+    rank = {page_id: n for n, page_id in enumerate(linked_pages(parent_blocks))}
+    return sorted(children, key=lambda child: (rank.get(child.id, len(rank)), child.title.casefold()))
 
 
 class InvalidTitle(ValueError):

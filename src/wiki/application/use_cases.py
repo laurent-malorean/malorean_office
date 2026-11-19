@@ -16,6 +16,7 @@ from wiki.domain.model import (
     TrashEntry,
     Workspace,
     clean_title,
+    order_children,
     page_links,
     page_name,
 )
@@ -60,11 +61,19 @@ class GetPageTree:
 
     def __call__(self, workspace: str) -> PageTree:
         main_page = self._repository.get_workspace(workspace).main_page
-        return self._subtree(workspace, self._repository.get_page(workspace, main_page).summary)
+        return self._subtree(workspace, self._repository.get_page(workspace, main_page))
 
-    def _subtree(self, workspace: str, page: PageSummary) -> PageTree:
-        children = self._repository.list_children(workspace, page.id)
-        return PageTree(page, tuple(self._subtree(workspace, child) for child in children))
+    def _subtree(self, workspace: str, page: Page) -> PageTree:
+        children = _children(self._repository, workspace, page)
+        return PageTree(
+            page.summary,
+            tuple(self._subtree(workspace, self._repository.get_page(workspace, child.id)) for child in children),
+        )
+
+
+def _children(repository: WorkspaceRepository, workspace: str, page: Page) -> list[PageSummary]:
+    """Les pages enfants, dans l'ordre de leurs liens dans la page."""
+    return order_children(repository.list_children(workspace, page.id), page.blocks)
 
 
 class OpenPage:
@@ -80,7 +89,7 @@ class OpenPage:
         return PageView(
             page=page,
             breadcrumb=(*ancestors, page.summary),
-            children=tuple(self._repository.list_children(workspace, page_id)),
+            children=tuple(_children(self._repository, workspace, page)),
             # Un lien vers une page absente ne mène nulle part.
             missing_pages=frozenset(
                 target for target in page_links(page.blocks) if not self._repository.page_exists(workspace, target)
