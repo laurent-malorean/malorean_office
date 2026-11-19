@@ -177,3 +177,16 @@ def test_nodes_of_the_same_level_have_the_same_width_and_are_aligned(wiki):
     for level in (boxes("Court", "Un enfant bien plus long que l'autre"), boxes("A", "Un petit-enfant plus long", "B")):
         assert len({round(b["width"]) for b in level}) == 1  # même largeur
         assert len({round(b["x"]) for b in level}) == 1  # même colonne
+
+
+def test_the_size_of_a_node_depends_on_its_level(wiki):
+    wiki.ecrire(FILE, "---\ntitle: Lancement\ntype: mindmapping\nracines: [{x: 40, y: 40}]\n---\n"
+                "- Niveau un\n  - Niveau deux\n    - Niveau trois\n      - Niveau quatre\n        - Niveau cinq\n")
+    wiki.ecrire("accueil/glossaire-metier.md", wiki.fichier("accueil/glossaire-metier.md") + "\n[Lancement](glossaire-metier/lancement.md)\n")
+    page = wiki.ouvrir("accueil/glossaire-metier/lancement", "Lancement")
+
+    def size(text):
+        return page.locator(".mindmap-node", has_text=text).evaluate("node => parseFloat(getComputedStyle(node).fontSize)")
+
+    base = size("Niveau deux")
+    assert [round(size(t) / base, 2) for t in ("Niveau un", "Niveau trois", "Niveau quatre", "Niveau cinq")] == [1.2, 0.8, 0.64, 0.64]

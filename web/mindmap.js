@@ -79,7 +79,8 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     const draw = (node, path) => {
       const key = path.join(".");
       const classes = ["mindmap-node", path.length === 1 ? "root" : "", samePath(path, selected) ? "selected" : ""];
-      const element = el("div", { class: classes.filter(Boolean).join(" "), "data-path": key });
+      // Niveau 1 (racine), 2, 3, puis 4 pour tous les niveaux plus profonds : il donne la taille du nœud.
+      const element = el("div", { class: classes.filter(Boolean).join(" "), "data-path": key, "data-level": Math.min(path.length, 4) });
       if (editing && samePath(path, editing.path)) element.append(textInput(node));
       else element.textContent = node.text;
       nodes.append(element);
