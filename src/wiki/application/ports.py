@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from collections.abc import Callable, Mapping
+from collections.abc import AsyncIterator, Callable, Mapping
 from typing import Any, BinaryIO
 from typing import Protocol
 
@@ -72,6 +72,20 @@ class Download:
 
     def __exit__(self, *exc: object) -> None:
         self.content.close()
+
+
+@dataclass(frozen=True)
+class PageChange:
+    """Une page a été créée, modifiée ou supprimée (par le wiki, à la main ou dans Obsidian)."""
+
+    workspace: str
+    page: PageId
+
+
+class PageChanges(Protocol):
+    def changes(self) -> AsyncIterator[PageChange]:
+        """Les changements de pages, au fur et à mesure, tant qu'on les lit."""
+        ...
 
 
 class Transcriber(Protocol):
