@@ -236,6 +236,13 @@ def test_other_workspaces_do_not_exist_for_an_api_key(keyed, method, url):
     assert "introuvable" in response.json()["detail"]
 
 
+def test_an_api_key_cannot_delete_pages_for_good(keyed):
+    response = keyed.post("/api/workspaces/doc/trash/purge", json={"ids": ["x"]}, headers=KEY)
+
+    assert response.status_code == 403
+    assert "depuis le wiki" in response.json()["detail"]
+
+
 def test_an_api_key_cannot_create_a_workspace(keyed):
     response = keyed.post("/api/workspaces", json={"name": "nouveau"}, headers=KEY)
 

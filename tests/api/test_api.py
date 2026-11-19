@@ -384,6 +384,19 @@ def test_restoring_an_unknown_entry_is_404(client):
     assert client.post("/api/workspaces/doc/trash/inconnue/restore").status_code == 404
 
 
+def test_pages_are_deleted_for_good_from_the_trash(client):
+    entry = client.delete("/api/workspaces/doc/pages/accueil/architecture").json()
+
+    unknown = client.post("/api/workspaces/doc/trash/purge", json={"ids": [entry["id"], "inconnue"]})
+    assert unknown.status_code == 404
+    assert len(client.get("/api/workspaces/doc/trash").json()) == 1
+
+    response = client.post("/api/workspaces/doc/trash/purge", json={"ids": [entry["id"]]})
+
+    assert response.status_code == 204
+    assert client.get("/api/workspaces/doc/trash").json() == []
+
+
 def test_replace_several_blocks_through_the_api(repo, client):
     repo.set_chunks("doc", "accueil", ("- a", "- b", "c"))
 

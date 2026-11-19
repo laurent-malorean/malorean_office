@@ -21,6 +21,7 @@ from wiki.api.events import ChangeHub, page_events
 from wiki.api.scope import key_workspace, key_workspaces, workspace_in_path_allowed
 from wiki.api.security import Clock, InMemoryRevokedSessions, LoginThrottle, SessionSigner
 from wiki.api.schemas import (
+    PurgeIn,
     BlockEditIn,
     ChildPageIn,
     LinkMarkdownOut,
@@ -72,6 +73,7 @@ from wiki.application.use_cases import (
     OpenPage,
     RemoveProperty,
     RenamePage,
+    PurgeTrash,
     RestorePage,
     SavePageSource,
     SearchPages,
@@ -236,6 +238,7 @@ def create_app(
     delete_page = DeletePage(repository)
     list_trash = ListTrash(repository)
     restore_page = RestorePage(repository)
+    purge = PurgeTrash(repository)
     get_backlinks = GetBacklinks(repository)
     link_to_page = LinkToPage(repository)
 
@@ -352,6 +355,13 @@ def create_app(
     @app.get("/api/workspaces/{workspace}/trash")
     def trash(workspace: str) -> list[TrashEntryOut]:
         return [TrashEntryOut.of(e) for e in list_trash(workspace)]
+
+    @app.post("/api/workspaces/{workspace}/trash/purge", status_code=204)
+    def purge_trash(workspace: str, body: PurgeIn, request: Request) -> None:
+        # Irréversible depuis le wiki : réservé aux personnes, jamais à une IA (clé d'API).
+        if key_workspace(request) is not None:
+            raise HTTPException(status_code=403, detail="Suppression définitive possible seulement depuis le wiki.")
+        purge(workspace, body.ids)
 
     @app.post("/api/workspaces/{workspace}/trash/{entry_id}/restore")
     def restore(workspace: str, entry_id: str) -> PageSummaryOut:

@@ -308,6 +308,12 @@ class PropertiesOut(BaseModel):
     version: str
 
 
+class PurgeIn(BaseModel):
+    """Entrées de la corbeille à supprimer pour de bon."""
+
+    ids: list[str]
+
+
 class TrashEntryOut(BaseModel):
     id: str
     original: str
