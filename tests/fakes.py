@@ -7,7 +7,7 @@ from dataclasses import replace
 from wiki.application.ports import LinkFix
 from wiki.application.ports import AlreadyExists, AttachmentNotFound, AttachmentTooLarge, PageNotFound, TrashEntryNotFound, VersionConflict, WorkspaceNotFound
 from wiki.infrastructure.markdown_fs.page_formats import PAGE_FORMATS
-from wiki.domain.model import InvalidPageId, Page, PageId, PageLink, PageText, linked_pages, page_text, PageSource, PageSummary, Paragraph, Property, Span, TrashEntry, Workspace
+from wiki.domain.model import InvalidPageId, Page, check_move, PageId, PageLink, PageText, linked_pages, page_text, PageSource, PageSummary, Paragraph, Property, Span, TrashEntry, Workspace
 
 
 class InMemoryWorkspaceRepository:
@@ -101,9 +101,8 @@ class InMemoryWorkspaceRepository:
     def write_source(self, workspace: str, page_id: PageId, markdown: str, expected_version: str) -> PageSource:
         if self.read_source(workspace, page_id).version != expected_version:
             raise VersionConflict(str(page_id))
+        self.set_chunks(workspace, str(page_id), tuple(c for c in markdown.split("\n\n") if c.strip()))
         self._sources[(workspace, page_id)] = markdown
-        if (workspace, page_id) in self._pages and self._pages[(workspace, page_id)].block_sources:
-            self.set_chunks(workspace, str(page_id), tuple(c for c in markdown.split("\n\n") if c.strip()))
         return self.read_source(workspace, page_id)
 
 
@@ -176,7 +175,9 @@ class InMemoryWorkspaceRepository:
         page = self._pages[(workspace, pid)]
         blocks = tuple(Paragraph(_spans(c)) for c in chunks)
         self._sources[(workspace, pid)] = "\n\n".join(chunks)
-        self._pages[(workspace, pid)] = Page(pid, page.title, blocks, _version(self._sources[(workspace, pid)]), chunks)
+        self._pages[(workspace, pid)] = replace(
+            page, blocks=blocks, version=_version(self._sources[(workspace, pid)]), block_sources=chunks
+        )
 
     def write_blocks(self, workspace: str, page_id: PageId, chunks: tuple[str, ...], expected_version: str) -> PageSource:
         if self.read_source(workspace, page_id).version != expected_version:
@@ -235,6 +236,39 @@ class InMemoryWorkspaceRepository:
         markdown = re.sub(r"\]\(([^)\s]+)\)", check, markdown)
         return LinkFix(markdown, tuple(fixed), tuple(broken))
 
+    def move_page(self, workspace: str, page_id: PageId, new_parent: PageId) -> PageId:
+        """Comme le vrai stockage : la page part avec ses sous-pages, et les liens qui y mènent suivent."""
+        check_move(page_id, new_parent)
+        self.get_page(workspace, page_id)
+        self.get_page(workspace, new_parent)
+        if page_id.parent == new_parent:
+            return page_id
+        moved = new_parent.child(page_id.segments[-1])
+        if (workspace, moved) in self._pages:
+            raise AlreadyExists(moved.segments[-1])
+        depth = len(page_id.segments)
+        renamed = {
+            pid: PageId(moved.segments + pid.segments[depth:])
+            for (ws, pid) in list(self._pages)
+            if ws == workspace and pid.segments[:depth] == page_id.segments
+        }
+        for store in (self._pages, self._sources, self._texts, self._typed):
+            for old, new in renamed.items():
+                if (workspace, old) in store:
+                    value = store.pop((workspace, old))
+                    store[(workspace, new)] = replace(value, id=new) if isinstance(value, Page) else value
+        for (ws, pid), markdown in list(self._sources.items()):
+            if ws != workspace:
+                continue
+            rewritten = re.sub(
+                r"\]\(([^)\s]+)\)",
+                lambda m: f"]({renamed.get(_parsed(m[1]), m[1])})",
+                markdown,
+            )
+            if rewritten != markdown:
+                self.write_source(workspace, pid, rewritten, _version(markdown))
+        return moved
+
     def trash_page(self, workspace: str, page_id: PageId) -> TrashEntry:
         page = self.get_page(workspace, page_id)
         moved = {
@@ -289,6 +323,13 @@ def _spans(chunk: str) -> tuple[Span, ...]:
         spans += [Span(chunk[last : match.start()]), Span(match[1], link=link)]
         last = match.end()
     return tuple(s for s in [*spans, Span(chunk[last:])] if s.text) or (Span(chunk),)
+
+
+def _parsed(href: str) -> PageId | None:
+    try:
+        return PageId.parse(href)
+    except InvalidPageId:
+        return None
 
 
 def _version(markdown: str) -> str:
