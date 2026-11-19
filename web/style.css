@@ -291,6 +291,21 @@ h1 { font-size: 40px; line-height: 1.2; margin: 0 0 24px; overflow-wrap: anywher
 .block-heading.level-4 { font-size: 17px; }
 .block-heading.level-5 { font-size: 16px; color: var(--muted); }
 
+/* Titres sur fond bleu, sur toute la largeur de la page : plus soutenu pour les niveaux importants. */
+.block-heading { padding: 4px 10px; border-radius: 4px; background: rgba(35, 131, 226, var(--heading-alpha)); }
+.block-heading.level-1 { --heading-alpha: 0.24; }
+.block-heading.level-2 { --heading-alpha: 0.17; }
+.block-heading.level-3 { --heading-alpha: 0.12; }
+.block-heading.level-4 { --heading-alpha: 0.08; }
+.block-heading.level-5 { --heading-alpha: 0.05; }
+@media (prefers-color-scheme: dark) {
+  .block-heading.level-1 { --heading-alpha: 0.36; }
+  .block-heading.level-2 { --heading-alpha: 0.27; }
+  .block-heading.level-3 { --heading-alpha: 0.19; }
+  .block-heading.level-4 { --heading-alpha: 0.13; }
+  .block-heading.level-5 { --heading-alpha: 0.08; }
+}
+
 /* Texte en ligne */
 
 .mark-code {
@@ -486,6 +501,7 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 .blocks { position: relative; margin-left: -64px; padding-left: 64px; }
 .blocks [data-block] { border-radius: 4px; cursor: text; }
 .blocks [data-block]:hover { background: var(--hover); }
+.blocks .block-heading[data-block]:hover { background: rgba(35, 131, 226, calc(var(--heading-alpha) + 0.06)); }
 .blocks .block-list > [data-block]:hover { background: var(--hover); }
 .block-editing { margin: 0 0 8px; list-style: none; }
 .block-textarea {

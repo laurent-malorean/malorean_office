@@ -126,3 +126,20 @@ def test_table_of_contents_on_a_narrow_screen_closes_after_a_choice(wiki):
     page.locator("#outline-list a").nth(3).click()
 
     expect(page.locator("#outline")).to_be_hidden()
+
+
+def test_headings_have_a_blue_background_across_the_whole_page_width(wiki):
+    page = wiki.ouvrir("accueil/guide-utilisateur/manuel-complet", "Manuel complet")
+    paragraph_width = page.locator(".block-paragraph").first.bounding_box()["width"]
+
+    fonds = []
+    for level in range(1, 6):
+        heading = page.locator(f".block-heading.level-{level}").first
+        fond = heading.evaluate("h => getComputedStyle(h).backgroundColor")
+        red, green, blue, alpha = (float(x) for x in fond.removeprefix("rgba(").removesuffix(")").split(","))
+        assert blue > red and blue > green and alpha > 0, f"niveau {level} : {fond}"
+        assert heading.bounding_box()["width"] >= paragraph_width
+        fonds.append(alpha)
+
+    # Plus le titre est important, plus son fond est soutenu.
+    assert fonds == sorted(fonds, reverse=True)
