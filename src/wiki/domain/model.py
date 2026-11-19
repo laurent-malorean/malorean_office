@@ -199,6 +199,18 @@ def page_links(blocks: Iterable[Block]) -> set[PageId]:
     }
 
 
+class InvalidTitle(ValueError):
+    pass
+
+
+def clean_title(title: str) -> str:
+    """Un titre tient sur une ligne et n'est pas vide."""
+    cleaned = " ".join(title.split())
+    if not cleaned:
+        raise InvalidTitle("le titre ne peut pas être vide")
+    return cleaned
+
+
 @dataclass(frozen=True)
 class PageSummary:
     id: PageId

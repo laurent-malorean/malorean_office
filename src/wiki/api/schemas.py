@@ -201,6 +201,16 @@ class SourceIn(BaseModel):
     version: str
 
 
+class TitleIn(BaseModel):
+    title: str
+    version: str
+
+
+class TitleOut(BaseModel):
+    title: str
+    version: str
+
+
 class PageOut(BaseModel):
     id: str
     title: str

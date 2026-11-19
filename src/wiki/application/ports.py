@@ -41,3 +41,7 @@ class WorkspaceRepository(Protocol):
     def write_source(self, workspace: str, page_id: PageId, markdown: str, expected_version: str) -> PageSource:
         """Remplace le Markdown de la page ; VersionConflict si elle a changé depuis expected_version."""
         ...
+
+    def write_title(self, workspace: str, page_id: PageId, title: str, expected_version: str) -> PageSource:
+        """Change le titre sans changer l'identifiant de la page ; VersionConflict comme write_source."""
+        ...

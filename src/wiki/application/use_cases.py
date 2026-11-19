@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from wiki.application.ports import WorkspaceRepository
-from wiki.domain.model import Page, PageId, PageSource, PageSummary, Workspace, page_links
+from wiki.domain.model import Page, PageId, PageSource, PageSummary, Workspace, clean_title, page_links
 from wiki.domain.search import SearchMatch, match_page, query_words
 
 
@@ -116,3 +116,13 @@ class SavePageSource:
 
     def __call__(self, workspace: str, page_id: PageId, markdown: str, version: str) -> PageSource:
         return self._repository.write_source(workspace, page_id, markdown, version)
+
+
+class RenamePage:
+    """Change le titre affiché ; la page garde sa place et son identifiant, donc les liens restent valables."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, page_id: PageId, title: str, version: str) -> PageSource:
+        return self._repository.write_title(workspace, page_id, clean_title(title), version)

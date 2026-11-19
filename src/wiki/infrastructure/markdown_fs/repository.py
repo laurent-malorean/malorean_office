@@ -9,9 +9,13 @@ Aucun cache : chaque appel relit le disque.
 from __future__ import annotations
 
 import hashlib
+import re
 import os
 import threading
+from collections.abc import Callable
 from pathlib import Path
+
+import yaml
 
 from wiki.application.ports import InvalidWorkspace, PageNotFound, VersionConflict, WorkspaceNotFound
 from wiki.domain.model import Page, PageId, PageSource, PageSummary, Workspace
@@ -54,14 +58,29 @@ class FileSystemWorkspaceRepository:
         return PageSource(body, _version(raw))
 
     def write_source(self, workspace: str, page_id: PageId, markdown: str, expected_version: str) -> PageSource:
+        def replace_body(text: str) -> str:
+            header, _ = split_header(text)
+            body = markdown.strip("\n")
+            return header + (body + "\n" if body else "")
+
+        return self._rewrite(workspace, page_id, expected_version, replace_body)
+
+    def write_title(self, workspace: str, page_id: PageId, title: str, expected_version: str) -> PageSource:
+        def replace_title(text: str) -> str:
+            header, body = split_header(text)
+            return with_title(header, title) + body
+
+        return self._rewrite(workspace, page_id, expected_version, replace_title)
+
+    def _rewrite(
+        self, workspace: str, page_id: PageId, expected_version: str, transform: Callable[[str], str]
+    ) -> PageSource:
         path = self._page_file(workspace, page_id)
         with self._write_lock:
             raw = path.read_bytes()
             if _version(raw) != expected_version:
                 raise VersionConflict(str(page_id))
-            header, _ = split_header(raw.decode("utf-8"))
-            body = markdown.strip("\n")
-            _write_atomically(path, header + (body + "\n" if body else ""))
+            _write_atomically(path, transform(raw.decode("utf-8")))
         return self.read_source(workspace, page_id)
 
     def page_exists(self, workspace: str, page_id: PageId) -> bool:
@@ -112,6 +131,28 @@ class FileSystemWorkspaceRepository:
 
     def _is_inside_root(self, path: Path) -> bool:
         return path.resolve().is_relative_to(self._root)
+
+
+_TITLE_LINE = re.compile(r"^title\s*:")
+
+
+def with_title(header: str, title: str) -> str:
+    """En-tête avec ce titre : la ligne « title » est remplacée sur place, le reste est conservé tel quel."""
+    title_line = yaml.safe_dump({"title": title}, allow_unicode=True, width=10**9).strip()
+    if not header:
+        return f"---\n{title_line}\n---\n"
+    lines = header.rstrip("\n").split("\n")
+    inner = lines[1:-1]
+    for i, line in enumerate(inner):
+        if _TITLE_LINE.match(line):
+            end = i + 1
+            while end < len(inner) and inner[end][:1] in (" ", "\t"):  # suite d'une valeur sur plusieurs lignes
+                end += 1
+            inner[i:end] = [title_line]
+            break
+    else:
+        inner.insert(0, title_line)
+    return "\n".join([lines[0], *inner, lines[-1]]) + "\n"
 
 
 def _version(raw: bytes) -> str:

@@ -245,3 +245,20 @@ def test_saving_an_outdated_version_is_409(client):
 def test_source_of_unknown_page_is_404(client):
     assert client.get("/api/workspaces/doc/source/accueil/absente").status_code == 404
     assert client.put("/api/workspaces/doc/source/accueil/absente", json={"markdown": "", "version": ""}).status_code == 404
+
+
+def test_rename_page(client):
+    version = client.get("/api/workspaces/doc/source/accueil/architecture").json()["version"]
+
+    response = client.put("/api/workspaces/doc/title/accueil/architecture", json={"title": "Archi", "version": version})
+
+    assert response.status_code == 200
+    assert response.json()["title"] == "Archi"
+    assert client.get("/api/workspaces/doc/pages/accueil/architecture").json()["title"] == "Archi"
+
+
+def test_rename_page_with_empty_title_is_422(client):
+    response = client.put("/api/workspaces/doc/title/accueil", json={"title": " ", "version": ""})
+
+    assert response.status_code == 422
+    assert "titre" in response.json()["detail"]

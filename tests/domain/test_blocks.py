@@ -11,7 +11,9 @@ from wiki.domain.model import (
     PageLink,
     Paragraph,
     Span,
+    InvalidTitle,
     callout_kind,
+    clean_title,
     page_links,
 )
 
@@ -50,3 +52,12 @@ def test_page_links_are_collected_from_all_blocks():
     )
 
     assert page_links(blocks) == {a, b, c}
+
+
+def test_title_is_trimmed_and_single_line():
+    assert clean_title("  Mon   titre \n suite ") == "Mon titre suite"
+
+
+def test_empty_title_is_refused():
+    with pytest.raises(InvalidTitle):
+        clean_title("   \n ")

@@ -8,10 +8,11 @@ from wiki.application.use_cases import (
     ListWorkspaces,
     OpenPage,
     PageTree,
+    RenamePage,
     SavePageSource,
     SearchPages,
 )
-from wiki.domain.model import PageId, PageLink, PageSummary, Paragraph, Span
+from wiki.domain.model import InvalidTitle, PageId, PageLink, PageSummary, Paragraph, Span
 
 
 @pytest.fixture
@@ -126,3 +127,16 @@ def test_save_page_source_on_an_outdated_version_is_refused(repo):
 
     with pytest.raises(VersionConflict):
         SavePageSource(repo)("doc", PageId.parse("accueil"), "Second.", version)
+
+
+def test_rename_page(repo):
+    version = GetPageSource(repo)("doc", PageId.parse("accueil/glossaire")).version
+
+    RenamePage(repo)("doc", PageId.parse("accueil/glossaire"), "  Glossaire   métier ", version)
+
+    assert OpenPage(repo)("doc", PageId.parse("accueil/glossaire")).page.title == "Glossaire métier"
+
+
+def test_rename_page_with_empty_title_is_refused(repo):
+    with pytest.raises(InvalidTitle):
+        RenamePage(repo)("doc", PageId.parse("accueil/glossaire"), "  ", "v")

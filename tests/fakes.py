@@ -62,5 +62,14 @@ class InMemoryWorkspaceRepository:
         return self.read_source(workspace, page_id)
 
 
+    def write_title(self, workspace: str, page_id: PageId, title: str, expected_version: str) -> PageSource:
+        if self.read_source(workspace, page_id).version != expected_version:
+            raise VersionConflict(str(page_id))
+        page = self._pages[(workspace, page_id)]
+        self._pages[(workspace, page_id)] = Page(page_id, title, page.blocks)
+        self._sources[(workspace, page_id)] = self._sources.get((workspace, page_id), "") + " "
+        return self.read_source(workspace, page_id)
+
+
 def _version(markdown: str) -> str:
     return hashlib.sha256(markdown.encode()).hexdigest()[:16]

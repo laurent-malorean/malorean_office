@@ -71,3 +71,45 @@ def test_a_change_made_outside_the_wiki_is_detected(root, repo):
 def test_writing_an_unknown_page(repo):
     with pytest.raises(PageNotFound):
         repo.write_source("doc", PageId.parse("accueil/absente"), "x", "v")
+
+
+def read(root: Path) -> str:
+    return (root / "doc/accueil.md").read_text(encoding="utf-8")
+
+
+def test_writing_the_title_replaces_it_in_the_header_and_keeps_the_rest(root, repo):
+    version = repo.read_source("doc", ACCUEIL).version
+
+    repo.write_title("doc", ACCUEIL, "Page d'accueil : bienvenue", version)
+
+    assert read(root) == "---\ntitle: 'Page d''accueil : bienvenue'\ntags: [a]\n---\nBonjour.\n"
+    assert repo.get_page("doc", ACCUEIL).title == "Page d'accueil : bienvenue"
+
+
+def test_writing_the_title_of_a_file_without_header_creates_one(root, repo):
+    (root / "doc/accueil.md").write_text("Texte.\n", encoding="utf-8")
+    version = repo.read_source("doc", ACCUEIL).version
+
+    repo.write_title("doc", ACCUEIL, "Accueil", version)
+
+    assert read(root) == "---\ntitle: Accueil\n---\nTexte.\n"
+
+
+def test_writing_the_title_when_the_header_has_none(root, repo):
+    (root / "doc/accueil.md").write_text("---\ntags: [a]\n---\nTexte.\n", encoding="utf-8")
+    version = repo.read_source("doc", ACCUEIL).version
+
+    repo.write_title("doc", ACCUEIL, "Accueil", version)
+
+    assert read(root) == "---\ntitle: Accueil\ntags: [a]\n---\nTexte.\n"
+
+
+def test_writing_the_title_keeps_the_file_name(root, repo):
+    repo.write_title("doc", ACCUEIL, "Tout autre chose", repo.read_source("doc", ACCUEIL).version)
+
+    assert (root / "doc/accueil.md").exists()
+
+
+def test_writing_the_title_on_an_outdated_version_is_refused(repo):
+    with pytest.raises(VersionConflict):
+        repo.write_title("doc", ACCUEIL, "X", "perimee")

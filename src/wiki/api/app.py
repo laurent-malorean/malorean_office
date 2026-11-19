@@ -8,7 +8,16 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from wiki.api.schemas import PageOut, PageTreeOut, SearchResultOut, SourceIn, SourceOut, WorkspaceOut
+from wiki.api.schemas import (
+    PageOut,
+    PageTreeOut,
+    SearchResultOut,
+    SourceIn,
+    SourceOut,
+    TitleIn,
+    TitleOut,
+    WorkspaceOut,
+)
 from wiki.application.ports import (
     InvalidWorkspace,
     PageNotFound,
@@ -22,10 +31,11 @@ from wiki.application.use_cases import (
     GetWorkspace,
     ListWorkspaces,
     OpenPage,
+    RenamePage,
     SavePageSource,
     SearchPages,
 )
-from wiki.domain.model import InvalidPageId, PageId
+from wiki.domain.model import InvalidPageId, InvalidTitle, PageId
 
 
 def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> FastAPI:
@@ -37,6 +47,7 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     search_pages = SearchPages(repository)
     get_page_source = GetPageSource(repository)
     save_page_source = SavePageSource(repository)
+    rename_page = RenamePage(repository)
 
     @app.exception_handler(WorkspaceNotFound)
     @app.exception_handler(PageNotFound)
@@ -49,6 +60,10 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
             status_code=409,
             content={"detail": "La page a été modifiée entre-temps : rechargez-la avant d'enregistrer."},
         )
+
+    @app.exception_handler(InvalidTitle)
+    def invalid_title(_: Request, error: InvalidTitle) -> JSONResponse:
+        return JSONResponse(status_code=422, content={"detail": f"titre invalide : {error}"})
 
     @app.exception_handler(InvalidWorkspace)
     def invalid_workspace(_: Request, error: InvalidWorkspace) -> JSONResponse:
@@ -81,6 +96,11 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     @app.put("/api/workspaces/{workspace}/source/{page_id:path}")
     def save_source(workspace: str, page_id: str, body: SourceIn) -> SourceOut:
         return SourceOut.of(save_page_source(workspace, _page_id(page_id), body.markdown, body.version))
+
+    @app.put("/api/workspaces/{workspace}/title/{page_id:path}")
+    def rename(workspace: str, page_id: str, body: TitleIn) -> TitleOut:
+        source = rename_page(workspace, _page_id(page_id), body.title, body.version)
+        return TitleOut(title=open_page(workspace, _page_id(page_id)).page.title, version=source.version)
 
     def _page_id(raw: str) -> PageId:
         try:
