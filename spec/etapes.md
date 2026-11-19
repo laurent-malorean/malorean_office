@@ -13,6 +13,7 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 - Pages enfants à toute profondeur.
 - Un seul type de bloc : le paragraphe, avec gras et italique.
 - Navigation par le fil d'Ariane et par la liste des pages enfants affichée sous la page.
+- Barre latérale à gauche, à la manière de Notion : arborescence dépliable des pages du workspace, et sélecteur de workspace tout en bas.
 - Tout contenu non encore pris en charge (titre, puce, etc.) s'affiche comme du texte brut, sans erreur.
 - Un fichier modifié à la main est visible au rechargement de la page.
 
@@ -21,6 +22,10 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 **Décisions prises pendant l'étape**
 - Port du serveur : 8090.
 - Les pages enfants sont affichées par ordre alphabétique de titre.
+- Lancement par un simple serveur web Python, sans Docker.
+- À l'ouverture du site, on arrive sur la page principale du premier workspace.
+- Dans la barre latérale, le chemin vers la page ouverte est toujours déplié ; les autres dépliages sont mémorisés dans le navigateur.
+- Sur petit écran, la barre latérale s'ouvre par un bouton menu.
 
 ---
 
