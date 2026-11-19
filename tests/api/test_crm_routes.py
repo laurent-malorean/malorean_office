@@ -139,7 +139,8 @@ def test_the_crm_lists_its_people_and_the_actions_for_its_board(client):
 
     assert crm["title"] == "Clients"
     assert crm["people"] == [{
-        "id": "accueil/clients/personnes/jean-dupont", "title": "Jean Dupont", "company": "NODATA", "function": "Acheteur",
+        "id": "accueil/clients/personnes/jean-dupont", "title": "Jean Dupont", "company": "NODATA", "company_id": None,
+        "function": "Acheteur",
     }]
     assert crm["actions"] == [{
         "id": "accueil/clients/actions/2026-10-26-demande-de-devis", "version": action_version(client),
@@ -154,3 +155,73 @@ def test_the_crm_lists_its_people_and_the_actions_for_its_board(client):
 def test_an_ordinary_page_is_neither_a_crm_nor_a_person(client):
     assert client.get("/api/workspaces/doc/crm/accueil").status_code == 422
     assert client.get("/api/workspaces/doc/crm-person/accueil").status_code == 422
+
+
+# --- Entreprises (livrable 48) ---
+
+COMPANY = "/api/workspaces/doc/crm-company/accueil/clients/entreprises/acme"
+
+
+def create_acme(client):
+    return client.post("/api/workspaces/doc/crm-companies/accueil/clients", json={"title": "Acme", "fields": {"secteur": "Industrie"}})
+
+
+def test_create_a_company_then_open_it(client):
+    create_crm(client)
+
+    response = create_acme(client)
+
+    assert response.status_code == 201
+    assert response.json() == {"id": "accueil/clients/entreprises/acme", "title": "Acme"}
+    assert client.get("/api/workspaces/doc/pages/accueil/clients/entreprises/acme").json()["crm_company"] is True
+    company = client.get(COMPANY).json()
+    assert (company["title"], company["crm"]["id"], company["fields"]["secteur"]) == ("Acme", "accueil/clients", "Industrie")
+    assert company["people"] == [] and company["former"] == []
+
+
+def test_a_person_created_in_a_company_then_changing_company(client):
+    create_crm(client)
+    create_acme(client)
+    client.post("/api/workspaces/doc/crm-people/accueil/clients",
+                json={"title": "Jean Dupont", "fields": {}, "company": "accueil/clients/entreprises/acme"})
+    add(client, title="Devis chez Acme")
+
+    company = client.get(COMPANY).json()
+    assert [p["title"] for p in company["people"]] == ["Jean Dupont"]
+    assert [a["title"] for a in company["people"][0]["actions"]] == ["Devis chez Acme"]
+
+    changed = client.put("/api/workspaces/doc/crm-career/accueil/clients/personnes/jean-dupont",
+                         json={"version": client.get(PERSON).json()["version"], "company": None, "date": "2099-01-01"})
+
+    assert changed.status_code == 200
+    person = client.get(PERSON).json()
+    assert (person["company"], person.get("company_id")) == ("NODATA", None)  # sans entreprise : pas de page
+    assert [(s["company"], s["end"]) for s in person["career"]] == [("Acme", "2099-01-01")]
+    assert person["actions"][0]["company"] == "Acme"  # l'entreprise du moment, par son titre
+    assert person["companies"] == [{"id": "accueil/clients/entreprises/acme", "title": "Acme"}]
+    assert [p["title"] for p in client.get(COMPANY).json()["former"]] == ["Jean Dupont"]
+
+
+def test_the_crm_lists_its_companies(client):
+    create_crm(client)
+    create_acme(client)
+
+    crm = client.get("/api/workspaces/doc/crm/accueil/clients").json()
+
+    assert crm["companies"] == [{"id": "accueil/clients/entreprises/acme", "title": "Acme"}]
+
+
+def test_a_known_email_is_reported(client):
+    create_jean(client, {"email": "jean@acme.fr"})
+    client.post("/api/workspaces/doc/crm-people/accueil/clients", json={"title": "Jean Doublon", "fields": {"email": "jean@acme.fr"}})
+
+    assert client.get(PERSON).json()["same_email"] == [{"id": "accueil/clients/personnes/jean-doublon", "title": "Jean Doublon"}]
+
+
+def test_a_bad_company_change_is_refused(client):
+    create_jean(client)
+
+    unknown = client.put("/api/workspaces/doc/crm-career/accueil/clients/personnes/jean-dupont",
+                         json={"version": client.get(PERSON).json()["version"], "company": "accueil/clients/entreprises/x", "date": "2026-01-01"})
+
+    assert unknown.status_code == 422

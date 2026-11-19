@@ -264,3 +264,87 @@ def test_without_a_person_chosen_nothing_is_created(wiki):
 
     expect(page.get_by_label("Personne", exact=True)).to_be_focused()
     assert not (wiki.racine / "exemple1/wiki" / ACTIONS / f"{TODAY}-sans-personne.md").exists()
+
+
+# --- Entreprises (livrable 48) ---
+
+ACME = "accueil/glossaire-metier/clients/entreprises/acme.md"
+
+
+def with_acme(wiki):
+    wiki.ecrire("accueil/glossaire-metier/clients/entreprises.md", "---\ntitle: Entreprises\ntype: crm-dossier\n---\n")
+    wiki.ecrire(ACME, "---\ntitle: Acme\ntype: crm-entreprise\nsecteur: Industrie\n---\n")
+
+
+def test_a_company_is_created_from_the_companies_tab(wiki):
+    open_jean(wiki)
+    page = wiki.ouvrir("accueil/glossaire-metier/clients", "Clients")
+
+    page.get_by_role("tab", name="Entreprises").click()
+    expect(page.locator(".crm-company-name")).to_have_text(["NODATA"])
+    expect(page.locator(".crm-company-people")).to_have_text(["1 personne"])
+    page.get_by_role("button", name="Nouvelle entreprise").click()
+    page.get_by_label("Nom de l'entreprise").fill("Acme")
+    page.keyboard.press("Enter")
+
+    expect(page.locator("h1")).to_have_text("Acme")
+    assert "type: crm-entreprise" in wiki.fichier(ACME)
+
+
+def test_a_person_is_created_from_its_company_then_listed_there(wiki):
+    open_jean(wiki)
+    with_acme(wiki)
+    page = wiki.ouvrir("accueil/glossaire-metier/clients/entreprises/acme", "Acme")
+    expect(page.get_by_role("button", name="Secteur")).to_have_text("Industrie")
+
+    page.get_by_role("button", name="Nouvelle personne").click()
+    page.get_by_label("Prénom et nom").fill("Marie Martin")
+    page.keyboard.press("Enter")
+
+    expect(page.locator("h1")).to_have_text("Marie Martin")
+    marie = wiki.fichier("accueil/glossaire-metier/clients/personnes/marie-martin.md")
+    assert f"entreprise: '[[acme]]'\nparcours: ['[[acme]] · {TODAY} →']" in marie
+    expect(page.locator(".crm-company").get_by_role("link", name="Acme")).to_be_visible()
+
+
+def test_a_person_changes_company_and_its_career_shows(wiki):
+    page = open_jean(wiki)
+    with_acme(wiki)
+    page.reload()
+
+    page.get_by_role("button", name="Changer d'entreprise").click()
+    page.get_by_label("Entreprise", exact=True).select_option(label="Acme")
+    page.get_by_label("Date du changement").fill("2026-01-05")
+    page.get_by_role("button", name="Valider le changement").click()
+
+    saved(wiki, JEAN, "entreprise: '[[acme]]'\nparcours: ['[[acme]] · 2026-01-05 →']")
+    expect(page.locator(".crm-career li")).to_have_text(["Acme · 2026-01-05 →"])
+
+
+def test_the_company_sheet_shows_its_people_their_actions_and_former_contacts(wiki):
+    with_crm(wiki)
+    with_acme(wiki)
+    wiki.ecrire("accueil/glossaire-metier/clients/personnes.md", "---\ntitle: Personnes\ntype: crm-dossier\n---\n")
+    wiki.ecrire(JEAN, "---\ntitle: Jean Dupont\ntype: crm-personne\nentreprise: '[[acme]]'\n---\n")
+    wiki.ecrire("accueil/glossaire-metier/clients/personnes/marie.md",
+                "---\ntitle: Marie\ntype: crm-personne\nparcours: ['[[acme]] · 2020-01-01 → 2025-01-01']\n---\n")
+    wiki.ecrire(f"{ACTIONS}.md", "---\ntitle: Actions\ntype: crm-dossier\n---\n")
+    wiki.ecrire(f"{ACTIONS}/devis.md", action_file("Demande de devis", "IN", "TODO", "2026-10-20").replace("entreprise: NODATA", "entreprise: acme"))
+    page = wiki.ouvrir("accueil/glossaire-metier/clients/entreprises/acme", "Acme")
+
+    expect(page.locator(".crm-company-people-list .crm-company-person-name")).to_have_text(["Jean Dupont"])
+    expect(page.locator(".crm-company-people-list .crm-action-line")).to_have_text(["2026-10-20 · IN · TODO · Demande de devis"])
+    page.locator(".crm-company-people-list .crm-action").first.click()
+    expect(page.get_by_label("Titre de l'action")).to_have_value("Demande de devis")
+    page.get_by_role("button", name="Fermer").click()
+    page.get_by_text("Anciens contacts (1)").click()
+    expect(page.locator(".crm-former .crm-company-person-name")).to_have_text(["Marie"])
+
+
+def test_a_known_email_is_reported_on_the_person(wiki):
+    open_jean(wiki)
+    wiki.ecrire(JEAN, "---\ntitle: Jean Dupont\ntype: crm-personne\nemail: jean@acme.fr\n---\n")
+    wiki.ecrire("accueil/glossaire-metier/clients/personnes/doublon.md", "---\ntitle: Jean Doublon\ntype: crm-personne\nemail: jean@acme.fr\n---\n")
+    page = wiki.ouvrir("accueil/glossaire-metier/clients/personnes/jean-dupont", "Jean Dupont")
+
+    expect(page.locator(".crm-warning")).to_contain_text("Même e-mail que Jean Doublon")

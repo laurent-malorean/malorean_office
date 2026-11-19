@@ -5,7 +5,13 @@ import pytest
 
 from wiki.domain.crm import (
     Action,
+    Career,
     InvalidAction,
+    InvalidCompanyChange,
+    Stint,
+    change_company,
+    stint_from,
+    stint_text,
     action_of,
     action_properties,
     initial_status,
@@ -91,3 +97,45 @@ def test_a_page_with_an_unreadable_action_raises():
 
     with pytest.raises(InvalidAction):
         action_of(page)
+
+
+# --- Entreprises : l'entreprise d'une personne et son parcours ---
+
+
+def test_a_stint_is_written_and_read_back():
+    assert stint_text(Stint("acme", "2024-01-10", "2026-03-01")) == "[[acme]] · 2024-01-10 → 2026-03-01"
+    assert stint_text(Stint("globex", "2026-03-01")) == "[[globex]] · 2026-03-01 →"
+    assert stint_from("[[acme]] · 2024-01-10 → 2026-03-01") == Stint("acme", "2024-01-10", "2026-03-01")
+    assert stint_from("[[globex]] · 2026-03-01 →") == Stint("globex", "2026-03-01")
+    assert stint_from("n'importe quoi") is None
+
+
+def test_joining_a_company_closes_the_previous_one_the_same_day():
+    career = change_company(Career(), "acme", "2024-01-10")
+    career = change_company(career, "globex", "2026-03-01")
+
+    assert career == Career("globex", (Stint("acme", "2024-01-10", "2026-03-01"), Stint("globex", "2026-03-01")))
+
+
+def test_leaving_for_nodata_closes_the_company_and_leaves_none():
+    career = change_company(change_company(Career(), "acme", "2024-01-10"), "", "2026-03-01")
+
+    assert career == Career("", (Stint("acme", "2024-01-10", "2026-03-01"),))
+
+
+def test_the_same_company_or_a_bad_date_is_refused():
+    career = change_company(Career(), "acme", "2024-01-10")
+
+    with pytest.raises(InvalidCompanyChange):
+        change_company(career, "acme", "2026-03-01")
+    with pytest.raises(InvalidCompanyChange):
+        change_company(career, "globex", "hier")
+    with pytest.raises(InvalidCompanyChange):
+        change_company(career, "globex", "2020-01-01")  # avant d'y être entrée
+
+
+def test_a_company_joined_without_a_stint_written_by_hand_still_closes_cleanly():
+    """Une personne rattachée à la main (propriété « entreprise » sans parcours) : son départ n'invente pas de date."""
+    career = change_company(Career("acme"), "globex", "2026-03-01")
+
+    assert career == Career("globex", (Stint("globex", "2026-03-01"),))

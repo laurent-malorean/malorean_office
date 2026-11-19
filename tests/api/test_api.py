@@ -119,6 +119,7 @@ def test_get_page_with_breadcrumb_and_children(client):
         "crm": False,
         "crm_person": False,
         "crm_action": False,
+        "crm_company": False,
         "transcript_pending": False,
     }
 

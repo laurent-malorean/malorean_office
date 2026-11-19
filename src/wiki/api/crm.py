@@ -1,8 +1,11 @@
-"""Routes du CRM (un type de page du wiki) : créer un CRM sous une page, l'ouvrir (ses personnes, le Kanban de ses
-actions), créer une personne, l'ouvrir, enregistrer ses notes ; ajouter une action (une page), la modifier, l'envoyer
-à la corbeille."""
+"""Routes du CRM (un type de page du wiki) : créer un CRM sous une page, l'ouvrir (ses entreprises, ses personnes, le
+Kanban de ses actions) ; créer une entreprise, l'ouvrir ; créer une personne, l'ouvrir, la changer d'entreprise ;
+enregistrer les notes d'une fiche ; ajouter une action (une page), la modifier, l'envoyer à la corbeille. Une fiche est
+désignée par sa page ; l'entreprise d'une action, par son titre."""
 
 from __future__ import annotations
+
+from collections.abc import Mapping
 
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
@@ -12,10 +15,15 @@ from wiki.api.schemas import BlockOut, ChildPageIn, PageSummaryOut, block_out
 from wiki.application.crm import (
     ActionEntry,
     AddAction,
+    ChangeCompany,
+    CompanyPerson,
+    CompanyView,
+    CreateCompany,
     CreateCrm,
     CreatePerson,
     CrmView,
     DeleteAction,
+    OpenCompany,
     OpenCrm,
     OpenPerson,
     PersonView,
@@ -26,10 +34,15 @@ from wiki.application.ports import WorkspaceRepository
 from wiki.domain.crm import CHANNELS, STATUSES
 
 
+def _id(page_id) -> str | None:
+    return str(page_id) if page_id is not None else None
+
+
 class PersonLineOut(BaseModel):
     id: str
     title: str
     company: str
+    company_id: str | None
     function: str
 
 
@@ -45,21 +58,22 @@ class ActionOut(BaseModel):
     channel: str
     description: str
     author: str
-    company: str
+    company: str  # le titre de l'entreprise du moment (ou NODATA)
     person: PageSummaryOut | None = None
 
     @classmethod
-    def of(cls, entry: ActionEntry) -> ActionOut:
+    def of(cls, entry: ActionEntry, titles: Mapping[str, str]) -> ActionOut:
         a = entry.action
         person = getattr(entry, "person", None)
         return cls(id=str(entry.id), version=entry.version, direction=a.direction, status=a.status, date=a.date,
-                   title=a.title, channel=a.channel, description=a.description, author=a.author, company=a.company,
-                   person=PageSummaryOut.of(person) if person else None)
+                   title=a.title, channel=a.channel, description=a.description, author=a.author,
+                   company=titles.get(a.company, a.company), person=PageSummaryOut.of(person) if person else None)
 
 
 class CrmOut(BaseModel):
     id: str
     title: str
+    companies: list[PageSummaryOut]
     people: list[PersonLineOut]
     actions: list[ActionOut]
     statuses: list[str] = list(STATUSES)
@@ -67,10 +81,19 @@ class CrmOut(BaseModel):
 
     @classmethod
     def of(cls, view: CrmView) -> CrmOut:
-        return cls(id=str(view.page.id), title=view.page.title, people=[
-            PersonLineOut(id=str(p.page.id), title=p.page.title, company=p.company, function=p.function)
-            for p in view.people
-        ], actions=[ActionOut.of(a) for a in view.actions])
+        return cls(
+            id=str(view.page.id), title=view.page.title, companies=[PageSummaryOut.of(c) for c in view.companies],
+            people=[PersonLineOut(id=str(p.page.id), title=p.page.title, company=p.company, company_id=_id(p.company_id),
+                                  function=p.function) for p in view.people],
+            actions=[ActionOut.of(a, view.company_titles) for a in view.actions],
+        )
+
+
+class CareerStepOut(BaseModel):
+    company: str
+    company_id: str | None
+    start: str
+    end: str
 
 
 class PersonOut(BaseModel):
@@ -79,10 +102,14 @@ class PersonOut(BaseModel):
     version: str
     crm: PageSummaryOut
     company: str
+    company_id: str | None
     fields: dict[str, str]
     notes: str
     notes_blocks: list[BlockOut]
     actions: list[ActionOut]
+    career: list[CareerStepOut]
+    companies: list[PageSummaryOut]
+    same_email: list[PageSummaryOut]
     statuses: list[str] = list(STATUSES)
     channels: list[str] = list(CHANNELS)
 
@@ -90,14 +117,66 @@ class PersonOut(BaseModel):
     def of(cls, view: PersonView) -> PersonOut:
         return cls(
             id=str(view.page.id), title=view.page.title, version=view.version, crm=PageSummaryOut.of(view.crm),
-            company=view.company, fields=dict(view.fields), notes=view.notes,
-            notes_blocks=[block_out(b) for b in view.notes_blocks], actions=[ActionOut.of(a) for a in view.actions],
+            company=view.company, company_id=_id(view.company_id), fields=dict(view.fields), notes=view.notes,
+            notes_blocks=[block_out(b) for b in view.notes_blocks],
+            actions=[ActionOut.of(a, view.company_titles) for a in view.actions],
+            career=[CareerStepOut(company=s.company, company_id=_id(s.company_id), start=s.start, end=s.end) for s in view.career],
+            companies=[PageSummaryOut.of(c) for c in view.companies],
+            same_email=[PageSummaryOut.of(p) for p in view.same_email],
         )
+
+
+class CompanyPersonOut(BaseModel):
+    id: str
+    title: str
+    function: str
+    total: int
+    actions: list[ActionOut]
+
+
+class CompanyOut(BaseModel):
+    id: str
+    title: str
+    version: str
+    crm: PageSummaryOut
+    fields: dict[str, str]
+    notes: str
+    notes_blocks: list[BlockOut]
+    people: list[CompanyPersonOut]
+    former: list[CompanyPersonOut]
+    statuses: list[str] = list(STATUSES)
+    channels: list[str] = list(CHANNELS)
+
+    @classmethod
+    def of(cls, view: CompanyView) -> CompanyOut:
+        titles = {view.page.id.segments[-1]: view.page.title}
+
+        def person(p: CompanyPerson) -> CompanyPersonOut:
+            return CompanyPersonOut(id=str(p.page.id), title=p.page.title, function=p.function, total=p.total,
+                                    actions=[ActionOut.of(a, titles) for a in p.actions])
+
+        return cls(
+            id=str(view.page.id), title=view.page.title, version=view.version, crm=PageSummaryOut.of(view.crm),
+            fields=dict(view.fields), notes=view.notes, notes_blocks=[block_out(b) for b in view.notes_blocks],
+            people=[person(p) for p in view.people], former=[person(p) for p in view.former],
+        )
+
+
+class CompanyIn(BaseModel):
+    title: str
+    fields: dict[str, str] = {}
 
 
 class PersonIn(BaseModel):
     title: str
     fields: dict[str, str] = {}
+    company: str | None = None  # la page de son entreprise ; sans elle, NODATA
+
+
+class CareerIn(BaseModel):
+    version: str
+    company: str | None  # la page de la nouvelle entreprise ; None : NODATA
+    date: str
 
 
 class NewActionIn(BaseModel):
@@ -132,12 +211,18 @@ def crm_routes(repository: WorkspaceRepository) -> APIRouter:
     router = APIRouter()
     create_crm = CreateCrm(repository)
     open_crm = OpenCrm(repository)
+    create_company = CreateCompany(repository)
+    open_company = OpenCompany(repository)
     create_person = CreatePerson(repository)
     open_person = OpenPerson(repository)
+    change_company = ChangeCompany(repository)
     add_action = AddAction(repository)
     update_action = UpdateAction(repository)
     delete_action = DeleteAction(repository)
     save_notes = SaveNotes(repository)
+
+    def company_id(raw: str | None):
+        return parse_page_id(raw) if raw else None
 
     @router.post("/api/workspaces/{workspace}/crms/{page_id:path}", status_code=201)
     def new_crm(workspace: str, page_id: str, body: ChildPageIn) -> PageSummaryOut:
@@ -148,13 +233,26 @@ def crm_routes(repository: WorkspaceRepository) -> APIRouter:
     def get_crm(workspace: str, page_id: str) -> CrmOut:
         return CrmOut.of(open_crm(workspace, parse_page_id(page_id)))
 
+    @router.post("/api/workspaces/{workspace}/crm-companies/{page_id:path}", status_code=201)
+    def new_company(workspace: str, page_id: str, body: CompanyIn) -> PageSummaryOut:
+        return PageSummaryOut.of(create_company(workspace, parse_page_id(page_id), body.title, body.fields))
+
+    @router.get("/api/workspaces/{workspace}/crm-company/{page_id:path}", response_model_exclude_none=True)
+    def get_company(workspace: str, page_id: str) -> CompanyOut:
+        return CompanyOut.of(open_company(workspace, parse_page_id(page_id)))
+
     @router.post("/api/workspaces/{workspace}/crm-people/{page_id:path}", status_code=201)
     def new_person(workspace: str, page_id: str, body: PersonIn) -> PageSummaryOut:
-        return PageSummaryOut.of(create_person(workspace, parse_page_id(page_id), body.title, body.fields))
+        return PageSummaryOut.of(create_person(workspace, parse_page_id(page_id), body.title, body.fields, company_id(body.company)))
 
     @router.get("/api/workspaces/{workspace}/crm-person/{page_id:path}", response_model_exclude_none=True)
     def get_person(workspace: str, page_id: str) -> PersonOut:
         return PersonOut.of(open_person(workspace, parse_page_id(page_id)))
+
+    @router.put("/api/workspaces/{workspace}/crm-career/{page_id:path}")
+    def put_career(workspace: str, page_id: str, body: CareerIn) -> SavedOut:
+        """La personne rejoint une entreprise du CRM (ou NODATA) à cette date ; son parcours le garde."""
+        return SavedOut(version=change_company(workspace, parse_page_id(page_id), company_id(body.company), body.date, body.version))
 
     @router.put("/api/workspaces/{workspace}/crm-notes/{page_id:path}")
     def put_notes(workspace: str, page_id: str, body: NotesIn) -> SavedOut:

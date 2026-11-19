@@ -87,15 +87,15 @@ Détail et décisions : `spec/crm.md`. Cinq livrables, chacun utilisable seul, d
   - [x] Calculé à l'affichage, jamais écrit dans un fichier ; mise à jour en direct
 - [x] Rangement par dossiers : sous un CRM, un dossier Personnes et un dossier Actions (Entreprises avec le 48), une page par fiche ; une action est une page (champs en propriétés, description en texte, pièces jointes comme toute page), ouverte depuis sa fenêtre ; supprimée, elle va à la corbeille
 - [ ] CRM — commentaires sur une action (signés et datés par le wiki)
-- [ ] 48. CRM — entreprises
-  - [ ] Type de page « entreprise » : nom obligatoire, autres champs facultatifs (site, secteur, adresse, téléphone, notes) ; deux entreprises d'un même CRM ne portent pas le même nom
-  - [ ] NODATA : toujours présente, ni renommée ni supprimée
-  - [ ] Rattacher une personne à une entreprise à sa création ou après ; sans entreprise, NODATA
-  - [ ] Changer d'entreprise : nouvelle entreprise et date, l'ancienne gardée dans le parcours ; un seul fichier modifié
-  - [ ] Fiche entreprise : détail modifiable, personnes par ordre alphabétique avec leurs 10 dernières actions et « Toutes les actions », « Nouvelle personne » rattachée
-  - [ ] « Anciens contacts » (replié) : personnes passées par l'entreprise et leurs actions faites pendant ce temps
-  - [ ] Page CRM : liste des entreprises, « Nouvelle entreprise »
-  - [ ] E-mail déjà connu signalé à la saisie, sans bloquer
+- [x] 48. CRM — entreprises
+  - [x] Type de page « entreprise » : nom obligatoire, autres champs facultatifs (site, secteur, adresse, téléphone, notes) ; deux entreprises d'un même CRM ne portent pas le même nom
+  - [x] NODATA : toujours présente, ni renommée ni supprimée (pas une page : l'absence d'entreprise)
+  - [x] Rattacher une personne à une entreprise à sa création ou après ; sans entreprise, NODATA
+  - [x] Changer d'entreprise : nouvelle entreprise et date, l'ancienne gardée dans le parcours ; un seul fichier modifié
+  - [x] Fiche entreprise : détail modifiable, personnes par ordre alphabétique avec leurs 10 dernières actions et « Toutes les actions », « Nouvelle personne » rattachée
+  - [x] « Anciens contacts » (replié) : personnes passées par l'entreprise et leurs actions faites pendant ce temps
+  - [x] Page CRM : liste des entreprises, « Nouvelle entreprise »
+  - [x] E-mail déjà connu signalé sur la fiche de la personne (lien vers l'autre), sans bloquer
 - [ ] 49. CRM — gestes sur plusieurs fichiers
   - [ ] Une intention = une version : tous les fichiers touchés enregistrés ensemble, en un commit
   - [ ] Geste interrompu (coupure, arrêt du serveur) terminé au lancement suivant (journal du workspace)

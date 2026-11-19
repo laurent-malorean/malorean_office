@@ -11,7 +11,7 @@ Principe directeur : la simplicité. Pas de pipeline de vente, pas de montants, 
 ```
 CRM (un ou plusieurs par workspace)
  ├── Entreprises (dossier)
- │    ├── NODATA (toujours présente)
+ │    ├── NODATA (toujours présente : les personnes sans entreprise)
  │    └── Entreprise …
  ├── Personnes (dossier)
  │    └── Personne …
@@ -22,7 +22,7 @@ CRM (un ou plusieurs par workspace)
 ### 1.1 CRM
 
 - Un **type de page** du wiki, comme la carte mentale et le Kanban.
-- La commande **« /crm »** demande un nom et crée le CRM sous la page, à l'endroit de la commande (son lien y apparaît), avec l'entreprise **NODATA** ; le fichier porte le nom en kebab-case.
+- La commande **« /crm »** demande un nom et crée le CRM sous la page, à l'endroit de la commande (son lien y apparaît) ; le fichier porte le nom en kebab-case.
 - Un workspace peut avoir **plusieurs CRM** (ex. « Clients », « Partenaires »). Ils sont **indépendants** : chacun a ses entreprises, ses personnes, ses actions et son NODATA.
 - Le CRM est la porte d'entrée, en onglets (voir 2.0) : le Kanban des actions, les personnes (et bientôt les entreprises).
 - Sous le CRM, **un dossier par sorte de fiche** : Entreprises, Personnes, Actions ; **une page par fiche**. Un dossier naît avec sa première fiche. On n'y crée pas d'autres pages.
@@ -31,13 +31,13 @@ CRM (un ou plusieurs par workspace)
 
 - Champs : **nom** (obligatoire) ; facultatifs : site web, secteur, adresse, téléphone, **notes** libres (Markdown).
 - Dans un CRM, deux entreprises ne portent pas le même nom (mêmes règles que les pages : majuscules, accents et ponctuation ne comptent pas).
-- **NODATA** est l'entreprise des personnes qui n'en ont pas. Elle existe toujours, ne se renomme pas et ne se supprime pas.
+- **NODATA** est l'entreprise des personnes qui n'en ont pas. Ce n'est pas une fiche (pas de page) : c'est l'absence d'entreprise. Elle existe donc toujours, ne se renomme pas et ne se supprime pas ; l'onglet Entreprises la montre en premier, avec ses personnes.
 
 ### 1.3 Personne
 
 - Champs : **prénom et nom** (obligatoires) ; facultatifs : fonction, e-mail, téléphone, LinkedIn, **notes** libres (Markdown).
 - Une personne appartient à **une entreprise à la fois** ; sans entreprise, elle appartient à **NODATA**.
-- Elle peut **changer d'entreprise** : on choisit la nouvelle entreprise et la date du changement. L'ancienne est gardée dans son **parcours** (entreprise, du … au …).
+- Elle peut **changer d'entreprise** (« Changer d'entreprise » sur sa fiche) : on choisit la nouvelle entreprise (ou NODATA) et la date du changement. L'ancienne est gardée dans son **parcours** (entreprise, du … au …). Une personne créée depuis la fiche d'une entreprise y entre le jour même.
 - Dans un CRM, deux personnes ne portent pas le même nom ; un **e-mail déjà connu** est signalé à la saisie (risque de doublon), sans bloquer.
 
 ### 1.4 Action
@@ -74,7 +74,7 @@ CRM (un ou plusieurs par workspace)
 
 ## 2. Les fiches
 
-### 2.0 Page du CRM : deux onglets
+### 2.0 Page du CRM : trois onglets
 
 - **Onglet Kanban** (ouvert d'office) : les actions du CRM, une colonne par statut, TODO, Progress, WaitingFor, Done, Cancel.
   - **Glisser une action** d'une colonne à l'autre change son statut (un seul fichier écrit : celui de l'action).
@@ -84,6 +84,7 @@ CRM (un ou plusieurs par workspace)
   - **« + Ajouter une action »** en bas de chaque colonne : la fenêtre d'action s'ouvre au statut de la colonne, avec la **personne à choisir** (obligatoire) ; une action IN naît quand même en TODO.
 - **Onglet Personnes** : une recherche par nom, « Nouvelle personne », et le tableau des personnes : nom (lien vers sa fiche), fonction et entreprise, **nombre d'actions en cours**.
   - Une personne **se déplie** sur la liste de ses actions (en cours d'abord) ; un clic sur une action ouvre **la même fenêtre** que dans le Kanban. Une personne dépliée le reste quand la page se met à jour.
+- **Onglet Entreprises** : « Nouvelle entreprise », puis NODATA (les personnes sans entreprise), puis les entreprises : nom (lien vers sa fiche), nombre de personnes, nombre d'actions en cours de ses personnes.
 - **Au bout de la ligne des onglets**, à droite : « N actions en cours » (TODO, Progress, WaitingFor de tout le CRM), en blanc sur fond rouge ; « Aucune action en cours » en gris.
 - Calculé à l'affichage, jamais écrit dans un fichier ; mis à jour en direct.
 
@@ -125,7 +126,7 @@ CRM (un ou plusieurs par workspace)
   | Créer, modifier une entreprise | l'entreprise (1) |
   | Renommer une entreprise | l'entreprise (1) : les fiches la désignent par le nom de sa page, qui ne change pas |
   | Supprimer une entreprise | l'entreprise (corbeille) + chacune de ses personnes, passées à NODATA (1 + N) |
-  | Créer un CRM | le CRM + NODATA + la page où « /crm » a été tapé (3) |
+  | Créer un CRM | le CRM + la page où « /crm » a été tapé (2) |
 
   La première fiche d'un dossier crée aussi le dossier (une page de plus, une fois). Les gestes fréquents (actions, statuts) ne touchent qu'**un seul fichier** : chaque action est une page à elle, et les listes (actions d'une personne, fiches entreprise, Kanban du CRM) sont calculées, jamais recopiées.
 - **Recherche** : la recherche du wiki trouve les entreprises, les personnes et le texte des actions.
@@ -168,14 +169,15 @@ telephone: 01 23 45 67 89
 Notes libres sur l'entreprise.
 ```
 
-**Personne** — les champs en propriétés, les notes en texte (le parcours est précisé avec les entreprises) :
+**Personne** — les champs, l'entreprise et le parcours en propriétés, les notes en texte :
 
 ```markdown
 ---
 title: Jean Dupont
 type: crm-personne
-entreprise: '[[acme]]'
 fonction: Responsable maintenance
+entreprise: '[[acme]]'
+parcours: ['[[globex]] · 2024-01-10 → 2026-03-01', '[[acme]] · 2026-03-01 →']
 email: jean.dupont@acme.fr
 ---
 Notes libres sur la personne.
@@ -200,7 +202,7 @@ Pour 3 postes.
 
 - Le nom de la page d'une action : sa date et son titre, suivis d'un numéro si le nom est pris (`2026-10-26-demande-de-devis-2`). Changer son titre ne change pas ce nom.
 - Les champs d'une action se changent dans le CRM ; dans le bloc « Propriétés » de sa page, ils ne se modifient pas à la main. Une action rendue illisible ailleurs (statut inconnu, dans Obsidian) est laissée de côté par le CRM, jamais effacée.
-- Une personne sans entreprise n'a pas de propriété `entreprise` : elle est dans NODATA.
+- Une personne sans entreprise n'a pas de propriété `entreprise` : elle est dans NODATA. L'entreprise et le parcours se changent dans le CRM (« Changer d'entreprise ») ; dans le bloc « Propriétés », ils ne se modifient pas à la main.
 
 ---
 

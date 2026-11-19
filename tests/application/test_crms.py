@@ -9,9 +9,12 @@ import pytest
 
 from wiki.application.crm import (
     AddAction,
+    ChangeCompany,
+    CreateCompany,
     CreateCrm,
     CreatePerson,
     DeleteAction,
+    OpenCompany,
     OpenCrm,
     OpenPerson,
     SaveNotes,
@@ -20,7 +23,7 @@ from wiki.application.crm import (
 from wiki.application.ports import AlreadyExists, VersionConflict
 from wiki.application.reading import OpenPage
 from wiki.application.writing import CreateChildPage
-from wiki.domain.crm import Action, InvalidAction, NotACrm, NotAnAction, NotAPerson
+from wiki.domain.crm import Action, InvalidAction, InvalidCompanyChange, NotACompany, NotACrm, NotAnAction, NotAPerson
 from wiki.domain.model import PageHasNoSubPages, PageId, Property
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
@@ -237,3 +240,125 @@ def test_only_a_person_opens_as_a_person_and_an_action_as_an_action(repo):
         OpenCrm(repo)("doc", ACCUEIL)
     with pytest.raises(NotAnAction):
         UpdateAction(repo)("doc", JEAN, version(repo, JEAN), direction="IN", status="TODO", date="2026-10-26", title="X")
+
+
+# --- Entreprises (livrable 48) ---
+
+ACME = PageId.parse("accueil/clients/entreprises/acme")
+GLOBEX = PageId.parse("accueil/clients/entreprises/globex")
+
+
+def companies(repo):
+    CreateCompany(repo)("doc", CRM, "Acme", {"secteur": "Industrie", "site": " "})
+    CreateCompany(repo)("doc", CRM, "Globex", {})
+
+
+def test_a_company_is_created_in_the_companies_folder_with_its_fields(repo, root):
+    crm(repo)
+
+    summary = CreateCompany(repo)("doc", CRM, "Acme", {"secteur": "Industrie", "site": " "})
+
+    assert summary.id == ACME
+    assert (root / "doc/wiki/accueil/clients/entreprises/acme.md").read_text(encoding="utf-8") == (
+        "---\ntitle: Acme\ntype: crm-entreprise\nsecteur: Industrie\n---\n"
+    )
+    with pytest.raises(AlreadyExists):
+        CreateCompany(repo)("doc", CRM, "ACME", {})
+
+
+def test_a_person_created_in_a_company_starts_its_career_there(repo, root):
+    crm(repo)
+    companies(repo)
+
+    CreatePerson(repo)("doc", CRM, "Jean Dupont", {}, company=ACME, today="2026-10-26")
+
+    assert (root / "doc/wiki/accueil/clients/personnes/jean-dupont.md").read_text(encoding="utf-8") == (
+        "---\ntitle: Jean Dupont\ntype: crm-personne\nentreprise: '[[acme]]'\nparcours: ['[[acme]] · 2026-10-26 →']\n---\n"
+    )
+    view = OpenPerson(repo)("doc", JEAN)
+    assert (view.company_id, view.company) == (ACME, "Acme")
+    assert [(s.company, s.start, s.end) for s in view.career] == [("Acme", "2026-10-26", "")]
+
+
+def test_a_person_changes_company_its_past_actions_keep_the_old_one(repo):
+    jean(repo)
+    companies(repo)
+    ChangeCompany(repo)("doc", JEAN, ACME, "2024-01-10", version(repo, JEAN))
+    add(repo, title="Devis chez Acme")
+
+    ChangeCompany(repo)("doc", JEAN, GLOBEX, "2026-10-27", version(repo, JEAN))
+
+    view = OpenPerson(repo)("doc", JEAN)
+    assert view.company == "Globex"
+    assert [(s.company, s.start, s.end) for s in view.career] == [
+        ("Acme", "2024-01-10", "2026-10-27"), ("Globex", "2026-10-27", ""),
+    ]
+    assert view.actions[0].action.company == "acme"
+    assert view.company_titles["acme"] == "Acme"
+
+
+def test_a_person_leaves_for_nodata_and_an_unknown_company_is_refused(repo):
+    jean(repo)
+    companies(repo)
+    ChangeCompany(repo)("doc", JEAN, ACME, "2024-01-10", version(repo, JEAN))
+
+    with pytest.raises(NotACompany):
+        ChangeCompany(repo)("doc", JEAN, PageId.parse("accueil/clients/entreprises/inconnue"), "2026-01-01", version(repo, JEAN))
+    with pytest.raises(InvalidCompanyChange):
+        ChangeCompany(repo)("doc", JEAN, ACME, "2026-01-01", version(repo, JEAN))
+    ChangeCompany(repo)("doc", JEAN, None, "2026-03-01", version(repo, JEAN))
+
+    view = OpenPerson(repo)("doc", JEAN)
+    assert (view.company_id, view.company) == (None, "NODATA")
+
+
+def test_the_company_sheet_shows_its_people_with_their_10_latest_actions_and_its_former_contacts(repo):
+    crm(repo)
+    companies(repo)
+    CreatePerson(repo)("doc", CRM, "Jean Dupont", {"fonction": "Acheteur"}, company=ACME, today="2024-01-10")
+    for day in range(1, 13):
+        add(repo, direction="OUT", date=f"2026-09-{day:02d}", title=f"Appel {day}")
+    CreatePerson(repo)("doc", CRM, "Marie Martin", {}, company=ACME, today="2024-01-10")
+    marie = PageId.parse("accueil/clients/personnes/marie-martin")
+    add(repo, person=marie, date="2025-05-05", title="Chez Acme")
+    ChangeCompany(repo)("doc", marie, GLOBEX, "2026-01-01", version(repo, marie))
+    add(repo, person=marie, date="2026-02-02", title="Chez Globex")
+
+    view = OpenCompany(repo)("doc", ACME)
+
+    assert (view.page.title, view.fields["secteur"], view.crm.id) == ("Acme", "Industrie", CRM)
+    assert [(p.page.title, p.function) for p in view.people] == [("Jean Dupont", "Acheteur")]
+    assert [e.action.title for e in view.people[0].actions] == [f"Appel {day}" for day in range(12, 2, -1)]
+    assert view.people[0].total == 12
+    assert [(p.page.title, [e.action.title for e in p.actions]) for p in view.former] == [("Marie Martin", ["Chez Acme"])]
+
+
+def test_the_crm_lists_its_companies_and_the_company_of_each_person(repo):
+    crm(repo)
+    companies(repo)
+    CreatePerson(repo)("doc", CRM, "Jean Dupont", {}, company=GLOBEX, today="2026-10-26")
+    CreatePerson(repo)("doc", CRM, "Marie Martin", {})
+
+    view = OpenCrm(repo)("doc", CRM)
+
+    assert [c.title for c in view.companies] == ["Acme", "Globex"]
+    assert [(p.page.title, p.company_id, p.company) for p in view.people] == [
+        ("Jean Dupont", GLOBEX, "Globex"), ("Marie Martin", None, "NODATA"),
+    ]
+
+
+def test_a_known_email_is_reported_on_the_person_without_blocking(repo):
+    jean(repo, email="jean@acme.fr")
+    CreatePerson(repo)("doc", CRM, "Jean Doublon", {"email": "JEAN@acme.fr"})
+
+    assert [p.title for p in OpenPerson(repo)("doc", JEAN).same_email] == ["Jean Doublon"]
+    assert OpenPerson(repo)("doc", PageId.parse("accueil/clients/personnes/jean-doublon")).same_email[0].title == "Jean Dupont"
+
+
+def test_company_notes_are_the_text_of_its_page(repo):
+    crm(repo)
+    companies(repo)
+
+    SaveNotes(repo)("doc", ACME, "Client **historique**.", version(repo, ACME))
+
+    assert OpenCompany(repo)("doc", ACME).notes == "Client **historique**."

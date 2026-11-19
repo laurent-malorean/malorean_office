@@ -11,7 +11,7 @@ from wiki.application.imports import TRANSCRIPT_PENDING
 from wiki.application.reading import BranchView, PageTree, PageView
 from wiki.domain.editing import BlockEdit, DeleteBlock, InsertBlock, MoveBlock, ReplaceBlock
 from wiki.domain.search import SearchMatch, marked
-from wiki.domain.crm import is_action, is_crm, is_person
+from wiki.domain.crm import is_action, is_company, is_crm, is_person
 from wiki.domain.kanban import is_kanban
 from wiki.domain.mindmap import is_mindmap
 from wiki.domain.model import (
@@ -448,6 +448,7 @@ class PageOut(BaseModel):
     crm: bool = False  # un CRM : il s'ouvre sur la liste de ses personnes
     crm_person: bool = False  # une personne d'un CRM : elle s'ouvre sur sa fiche
     crm_action: bool = False  # une action d'un CRM : une page, avec un lien vers son CRM
+    crm_company: bool = False  # une entreprise d'un CRM : elle s'ouvre sur sa fiche
     transcript_pending: bool = False  # page importée d'un PDF : sa transcription arrive (la page se relit seule)
 
     @classmethod
@@ -467,5 +468,6 @@ class PageOut(BaseModel):
             crm=is_crm(view.page),
             crm_person=is_person(view.page),
             crm_action=is_action(view.page),
+            crm_company=is_company(view.page),
             transcript_pending=any(TRANSCRIPT_PENDING in source for source in view.page.block_sources),
         )

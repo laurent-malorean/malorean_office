@@ -7,10 +7,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from wiki.domain.crm import ACTION_TYPE
+from wiki.domain.crm import ACTION_TYPE, PERSON_TYPE
 from wiki.domain.kanban import KANBAN_TYPE
 from wiki.domain.mindmap import MINDMAP_TYPE
-from wiki.infrastructure.markdown_fs.crm_format import action_file, read_action
+from wiki.infrastructure.markdown_fs.crm_format import action_file, career_file, read_action, read_career
 from wiki.infrastructure.markdown_fs.kanban_format import board_file, read_board
 from wiki.infrastructure.markdown_fs.mindmap_format import mindmap_file, read_mindmap
 
@@ -25,4 +25,5 @@ PAGE_FORMATS: dict[str, PageFormat] = {
     KANBAN_TYPE: PageFormat(read_board, board_file),
     MINDMAP_TYPE: PageFormat(read_mindmap, mindmap_file),
     ACTION_TYPE: PageFormat(read_action, action_file),
+    PERSON_TYPE: PageFormat(read_career, career_file),  # son entreprise et son parcours
 }

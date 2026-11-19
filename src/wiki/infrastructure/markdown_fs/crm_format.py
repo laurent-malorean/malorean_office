@@ -15,12 +15,16 @@ propriétés de l'en-tête (filtrables dans Obsidian), sa description le corps :
     Pour 3 postes.
 
 Écrire une action ne remplace que ses lignes dans l'en-tête : les propriétés ajoutées à la main restent.
+
+Le parcours d'une personne (type crm-personne) : deux lignes de l'en-tête de sa page, son entreprise et la liste de
+ses passages (« parcours: ['[[acme]] · 2024-01-10 → 2026-03-01', '[[globex]] · 2026-03-01 →'] ») ; le reste de la
+page (champs, notes) n'est pas touché.
 """
 
 from __future__ import annotations
 
-from wiki.domain.crm import Action, action_from, action_properties
-from wiki.infrastructure.markdown_fs.front_matter import with_property, with_title
+from wiki.domain.crm import CAREER_PROPERTY, COMPANY_PROPERTY, NODATA, Action, Career, action_from, action_properties, stint_from, stint_text
+from wiki.infrastructure.markdown_fs.front_matter import with_property, with_title, with_yaml_property, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import split_front_matter, split_header
 
 
@@ -36,3 +40,20 @@ def action_file(file: str, action: Action) -> str:
     for name, value in action_properties(action).items():
         header = with_property(header, name, value)
     return header + (f"{action.description}\n" if action.description else "")
+
+
+def read_career(file: str) -> Career:
+    meta, _ = split_front_matter(file)
+    company = str(meta.get(COMPANY_PROPERTY) or "").strip().removeprefix("[[").removesuffix("]]").strip()
+    stints = meta.get(CAREER_PROPERTY) or []
+    stints = stints if isinstance(stints, list) else [stints]  # un seul passage écrit à la main, sans liste
+    company = "" if company == NODATA else company
+    return Career(company, tuple(s for s in (stint_from(str(t)) for t in stints if t) if s))
+
+
+def career_file(file: str, career: Career) -> str:
+    header, body = split_header(file)
+    header = with_property(header, COMPANY_PROPERTY, f"[[{career.company}]]") if career.company else without_property(header, COMPANY_PROPERTY)
+    stints = [stint_text(s) for s in career.stints]
+    header = with_yaml_property(header, CAREER_PROPERTY, stints) if stints else without_property(header, CAREER_PROPERTY)
+    return header + body

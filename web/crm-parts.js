@@ -1,0 +1,230 @@
+// CRM : ce que partagent la page du CRM et les fiches (personne, entreprise). Un geste envoyé puis l'écran relu, une
+// liste d'actions, la fenêtre d'une action, un champ modifiable d'un clic, les notes, la saisie d'un nom.
+
+import { pageUrl } from "./api-client.js";
+import { el, pageHref } from "./dom.js";
+import { notify } from "./notify.js";
+import { confirmDialog } from "./confirm.js";
+import { renderBlocks } from "./render.js";
+import { actionLine, initialStatus, isLate, today } from "./crm-model.js";
+
+// Un geste envoyé au serveur, puis l'écran relu (reload). Changé ailleurs entre-temps (409) : relu aussi, le geste
+// est à refaire. Rend true si le geste est fait.
+export async function send(request, message, reload) {
+  try {
+    await request();
+    if (message) notify(message);
+    await reload();
+    return true;
+  } catch (error) {
+    notify(error.message, "error");
+    if (error.status === 409) await reload();
+    return false;
+  }
+}
+
+export const actionBody = (a) => ({ direction: a.direction, status: a.status, date: a.date, title: a.title, channel: a.channel, description: a.description });
+
+// Une liste d'actions (fiches, personne dépliée du CRM) : un clic en ouvre une (open). empty : sans action.
+export function actionItems(actions, open, empty) {
+  if (!actions.length) return el("p", { class: "crm-empty" }, [empty]);
+  const day = today();
+  return el("ul", { class: "crm-action-list" }, actions.map((a) =>
+    el("li", {}, [
+      el("button", { type: "button", class: `crm-action${isLate(a, day) ? " late" : ""}`, onclick: () => open(a) }, [
+        el("span", { class: `crm-direction ${a.direction.toLowerCase()}`, "aria-hidden": "true" }, [a.direction === "IN" ? "←" : "→"]),
+        el("span", { class: "crm-action-line" }, [actionLine(a)]),
+      ]),
+    ]),
+  ));
+}
+
+// Ouvrir une action existante dans la fenêtre, la modifier ou l'envoyer à la corbeille, puis relire l'écran.
+// lists() : { statuses, channels } de l'écran.
+export function actionOpener({ dialog, api, workspace, reload, lists }) {
+  return (a) => {
+    const url = pageUrl(workspace, "crm-action", a.id);
+    openActionDialog(dialog, { ...a }, {
+      ...lists(),
+      workspace,
+      save: (body) => send(() => api(url, { method: "PUT", body: { ...body, version: a.version } }), "Action enregistrée.", reload),
+      remove: () => send(() => api(url, { method: "DELETE" }), "Action envoyée à la corbeille.", reload),
+    });
+  };
+}
+
+// --- La fenêtre d'une action ---
+
+export function actionDialog() {
+  const dialog = el("dialog", { class: "crm-dialog", "aria-label": "Action" });
+  dialog.addEventListener("click", (event) => event.target === dialog && dialog.close()); // clic sur le fond
+  return dialog;
+}
+
+// a : l'action saisie (id null : nouvelle). save(corps) et remove() l'envoient et rendent true si c'est fait. Une
+// action existante a des liens vers sa page (pièces jointes…) et, dans le Kanban, vers sa personne. people : pour une
+// nouvelle action du Kanban, la personne à choisir (a.personId) ; columnStatus : le statut de sa colonne.
+export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, people = null, columnStatus }) {
+  const isNew = !a.id;
+  const close = () => dialog.open && dialog.close();
+
+  function render() {
+    const field = (label, control) => el("label", { class: "crm-label" }, [el("span", {}, [label]), control]);
+    const status = el("select", { class: "crm-input", "aria-label": "Statut", disabled: isNew && a.direction === "IN" },
+      statuses.map((s) => el("option", { value: s, selected: s === a.status }, [s])));
+    const date = el("input", { class: "crm-input", type: "date", value: a.date, "aria-label": "Date", required: true });
+    const channel = el("select", { class: "crm-input", "aria-label": "Canal" },
+      [el("option", { value: "" }, ["—"]), ...channels.map((c) => el("option", { value: c, selected: c === a.channel }, [c]))]);
+    const title = el("input", { class: "crm-input crm-action-title", value: a.title, "aria-label": "Titre de l'action", placeholder: "Ex. : appel pour proposer une démo" });
+    const description = el("textarea", { class: "crm-textarea", rows: 5, "aria-label": "Description" });
+    description.value = a.description;
+    const person = people && el("select", { class: "crm-input", "aria-label": "Personne" }, [
+      el("option", { value: "" }, [people.length ? "— Choisir —" : "Aucune personne : créez-en une d'abord"]),
+      ...people.map((p) => el("option", { value: p.id, selected: p.id === a.personId }, [p.title])),
+    ]);
+    const read = () => Object.assign(a, { status: status.value, date: date.value, channel: channel.value, title: title.value, description: description.value },
+      person ? { personId: person.value } : {});
+    const direction = (d) =>
+      el("button", {
+        type: "button", class: `crm-toggle ${d.toLowerCase()}${a.direction === d ? " chosen" : ""}`, "aria-pressed": String(a.direction === d),
+        onclick: () => {
+          read();
+          a.direction = d;
+          if (isNew) a.status = initialStatus(d, columnStatus);
+          render();
+        },
+      }, [d === "IN" ? "← IN" : "OUT →"]);
+    const submit = async () => {
+      read();
+      if (person && !a.personId) return person.focus();
+      if (!a.title.trim()) return title.focus();
+      if (await save(actionBody(a))) close();
+    };
+    const confirmRemove = async () => {
+      const confirmed = await confirmDialog({ title: "Supprimer cette action ?", message: `« ${a.title} » sera supprimée.`, confirm: "Supprimer" });
+      if (confirmed && (await remove())) close();
+    };
+    title.addEventListener("keydown", (event) => event.key === "Enter" && (event.preventDefault(), submit()));
+    dialog.replaceChildren(
+      el("div", { class: "crm-dialog-head" }, [
+        el("h2", {}, [isNew ? "Nouvelle action" : "Action"]),
+        el("button", { type: "button", class: "kanban-icon-button", "aria-label": "Fermer", onclick: close }, ["×"]),
+      ]),
+      ...(isNew ? [] : [el("p", { class: "crm-meta crm-links" }, [
+        el("a", { href: pageHref(workspace, a.id), onclick: close }, ["Ouvrir la page de l'action"]),
+        ...(a.person ? [" · ", el("a", { href: pageHref(workspace, a.person.id), onclick: close }, [a.person.title])] : []),
+      ])]),
+      ...(person ? [field("Personne", person)] : []),
+      el("div", { class: "crm-toggles", role: "group", "aria-label": "Sens" }, [direction("IN"), direction("OUT")]),
+      el("div", { class: "crm-row" }, [field("Statut", status), field("Date", date), field("Canal", channel)]),
+      field("Titre", title),
+      field("Description", description),
+      ...(isNew ? [] : [el("p", { class: "crm-meta" }, [`Saisie par ${a.author || "inconnu"} · entreprise : ${a.company || "NODATA"}`])]),
+      el("div", { class: "crm-dialog-foot" }, [
+        ...(isNew ? [] : [el("button", { type: "button", class: "button danger", "aria-label": "Supprimer l'action", onclick: confirmRemove }, ["Supprimer"])]),
+        el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer l'action", onclick: submit }, ["Enregistrer"]),
+      ]),
+    );
+  }
+
+  render();
+  if (!dialog.open) dialog.showModal();
+  dialog.querySelector(".crm-action-title").focus();
+}
+
+// --- Les éléments d'une fiche ---
+
+// Les champs d'une fiche, modifiables d'un clic (des propriétés de sa page) : fields [[nom, libellé]…], values,
+// save(nom, valeur, libellé).
+export function fieldList(fields, values, save, redraw) {
+  return el("dl", { class: "crm-fields" }, fields.flatMap(([name, label]) => [
+    el("dt", {}, [label]),
+    el("dd", {}, [fieldButton(values[name] || "", label, (text) => save(name, text, label), redraw)]),
+  ]));
+}
+
+function fieldButton(value, label, save, redraw) {
+  const button = el("button", { type: "button", class: `crm-field${value ? "" : " empty"}`, "aria-label": label, title: "Cliquer pour modifier" }, [value || "Vide"]);
+  button.addEventListener("click", () => {
+    const input = el("input", { class: "crm-input", value, "aria-label": label });
+    let done = false;
+    const finish = (keep) => {
+      if (done) return;
+      done = true;
+      const text = input.value.trim();
+      if (!keep || text === value) return redraw();
+      save(text);
+    };
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") finish(true);
+      else if (event.key === "Escape") finish(false);
+    });
+    input.addEventListener("blur", () => finish(true));
+    button.replaceWith(input);
+    input.focus();
+  });
+  return button;
+}
+
+// Les notes d'une fiche (le texte de sa page), affichées mises en forme ; « Modifier » ouvre leur Markdown. Le
+// brouillon est gardé si la fiche est redessinée pendant la saisie. sheet() : { notes, notes_blocks } à jour ;
+// save(notes) rend true si c'est enregistré.
+export function notesEditor({ workspace, pageId, sheet, save, redraw }) {
+  let editing = false;
+  let draft = "";
+  const section = (container) => {
+    const title = el("h2", {}, ["Notes"]);
+    if (editing) {
+      const focused = document.activeElement?.classList.contains("crm-notes-input");
+      const input = el("textarea", { class: "crm-textarea crm-notes-input", rows: 6, "aria-label": "Notes" });
+      input.value = draft;
+      input.addEventListener("input", () => (draft = input.value));
+      const submit = async () => {
+        editing = false;
+        if (!(await save(draft))) editing = true;
+      };
+      if (focused || !container.querySelector(".crm-notes-input")) setTimeout(() => input.focus(), 0);
+      return el("section", { class: "crm-section" }, [
+        title,
+        input,
+        el("div", { class: "crm-buttons" }, [
+          el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer les notes", onclick: submit }, ["Enregistrer"]),
+          el("button", { type: "button", class: "button", onclick: () => ((editing = false), redraw()) }, ["Annuler"]),
+        ]),
+      ]);
+    }
+    const { notes, notes_blocks: blocks } = sheet();
+    return el("section", { class: "crm-section" }, [
+      el("div", { class: "crm-section-head" }, [
+        title,
+        el("button", { type: "button", class: "kanban-link-button", "aria-label": "Modifier les notes", onclick: () => ((editing = true), (draft = notes), redraw()) }, ["Modifier"]),
+      ]),
+      notes ? el("div", { class: "crm-notes" }, renderBlocks(blocks, { workspace, page: { id: pageId } })) : el("p", { class: "crm-empty" }, ["Pas de notes."]),
+    ]);
+  };
+  return { section, editing: () => editing };
+}
+
+// Un bouton qui ouvre la saisie d'un nom (nouvelle personne, nouvelle entreprise) ; Entrée crée, Échap ferme.
+// create(nom) rend la fiche créée, qu'on ouvre.
+export function nameInput({ workspace, button, label, create, created }) {
+  const row = el("div", { class: "crm-adding" });
+  const open = () => {
+    const input = el("input", { class: "crm-input", type: "text", placeholder: label, "aria-label": label });
+    input.addEventListener("keydown", async (event) => {
+      if (event.key === "Escape") row.replaceChildren();
+      if (event.key !== "Enter" || !input.value.trim()) return;
+      event.preventDefault();
+      try {
+        const page = await create(input.value);
+        notify(created(page.title));
+        location.hash = pageHref(workspace, page.id);
+      } catch (error) {
+        notify(error.message, "error");
+      }
+    });
+    row.replaceChildren(input);
+    input.focus();
+  };
+  return { button: el("button", { type: "button", class: "button primary", onclick: open }, [button]), row, open: () => row.childElementCount > 0 };
+}

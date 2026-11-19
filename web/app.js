@@ -10,7 +10,7 @@ import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { attachMindMap } from "./mindmap.js";
 import { attachKanban } from "./kanban.js";
-import { attachCrm, attachCrmPerson } from "./crm.js";
+import { attachCrm, attachCrmCompany, attachCrmPerson } from "./crm.js";
 import { renderProperties } from "./properties.js";
 import { onSessionExpired, watchWorkspace } from "./live.js";
 import { loadConfig } from "./config.js";
@@ -422,6 +422,10 @@ function renderPage(workspace, page, root) {
   if (page.mindmap) return renderMindMapPage(workspace, page);
   if (page.kanban) return renderKanbanPage(workspace, page);
   if (page.crm) return renderCrmPage(workspace, page, attachCrm, (changed) => changed.startsWith(`${page.id}/`) || changed === page.id);
+  if (page.crm_company) {
+    const crm = `${page.id.split("/").slice(0, -2).join("/")}/`; // tout son CRM : ses personnes et leurs actions
+    return renderCrmPage(workspace, page, attachCrmCompany, (changed) => changed.startsWith(crm));
+  }
   if (page.crm_person) {
     const actions = `${page.id.split("/").slice(0, -2).join("/")}/actions/`; // le dossier des actions de son CRM
     return renderCrmPage(workspace, page, attachCrmPerson, (changed) => changed === page.id || changed.startsWith(actions));
@@ -915,7 +919,7 @@ function setOfflineButton(kept) {
 // une page déjà gardée a sa copie renouvelée à chaque affichage, la page principale aussi.
 async function showOfflineButton(workspace, page, root) {
   const isMain = page.id === root.id;
-  offlineButton.hidden = isMain || Boolean(page.mindmap || page.kanban || page.crm || page.crm_person);
+  offlineButton.hidden = isMain || Boolean(page.mindmap || page.kanban || page.crm || page.crm_person || page.crm_company);
   try {
     if (isMain) await offline.keepMain(workspace, page);
     const kept = await offline.isKept(workspace, page.id);

@@ -14,24 +14,34 @@ from wiki.domain.model import TYPE_PROPERTY, Page, PageType
 
 CRM_TYPE = "crm"
 FOLDER_TYPE = "crm-dossier"
+COMPANY_TYPE = "crm-entreprise"
 PERSON_TYPE = "crm-personne"
 ACTION_TYPE = "crm-action"
 PAGE_TYPE = PageType(CRM_TYPE, "un CRM")
 FOLDER_PAGE_TYPE = PageType(FOLDER_TYPE, "un dossier du CRM")
-PERSON_PAGE_TYPE = PageType(PERSON_TYPE, "une personne du CRM")
+COMPANY_PAGE_TYPE = PageType(COMPANY_TYPE, "une entreprise du CRM")
+# L'entreprise et le parcours d'une personne se changent dans le CRM (« Changer d'entreprise »).
+PERSON_PAGE_TYPE = PageType(PERSON_TYPE, "une personne du CRM", {
+    name: f"« {name} » se change dans le CRM (Changer d'entreprise)" for name in ("entreprise", "parcours")
+})
 # Les champs d'une action se changent dans le CRM : à la main, une valeur invalide la rendrait illisible.
 ACTION_PAGE_TYPE = PageType(ACTION_TYPE, "une action du CRM", {
     name: f"« {name} » se change dans le CRM" for name in ("personne", "sens", "statut", "date", "canal", "auteur", "entreprise")
 })
 # Les dossiers d'un CRM : (nom de la page, titre).
+COMPANIES_FOLDER = ("entreprises", "Entreprises")
 PEOPLE_FOLDER = ("personnes", "Personnes")
 ACTIONS_FOLDER = ("actions", "Actions")
-# L'entreprise des personnes qui n'en ont pas.
+# L'entreprise des personnes qui n'en ont pas : pas une page, l'absence d'entreprise. Elle existe donc toujours, ne
+# se renomme pas et ne se supprime pas.
 NODATA = "NODATA"
-# La propriété d'une personne qui nomme son entreprise.
+# La propriété d'une personne qui nomme son entreprise (le nom de sa page, en lien), et celle de son parcours.
 COMPANY_PROPERTY = "entreprise"
+CAREER_PROPERTY = "parcours"
 # Les champs facultatifs d'une personne, dans leur ordre d'affichage : des propriétés de sa page.
 PERSON_FIELDS = ("fonction", "email", "telephone", "linkedin")
+# Les champs facultatifs d'une entreprise, de même.
+COMPANY_FIELDS = ("site", "secteur", "adresse", "telephone")
 
 DIRECTIONS = ("IN", "OUT")
 STATUSES = ("TODO", "Progress", "WaitingFor", "Done", "Cancel")
@@ -57,6 +67,14 @@ class NotAnAction(ValueError):
     pass
 
 
+class NotACompany(ValueError):
+    pass
+
+
+class InvalidCompanyChange(ValueError):
+    pass
+
+
 def _is(page: Page, kind: str) -> bool:
     return any(p.name == TYPE_PROPERTY and p.value == kind for p in page.properties)
 
@@ -73,12 +91,16 @@ def is_action(page: Page) -> bool:
     return _is(page, ACTION_TYPE)
 
 
+def is_company(page: Page) -> bool:
+    return _is(page, COMPANY_TYPE)
+
+
 def _unlinked(value: str) -> str:
     return value.strip().removeprefix("[[").removesuffix("]]").strip()
 
 
 def company_of(page: Page) -> str:
-    """L'entreprise d'une personne ; NODATA si elle n'en a pas."""
+    """L'entreprise d'une personne (le nom de sa page) ; NODATA si elle n'en a pas."""
     return _unlinked(next((p.value for p in page.properties if p.name == COMPANY_PROPERTY), "")) or NODATA
 
 
@@ -172,3 +194,51 @@ def ordered(actions) -> tuple:
 def updated(before: Action, after: Action) -> Action:
     """L'action modifiée : son auteur, son entreprise et sa personne restent ceux d'origine."""
     return replace(after, author=before.author, company=before.company, person=before.person)
+
+
+# --- L'entreprise d'une personne et son parcours ---
+
+
+@dataclass(frozen=True)
+class Stint:
+    """Un passage dans une entreprise (le nom de sa page), du … au … (fin vide : elle y est encore)."""
+
+    company: str
+    start: str
+    end: str = ""
+
+
+@dataclass(frozen=True)
+class Career:
+    """L'entreprise d'une personne (le nom de sa page ; vide : NODATA) et son parcours, du plus ancien au plus récent."""
+
+    company: str = ""
+    stints: tuple[Stint, ...] = ()
+
+
+_STINT = re.compile(r"^\[\[([^\]]+)\]\][ \t]*·[ \t]*(\d{4}-\d{2}-\d{2})[ \t]*→[ \t]*(\d{4}-\d{2}-\d{2})?[ \t]*$")
+
+
+def stint_text(stint: Stint) -> str:
+    return f"[[{stint.company}]] · {stint.start} → {stint.end}".rstrip()
+
+
+def stint_from(text: str) -> Stint | None:
+    match = _STINT.match(text.strip())
+    return Stint(match[1].strip(), match[2], match[3] or "") if match else None
+
+
+def change_company(career: Career, company: str, day: str) -> Career:
+    """La personne rejoint company (vide : NODATA) le jour day : son passage en cours se ferme ce jour-là."""
+    if not _DATE.match(day) or not _is_day(day):
+        raise InvalidCompanyChange(f"date invalide : {day} (au format 2026-10-26)")
+    if company == career.company:
+        raise InvalidCompanyChange("la personne est déjà dans cette entreprise")
+    stints = list(career.stints)
+    if stints and not stints[-1].end and stints[-1].company == career.company:
+        if day < stints[-1].start:
+            raise InvalidCompanyChange(f"la personne est entrée dans son entreprise le {stints[-1].start}")
+        stints[-1] = replace(stints[-1], end=day)
+    if company:
+        stints.append(Stint(company, day))
+    return Career(company, tuple(stints))

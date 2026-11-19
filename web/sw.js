@@ -19,6 +19,8 @@ const SHELL = [
   "config.js",
   "confirm.js",
   "crm-model.js",
+  "crm-parts.js",
+  "crm-sheets.js",
   "crm.js",
   "dom.js",
   "index.html",

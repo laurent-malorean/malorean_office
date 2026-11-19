@@ -991,3 +991,19 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-card-date { color: var(--muted); font-size: 12px; }
 .crm-card.late .crm-card-date { color: var(--error); }
 .crm-card-person { margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+/* Entreprises du CRM : l'onglet, la fiche d'une entreprise, le parcours et le changement d'entreprise d'une personne. */
+.crm-companies { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
+.crm-company-row { display: grid; grid-template-columns: minmax(160px, 1fr) max-content max-content; gap: 16px; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+.crm-company-row:hover { background: var(--hover); }
+.crm-company-name { font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
+.crm-company-name.nodata, .crm-company-people, .crm-company-open { color: var(--muted); }
+.crm-company-people, .crm-company-open { font-size: 14px; }
+.crm-company-person { padding: 8px 0; border-top: 1px solid var(--border); }
+.crm-company-person-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.crm-company-person-name { font-weight: 600; color: var(--fg); }
+.crm-all-actions { margin-left: auto; color: var(--muted); font-size: 13px; }
+.crm-former { margin-top: 16px; }
+.crm-former summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.crm-career { margin: 0; padding-left: 20px; }
+.crm-career-form { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+.crm-warning { padding: 8px 12px; border-radius: 6px; background: rgb(var(--color-orange-rgb) / 0.15); }

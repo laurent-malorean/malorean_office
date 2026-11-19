@@ -19,7 +19,7 @@ from wiki.application.ports import (
     WorkspaceNotFound,
 )
 from wiki.application.imports import NotAPdf, NotAWebPage
-from wiki.domain.crm import InvalidAction, NotACrm, NotAnAction, NotAPerson
+from wiki.domain.crm import InvalidAction, InvalidCompanyChange, NotACompany, NotACrm, NotAnAction, NotAPerson
 from wiki.domain.kanban import InvalidBoard, NotABoard
 from wiki.domain.mindmap import InvalidMindMap, NodeNotFound, NotAMindMap
 from wiki.domain.editing import AmbiguousSection, InvalidBlockPosition, SectionNotFound
@@ -55,6 +55,8 @@ _ERRORS: list[tuple[type[Exception], int, str]] = [
     (NotACrm, 422, "{error}"),
     (NotAPerson, 422, "{error}"),
     (NotAnAction, 422, "{error}"),
+    (NotACompany, 422, "{error}"),
+    (InvalidCompanyChange, 422, "changement d'entreprise refusé : {error}"),
     (SectionNotFound, 422, "Section introuvable : {error}."),
     (AmbiguousSection, 422, "Section ambiguë : {error}."),
     (InvalidWorkspace, 422, "workspace invalide : {error}"),
