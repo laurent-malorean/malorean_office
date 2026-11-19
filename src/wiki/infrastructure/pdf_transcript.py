@@ -13,8 +13,6 @@ import contextlib
 import io
 from pathlib import Path
 
-import pymupdf
-import pymupdf4llm
 from markdown_it import MarkdownIt
 
 # Le transcript est rangé sous « ## Transcript » : ses titres descendent de deux niveaux (5 au plus).
@@ -28,6 +26,10 @@ class PdfTranscriber:
         self._layout_model = layout_model
 
     def transcribe(self, path: Path) -> str:
+        # Bibliothèque lourde (modèle ONNX) : chargée à la première transcription, pas au démarrage du wiki.
+        import pymupdf
+        import pymupdf4llm
+
         pymupdf4llm.use_layout(self._layout_model)
         options = {"use_ocr": False} if self._layout_model else {}
         # La bibliothèque écrit ses messages de travail sur la sortie : on les garde hors du journal du wiki.

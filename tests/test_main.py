@@ -182,3 +182,14 @@ def test_the_pdf_import_is_wired(setup):
     # Branché (pas 503) ; et l'adresse de la machine elle-même est refusée.
     assert response.status_code == 422
     assert "réseau local" in response.json()["detail"]
+
+
+def test_starting_the_wiki_does_not_load_the_pdf_library():
+    # Lourde (modèle ONNX) : chargée seulement à la première transcription, pas au démarrage (Raspberry Pi).
+    import subprocess
+    import sys
+
+    code = "import sys, wiki.main; print(any(m in sys.modules for m in ('pymupdf4llm', 'onnxruntime', 'pymupdf')))"
+    loaded = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.strip()
+
+    assert loaded == "False"
