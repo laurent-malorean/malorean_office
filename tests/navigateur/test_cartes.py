@@ -374,3 +374,47 @@ def test_a_huge_note_stops_at_800_pixels(wiki):
     page, scale = open_map(wiki, f"- Racine\n  - Énorme\n    > {huge}\n")
 
     assert abs(box(page, "Énorme")["width"] / scale - 800) < 1
+
+
+def drop_on_edge(page, source, target, edge):
+    """Glisse source sur le bord haut (« haut ») ou bas (« bas ») de target."""
+    start, end = box(page, source), box(page, target)
+    page.mouse.move(start["x"] + start["width"] / 2, start["y"] + start["height"] / 2)
+    page.mouse.down()
+    y = end["y"] + end["height"] * (0.1 if edge == "haut" else 0.9)
+    page.mouse.move(end["x"] + end["width"] / 2, y, steps=8)
+    page.mouse.up()
+
+
+def test_a_node_dropped_on_the_top_or_bottom_edge_of_a_sibling_is_reordered(wiki):
+    open_map(wiki, "- Racine\n  - B\n  - C\n  - D\n    - D1\n")
+    page = wiki.page
+
+    drop_on_edge(page, "D", "B", "haut")
+    saved(wiki, "- Racine\n  - D\n    - D1\n  - B\n  - C\n")
+
+    drop_on_edge(page, "B", "C", "bas")
+    saved(wiki, "- Racine\n  - D\n    - D1\n  - C\n  - B\n")
+
+
+def test_a_node_dropped_on_the_edge_of_a_node_elsewhere_joins_its_siblings(wiki):
+    open_map(wiki, "- Racine\n  - A\n    - A1\n    - A2\n  - B\n")
+    page = wiki.page
+
+    drop_on_edge(page, "B", "A2", "haut")
+
+    saved(wiki, "- Racine\n  - A\n    - A1\n    - B\n    - A2\n")
+
+
+def test_a_node_dragged_out_as_a_root_keeps_its_note_and_color(wiki):
+    open_map(wiki, "- Racine\n  - Idée <!-- couleur: rouge -->\n    > Sa note.\n")
+    page = wiki.page
+    start = box(page, "Idée")
+    surface = page.locator(".mindmap").bounding_box()
+
+    page.mouse.move(start["x"] + start["width"] / 2, start["y"] + start["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(surface["x"] + 120, surface["y"] + surface["height"] - 60, steps=8)
+    page.mouse.up()
+
+    saved(wiki, "- Racine\n- Idée <!-- couleur: rouge -->\n  > Sa note.\n")

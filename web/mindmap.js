@@ -8,7 +8,8 @@
 //   pendant la saisie : Maj+Entrée = une ligne de plus ; les lignes sous le titre sont la note du nœud (Markdown)
 //   clic droit (ou appui long sur écran tactile) sur un nœud : sa couleur (celles des canevas Obsidian ; elle ne
 //   vaut que pour lui), et les actions
-//   glisser un nœud sur un autre : il en devient l'enfant ; sur le vide : il devient une racine
+//   glisser un nœud au milieu d'un autre : il en devient l'enfant ; sur son bord haut ou bas : il se place
+//   au-dessus ou en dessous (parmi ses frères) ; sur le vide : il devient une racine
 //   glisser le fond : déplacer la vue ; Ctrl + molette (ou pincer) : zoomer ; molette : déplacer la vue
 
 import { el } from "./dom.js";
@@ -408,18 +409,26 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     return [(clientX - rect.left - view.x) / view.scale, (clientY - rect.top - view.y) / view.scale];
   };
 
-  function moveNode(path, target, dropX, dropY) {
+  // drop : { path, place } — place « child » (devenir son enfant), « before » ou « after » (se placer au-dessus
+  // ou en dessous de lui) ; null : sur le vide.
+  function moveNode(path, drop, dropX, dropY) {
     const node = nodeAt(path);
-    if (target) {
-      if (isInside(target, path) || samePath(target, path.slice(0, -1))) return false; // sa propre branche, ou rien ne change
-      const parent = nodeAt(target);
-      siblingsOf(path).splice(path.at(-1), 1);
-      parent.children.push(node);
-    } else if (path.length === 1) {
+    if (!drop && path.length === 1) {
       Object.assign(roots[path[0]], { x: round(dropX), y: round(dropY) });
     } else {
-      siblingsOf(path).splice(path.at(-1), 1);
-      roots.push({ x: round(dropX), y: round(dropY), text: node.text, children: node.children });
+      if (drop && drop.place === "child" && samePath(drop.path, path.slice(0, -1))) return false; // rien ne change
+      if (drop && drop.place !== "child" && samePath(drop.path, path)) return false;
+      const target = drop && nodeAt(drop.path);
+      siblingsOf(path).splice(path.at(-1), 1); // les chemins changent : la cible est retrouvée par elle-même
+      const { x, y, ...moved } = node; // une racine qui rejoint un parent n'a plus de place à elle
+      if (!drop) {
+        roots.push({ ...moved, x: round(dropX), y: round(dropY) });
+      } else if (drop.place === "child") {
+        target.children.push(moved);
+      } else {
+        const where = locate(target);
+        where.list.splice(where.index + (drop.place === "after" ? 1 : 0), 0, moved);
+      }
     }
     selected = null;
     save();
@@ -500,14 +509,35 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   surface.addEventListener("pointerup", finishGesture);
   surface.addEventListener("pointercancel", finishGesture);
 
+  // Où déposer : au milieu d'un nœud, il devient le parent ; sur son quart haut ou bas, le nœud déplacé se place
+  // au-dessus ou en dessous de lui (une racine, placée librement, n'a que le milieu).
   function dropTarget(clientX, clientY, dragged) {
-    for (const element of nodes.querySelectorAll(".drop-target")) element.classList.remove("drop-target");
+    for (const element of nodes.querySelectorAll(".drop-target, .drop-before, .drop-after")) {
+      element.classList.remove("drop-target", "drop-before", "drop-after");
+    }
     const under = document.elementsFromPoint(clientX, clientY).find((e) => e.classList?.contains("mindmap-node") && !e.classList.contains("dragging"));
     if (!under) return null;
     const path = under.dataset.path.split(".").map(Number);
     if (isInside(path, dragged)) return null; // sa propre branche
-    under.classList.add("drop-target");
-    return path;
+    const rect = under.getBoundingClientRect();
+    const share = (clientY - rect.top) / rect.height;
+    const place = path.length === 1 ? "child" : share < 0.25 ? "before" : share > 0.75 ? "after" : "child";
+    under.classList.add({ child: "drop-target", before: "drop-before", after: "drop-after" }[place]);
+    return { path, place };
+  }
+
+  // La liste (racines, ou enfants d'un parent) qui contient ce nœud, et sa place dans cette liste.
+  function locate(target) {
+    const search = (list) => {
+      const index = list.indexOf(target);
+      if (index >= 0) return { list, index };
+      for (const node of list) {
+        const found = search(node.children);
+        if (found) return found;
+      }
+      return null;
+    };
+    return search(roots);
   }
 
   const distance = () => {

@@ -765,6 +765,8 @@ dialog.confirm p { margin: 0 0 20px; color: var(--muted); }
 .mindmap-node.selected { border-color: var(--fg); box-shadow: 0 0 0 2px var(--hover); }
 .mindmap-node.dragging { opacity: 0.6; pointer-events: none; z-index: 2; }
 .mindmap-node.drop-target { border-color: var(--fg); background: var(--hover); }
+.mindmap-node.drop-before { box-shadow: 0 -3px 0 0 var(--fg); }
+.mindmap-node.drop-after { box-shadow: 0 3px 0 0 var(--fg); }
 .mindmap-node { width: max-content; text-align: left; }
 .mindmap-note { margin-top: 4px; font-size: 0.85em; font-weight: normal; color: var(--muted); white-space: normal; max-width: 40ch; }
 .mindmap-note > :first-child { margin-top: 0; }
