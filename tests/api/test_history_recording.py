@@ -25,7 +25,7 @@ def setup():
     repo.add_page("doc", "accueil", "Accueil")
     repo.add_page("notes", "index", "Notes")
     changes, history = Changes(), History()
-    app = create_app(repo, accounts=InMemoryAccounts({"laurent": "x"}), api_keys=Keys(), secret_key="k",
+    app = create_app(repo, accounts=InMemoryAccounts({"laurent": "x", "marie": "x"}), api_keys=Keys(), secret_key="k",
                      page_changes=changes, history=history, history_calm=0.1)
     with TestClient(app) as client:
         yield client, changes, history
@@ -49,31 +49,47 @@ def wait_for(history, count=1):
     return history.records
 
 
-def test_a_change_made_in_the_browser_is_signed_by_the_person(setup):
-    client, changes, history = setup
-    client.post("/api/connexion", json={"login": "laurent", "password": "x"})
-    version = client.get("/api/workspaces/doc/source/accueil").json()["version"]
-    client.put("/api/workspaces/doc/source/accueil", json={"markdown": "Nouveau.", "version": version})
+def login(client, name="laurent"):
+    client.post("/api/connexion", json={"login": name, "password": "x"})
 
-    changes.pending.put(PageChange("doc", PageId.parse("accueil")))
+
+def write(client, workspace, page, markdown):
+    version = client.get(f"/api/workspaces/{workspace}/source/{page}").json()["version"]
+    assert client.put(f"/api/workspaces/{workspace}/source/{page}",
+                      json={"markdown": markdown, "version": version}).status_code == 200
+
+
+def test_a_change_made_in_the_browser_is_signed_by_the_person_without_waiting_for_the_disk(setup):
+    client, _, history = setup
+    login(client)
+    write(client, "doc", "accueil", "Nouveau.")
 
     assert wait_for(history) == [("doc", "laurent", "Modifié : accueil")]
 
 
-def test_a_change_made_by_an_ai_is_signed_by_its_key(setup):
+def test_a_change_made_by_the_wiki_then_seen_on_the_disk_makes_one_version(setup):
     client, changes, history = setup
-    append_by_mcp(client, "doc", "accueil")
-
+    login(client)
+    write(client, "doc", "accueil", "Nouveau.")
     changes.pending.put(PageChange("doc", PageId.parse("accueil")))
 
-    assert wait_for(history) == [("doc", "clé chatgpt", "Modifié : accueil")]
+    time.sleep(0.4)
+    assert history.records == [("doc", "laurent", "Modifié : accueil")]
 
 
-def test_a_change_made_by_an_ai_in_another_workspace_of_its_key_is_signed_by_it(setup):
-    client, changes, history = setup
+def test_two_people_writing_at_the_same_time_each_get_their_version(setup):
+    client, _, history = setup
+    login(client, "laurent")
+    write(client, "doc", "accueil", "De Laurent.")
+    login(client, "marie")
+    write(client, "notes", "index", "De Marie.")
+
+    assert sorted(wait_for(history, 2)) == [("doc", "laurent", "Modifié : accueil"), ("notes", "marie", "Modifié : index")]
+
+
+def test_a_change_made_by_an_ai_is_signed_by_its_key(setup):
+    client, _, history = setup
     append_by_mcp(client, "notes", "index")
-
-    changes.pending.put(PageChange("notes", PageId.parse("index")))
 
     assert wait_for(history) == [("notes", "clé chatgpt", "Modifié : index")]
 

@@ -104,10 +104,13 @@ class History(Protocol):
 
 @dataclass(frozen=True)
 class PageChange:
-    """Une page a été créée, modifiée ou supprimée (par le wiki, à la main ou dans Obsidian)."""
+    """Une page a été créée, modifiée ou supprimée (par le wiki, à la main ou dans Obsidian). page : None quand
+    l'opération touche plusieurs pages (déplacement, corbeille) ; author : qui l'a faite par le wiki, None si elle n'a
+    été vue que sur le disque."""
 
     workspace: str
-    page: PageId
+    page: PageId | None
+    author: str | None = None
 
 
 class PageChanges(Protocol):

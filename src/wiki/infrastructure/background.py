@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import logging
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -15,7 +16,8 @@ class ThreadBackground:
         self._executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="arriere-plan")
 
     def run(self, task: Callable[[], None]) -> None:
-        self._executor.submit(self._safely, task)
+        # Avec le contexte de qui l'a lancée : l'écriture finale porte son nom dans l'historique.
+        self._executor.submit(contextvars.copy_context().run, self._safely, task)
 
     @staticmethod
     def _safely(task: Callable[[], None]) -> None:

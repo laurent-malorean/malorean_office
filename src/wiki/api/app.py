@@ -31,8 +31,8 @@ from wiki.api.schemas import LoginIn, SessionOut
 from wiki.api.scope import workspace_in_path_allowed
 from wiki.api.security import Clock, InMemoryRevokedSessions, LoginThrottle, SessionSigner
 from wiki.api.trash import trash_routes
-from wiki.application.history import Authors, VersionRecorder
-from wiki.application.ports import Accounts, ApiKey, ApiKeys, History, PageChanges, RevokedSessions, WorkspaceRepository
+from wiki.application.history import RecordedWrites, VersionRecorder, current_author
+from wiki.application.ports import Accounts, ApiKey, ApiKeys, History, PageChange, PageChanges, RevokedSessions, WorkspaceRepository
 from wiki.application.imports import ImportPage, ImportPageAtEnd, ImportPdf, ImportPdfAtEnd
 
 
@@ -97,10 +97,17 @@ def create_app(
     clock: Clock = time.time,
 ) -> FastAPI:
     revoked = revoked_sessions or InMemoryRevokedSessions()
+    # Chaque écriture faite par le wiki est signalée, avec son auteur, à l'enregistrement des versions (une fois lancé).
+    recording: list[tuple[asyncio.AbstractEventLoop, asyncio.Queue[PageChange]]] = []
+
+    def report_write(workspace: str, page, author: str) -> None:
+        for loop, queue in recording:
+            loop.call_soon_threadsafe(queue.put_nowait, PageChange(workspace, page, author))
+
+    repository = RecordedWrites(repository, report_write)
     pdf_import_at_end = ImportPdfAtEnd(pdf_import, repository) if pdf_import else None
     page_import_at_end = ImportPageAtEnd(page_import, repository) if page_import else None
     hub = ChangeHub()
-    authors = Authors()
     mcp_routes, mcp_sessions = create_mcp(repository, pdf_import_at_end, page_import_at_end)
 
     def read_ahead() -> None:
@@ -125,23 +132,20 @@ def create_app(
         tasks = []
         with hub.listen() as changes_to_record:
             if history is not None:
-                tasks.append(asyncio.create_task(VersionRecorder(history, authors, history_calm).run(changes_to_record)))
+                recording.append((asyncio.get_running_loop(), changes_to_record))
+                tasks.append(asyncio.create_task(VersionRecorder(history, history_calm).run(changes_to_record)))
             if page_changes is not None:
                 tasks.append(asyncio.create_task(hub.run(page_changes)))
             try:
                 async with mcp_sessions.run():
                     yield
             finally:
+                recording.clear()
                 for task in tasks:
                     task.cancel()
                 save_indexes()
 
-    def note_author(request: Request) -> None:
-        """Une modification d'un workspace par le wiki : sa prochaine version portera ce nom."""
-        if request.method in WRITING_METHODS and "workspace" in request.path_params:
-            authors.note(request.path_params["workspace"], getattr(request.state, "login", "?"))
-
-    app = FastAPI(title="Wiki", dependencies=[Depends(workspace_in_path_allowed), Depends(note_author)], lifespan=lifespan)
+    app = FastAPI(title="Wiki", dependencies=[Depends(workspace_in_path_allowed)], lifespan=lifespan)
     sessions = SessionSigner(secret_key, SESSION_DURATION, clock)
     throttle = LoginThrottle(clock)
     checking = threading.BoundedSemaphore(MAX_SIMULTANEOUS_CHECKS)
@@ -173,11 +177,7 @@ def create_app(
                 return JSONResponse(status_code=401, content={"detail": "Connexion requise."})
             request.state.login = login
             request.state.workspaces = workspaces  # None : tous les workspaces
-            if workspaces is not None and request.method in WRITING_METHODS:
-                # Une IA (clé d'API) qui écrit : le workspace visé est dans le corps de la requête ; ses workspaces
-                # sont tous notés (une modification hors du wiki dans la minute lui serait attribuée).
-                for workspace in workspaces:
-                    authors.note(workspace, login)
+            current_author.set(login)  # l'auteur des écritures de cette requête
         return await call_next(request)
 
     # En-têtes de sécurité sur toutes les réponses : le wiki ne s'affiche pas dans le cadre d'un autre site, et ses
