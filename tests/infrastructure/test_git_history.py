@@ -1,0 +1,80 @@
+"""Historique d'un workspace dans git : une version par enregistrement, avec son auteur ; lecture d'une page
+telle qu'elle était."""
+
+from pathlib import Path
+
+import pytest
+
+from wiki.domain.model import PageId
+from wiki.infrastructure.git_history import GitHistory
+
+ACCUEIL = PageId.parse("accueil")
+
+
+@pytest.fixture
+def root(tmp_path: Path) -> Path:
+    (tmp_path / "doc").mkdir()
+    (tmp_path / "doc/accueil.md").write_text("---\ntitle: Accueil\n---\nv1\n", encoding="utf-8")
+    return tmp_path
+
+
+def edit(root: Path, text: str) -> None:
+    (root / "doc/accueil.md").write_text(f"---\ntitle: Accueil\n---\n{text}\n", encoding="utf-8")
+
+
+def test_each_record_is_a_version_with_its_author(root):
+    history = GitHistory(root)
+    history.record("doc", "laurent", "Accueil modifiée")
+    edit(root, "v2")
+    history.record("doc", "clé chatgpt", "Accueil modifiée")
+
+    versions = history.versions("doc", ACCUEIL)
+
+    assert [(v.author, v.message) for v in versions] == [("clé chatgpt", "Accueil modifiée"), ("laurent", "Accueil modifiée")]
+    assert versions[0].date >= versions[1].date
+
+
+def test_nothing_changed_means_no_new_version(root):
+    history = GitHistory(root)
+    history.record("doc", "laurent", "a")
+
+    assert history.record("doc", "laurent", "b") is None
+    assert len(history.versions("doc", ACCUEIL)) == 1
+
+
+def test_a_page_is_read_as_it_was(root):
+    history = GitHistory(root)
+    history.record("doc", "laurent", "v1")
+    edit(root, "v2")
+    history.record("doc", "laurent", "v2")
+
+    old = history.versions("doc", ACCUEIL)[-1]
+
+    assert history.page_at("doc", ACCUEIL, old.id).endswith("v1\n")
+
+
+def test_the_history_follows_a_page_into_the_trash_and_back(root):
+    history = GitHistory(root)
+    (root / "doc/accueil").mkdir()
+    page = root / "doc/accueil/note.md"
+    page.write_text("---\ntitle: Note\n---\nnote\n", encoding="utf-8")
+    history.record("doc", "laurent", "créée")
+    trash = root / "doc/.corbeille/1/accueil"
+    trash.mkdir(parents=True)
+    page.rename(trash / "note.md")
+    history.record("doc", "laurent", "à la corbeille")
+    (trash / "note.md").rename(page)
+    history.record("doc", "laurent", "restaurée")
+
+    assert [v.message for v in history.versions("doc", PageId.parse("accueil/note"))] == ["restaurée", "à la corbeille", "créée"]
+
+
+def test_temporary_files_are_not_kept(root):
+    history = GitHistory(root)
+    (root / "doc/.accueil.md.tmp").write_text("en cours", encoding="utf-8")
+    (root / "doc/.obsidian").mkdir()
+    (root / "doc/.obsidian/app.json").write_text("{}", encoding="utf-8")
+
+    history.record("doc", "laurent", "a")
+
+    assert history.tracked("doc") == ["accueil.md"]

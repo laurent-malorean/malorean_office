@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from collections.abc import AsyncIterator, Callable, Mapping
 from typing import Any, BinaryIO
 from typing import Protocol
@@ -72,6 +73,28 @@ class Download:
 
     def __exit__(self, *exc: object) -> None:
         self.content.close()
+
+
+@dataclass(frozen=True)
+class Version:
+    """Une version enregistrée d'une page : quand, par qui, pourquoi."""
+
+    id: str
+    date: datetime
+    author: str
+    message: str
+
+
+class History(Protocol):
+    def record(self, workspace: str, author: str, message: str) -> str | None:
+        """Enregistre l'état du workspace comme une version ; None s'il n'a pas changé."""
+        ...
+
+    def versions(self, workspace: str, page_id: PageId, limit: int = 100) -> list[Version]: ...
+
+    def page_at(self, workspace: str, page_id: PageId, version_id: str) -> str:
+        """Le fichier de la page (en-tête compris) tel qu'il était dans cette version."""
+        ...
 
 
 @dataclass(frozen=True)
