@@ -21,3 +21,7 @@ Les pages listées en bas sont ses **pages enfants**. Chacune peut avoir ses pro
 [Mise en forme](accueil/mise-en-forme.md)
 
 [Pièce jointe](accueil/piece-jointe.md)
+
+[Mind001](accueil/mind001.md)
+
+[dd](accueil/dd.md)
