@@ -5,6 +5,7 @@
 // (kanban-view.js) et ce module, qui tient l'état de la saisie, traduit chaque geste en opération sur le modèle et
 // enregistre le tableau entier (synced-document.js, version vérifiée).
 
+import { pageUrl } from "./api-client.js";
 import { notify } from "./notify.js";
 import { el } from "./dom.js";
 import { confirmDialog } from "./confirm.js";
@@ -14,7 +15,7 @@ import * as model from "./kanban-board.js";
 import { renderBoard, renderCardDialog } from "./kanban-view.js";
 
 export async function attachKanban({ container, workspace, pageId, api, login }) {
-  const url = `/workspaces/${encodeURIComponent(workspace)}/kanban/${pageId.split("/").map(encodeURIComponent).join("/")}`;
+  const url = pageUrl(workspace, "kanban", pageId);
   const loaded = await api(url);
   let columns = loaded.columns;
   let addingCardTo = null; // colonne où l'on saisit une nouvelle carte

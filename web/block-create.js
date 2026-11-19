@@ -4,6 +4,7 @@
 // ctx : { api, workspace, page() (la page affichée), insertEditorAt(position, élément), setEditor(éditeur ou null),
 // show(page) (la redessiner), send(action) (une opération sur un bloc, block-edits.js) }.
 
+import { pageUrl } from "./api-client.js";
 import { el, pageHref } from "./dom.js";
 import { notify } from "./notify.js";
 
@@ -15,11 +16,10 @@ const NEW_PAGE = {
 
 export function blockCreation(ctx) {
   const { api, workspace } = ctx;
-  const pagePath = () => ctx.page().id.split("/").map(encodeURIComponent).join("/");
 
   async function createPage(position, title, kind = "page") {
     try {
-      const child = await api(`/workspaces/${encodeURIComponent(workspace)}/${NEW_PAGE[kind].route}/${pagePath()}`, {
+      const child = await api(pageUrl(workspace, NEW_PAGE[kind].route, ctx.page().id), {
         method: "POST",
         body: { title, position, version: ctx.page().version },
       });
@@ -38,17 +38,13 @@ export function blockCreation(ctx) {
     const query = new URLSearchParams({ name: file.name, position, version });
     notify(`Envoi de « ${file.name} »…`);
     try {
-      const response = await fetch(`/api/workspaces/${encodeURIComponent(workspace)}/attachments/${pagePath()}?${query}`, { method: "POST", body: file });
-      if (!response.ok) {
-        const detail = await response.json().catch(() => null);
-        throw new Error(typeof detail?.detail === "string" ? detail.detail : response.statusText);
-      }
+      await api(`${pageUrl(workspace, "attachments", ctx.page().id)}?${query}`, { method: "POST", file });
       notify(`« ${file.name} » est joint à la page.`);
     } catch (error) {
       notify(error.message, "error");
     }
     ctx.setEditor(null);
-    ctx.show(await api(`/workspaces/${encodeURIComponent(workspace)}/pages/${pagePath()}`));
+    ctx.show(await api(pageUrl(workspace, "pages", ctx.page().id)));
   }
 
   // Ouvre le sélecteur de fichiers (dans le geste de l'utilisateur : sinon le navigateur le bloque).
@@ -90,7 +86,7 @@ export function blockCreation(ctx) {
       done = true;
       notify("Téléchargement du PDF…");
       try {
-        const child = await api(`/workspaces/${encodeURIComponent(workspace)}/imports/${pagePath()}`, {
+        const child = await api(pageUrl(workspace, "imports", ctx.page().id), {
           method: "POST",
           body: { url: url.value.trim(), title: title.value.trim(), position, version: ctx.page().version },
         });

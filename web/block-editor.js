@@ -6,6 +6,7 @@
 // ce qui se crée à l'endroit d'un bloc : page, carte, tableau, pièce jointe, PDF (block-create.js) ; et ce module :
 // la saisie d'un bloc (zone de texte, menu « / », choix d'une page à lier, raccourcis).
 
+import { pageUrl } from "./api-client.js";
 import { el } from "./dom.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
@@ -210,7 +211,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
       picker.hidden = true;
       try {
         const { markdown } = await api(
-          `/workspaces/${encodeURIComponent(workspace)}/link/${page.id.split("/").map(encodeURIComponent).join("/")}?target=${encodeURIComponent(target.id)}`,
+          `${pageUrl(workspace, "link", page.id)}?target=${encodeURIComponent(target.id)}`,
         );
         textarea.setRangeText(markdown, range.start, range.end, "end");
         resize();

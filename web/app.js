@@ -1,6 +1,7 @@
 // Front de lecture : client de l'API, sans étape de build.
 // Routes : #/  →  premier workspace ; #/<workspace>  →  sa page principale ; #/<workspace>/<page>  →  page.
 
+import { createApi, pageUrl, workspaceUrl } from "./api-client.js";
 import { $, el, pageHref } from "./dom.js";
 import { renderBlocks } from "./render.js";
 import { clearSearch, initSearch, setSearchWorkspace } from "./search.js";
@@ -22,27 +23,9 @@ const tree = $("tree");
 const workspaceButton = $("workspace-button");
 const workspaceMenu = $("workspace-menu");
 
-async function api(path, { method = "GET", body } = {}) {
-  const response = await fetch(`/api${path}`, {
-    method,
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const data = response.status === 204 ? null : await response.json();
-  // Session absente ou expirée : on demande de se connecter, puis on reprend où on en était.
-  if (response.status === 401 && path !== "/connexion") {
-    showLogin();
-    const error = new Error("Connexion requise.");
-    error.status = 401;
-    throw error;
-  }
-  if (!response.ok) {
-    const error = new Error(typeof data?.detail === "string" ? data.detail : response.statusText);
-    error.status = response.status;
-    throw error;
-  }
-  return data;
-}
+// Le client du serveur (api-client.js) ; une session absente ou expirée : on demande de se connecter, puis on
+// reprend où on en était.
+const api = createApi({ onUnauthorized: () => showLogin() });
 
 // --- Connexion ---
 
@@ -124,7 +107,7 @@ function askBranch(workspace, pageId, refresh = false) {
   const key = branchKey(workspace, pageId);
   if (asked.has(key) || (branches.has(key) && !refresh)) return;
   asked.add(key);
-  api(`/workspaces/${encodeURIComponent(workspace)}/branch/${pageId.split("/").map(encodeURIComponent).join("/")}`)
+  api(pageUrl(workspace, "branch", pageId))
     .then((branch) => branches.set(key, branch))
     .catch((error) => (branches.delete(key), error.status !== 404 && notify(error.message, "error")))
     .finally(() => {
@@ -355,7 +338,7 @@ function renderBacklinks(workspace, page, after) {
   button.onclick = async () => {
     button.disabled = true;
     try {
-      const sources = await api(`/workspaces/${encodeURIComponent(workspace)}/backlinks/${page.id.split("/").map(encodeURIComponent).join("/")}`);
+      const sources = await api(pageUrl(workspace, "backlinks", page.id));
       section.replaceChildren(
         el("h2", {}, ["Pages qui pointent ici"]),
         sources.length
@@ -379,7 +362,7 @@ function renderPage(workspace, page, root) {
   editButton.hidden = false;
   historyButton.hidden = false;
   downloadLink.hidden = false;
-  downloadLink.href = `/api/workspaces/${encodeURIComponent(workspace)}/download/${page.id.split("/").map(encodeURIComponent).join("/")}`;
+  downloadLink.href = `/api${pageUrl(workspace, "download", page.id)}`;
   moveButton.hidden = page.id === root.id; // la page principale ne se déplace pas
   moveButton.onclick = (event) => {
     event.stopPropagation();
@@ -397,7 +380,7 @@ function renderPage(workspace, page, root) {
     const detail = page.children.length ? " et ses pages enfants" : "";
     if (!confirm(`Envoyer « ${page.title} »${detail} dans la corbeille ?`)) return;
     try {
-      await api(`/workspaces/${encodeURIComponent(workspace)}/pages/${page.id.split("/").map(encodeURIComponent).join("/")}`, { method: "DELETE" });
+      await api(pageUrl(workspace, "pages", page.id), { method: "DELETE" });
       notify(`« ${page.title} » est dans la corbeille.`);
       location.hash = pageHref(workspace, page.breadcrumb.at(-2).id);
     } catch (error) {
@@ -436,7 +419,7 @@ function renderPage(workspace, page, root) {
     page,
     workspace,
     api,
-    findPages: (query) => api(`/workspaces/${encodeURIComponent(workspace)}/find?q=${encodeURIComponent(query)}&in_path=false&limit=9`),
+    findPages: (query) => api(workspaceUrl(workspace, `find?q=${encodeURIComponent(query)}&in_path=false&limit=9`)),
     onChange: (updated) => renderPage(workspace, updated, root),
   });
   renderBacklinks(workspace, page, children);
@@ -481,7 +464,7 @@ async function checkForNewVersion(workspace, page) {
   if (!content.isConnected || location.hash !== pageHref(workspace, page.id)) return;
   let latest;
   try {
-    latest = await api(`/workspaces/${encodeURIComponent(workspace)}/pages/${page.id.split("/").map(encodeURIComponent).join("/")}`);
+    latest = await api(pageUrl(workspace, "pages", page.id));
   } catch {
     return; // page supprimée, connexion perdue… : la prochaine navigation le dira
   }
@@ -521,7 +504,7 @@ function openMovePicker(workspace, page, root) {
   const move = async (destination) => {
     movePicker.hidden = true;
     try {
-      const moved = await api(`/workspaces/${encodeURIComponent(workspace)}/move/${page.id.split("/").map(encodeURIComponent).join("/")}`, {
+      const moved = await api(pageUrl(workspace, "move", page.id), {
         method: "POST",
         body: { parent: destination.id },
       });
@@ -535,7 +518,7 @@ function openMovePicker(workspace, page, root) {
     const ask = ++asked;
     let found;
     try {
-      found = await api(`/workspaces/${encodeURIComponent(workspace)}/find?q=${encodeURIComponent(input.value)}&limit=40`);
+      found = await api(workspaceUrl(workspace, `find?q=${encodeURIComponent(input.value)}&limit=40`));
     } catch (error) {
       return notify(error.message, "error");
     }
@@ -569,11 +552,10 @@ function openMovePicker(workspace, page, root) {
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
 
 async function openHistory(workspace, page, root) {
-  const path = page.id.split("/").map(encodeURIComponent).join("/");
   historyList.replaceChildren(el("div", { class: "history-empty" }, ["Chargement…"]));
   historyList.hidden = false;
   try {
-    const versions = await api(`/workspaces/${encodeURIComponent(workspace)}/history/${path}`);
+    const versions = await api(pageUrl(workspace, "history", page.id));
     historyList.replaceChildren(
       ...(versions.length
         ? versions.map((version) =>
@@ -593,17 +575,16 @@ async function openHistory(workspace, page, root) {
 async function showOldVersion(workspace, page, root, version) {
   historyList.hidden = true;
   movePicker.hidden = true;
-  const path = page.id.split("/").map(encodeURIComponent).join("/");
   let old;
   try {
-    old = await api(`/workspaces/${encodeURIComponent(workspace)}/versions/${version.id}/${path}`);
+    old = await api(pageUrl(workspace, `versions/${version.id}`, page.id));
   } catch (error) {
     notify(error.message, "error");
     return;
   }
   const restore = async () => {
     try {
-      await api(`/workspaces/${encodeURIComponent(workspace)}/versions/${version.id}/restore/${path}`, { method: "POST", body: { version: page.version } });
+      await api(pageUrl(workspace, `versions/${version.id}/restore`, page.id), { method: "POST", body: { version: page.version } });
       notify("Version restaurée.");
     } catch (error) {
       notify(error.message, "error");
@@ -734,8 +715,7 @@ function editableTitle(workspace, page) {
       title.textContent = page.title;
       return;
     }
-    const path = page.id.split("/").map(encodeURIComponent).join("/");
-    const rename = (version) => api(`/workspaces/${encodeURIComponent(workspace)}/title/${path}`, {
+      const rename = (version) => api(pageUrl(workspace, "title", page.id), {
       method: "PUT",
       body: { title: value, version },
     });
@@ -745,7 +725,7 @@ function editableTitle(workspace, page) {
       } catch (error) {
         if (error.status !== 409) throw error;
         // La page a changé ailleurs entre-temps : le titre saisi est enregistré sur sa nouvelle version.
-        await rename((await api(`/workspaces/${encodeURIComponent(workspace)}/pages/${path}`)).version);
+        await rename((await api(pageUrl(workspace, "pages", page.id))).version);
       }
       notify("Titre enregistré.");
       route();
@@ -772,7 +752,7 @@ function renderError(message) {
 const TRASH = ":corbeille";
 
 async function renderTrash(workspace) {
-  const entries = await api(`/workspaces/${encodeURIComponent(workspace)}/trash`);
+  const entries = await api(workspaceUrl(workspace, `trash`));
   document.title = "Corbeille";
   editButton.hidden = true;
   deleteButton.hidden = true;
@@ -785,7 +765,7 @@ async function renderTrash(workspace) {
   breadcrumb.replaceChildren(el("span", { class: "crumb current" }, ["Corbeille"]));
   const restore = async (entry) => {
     try {
-      const page = await api(`/workspaces/${encodeURIComponent(workspace)}/trash/${encodeURIComponent(entry.id)}/restore`, { method: "POST" });
+      const page = await api(workspaceUrl(workspace, `trash/${encodeURIComponent(entry.id)}/restore`), { method: "POST" });
       const moved = page.id !== entry.original;
       notify(moved ? `« ${page.title} » restaurée sous la page principale (sa page parente est absente).` : `« ${page.title} » restaurée.`);
       location.hash = pageHref(workspace, page.id);
@@ -805,7 +785,7 @@ async function renderTrash(workspace) {
     });
     if (!ok) return;
     try {
-      await api(`/workspaces/${encodeURIComponent(workspace)}/trash/purge`, { method: "POST", body: { ids: chosen.map((e) => e.id) } });
+      await api(workspaceUrl(workspace, `trash/purge`), { method: "POST", body: { ids: chosen.map((e) => e.id) } });
       notify(chosen.length === 1 ? `« ${chosen[0].title} » est supprimée définitivement.` : `${chosen.length} pages supprimées définitivement.`);
     } catch (error) {
       notify(error.message, "error");
@@ -906,7 +886,7 @@ async function route() {
       return location.replace(pageHref(workspaces[0].name, workspaces[0].main_page));
     }
     if (!rest.length) {
-      const ws = await api(`/workspaces/${encodeURIComponent(workspace)}`);
+      const ws = await api(workspaceUrl(workspace));
       return location.replace(pageHref(ws.name, ws.main_page));
     }
     trashLink.href = `#/${encodeURIComponent(workspace)}/${TRASH}`;
@@ -923,7 +903,7 @@ async function route() {
     openPathTo(workspace, pageId);
     renderTree(workspace, main, pageId);
     const shown = currentHash;
-    const page = await api(`/workspaces/${encodeURIComponent(workspace)}/pages/${rest.map(encodeURIComponent).join("/")}`);
+    const page = await api(pageUrl(workspace, "pages", rest.join("/")));
     if (currentHash !== shown) return; // on est allé ailleurs entre-temps : cette page n'est plus à afficher
     setSearchWorkspace(workspace);
     clearSearch();

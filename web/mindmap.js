@@ -15,6 +15,7 @@
 //   au-dessus ou en dessous (parmi ses frères) ; sur le vide : il devient une racine
 //   glisser le fond : déplacer la vue ; Ctrl + molette (ou pincer) : zoomer ; molette : déplacer la vue
 
+import { pageUrl } from "./api-client.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import * as mapTree from "./mindmap-tree.js";
@@ -34,7 +35,7 @@ const DRAG_THRESHOLD = 4;
 const LONG_PRESS = 500; // ms : un appui tactile maintenu ouvre le menu du nœud
 
 export async function attachMindMap({ container, workspace, pageId, api }) {
-  const url = `/workspaces/${encodeURIComponent(workspace)}/mindmap/${pageId.split("/").map(encodeURIComponent).join("/")}`;
+  const url = pageUrl(workspace, "mindmap", pageId);
   const loaded = await api(url);
   let roots = loaded.roots;
   let selected = null; // chemin du nœud choisi : [racine, enfant, petit-enfant…]

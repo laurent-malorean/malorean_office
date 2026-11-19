@@ -3,12 +3,12 @@
 // version (rebase-edit.js) : rien de ce qui a été saisi n'est perdu. Supprimer un bloc modifié ailleurs entre-temps
 // effacerait ce changement : c'est demandé d'abord (confirm).
 
+import { pageUrl } from "./api-client.js";
 import { rebaseEdit } from "./rebase-edit.js";
 
 export function blockEdits({ api, workspace, pageId, notify, onChange, confirm = async () => false }) {
-  const pagePath = pageId.split("/").map(encodeURIComponent).join("/");
-  const blocksUrl = `/workspaces/${encodeURIComponent(workspace)}/blocks/${pagePath}`;
-  const pageUrl = `/workspaces/${encodeURIComponent(workspace)}/pages/${pagePath}`;
+  const blocksUrl = pageUrl(workspace, "blocks", pageId);
+  const pageAddress = pageUrl(workspace, "pages", pageId);
 
   // La page renvoyée par le serveur, montrée (onChange) ; null si l'opération n'a pas été faite.
   async function send(action, page) {
@@ -25,7 +25,7 @@ export function blockEdits({ api, workspace, pageId, notify, onChange, confirm =
 
   async function sendAgain(action, page) {
     try {
-      const fresh = await api(pageUrl);
+      const fresh = await api(pageAddress);
       const rebased = rebaseEdit(action, page.sources, fresh.sources);
       if (!rebased) {
         notify("La page a changé ailleurs : ce bloc n'y est plus tel quel, rien n'a été fait.", "error");
@@ -58,5 +58,5 @@ export function blockEdits({ api, workspace, pageId, notify, onChange, confirm =
     }
   }
 
-  return { send, reload: () => api(pageUrl) };
+  return { send, reload: () => api(pageAddress) };
 }

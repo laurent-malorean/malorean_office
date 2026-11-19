@@ -1,5 +1,6 @@
 // Recherche dans le workspace courant, depuis la barre latérale.
 
+import { workspaceUrl } from "./api-client.js";
 import { $, el, pageHref } from "./dom.js";
 
 const input = $("search");
@@ -32,7 +33,7 @@ async function run(query) {
   if (!query.trim() || !workspace) return show(false);
   let found;
   try {
-    found = await api(`/workspaces/${encodeURIComponent(workspace)}/search?q=${encodeURIComponent(query)}`);
+    found = await api(workspaceUrl(workspace, `search?q=${encodeURIComponent(query)}`));
   } catch {
     found = null;
   }

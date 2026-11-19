@@ -69,6 +69,9 @@ web/               front statique, modules ES sans build
                    opérations, refaites si la page a changé ailleurs), block-handle.js (poignée : menu du bloc,
                    glisser-déposer), block-create.js (page, carte, tableau, pièce jointe, PDF créés à l'endroit d'un bloc)
   source-editor.js édition de tout le Markdown
+  api-client.js    le client du serveur, pour toute l'interface : adresses (workspaceUrl, pageUrl), envoi (JSON ou
+                   fichier), erreurs lues même sans JSON, session expirée → écran de connexion
+  config.js        les listes du serveur (/api/config)
   search.js, notify.js, dom.js, save-queue.js, synced-document.js, rebase-edit.js, merge-board.js
                    barre latérale (app.js) : seulement les pages qui ont des sous-pages ; déplier une page demande sa
                    branche ; aller sur une page relit les branches de son chemin, affichées tout de suite avec celles

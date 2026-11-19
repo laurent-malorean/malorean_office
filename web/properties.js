@@ -1,6 +1,7 @@
 // Propriétés d'une page, comme dans Obsidian : un bloc « Propriétés » sous le titre, repliable.
 // Une valeur se modifie au clic ; seules les propriétés texte se modifient ou se suppriment.
 
+import { pageUrl } from "./api-client.js";
 import { el } from "./dom.js";
 import { notify } from "./notify.js";
 
@@ -25,7 +26,7 @@ function rememberOpen(open) {
 
 // api : client de l'API ; onSaved : à appeler après un enregistrement (recharge la page).
 export function renderProperties({ workspace, page, api, onSaved }) {
-  const url = `/workspaces/${encodeURIComponent(workspace)}/properties/${page.id.split("/").map(encodeURIComponent).join("/")}`;
+  const url = pageUrl(workspace, "properties", page.id);
 
   async function save(name, value) {
     try {

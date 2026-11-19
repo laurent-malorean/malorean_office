@@ -1,5 +1,6 @@
 // Modification de tout le Markdown d'une page, dans une zone de texte.
 
+import { pageUrl } from "./api-client.js";
 import { el } from "./dom.js";
 
 let current = null; // éditeur ouvert : { dirty() }
@@ -17,7 +18,7 @@ export function closeSourceEditor() {
 }
 
 export async function openSourceEditor({ api, workspace, pageId, title, container, onClose }) {
-  const path = `/workspaces/${encodeURIComponent(workspace)}/source/${pageId.split("/").map(encodeURIComponent).join("/")}`;
+  const path = pageUrl(workspace, "source", pageId);
   let source = await api(path);
   const textarea = el("textarea", { class: "source-textarea", spellcheck: "false", "aria-label": "Markdown de la page" });
   textarea.value = source.markdown;

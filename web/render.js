@@ -1,5 +1,6 @@
 // Rendu du contenu d'une page : blocs et texte mis en forme.
 
+import { pageUrl } from "./api-client.js";
 import { calloutIcons } from "./callout-icons.js";
 import { el, pageHref } from "./dom.js";
 
@@ -22,7 +23,7 @@ const linkRenderers = {
 };
 
 function fileHref(workspace, path) {
-  return `/api/workspaces/${encodeURIComponent(workspace)}/files/${path.split("/").map(encodeURIComponent).join("/")}`;
+  return `/api${pageUrl(workspace, "files", path)}`;
 }
 
 // Un paragraphe fait d'un seul lien vers un fichier est un bloc « pièce jointe ».

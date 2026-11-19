@@ -2,6 +2,8 @@
 // La connexion n'est ouverte que quand l'onglet est visible : un navigateur limite à 6 les connexions
 // simultanées vers un même site (en http), et un onglet caché n'a rien à afficher.
 
+import { workspaceUrl } from "./api-client.js";
+
 const RETRY_MS = 3000;
 
 let source = null;
@@ -19,7 +21,7 @@ export function onSessionExpired(callback) {
 function connect() {
   disconnect();
   if (!watched || document.visibilityState !== "visible") return;
-  const opened = new EventSource(`/api/workspaces/${encodeURIComponent(watched.workspace)}/events`);
+  const opened = new EventSource(`/api${workspaceUrl(watched.workspace, `events`)}`);
   source = opened;
   opened.addEventListener("page", (event) => watched?.onPageChanged(JSON.parse(event.data).page));
   opened.addEventListener("error", () => {
