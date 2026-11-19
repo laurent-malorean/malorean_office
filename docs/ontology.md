@@ -70,6 +70,7 @@ Code : `Board`, `Column`, `Card`, `Checklist`, `Comment`.
 | **Statut** | TODO, Progress, WaitingFor, Done, Cancel. On passe librement de l'un à l'autre. |
 | **Date** (d'une action) | Pour une action en cours, la date où elle est à faire (la date butoir) ; pour une action terminée, le jour où elle a été faite. | `Action.date` |
 | **En retard** | Une action **en cours** dont la date est passée, à partir du jour qui suit sa date. Une action terminée (Done) ou annulée (Cancel) n'est jamais en retard. | `isLate` (interface) |
+| **Arbre des entreprises** | L'onglet Entreprises : trois niveaux qui se déplient, l'**entreprise**, ses **personnes**, puis les **actions en cours** de chaque personne (une par ligne, la plus en retard d'abord). Chaque niveau replié dit combien d'actions sont en retard et à faire aujourd'hui. | `renderCompanies` (interface) |
 | **À faire aujourd'hui** | Une action en cours dont la date est aujourd'hui : pas encore en retard, mais c'est le dernier jour. | `isDueToday` (interface) |
 | **Projet** (d'un CRM) | Un regroupement d'actions, propre à un CRM : une action a **un seul** projet, ou aucun. Un nom (unique dans le CRM) et une couleur. Une page du dossier des projets. **Pas** le « Projet » de la section 1, qui réunit des workspaces. | `crm-projet` |
 | **Couleur d'un projet** | L'une des 20 couleurs de la palette ; **jamais la même pour deux projets d'un CRM**, donc 20 projets au plus par CRM. | `PROJECT_COLORS` |

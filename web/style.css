@@ -1017,7 +1017,13 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-card-person { margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 /* Entreprises du CRM : l'onglet, la fiche d'une entreprise, le parcours et le changement d'entreprise d'une personne. */
 .crm-companies { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
-.crm-company-row { display: grid; grid-template-columns: minmax(160px, 1fr) max-content max-content; gap: 16px; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+.crm-company-node { border-bottom: 1px solid var(--border); }
+.crm-company-row { display: grid; grid-template-columns: 24px minmax(160px, 1fr) max-content max-content max-content; align-items: center; gap: 12px; padding: 8px 6px; }
+.crm-company-members { padding-left: 24px; }
+.crm-urgencies { display: inline-flex; gap: 6px; }
+.crm-urgency { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; color: #fff; }
+.crm-urgency.late { background: var(--late); }
+.crm-urgency.today { background: var(--due); color: #1c1202; }
 .crm-company-row:hover { background: var(--hover); }
 .crm-company-name { font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
 .crm-company-name.nodata, .crm-company-people, .crm-company-open { color: var(--muted); }

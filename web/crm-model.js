@@ -33,6 +33,12 @@ export const isDueToday = (action, day) => isOpen(action.status) && action.date 
 
 export const lateLabel = (days) => `En retard de ${days} jour${days > 1 ? "s" : ""}`;
 
+// Les actions en cours, la plus en retard (la plus ancienne) d'abord : l'ordre d'une personne dans l'arbre des entreprises.
+export const openByUrgency = (actions) => actions.filter((a) => isOpen(a.status)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+
+// Combien d'actions d'un groupe sont en retard, combien sont à faire aujourd'hui.
+export const urgencyOf = (actions, day) => ({ late: lateCount(actions, day), today: actions.filter((a) => isDueToday(a, day)).length });
+
 export const lateCount = (actions, day) => actions.filter((a) => isLate(a, day)).length;
 
 const plain = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();

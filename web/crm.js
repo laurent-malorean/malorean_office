@@ -10,8 +10,8 @@ import { pageUrl } from "./api-client.js";
 import { el, pageHref } from "./dom.js";
 import { cardList, cardTile } from "./board-view.js";
 import {
-  actionsOf, boardColumns, filterCompanies, filterPeople, initialStatus, isDueToday, keptProjects, lateCount, lateDays, lateLabel, openCount, openLabel,
-  projectForNewAction, toggleProject, today, visibleActions,
+  actionsOf, boardColumns, filterCompanies, filterPeople, initialStatus, isDueToday, keptProjects, lateCount, lateDays, lateLabel, openByUrgency, openCount, openLabel,
+  projectForNewAction, toggleProject, today, urgencyOf, visibleActions,
 } from "./crm-model.js";
 import { actionBody, actionDialog, actionItems, actionOpener, nameInput, openActionDialog, projectTag, send } from "./crm-parts.js";
 
@@ -31,6 +31,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   let dragging = null; // l'action glissée dans le Kanban
   let tab = "kanban"; // l'onglet affiché
   let selected = new Set(); // les projets cochés dans le filtre du Kanban (aucun : tous) ; gardés quand la page est relue
+  const unfoldedCompanies = new Set(); // les entreprises dépliées sur leurs personnes (NODATA : « nodata »)
   const unfolded = new Set(); // les personnes dépliées sur leurs actions (gardées quand la page est relue)
 
   const reload = async () => {
@@ -215,16 +216,53 @@ export async function attachCrm({ container, workspace, pageId, api }) {
 
   function renderCompanies() {
     const shown = filterCompanies(crm.companies, companyQuery);
+    const day = today();
     const rows = [...(companyQuery.trim() ? [] : [{ id: null, title: "NODATA" }]), ...shown].map((c) => {
+      const key = c.id ?? "nodata";
       const members = crm.people.filter((p) => (p.company_id ?? null) === c.id);
-      const open = members.reduce((sum, p) => sum + openCount(actionsOf(crm.actions, p.id)), 0);
-      return el("div", { class: "crm-company-row" }, [
-        c.id ? el("a", { class: "crm-company-name", href: pageHref(workspace, c.id) }, [c.title]) : el("span", { class: "crm-company-name nodata" }, [c.title]),
-        el("span", { class: "crm-company-people" }, [plural(members.length, "personne")]),
-        el("span", { class: "crm-company-open" }, [`${open} en cours`]),
+      const all = members.flatMap((p) => actionsOf(crm.actions, p.id));
+      const isUnfolded = unfoldedCompanies.has(key);
+      const fold = () => (isUnfolded ? unfoldedCompanies.delete(key) : unfoldedCompanies.add(key), renderCompanies());
+      return el("div", { class: "crm-company-node" }, [
+        el("div", { class: "crm-company-row" }, [
+          unfoldButton(isUnfolded, c.title, fold),
+          c.id ? el("a", { class: "crm-company-name", href: pageHref(workspace, c.id) }, [c.title]) : el("span", { class: "crm-company-name nodata" }, [c.title]),
+          el("span", { class: "crm-company-people" }, [plural(members.length, "personne")]),
+          urgencyPills(all, day),
+          el("span", { class: "crm-company-open" }, [`${openCount(all)} en cours`]),
+        ]),
+        ...(isUnfolded ? [el("div", { class: "crm-company-members" }, members.map((p) => companyMember(p, day)))] : []),
       ]);
     });
     companies.replaceChildren(...rows);
+  }
+
+  // Une personne d'une entreprise : se déplie sur ses actions en cours, la plus en retard d'abord.
+  function companyMember(p, day) {
+    const actions = actionsOf(crm.actions, p.id);
+    const isUnfolded = unfolded.has(p.id);
+    const fold = () => (isUnfolded ? unfolded.delete(p.id) : unfolded.add(p.id), renderCompanies());
+    return el("div", { class: "crm-person" }, [
+      el("div", { class: "crm-person-row" }, [
+        unfoldButton(isUnfolded, p.title, fold),
+        el("a", { class: "crm-person-name", href: pageHref(workspace, p.id) }, [p.title]),
+        urgencyPills(actions, day),
+        el("span", { class: "crm-person-open" }, [`${openCount(actions)} en cours`]),
+      ]),
+      ...(isUnfolded ? [el("div", { class: "crm-person-actions" }, [actionItems(openByUrgency(actions), openAction, "Aucune action en cours.")])] : []),
+    ]);
+  }
+
+  const unfoldButton = (isUnfolded, title, onclick) =>
+    el("button", { type: "button", class: "crm-unfold", "aria-expanded": String(isUnfolded), "aria-label": `${isUnfolded ? "Replier" : "Déplier"} ${title}`, onclick }, [isUnfolded ? "▾" : "▸"]);
+
+  // En rouge combien d'actions en retard, en ambre combien à faire aujourd'hui ; rien s'il n'y en a pas.
+  function urgencyPills(actions, day) {
+    const { late, today: due } = urgencyOf(actions, day);
+    return el("span", { class: "crm-urgencies" }, [
+      ...(late ? [el("span", { class: "crm-urgency late" }, [`${late} en retard`])] : []),
+      ...(due ? [el("span", { class: "crm-urgency today" }, [`${due} aujourd'hui`])] : []),
+    ]);
   }
 
   show(tab);

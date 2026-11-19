@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionLine, actionsOf, boardColumns, filterCompanies, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, openLabel,
+  actionLine, actionsOf, boardColumns, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, openLabel,
   keptProjects, projectForNewAction, splitActions, toggleProject, today, visibleActions,
 } from "../../web/crm-model.js";
 
@@ -188,4 +188,21 @@ test("la recherche d'une entreprise : le nom contient la recherche, sans compter
   const companies = [{ title: "Société Générale" }, { title: "Acme" }];
   assert.deepEqual(filterCompanies(companies, "societe").map((c) => c.title), ["Société Générale"]);
   assert.deepEqual(filterCompanies(companies, " ").map((c) => c.title), ["Société Générale", "Acme"]);
+});
+
+test("les actions en cours d'une personne : la plus en retard d'abord ; les terminées n'y sont pas", () => {
+  const actions = [
+    { title: "demain", status: "TODO", date: "2026-10-27" },
+    { title: "finie", status: "Done", date: "2026-10-01" },
+    { title: "vieille", status: "WaitingFor", date: "2026-10-10" },
+  ];
+  assert.deepEqual(openByUrgency(actions).map((a) => a.title), ["vieille", "demain"]);
+});
+
+test("l'urgence d'un groupe d'actions : combien en retard, combien à faire aujourd'hui", () => {
+  const actions = [
+    { status: "TODO", date: "2026-10-20" }, { status: "Progress", date: "2026-10-25" },
+    { status: "TODO", date: "2026-10-26" }, { status: "Done", date: "2026-10-01" }, { status: "TODO", date: "2026-10-30" },
+  ];
+  assert.deepEqual(urgencyOf(actions, "2026-10-26"), { late: 2, today: 1 });
 });

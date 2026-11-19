@@ -485,3 +485,31 @@ def test_the_action_window_is_wide_and_its_description_tall(wiki):
 
     assert page.locator("dialog.crm-dialog").bounding_box()["width"] == 728  # 560 px + 30 %
     assert page.get_by_label("Description").bounding_box()["height"] >= 150  # 5 lignes + 50 %
+
+
+def test_the_companies_tab_is_a_tree_company_then_people_then_open_actions(wiki):
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    open_jean(wiki, ("a-vieille", "Relance", "IN", "TODO", "2020-01-01"), ("b-hier", "Rappel", "OUT", "Progress", yesterday),
+              ("c-jour", "Appel", "OUT", "TODO", TODAY), ("d-finie", "Envoi", "OUT", "Done", yesterday))
+    with_acme(wiki)
+    wiki.ecrire(JEAN, "---\ntitle: Jean Dupont\ntype: crm-personne\nentreprise: '[[acme]]'\n---\n")
+    for name in ("a-vieille", "b-hier", "c-jour", "d-finie"):
+        wiki.ecrire(f"{ACTIONS}/{name}.md", wiki.fichier(f"{ACTIONS}/{name}.md").replace("entreprise: NODATA", "entreprise: '[[acme]]'"))
+    page = wiki.ouvrir("accueil/glossaire-metier/clients", "Clients")
+    page.get_by_role("tab", name="Entreprises").click()
+
+    company = page.locator(".crm-company-node").filter(has_text="Acme")
+    expect(company.locator(".crm-urgency.late")).to_have_text("2 en retard")
+    expect(company.locator(".crm-urgency.today")).to_have_text("1 aujourd'hui")
+    expect(page.locator(".crm-companies .crm-person-name")).to_have_count(0)
+
+    page.get_by_role("button", name="Déplier Acme").click()
+    expect(page.locator(".crm-companies .crm-person-name")).to_have_text(["Jean Dupont"])
+    expect(company.locator(".crm-urgency.late").first).to_have_text("2 en retard")
+    expect(page.locator(".crm-companies .crm-action-line")).to_have_count(0)
+
+    page.get_by_role("button", name="Déplier Jean Dupont").click()
+    expect(page.locator(".crm-companies .crm-action-line")).to_have_text([
+        re.compile("Relance"), re.compile("Rappel"), re.compile("Appel")])
+    expect(page.locator(".crm-companies .crm-action.late")).to_have_count(2)
+    expect(page.locator(".crm-companies .crm-action.today")).to_have_count(1)
