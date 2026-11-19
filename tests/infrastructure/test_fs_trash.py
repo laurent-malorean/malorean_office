@@ -304,3 +304,16 @@ def test_restoring_elsewhere_never_reads_nor_replaces_a_symlink_to_a_file_outsid
     restored_link = root / "doc/accueil/api/lien.md"
     assert restored_link.is_symlink()
     assert outside.read_text(encoding="utf-8") == "[G](../../glossaire.md) secret"
+
+
+def test_a_stray_file_in_a_bin_entry_does_not_break_its_restoration(root, repo):
+    write(root, "doc/accueil/glossaire.md", "Glossaire.")
+    write(root, "doc/accueil/architecture/api.md", "[G](../glossaire.md)")
+    api_entry = repo.trash_page("doc", API)
+    repo.trash_page("doc", ARCHI)
+    write(root, f"doc/.corbeille/{api_entry.id}/.DS_Store", "finder")
+
+    repo.restore_page("doc", api_entry.id, PageId.parse("accueil"))
+
+    assert (root / "doc/accueil/api.md").read_text(encoding="utf-8") == "[G](glossaire.md)"
+    assert not (root / f"doc/.corbeille/{api_entry.id}").exists()

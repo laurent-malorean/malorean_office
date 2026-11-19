@@ -222,7 +222,8 @@ class FileSystemWorkspaceRepository:
                 if not any(folder.iterdir()):
                     folder.rmdir()
                 raise
-            entry_dir.rmdir()
+            # Ce qui reste (fichiers ajoutés par le système, comme .DS_Store) n'empêche pas la restauration.
+            shutil.rmtree(entry_dir, ignore_errors=True)
             restored = parent_id.child(name)
             if restored != original:
                 self._rebase_links(folder / f"{name}{_EXTENSION}", original, restored)
