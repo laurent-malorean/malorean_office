@@ -1,6 +1,7 @@
 // CRM : les règles de l'écran, sans écran (testées sans navigateur). Le serveur donne les actions dans l'ordre
 // d'affichage (en cours d'abord, puis terminées, chaque groupe du plus récent au plus ancien).
 
+import { daysPast } from "./due.js";
 import { plain } from "./text-search.js";
 
 export const OPEN_STATUSES = ["TODO", "Progress", "WaitingFor"];
@@ -16,18 +17,14 @@ export const actionLine = (a) => `${a.date} · ${a.direction} · ${a.status} · 
 export const splitActions = (actions) => ({ open: actions.filter((a) => isOpen(a.status)), closed: actions.filter((a) => !isOpen(a.status)) });
 
 // Le retard d'une action en cours : de combien de jours sa date est passée (0 le jour même, et pour une action terminée
-// ou annulée, qui n'est jamais en retard). Des jours calendaires : le changement d'heure ne les décale pas.
-const DAY_MS = 86_400_000;
-const dayNumber = (day) => Math.floor(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / DAY_MS);
-export const lateDays = (action, day) => (isOpen(action.status) && action.date < day ? dayNumber(day) - dayNumber(action.date) : 0);
+// ou annulée, qui n'est jamais en retard).
+export const lateDays = (action, day) => (isOpen(action.status) ? daysPast(action.date, day) : 0);
 
 // En retard : en cours, et à faire avant aujourd'hui (à partir du jour qui suit sa date).
 export const isLate = (action, day) => lateDays(action, day) > 0;
 
 // À faire aujourd'hui : en cours, et datée du jour ; demain elle sera en retard.
 export const isDueToday = (action, day) => isOpen(action.status) && action.date === day;
-
-export const lateLabel = (days) => `En retard de ${days} jour${days > 1 ? "s" : ""}`;
 
 // Les actions en cours, la plus en retard (la plus ancienne) d'abord : l'ordre d'une personne dans l'arbre des entreprises.
 export const openByUrgency = (actions) => actions.filter((a) => isOpen(a.status)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));

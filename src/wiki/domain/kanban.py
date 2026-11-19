@@ -4,8 +4,9 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
+from wiki.domain.days import is_day
 from wiki.domain.model import CANVAS_COLORS, TYPE_PROPERTY, Page, PageType
 
 KANBAN_TYPE = "kanban"
@@ -82,12 +83,15 @@ class Card:
     checklists: tuple[Checklist, ...] = ()
     comments: tuple[Comment, ...] = ()
     color: str = ""
+    due: str = ""  # l'échéance : un jour « AAAA-MM-JJ », facultatif
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "title", _line(self.title, "une carte"))
         object.__setattr__(self, "description", _block(self.description))
         if self.color and self.color not in CANVAS_COLORS:
             raise InvalidBoard(f"couleur inconnue : {self.color} (au choix : {', '.join(CANVAS_COLORS)})")
+        if self.due and not is_day(self.due):
+            raise InvalidBoard(f"échéance invalide : {self.due} (au format 2026-10-26)")
 
 
 @dataclass(frozen=True)
@@ -140,7 +144,7 @@ def sign_comments(before: Board, after: Board, author: str, now: str) -> Board:
 
     board = Board(tuple(
         Column(column.title, tuple(
-            Card(c.title, c.description, c.checklists, tuple(signed(m) for m in c.comments), c.color)
+            replace(c, comments=tuple(signed(m) for m in c.comments))
             for c in column.cards
         ))
         for column in after.columns

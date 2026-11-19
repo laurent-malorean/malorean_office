@@ -1015,9 +1015,9 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-project-show:hover { background: var(--hover); }
 .crm-card-project { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 1px 9px 1px 7px; border: 1px solid color-mix(in srgb, var(--project) 55%, var(--bg)); border-radius: 999px; background: color-mix(in srgb, var(--project) 18%, var(--bg)); color: var(--fg); font-size: 12px; max-width: 100%; overflow-wrap: anywhere; }
 .crm-project-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--project); }
-.crm-card-badge, .crm-action-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; color: #ffffff; font-size: 12px; font-weight: 600; line-height: 1.5; }
-.crm-card-badge.late, .crm-action-badge.late { background: var(--late); }
-.crm-card-badge.today, .crm-action-badge.today { background: var(--due); color: #1c1202; }
+.crm-card-badge, .crm-action-badge, .kanban-due.late, .kanban-due.today { display: inline-block; padding: 1px 8px; border-radius: 999px; color: #ffffff; font-size: 12px; font-weight: 600; line-height: 1.5; }
+.crm-card-badge.late, .crm-action-badge.late, .kanban-due.late { background: var(--late); }
+.crm-card-badge.today, .crm-action-badge.today, .kanban-due.today { background: var(--due); color: #1c1202; }
 .crm-project-row { display: flex; align-items: center; gap: 10px; padding: 6px; }
 .crm-project-name { flex: 1; min-width: 0; }
 .crm-swatch { flex: none; width: 26px; height: 26px; padding: 0; border: 2px solid var(--border); border-radius: 50%; cursor: pointer; }
@@ -1084,3 +1084,6 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-week-title { text-transform: capitalize; }
 .crm-copy-email { border: 0; background: none; padding: 0; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; }
 .crm-copy-email:hover { color: var(--fg); }
+
+.kanban-due-field { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; }
+.kanban-due-input { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 2px 6px; }

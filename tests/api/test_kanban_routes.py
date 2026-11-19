@@ -174,3 +174,17 @@ def test_an_ai_appending_a_comment_signs_it_too(root, client):
 
     assert result.get("isError") is not True, result
     assert "- **clé chatgpt** · " in page.read_text(encoding="utf-8") and "2020-01-01" not in page.read_text(encoding="utf-8")
+
+
+def test_the_due_day_of_a_card_is_saved_read_and_refused_when_it_is_not_a_day(root, client):
+    create(client)
+    opened = client.get("/api/workspaces/doc/kanban/accueil/projet-demo").json()
+    dated = [{"title": "À faire", "cards": [{"title": "Livrer", "due": "2026-11-10"}]}]
+
+    assert client.put("/api/workspaces/doc/kanban/accueil/projet-demo", json={"version": opened["version"], "columns": dated}).status_code == 200
+    again = client.get("/api/workspaces/doc/kanban/accueil/projet-demo").json()
+    assert again["columns"][0]["cards"][0]["due"] == "2026-11-10"
+    assert "### Livrer <!-- échéance: 2026-11-10 -->" in (root / "doc/wiki/accueil/projet-demo.md").read_text(encoding="utf-8")
+
+    wrong = [{"title": "À faire", "cards": [{"title": "Livrer", "due": "demain"}]}]
+    assert client.put("/api/workspaces/doc/kanban/accueil/projet-demo", json={"version": again["version"], "columns": wrong}).status_code == 422

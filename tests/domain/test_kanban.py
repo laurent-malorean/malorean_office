@@ -119,3 +119,11 @@ def test_the_author_deletes_their_own_comment():
     after = board_with(card("Démo"))
 
     assert sign_comments(before, after, "laurent", NOW) == after
+
+
+def test_a_card_may_have_a_due_day_which_must_be_a_real_day():
+    assert Card("Livrer", due="2026-11-10").due == "2026-11-10"
+    assert Card("Livrer").due == ""
+    for bad in ("demain", "2026-13-01", "2026-02-30", "10/11/2026"):
+        with pytest.raises(InvalidBoard):
+            Card("Livrer", due=bad)

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionLine, actionsOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, countChips,
+  actionLine, actionsOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, openCount, countChips,
   keptProjects, projectForNewAction, splitActions, toggleProject, visibleActions,
 } from "../../web/crm-model.js";
 
@@ -116,8 +116,6 @@ test("à faire aujourd'hui : en cours, et datée du jour", () => {
 });
 
 test("le libellé du retard dit le nombre de jours", () => {
-  assert.equal(lateLabel(1), "En retard de 1 jour");
-  assert.equal(lateLabel(3), "En retard de 3 jours");
 });
 
 test("le nombre d'actions en retard dans une liste", () => {

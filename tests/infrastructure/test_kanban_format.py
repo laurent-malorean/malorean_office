@@ -76,3 +76,17 @@ def test_a_comment_over_several_lines_is_kept():
     board = Board((Column("C", (Card("X", comments=(Comment("laurent", "2026-10-24 10:12", "Ligne 1\nLigne 2"),)),)),))
 
     assert read_board(board_file("", board)) == board
+
+
+def test_the_due_day_of_a_card_follows_its_title_after_its_color():
+    file = "---\ntitle: P\ntype: kanban\n---\n## À faire\n\n### Livrer <!-- couleur: rouge --> <!-- échéance: 2026-11-10 -->\nTexte.\n\n### Appeler <!-- échéance: 2026-11-12 -->\n\n### Sans\n"
+    board = read_board(file)
+    cards = board.columns[0].cards
+    assert [(c.title, c.color, c.due) for c in cards] == [("Livrer", "rouge", "2026-11-10"), ("Appeler", "", "2026-11-12"), ("Sans", "", "")]
+    assert board_file(file, board) == file.replace("### Sans\n", "### Sans\n").rstrip("\n") + "\n"
+
+
+def test_a_due_day_that_is_not_a_day_is_ignored():
+    board = read_board("---\ntitle: P\ntype: kanban\n---\n## À faire\n\n### Livrer <!-- échéance: bientôt -->\n")
+    card = board.columns[0].cards[0]
+    assert (card.title, card.due) == ("Livrer", "")

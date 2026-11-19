@@ -49,7 +49,7 @@ plutôt que de réécrire la page ; après chaque opération, utiliser les chemi
 n'a pas de sous-pages.
 
 Tableaux Kanban (pages lues avec kanban à true) : tout le tableau est dans le Markdown de la page ; le modifier
-(replace_section sur une colonne, ou replace_page) en gardant son format : « ## » une colonne, « ### » une carte,
+(replace_section sur une colonne, ou replace_page) en gardant son format : « ## » une colonne, « ### » une carte (couleur et échéance facultatives en commentaire au bout du titre : « <!-- échéance: 2026-11-10 --> »),
 sa description dessous, « #### Checklist : nom » et ses cases, « #### Commentaires » et
 « - **auteur** · AAAA-MM-JJ HH:MM · texte » : le wiki signe et date lui-même les commentaires ajoutés ;
 ceux des autres ne se modifient ni ne se suppriment (refusé). Un tableau n'a pas de sous-pages.

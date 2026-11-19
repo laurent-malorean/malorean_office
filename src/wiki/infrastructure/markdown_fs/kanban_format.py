@@ -27,12 +27,22 @@ from wiki.domain.kanban import (
     comments_markdown,
     is_comments_head,
 )
+from wiki.domain.days import is_day
 from wiki.domain.model import CANVAS_COLORS
 from wiki.infrastructure.markdown_fs.markdown_parser import split_header
 
 _COLUMN = re.compile(r"^##[ \t]+(.+?)[ \t]*$")
 _CARD = re.compile(r"^###[ \t]+(.+?)[ \t]*$")
-_COLOR = re.compile(r"\s*<!--\s*couleur\s*:\s*([^\s>]*)\s*-->\s*$")
+_MARK = re.compile(r"\s*<!--\s*(couleur|échéance)\s*:\s*([^\s>]*)\s*-->\s*$")
+
+
+def _split_heading(heading: str) -> tuple[str, dict[str, str]]:
+    """Le titre d'une carte et ses repères au bout (« <!-- couleur: rouge --> <!-- échéance: 2026-11-10 --> »)."""
+    marks: dict[str, str] = {}
+    while match := _MARK.search(heading):
+        marks.setdefault(match[1], match[2])
+        heading = heading[: match.start()]
+    return heading, marks
 
 
 def read_board(file: str) -> Board:
@@ -61,9 +71,9 @@ class _BoardReader:
             self._read_in_card(self._card, line)
 
     def _new_card(self, heading: str) -> None:
-        color = _COLOR.search(heading)
-        title = heading[: color.start()] if color else heading
-        self._card = {"title": title, "color": color[1] if color and color[1] in CANVAS_COLORS else "",
+        title, marks = _split_heading(heading)
+        self._card = {"title": title, "color": marks.get("couleur", "") if marks.get("couleur") in CANVAS_COLORS else "",
+                      "due": marks.get("échéance", "") if is_day(marks.get("échéance", "")) else "",
                       "description": [], "checklists": [], "comments": []}
         self._columns[-1]["cards"].append(self._card)
         self._section = "description"
@@ -90,6 +100,7 @@ class _BoardReader:
                     tuple(Checklist(k["name"], tuple(k["items"])) for k in c["checklists"]),
                     comments_from(c["comments"]),
                     c["color"],
+                    c["due"],
                 )
                 for c in column["cards"]
             ))
@@ -105,7 +116,7 @@ def board_file(file: str, board: Board) -> str:
 
 
 def _card(card: Card) -> str:
-    head = f"### {card.title}" + (f" <!-- couleur: {card.color} -->" if card.color else "")
+    head = f"### {card.title}" + (f" <!-- couleur: {card.color} -->" if card.color else "") + (f" <!-- échéance: {card.due} -->" if card.due else "")
     parts = [head + (f"\n{card.description}" if card.description else "")]
     parts += [checklist_markdown(checklist) for checklist in card.checklists]
     if card.comments:

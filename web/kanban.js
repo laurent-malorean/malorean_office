@@ -8,7 +8,7 @@
 import { pageUrl } from "./api-client.js";
 import { notify } from "./notify.js";
 import { el } from "./dom.js";
-import { dateTime } from "./dates.js";
+import { dateTime, today } from "./dates.js";
 import { closeModal, modalDialog, openModal } from "./modal.js";
 import { confirmDialog } from "./confirm.js";
 import { syncedDocument } from "./synced-document.js";
@@ -63,7 +63,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
   // --- Affichage ---
 
   const ui = () => ({
-    columns, workspace, login, addingCardTo, addingColumn, opened, editing,
+    columns, workspace, login, addingCardTo, addingColumn, opened, editing, today: today(),
     card: opened && columns[opened[0]].cards[opened[1]],
   });
 
@@ -127,6 +127,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
     edit: (what) => ((editing = what), renderCard()),
     renameCard: (title) => model.renameCard(card(), title) && save(),
     setColor: (color) => (model.setColor(card(), color), save()),
+    setDue: (day) => model.setDue(card(), day) && save(),
     deleteCard: async () => {
       const ok = await confirmDialog({ title: "Supprimer cette carte ?", message: `« ${card().title} » sera supprimée.`, confirm: "Supprimer" });
       if (!ok) return;

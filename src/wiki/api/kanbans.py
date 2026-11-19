@@ -34,6 +34,7 @@ class CardIO(BaseModel):
     checklists: list[ChecklistIO] = []
     comments: list[CommentIO] = []
     color: str = ""
+    due: str = ""
     description_blocks: list[BlockOut] | None = None  # la description mise en forme, pour l'affichage (lecture seule)
 
     def card(self) -> Card:
@@ -43,6 +44,7 @@ class CardIO(BaseModel):
             tuple(Checklist(k.name, tuple(ChecklistItem(i.text, i.done) for i in k.items)) for k in self.checklists),
             tuple(Comment(c.author, c.date, c.text) for c in self.comments),
             self.color,
+            self.due,
         )
 
 
@@ -62,7 +64,7 @@ class BoardOut(BaseModel):
         def card(c: Card, at: tuple[int, int]) -> CardIO:
             blocks = view.descriptions.get(at)
             return CardIO(
-                title=c.title, description=c.description, color=c.color,
+                title=c.title, description=c.description, color=c.color, due=c.due,
                 checklists=[ChecklistIO(name=k.name, items=[ChecklistItemIO(text=i.text, done=i.done) for i in k.items])
                             for k in c.checklists],
                 comments=[CommentIO(author=m.author, date=m.date, text=m.text) for m in c.comments],

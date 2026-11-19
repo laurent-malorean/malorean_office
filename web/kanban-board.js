@@ -1,5 +1,7 @@
 // Kanban : le tableau sans l'écran (modèle). columns : les colonnes, chacune avec ses cartes, modifiées sur place.
 
+import { dueFlag } from "./due.js";
+
 // Déplace une carte (from : { column, index }) dans la colonne toColumn, avant la carte toIndex (sa place d'origine
 // compte comme déjà libérée quand elle descend dans sa colonne). Rend faux si rien ne change.
 export function moveCard(columns, from, toColumn, toIndex) {
@@ -41,7 +43,7 @@ export function deleteColumn(columns, i) {
 // --- Cartes ---
 
 export function addCard(columns, i, title) {
-  columns[i].cards.push({ title, description: "", checklists: [], comments: [], color: "" });
+  columns[i].cards.push({ title, description: "", checklists: [], comments: [], color: "", due: "" });
 }
 
 export function deleteCard(columns, i, j) {
@@ -58,6 +60,16 @@ export function renameCard(card, title) {
 export function setColor(card, color) {
   card.color = color;
 }
+
+// L'échéance : un jour « AAAA-MM-JJ », ou rien pour l'ôter ; autre chose est refusé (rend false).
+export function setDue(card, day) {
+  if (day && !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  card.due = day;
+  return true;
+}
+
+// La pastille de l'échéance d'une carte de la colonne i : les cartes de la dernière colonne sont faites, jamais en retard.
+export const cardDue = (columns, i, card, day) => dueFlag(card.due ?? "", day, i === columns.length - 1);
 
 export function setDescription(card, markdown) {
   card.description = markdown.trim();

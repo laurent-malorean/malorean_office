@@ -50,7 +50,7 @@ test("cartes : ajouter (vide), renommer, colorer, décrire, supprimer", () => {
   const columns = board();
   kanban.addCard(columns, 1, "e");
   const card = columns[1].cards[1];
-  assert.deepEqual(card, { title: "e", description: "", checklists: [], comments: [], color: "" });
+  assert.deepEqual(card, { title: "e", description: "", checklists: [], comments: [], color: "", due: "" });
   assert.equal(kanban.renameCard(card, "e"), false);
   assert.equal(kanban.renameCard(card, " Étape "), true);
   kanban.setColor(card, "rouge");
@@ -85,4 +85,17 @@ test("commentaires : ajouter, modifier, supprimer ; un texte vide ne change rien
   assert.deepEqual(card.comments, [{ author: "laurent", date: "2026-10-24 10:12", text: "Penser au câble" }]);
   kanban.deleteComment(card, 0);
   assert.deepEqual(card.comments, []);
+});
+
+test("échéance : un jour ou rien ; la pastille d'une carte ne vaut pas pour la dernière colonne", () => {
+  const columns = board();
+  const card = columns[0].cards[0];
+  assert.equal(kanban.setDue(card, "2026-11-10"), true);
+  assert.equal(card.due, "2026-11-10");
+  assert.equal(kanban.setDue(card, "demain"), false); // pas un jour : refusée, l'échéance reste
+  assert.equal(card.due, "2026-11-10");
+  assert.deepEqual(kanban.cardDue(columns, 0, card, "2026-11-12"), { kind: "late", text: "En retard de 2 jours" });
+  assert.deepEqual(kanban.cardDue(columns, columns.length - 1, card, "2026-11-12"), { kind: "later", text: "2026-11-10" }); // faite : plus de retard
+  assert.equal(kanban.setDue(card, ""), true);
+  assert.equal(kanban.cardDue(columns, 0, card, "2026-11-12"), null);
 });

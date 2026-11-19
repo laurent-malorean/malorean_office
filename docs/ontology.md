@@ -52,6 +52,7 @@ Code : `MindMap`, `Root`, `Node`.
 | **Kanban** (tableau) | Type de page. Des colonnes de cartes. |
 | **Colonne** | Un titre et des cartes, dans l'ordre. |
 | **Carte** | Un titre, une description, des checklists, des commentaires, une couleur facultative. |
+| **Échéance** (d'une carte) | Un jour facultatif, à partir duquel la carte est en retard (comme la date d'une action du CRM). Une carte de la **dernière colonne** est faite : elle garde sa date, jamais de retard. | `Card.due` |
 | **Checklist** | Des éléments à cocher, sur une carte de Kanban ou sur une action du CRM : un nom et des éléments, chacun coché ou non. Une carte ou une action peut en avoir plusieurs. |
 | **Commentaire** | Texte **signé et daté par le wiki**, jamais au nom d'un autre. Sur une carte de Kanban comme sur une action du CRM : le plus récent d'abord, l'auteur modifie et supprime les siens seulement. |
 

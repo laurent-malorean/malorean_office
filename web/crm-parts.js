@@ -12,7 +12,8 @@ import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
 import { checklistsSection, commentsSection } from "./kanban-view.js";
 import * as checklists from "./kanban-board.js";
-import { actionLine, changeLabel, initialStatus, isDueToday, lateDays, lateLabel } from "./crm-model.js";
+import { actionLine, changeLabel, initialStatus, isDueToday, lateDays } from "./crm-model.js";
+import { lateLabel } from "./due.js";
 import { dateTime, today } from "./dates.js";
 
 // Un geste envoyé au serveur, puis l'écran relu (reload). Changé ailleurs entre-temps (409) : relu aussi, le geste

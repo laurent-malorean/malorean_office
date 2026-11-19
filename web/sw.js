@@ -20,6 +20,7 @@ const SHELL = [
   "confirm.js",
   "confirm-typing.js",
   "dates.js",
+  "due.js",
   "inline-edit.js",
   "modal.js",
   "text-search.js",

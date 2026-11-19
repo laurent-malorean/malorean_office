@@ -3,7 +3,8 @@
 
 import { cardTile } from "./board-view.js";
 import { cardProgress } from "./kanban-board.js";
-import { isDueToday, lateCount, lateDays, lateLabel, urgencyOf } from "./crm-model.js";
+import { isDueToday, lateCount, lateDays, urgencyOf } from "./crm-model.js";
+import { lateLabel } from "./due.js";
 import { projectTag } from "./crm-parts.js";
 import { el } from "./dom.js";
 

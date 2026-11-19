@@ -11,6 +11,7 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from datetime import date as calendar
 
+from wiki.domain.days import is_day
 from wiki.domain.kanban import (
     Checklist,
     Comment,
@@ -75,7 +76,6 @@ STATUSES = ("TODO", "Progress", "WaitingFor", "Done", "Cancel")
 OPEN_STATUSES = ("TODO", "Progress", "WaitingFor")
 CHANNELS = ("appel", "e-mail", "rendez-vous", "courrier", "salon", "réseau social", "autre")
 
-_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 class InvalidAction(ValueError):
@@ -191,7 +191,7 @@ class Action:
             raise InvalidAction(f"sens inconnu : {self.direction} (IN ou OUT)")
         if self.status not in STATUSES:
             raise InvalidAction(f"statut inconnu : {self.status} (au choix : {', '.join(STATUSES)})")
-        if not _DATE.match(self.date) or not _is_day(self.date):
+        if not is_day(self.date):
             raise InvalidAction(f"date invalide : {self.date} (au format 2026-10-26)")
         title = " ".join(self.title.split())
         if not title:
@@ -222,14 +222,6 @@ def action_changes(before: Action, after: Action) -> list[tuple[str, str, str]]:
 def is_due_today(action: Action, today: str) -> bool:
     """Une action en cours datée du jour : pas encore en retard, mais c'est le dernier jour."""
     return is_open(action.status) and action.date == today
-
-
-def _is_day(text: str) -> bool:
-    try:
-        calendar.fromisoformat(text)
-    except ValueError:
-        return False
-    return True
 
 
 # Les champs d'une action dans les propriétés de sa page, dans leur ordre : la propriété → le champ.
@@ -385,7 +377,7 @@ def stint_from(text: str) -> Stint | None:
 
 def change_company(career: Career, company: str, day: str) -> Career:
     """La personne rejoint company (vide : NODATA) le jour day : son passage en cours se ferme ce jour-là."""
-    if not _DATE.match(day) or not _is_day(day):
+    if not is_day(day):
         raise InvalidCompanyChange(f"date invalide : {day} (au format 2026-10-26)")
     if company == career.company:
         raise InvalidCompanyChange("la personne est déjà dans cette entreprise")

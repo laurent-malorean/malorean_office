@@ -144,6 +144,16 @@ Relevé du 2 novembre 2026 (blocs répétés repérés par script, puis relus) ;
 - [x] 16. Fenêtres modales (clic sur le fond qui ferme, ouverture) : un `modale()` pour `confirm.js`, `crm-parts.js` et `kanban.js`
 - [x] 17. Petits doublons : ligne d'une personne dépliable (`crm-lists.js`), recherche sans accents (`block-model.js`, `crm-model.js`), adresse http/https (`web_browser.py`, `web_fetch.py`)
 
+## Kanban et CRM : reprendre le meilleur de l'un pour l'autre
+
+Décidé le 2 novembre 2026 ; un commit par tâche. Détail : `spec/spec-fonctionnelles.md` (§ 2.10 Kanban) et `spec/crm.md`.
+
+- [x] 18. Kanban — échéance facultative sur une carte, avec les pastilles « En retard de N jours » et « À faire aujourd'hui » du CRM (jamais pour une carte de la dernière colonne)
+- [ ] 19. Kanban — recherche d'une carte par mot (titre, description), sans compter majuscules ni accents
+- [ ] 20. Kanban — tags colorés, plusieurs par carte, créés depuis la carte, avec filtre par tag
+- [ ] 21. CRM — ajout rapide : un champ « titre » en bas de colonne, Entrée crée et enchaîne (date du jour, sens OUT, personne choisie dans la liste)
+- [ ] 22. CRM — ordre des cartes à la main dans une colonne, qui passe avant l'ordre par date
+
 ## CRM — retard des actions
 
 Détail : `spec/crm.md` (§ 2.0). Une action en cours est en retard à partir du jour qui suit sa date ; « à faire aujourd'hui » le jour même ; jamais pour Done ni Cancel.

@@ -8,7 +8,7 @@ import { settleOnce } from "./inline-edit.js";
 import { el } from "./dom.js";
 import { colorLabel, config } from "./config.js";
 import { renderBlocks } from "./render.js";
-import { cardProgress, progress } from "./kanban-board.js";
+import { cardDue, cardProgress, progress } from "./kanban-board.js";
 import { cardList, cardTile, insertionIndex } from "./board-view.js";
 
 // Les couleurs des canevas Obsidian, données par le serveur (config.js).
@@ -39,7 +39,7 @@ function renderColumn(board, column, i, ui, act) {
     event.dataTransfer.setData("text/plain", column.title);
     event.dataTransfer.effectAllowed = "move";
   });
-  const cards = cardList(column.cards.map((card, j) => renderCardTile(card, i, j, act)), {
+  const cards = cardList(column.cards.map((card, j) => renderCardTile(card, i, j, ui, act)), {
     accepts: () => act.isDragging("card"),
     onDrop: (place) => act.dropCard(i, place),
   });
@@ -61,9 +61,11 @@ function renderColumn(board, column, i, ui, act) {
   return section;
 }
 
-function renderCardTile(card, i, j, act) {
+function renderCardTile(card, i, j, ui, act) {
   const { done, total } = cardProgress(card);
+  const due = cardDue(ui.columns, i, card, ui.today);
   const badges = [
+    due ? el("span", { class: `kanban-badge kanban-due ${due.kind}`, title: "Échéance" }, [due.text]) : null,
     card.description ? el("span", { class: "kanban-badge kanban-badge-description", title: "Cette carte a une description" }, ["≡"]) : null,
     total ? el("span", { class: `kanban-badge kanban-badge-checklist${done === total ? " complete" : ""}`, title: "Checklists" }, [`${done}/${total}`]) : null,
     card.comments.length ? el("span", { class: "kanban-badge kanban-badge-comments", title: "Commentaires" }, [String(card.comments.length)]) : null,
@@ -141,6 +143,7 @@ export function renderCardDialog(dialog, ui, act) {
         el("span", { class: "swatch", "aria-hidden": "true" }),
       ]),
     ]),
+    dueField(c, act),
     descriptionSection(c, ui, act),
     checklistsSection(c, ui, act),
     commentsSection(c, ui, act),
@@ -149,6 +152,13 @@ export function renderCardDialog(dialog, ui, act) {
     ]),
   );
   dialog.querySelector(".kanban-focus")?.focus();
+}
+
+// L'échéance de la carte : un jour à choisir, ou rien (le champ vidé).
+function dueField(c, act) {
+  const input = el("input", { type: "date", class: "kanban-due-input", "aria-label": "Échéance", value: c.due ?? "" });
+  input.addEventListener("change", () => act.setDue(input.value));
+  return el("label", { class: "kanban-due-field" }, [el("span", {}, ["Échéance"]), input]);
 }
 
 const editingIs = (ui, kind, index) => Array.isArray(ui.editing) && ui.editing[0] === kind && (index === undefined || ui.editing[1] === index);
