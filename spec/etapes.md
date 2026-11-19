@@ -70,7 +70,10 @@ Historique et plan des versions successives. Référence fonctionnelle complète
    - Seuls les liens web (http, https) et mail sont des liens externes ; un lien d'un autre type s'affiche en texte simple (précaution de sécurité).
    - Un lien externe s'ouvre dans un nouvel onglet et porte une petite flèche.
    - Une image s'affiche par son texte alternatif ; une balise HTML dans le texte est ignorée et seul son texte reste.
-7. **Liens vers une page du workspace** ; un lien vers une page absente s'affiche comme cassé.
+7. **Liens vers une page du workspace** ; un lien vers une page absente s'affiche comme cassé. — *terminée*
+   - Un lien vers une page est un lien Markdown ordinaire vers son fichier, écrit depuis l'emplacement de la page qui le contient (comme dans tout éditeur Markdown) ; une ancre éventuelle est ignorée.
+   - Un lien qui sort du workspace n'est pas un lien.
+   - Un lien cassé reste visible, grisé et barré, avec une explication au survol.
 8. **Recherche** dans un workspace.
 
 ### Écriture : ouvrir par le plus simple
