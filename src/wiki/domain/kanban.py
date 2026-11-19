@@ -134,40 +134,49 @@ class ForeignComment(InvalidBoard):
     """Le commentaire de quelqu'un d'autre ne se modifie ni ne se supprime (sauf avec sa carte)."""
 
 
+def sign_comment(stored: list[tuple[Comment, str]], comment: Comment, author: str, now: str) -> Comment:
+    """Le commentaire à enregistrer, rapproché de ceux déjà enregistrés (stored : le commentaire et ce qui le porte, le titre
+    de sa carte ; celui qu'on retrouve en est retiré). Inchangé : gardé tel quel. Neuf : signé author et daté now, quoi qu'en
+    dise qui enregistre. Modifié par son auteur : sa date reste. ForeignComment si c'est celui de quelqu'un d'autre."""
+    def take(match) -> Comment | None:
+        found = next((entry for entry in stored if match(entry[0])), None)
+        if found is None:
+            return None
+        stored.remove(found)
+        return found[0]
+
+    if take(lambda kept: kept == comment):
+        return comment
+    kept = take(lambda other: (other.author, other.date) == (comment.author, comment.date))
+    if kept is None:
+        return Comment(author, now, comment.text)
+    if kept.author != author:
+        raise ForeignComment(f"le commentaire de {kept.author} ne se modifie pas")
+    return Comment(author, kept.date, comment.text)
+
+
+def forbid_foreign_removals(stored: list[tuple[Comment, str]], author: str, still_there=lambda owner: True) -> None:
+    """Ce qu'il reste de stored n'a pas été retrouvé : ces commentaires disparaissent. ForeignComment si l'un est celui de
+    quelqu'un d'autre, sauf si ce qui le porte a disparu avec lui (still_there(porteur) faux : une carte supprimée)."""
+    for comment, owner in stored:
+        if comment.author != author and still_there(owner):
+            raise ForeignComment(f"le commentaire de {comment.author} ne se supprime pas")
+
+
 def sign_comments(before: Board, after: Board, author: str, now: str) -> Board:
     """Le tableau à enregistrer : les commentaires déjà là restent tels quels, même sur une carte déplacée ; un
     nouveau commentaire est signé author et daté now, quoi qu'en dise qui enregistre ; l'auteur modifie (sa date
     reste) ou supprime les siens. ForeignComment si celui de quelqu'un d'autre change ou disparaît sans sa carte."""
-    remaining = [(comment, c.title) for column in before.columns for c in column.cards for comment in c.comments]
-
-    def take(match) -> Comment | None:
-        found = next((entry for entry in remaining if match(entry[0])), None)
-        if found is None:
-            return None
-        remaining.remove(found)
-        return found[0]
-
-    def signed(comment: Comment) -> Comment:
-        if take(lambda kept: kept == comment):
-            return comment
-        stored = take(lambda kept: (kept.author, kept.date) == (comment.author, comment.date))
-        if stored is not None and stored.author != author:
-            raise ForeignComment(f"le commentaire de {stored.author} ne se modifie pas")
-        if stored is not None:
-            return Comment(author, stored.date, comment.text)
-        return Comment(author, now, comment.text)
-
+    stored = [(comment, c.title) for column in before.columns for c in column.cards for comment in c.comments]
     board = Board(tuple(
         Column(column.title, tuple(
-            replace(c, comments=tuple(signed(m) for m in c.comments))
+            replace(c, comments=tuple(sign_comment(stored, m, author, now) for m in c.comments))
             for c in column.cards
         ))
         for column in after.columns
     ))
     titles = {c.title for column in after.columns for c in column.cards}
-    for comment, title in remaining:
-        if comment.author != author and title in titles:
-            raise ForeignComment(f"le commentaire de {comment.author} ne se supprime pas")
+    forbid_foreign_removals(stored, author, lambda title: title in titles)
     return board
 
 

@@ -137,3 +137,28 @@ def test_a_card_has_tags_one_line_each_without_duplicates():
     for bad in ("a,b", "a<b", "a>b"):
         with pytest.raises(InvalidBoard):
             Card("Livrer", tags=(bad,))
+
+
+# --- La signature d'un commentaire, commune aux cartes de Kanban et aux actions du CRM ---
+
+from wiki.domain.kanban import forbid_foreign_removals, sign_comment  # noqa: E402
+
+
+def test_one_comment_is_signed_against_the_stored_ones_which_are_used_up():
+    mine, others = Comment("laurent", "2026-10-24 10:00", "A moi"), Comment("clé chatgpt", "2026-10-24 11:00", "A l'autre")
+    stored = [(mine, "carte"), (others, "carte")]
+
+    assert sign_comment(stored, mine, "laurent", NOW) == mine  # inchangé : gardé tel quel
+    assert sign_comment(stored, Comment("n'importe qui", "1999-01-01 00:00", "Neuf"), "laurent", NOW) == Comment("laurent", NOW, "Neuf")
+    assert stored == [(others, "carte")]  # le commentaire gardé est retiré de ceux qu'il reste à retrouver
+    with pytest.raises(ForeignComment):
+        sign_comment(stored, Comment("clé chatgpt", others.date, "Modifié"), "laurent", NOW)
+
+
+def test_a_comment_of_someone_else_may_not_disappear_unless_its_owner_does():
+    others = Comment("clé chatgpt", "2026-10-24 11:00", "A l'autre")
+
+    with pytest.raises(ForeignComment):
+        forbid_foreign_removals([(others, "carte")], "laurent")
+    forbid_foreign_removals([(others, "carte")], "laurent", still_there=lambda owner: owner != "carte")  # la carte a disparu avec lui
+    forbid_foreign_removals([(Comment("laurent", "2026-10-24 10:00", "Le mien"), "carte")], "laurent")  # les siens se suppriment

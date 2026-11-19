@@ -15,9 +15,10 @@ from wiki.domain.days import is_day
 from wiki.domain.kanban import (
     Checklist,
     Comment,
-    ForeignComment,
     checklist_markdown,
     comments_markdown,
+    forbid_foreign_removals,
+    sign_comment,
     split_card_text,
 )
 from wiki.domain.model import TYPE_PROPERTY, Page, PageType
@@ -305,29 +306,10 @@ def sign_action_comments(before: tuple[Comment, ...], after: tuple[Comment, ...]
     """Les commentaires à enregistrer : ceux déjà là restent tels quels ; un nouveau est signé author et daté now, quoi
     qu'en dise qui enregistre ; l'auteur modifie (sa date reste) ou supprime les siens. ForeignComment si celui de
     quelqu'un d'autre change ou disparaît."""
-    remaining = list(before)
-
-    def take(match) -> Comment | None:
-        found = next((kept for kept in remaining if match(kept)), None)
-        if found is not None:
-            remaining.remove(found)
-        return found
-
-    def signed(comment: Comment) -> Comment:
-        if take(lambda kept: kept == comment):
-            return comment
-        stored = take(lambda kept: (kept.author, kept.date) == (comment.author, comment.date))
-        if stored is None:
-            return Comment(author, now, comment.text)
-        if stored.author != author:
-            raise ForeignComment(f"le commentaire de {stored.author} ne se modifie pas")
-        return Comment(author, stored.date, comment.text)
-
-    result = tuple(signed(comment) for comment in after)
-    for comment in remaining:
-        if comment.author != author:
-            raise ForeignComment(f"le commentaire de {comment.author} ne se supprime pas")
-    return result
+    stored = [(comment, "") for comment in before]
+    signed = tuple(sign_comment(stored, comment, author, now) for comment in after)
+    forbid_foreign_removals(stored, author)
+    return signed
 
 
 def updated(before: Action, after: Action) -> Action:
