@@ -9,6 +9,7 @@ import { dictatable } from "./dictation-button.js";
 import { settleOnce } from "./inline-edit.js";
 import { lineInput } from "./line-input.js";
 import { el } from "./dom.js";
+import { commentParts } from "./comment-links.js";
 import { config } from "./config.js";
 import { progress, tagColor } from "./kanban-board.js";
 
@@ -110,6 +111,10 @@ export function checklistsSection(c, ui, act) {
   ]);
 }
 
+// Une partie d'un commentaire : un lien s'ouvre dans un nouvel onglet, le texte reste tel qu'écrit.
+const commentPart = ({ text, href }) =>
+  href ? el("a", { class: "link-external", href, target: "_blank", rel: "noopener noreferrer" }, [text]) : text;
+
 // Commentaires : du plus récent au plus ancien ; on modifie ou supprime les siens.
 export function commentsSection(c, ui, act) {
   const input = el("textarea", { class: "kanban-comment-input", "aria-label": "Écrire un commentaire", placeholder: "Écrire un commentaire…", rows: 2 });
@@ -136,7 +141,7 @@ export function commentsSection(c, ui, act) {
             ]
           : []),
       ]),
-      el("div", { class: "kanban-comment-text" }, [comment.text]),
+      el("div", { class: "kanban-comment-text" }, commentParts(comment.text).map(commentPart)),
     ]);
   });
   return el("section", { class: "kanban-section" }, [

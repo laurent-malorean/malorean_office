@@ -56,6 +56,7 @@ const SHELL = [
   "kanban-board.js",
   "last-workspace.js",
   "kanban-view.js",
+  "comment-links.js",
   "live.js",
   "mindmap-export.js",
   "mindmap-layout.js",

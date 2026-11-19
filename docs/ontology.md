@@ -62,6 +62,7 @@ Code : `MindMap`, `Root`, `Node`.
 | **Tag** | Un mot court sur une action du CRM, plusieurs par action ; sa couleur est tirée de son nom (la même partout). Se crée en l'ajoutant ; filtre le Kanban et « Ma semaine » d'un CRM. | `Action.tags` |
 | **Checklist** | Des éléments à cocher, sur une action du CRM : un nom et des éléments, chacun coché ou non. Une action peut en avoir plusieurs. | `Checklist` |
 | **Commentaire** | Texte **signé et daté par le wiki**, jamais au nom d'un autre, sur une action du CRM : le plus récent d'abord, l'auteur modifie et supprime les siens seulement. | `Comment` |
+| **Lien dans un commentaire** | Une adresse internet (http ou https) écrite dans un commentaire, seule, entre `<` `>` ou en `[texte](adresse)` : elle s'affiche comme un lien cliquable, qui s'ouvre dans un nouvel onglet ; le reste du commentaire s'affiche tel qu'écrit. | `commentParts` (interface) |
 
 **Pourquoi le type de page Kanban a été retiré** : le Kanban d'un CRM faisait déjà tout ce que faisait un tableau Kanban (colonnes, cartes rangées à la main, couleur, tags, checklists, commentaires, ajout rapide, action sans personne ni sens). Deux modules presque identiques, c'étaient deux façons de faire la même chose, deux codes à tenir à jour et deux comportements qui finissaient par diverger. On garde le seul CRM : un tableau de tâches est un CRM dont les actions n'ont ni personne ni sens. Rien n'est converti : une ancienne page Kanban reste lisible comme une page ordinaire.
 

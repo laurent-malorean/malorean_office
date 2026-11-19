@@ -91,6 +91,19 @@ def test_a_comment_typed_but_not_added_is_added_when_the_window_closes(wiki):
     saved(wiki, FILE, "Oublié de valider")
 
 
+def test_a_web_address_in_a_comment_is_a_clickable_link(wiki):
+    page, panel = open_action(wiki)
+
+    panel.get_by_label("Écrire un commentaire").fill("Devis sur https://exemple.fr/devis, à relire")
+    panel.get_by_role("button", name="Commenter").click()
+
+    saved(wiki, FILE, "Devis sur https://exemple.fr/devis, à relire")
+    link = panel.locator(".kanban-comment-text").get_by_role("link", name="https://exemple.fr/devis")
+    expect(link).to_have_attribute("href", "https://exemple.fr/devis")
+    expect(link).to_have_attribute("target", "_blank")
+    expect(panel.locator(".kanban-comment-text")).to_have_text("Devis sur https://exemple.fr/devis, à relire")
+
+
 def test_a_deleted_action_is_not_saved_again_when_its_window_closes(wiki):
     page, panel = open_action(wiki)
 
