@@ -113,6 +113,30 @@ def test_update_then_delete_an_action(client):
     assert [e["title"] for e in client.get("/api/workspaces/doc/trash").json()] == ["Démo annulée"]
 
 
+PREPARATION = [{"name": "Préparation", "items": [{"text": "Chiffrer", "done": True}, {"text": "Relire", "done": False}]}]
+
+
+def test_an_action_is_created_and_read_with_its_checklists(client):
+    create_jean(client)
+    add(client, description="Texte.", checklists=PREPARATION)
+
+    action = client.get(PERSON).json()["actions"][0]
+    assert (action["description"], action["checklists"]) == ("Texte.", PREPARATION)
+
+
+def test_saving_an_action_replaces_its_checklists_and_omitting_them_keeps_them(client):
+    create_jean(client)
+    add(client, checklists=PREPARATION)
+    body = {"direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis"}
+
+    assert client.put(DEVIS, json={**body, "version": action_version(client)}).status_code == 200
+    assert client.get(PERSON).json()["actions"][0]["checklists"] == PREPARATION
+
+    done = [{"name": "Préparation", "items": [{"text": "Chiffrer", "done": True}]}]
+    assert client.put(DEVIS, json={**body, "version": action_version(client), "checklists": done}).status_code == 200
+    assert client.get(PERSON).json()["actions"][0]["checklists"] == done
+
+
 def test_an_invalid_action_or_a_stale_version_is_refused(client):
     create_jean(client)
 
@@ -149,7 +173,7 @@ def test_the_crm_lists_its_people_and_the_actions_for_its_board(client):
         "id": "accueil/clients/actions/2026-10-26-demande-de-devis", "version": action_version(client),
         "person": {"id": "accueil/clients/personnes/jean-dupont", "title": "Jean Dupont"},
         "direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "channel": "e-mail",
-        "description": "", "author": "laurent", "company": "NODATA", "project_id": None,
+        "description": "", "author": "laurent", "company": "NODATA", "project_id": None, "checklists": [],
     }]
     assert crm["statuses"] == ["TODO", "Progress", "WaitingFor", "Done", "Cancel"]
     assert "appel" in crm["channels"]

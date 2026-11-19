@@ -36,6 +36,7 @@ from wiki.application.reading import OpenPage
 from wiki.application.trash import DeletePage, RestorePage
 from wiki.application.writing import CreateChildPage
 from wiki.domain.crm import Action, ColorTaken, InvalidAction, InvalidProject, NotAProject, TooManyProjects, InvalidCompanyChange, NotACompany, NotACrm, NotAnAction, NotAPerson
+from wiki.domain.kanban import Checklist, ChecklistItem
 from wiki.domain.model import PageHasNoSubPages, PageId, Property
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
@@ -170,6 +171,42 @@ def test_an_action_is_updated_its_author_and_person_kept(repo):
     assert OpenPerson(repo)("doc", JEAN).actions[0].action == (
         Action("OUT", "Cancel", "2026-10-27", "Démo annulée", "appel", "Plus tard.", "laurent", "NODATA", "jean-dupont")
     )
+
+
+PREPARATION = (Checklist("Préparation", (ChecklistItem("Chiffrer", True), ChecklistItem("Relire"))),)
+
+
+def test_an_action_is_added_with_its_checklists_apart_from_its_description(repo):
+    jean(repo)
+    add(repo, description="Pour 3 postes.", checklists=PREPARATION)
+
+    action = OpenPerson(repo)("doc", JEAN).actions[0].action
+    assert (action.description, action.checklists) == ("Pour 3 postes.", PREPARATION)
+
+
+def test_an_action_update_replaces_the_checklists_when_given_and_keeps_them_otherwise(repo):
+    jean(repo)
+    add(repo, checklists=PREPARATION)
+    other = (Checklist("Envoi", (ChecklistItem("Poster"),)),)
+
+    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("IN", "TODO", "2026-10-26", "Devis"))
+    assert OpenPerson(repo)("doc", JEAN).actions[0].action.checklists == PREPARATION
+
+    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("IN", "TODO", "2026-10-26", "Devis"), other)
+    assert OpenPerson(repo)("doc", JEAN).actions[0].action.checklists == other
+
+    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("IN", "TODO", "2026-10-26", "Devis"), ())
+    assert OpenPerson(repo)("doc", JEAN).actions[0].action.checklists == ()
+
+
+def test_an_ai_change_keeps_the_checklists_of_the_action(repo):
+    jean(repo)
+    add(repo, description="Texte.", checklists=PREPARATION)
+
+    ChangeAction(repo)("doc", DEVIS, status="Done")
+
+    action = OpenPerson(repo)("doc", JEAN).actions[0].action
+    assert (action.status, action.description, action.checklists) == ("Done", "Texte.", PREPARATION)
 
 
 def test_an_action_changed_meanwhile_is_not_overwritten(repo):

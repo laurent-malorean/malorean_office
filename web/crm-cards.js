@@ -2,6 +2,7 @@
 // qui déplie. Rien ici ne garde d'état.
 
 import { cardTile } from "./board-view.js";
+import { cardProgress } from "./kanban-board.js";
 import { isDueToday, lateCount, lateDays, lateLabel, urgencyOf } from "./crm-model.js";
 import { projectTag } from "./crm-parts.js";
 import { el } from "./dom.js";
@@ -10,6 +11,14 @@ export const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 // Une action en retard porte une pastille rouge à la place de sa date ; celle du jour, une pastille orange.
 // projects : ceux du CRM ; open(a) : l'ouvrir ; onDragStart(a) : on commence à la glisser.
+// L'avancement des checklists d'une action sur sa carte (« 1/2 »), comme sur une carte de Kanban ; rien sans élément.
+function checklistBadge(a) {
+  const { done, total } = cardProgress({ checklists: a.checklists ?? [] });
+  return total ? [el("div", { class: "kanban-badges" }, [
+    el("span", { class: `kanban-badge kanban-badge-checklist${done === total ? " complete" : ""}`, title: "Checklists" }, [`${done}/${total}`]),
+  ])] : [];
+}
+
 export function actionCard(a, day, { projects, open, onDragStart }) {
   const project = projects.find((p) => p.id === a.project_id);
   const late = lateDays(a, day);
@@ -26,6 +35,7 @@ export function actionCard(a, day, { projects, open, onDragStart }) {
       el("div", { class: "kanban-card-title crm-card-title" }, [a.title]),
       el("div", { class: "crm-card-person" }, [`${a.person?.title ?? "?"} · ${a.company || "NODATA"}`]),
       ...(project ? [projectTag(project)] : []),
+      ...checklistBadge(a),
     ],
     label: a.title,
     onOpen: () => open(a),

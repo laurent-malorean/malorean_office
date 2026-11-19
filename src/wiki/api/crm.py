@@ -35,6 +35,7 @@ from wiki.application.crm_common import ProjectLine
 from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
 from wiki.application.ports import WorkspaceRepository
 from wiki.domain.crm import CHANNELS, PROJECT_COLORS, PROJECTS_FOLDER, STATUSES, Action
+from wiki.domain.kanban import Checklist, ChecklistItem
 
 
 def _id(page_id) -> str | None:
@@ -47,6 +48,29 @@ class PersonLineOut(BaseModel):
     company: str
     company_id: str | None
     function: str
+
+
+class ChecklistItemModel(BaseModel):
+    text: str
+    done: bool = False
+
+
+class ChecklistModel(BaseModel):
+    """Une checklist d'une action : un nom et ses éléments (la même que celle d'une carte de Kanban)."""
+
+    name: str
+    items: list[ChecklistItemModel] = []
+
+    @classmethod
+    def of(cls, checklist: Checklist) -> ChecklistModel:
+        return cls(name=checklist.name, items=[ChecklistItemModel(text=i.text, done=i.done) for i in checklist.items])
+
+    def to_domain(self) -> Checklist:
+        return Checklist(self.name, tuple(ChecklistItem(i.text, i.done) for i in self.items))
+
+
+def _domain_checklists(models: list[ChecklistModel]) -> tuple[Checklist, ...]:
+    return tuple(m.to_domain() for m in models)
 
 
 class ActionOut(BaseModel):
@@ -64,6 +88,7 @@ class ActionOut(BaseModel):
     company: str  # le titre de l'entreprise du moment (ou NODATA)
     person: PageSummaryOut | None = None
     project_id: str | None = None  # la page de son projet ; None : sans projet
+    checklists: list[ChecklistModel] = []
 
     @classmethod
     def of(cls, entry: ActionEntry, titles: Mapping[str, str]) -> ActionOut:
@@ -72,7 +97,8 @@ class ActionOut(BaseModel):
         return cls(id=str(entry.id), version=entry.version, direction=a.direction, status=a.status, date=a.date,
                    title=a.title, channel=a.channel, description=a.description, author=a.author,
                    company=titles.get(a.company, a.company), person=PageSummaryOut.of(person) if person else None,
-                   project_id=str(entry.id.parent.parent.child(PROJECTS_FOLDER[0]).child(a.project)) if a.project else None)
+                   project_id=str(entry.id.parent.parent.child(PROJECTS_FOLDER[0]).child(a.project)) if a.project else None,
+                   checklists=[ChecklistModel.of(c) for c in a.checklists])
 
 
 class ProjectOut(BaseModel):
@@ -209,6 +235,7 @@ class NewActionIn(BaseModel):
     channel: str = ""
     description: str = ""
     project: str | None = None  # la page de son projet ; sans elle, sans projet
+    checklists: list[ChecklistModel] = []
 
 
 class ActionIn(BaseModel):
@@ -220,6 +247,7 @@ class ActionIn(BaseModel):
     channel: str = ""
     description: str = ""
     project: str | None = None  # la page de son projet ; sans elle (ou None), l'action n'a pas de projet
+    checklists: list[ChecklistModel] | None = None  # sans elles, celles de l'action restent
 
 
 class ProjectIn(BaseModel):
@@ -307,7 +335,7 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
         return PageSummaryOut.of(add_action(
             workspace, parse_page_id(page_id),
             NewAction(body.direction, body.title, body.date, body.status, body.channel, body.description,
-                      parse_page_id(body.project) if body.project else None),
+                      parse_page_id(body.project) if body.project else None, _domain_checklists(body.checklists)),
             request.state.login,
         ))
 
@@ -317,6 +345,7 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
             workspace, parse_page_id(page_id), body.version,
             Action(body.direction, body.status, body.date, body.title, body.channel, body.description,
                    project=parse_page_id(body.project).segments[-1] if body.project else ""),
+            None if body.checklists is None else _domain_checklists(body.checklists),
         ))
 
     @router.delete("/api/workspaces/{workspace}/crm-action/{page_id:path}", status_code=204)

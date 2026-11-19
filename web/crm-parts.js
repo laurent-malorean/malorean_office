@@ -8,6 +8,8 @@ import { dictatable } from "./dictation-button.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
+import { checklistsSection } from "./kanban-view.js";
+import * as checklists from "./kanban-board.js";
 import { actionLine, changeLabel, initialStatus, isDueToday, lateDays, lateLabel, today } from "./crm-model.js";
 
 // Un geste envoyé au serveur, puis l'écran relu (reload). Changé ailleurs entre-temps (409) : relu aussi, le geste
@@ -27,6 +29,7 @@ export async function send(request, message, reload) {
 
 export const actionBody = (a) => ({
   direction: a.direction, status: a.status, date: a.date, title: a.title, channel: a.channel, description: a.description,
+  checklists: a.checklists, // sans elles (undefined), celles de l'action restent
   project: a.project_id ?? null, // la page de son projet ; null : sans projet (toujours envoyé : une action modifiée garde son projet)
 });
 
@@ -133,11 +136,35 @@ function copyEmail(email) {
 
 const field = (label, control) => el("label", { class: "crm-label" }, [el("span", {}, [label]), control]);
 
+// Le pied de la fenêtre d'une action : « Supprimer » (une action existante) et « Enregistrer ».
+const dialogFoot = ({ isNew, confirmRemove, submit }) =>
+  el("div", { class: "crm-dialog-foot" }, [
+    ...(isNew ? [] : [el("button", { type: "button", class: "button danger", "aria-label": "Supprimer l'action", onclick: confirmRemove }, ["Supprimer"])]),
+    el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer l'action", onclick: submit }, ["Enregistrer"]),
+  ]);
+
+// Les gestes sur les checklists d'une action (ceux de la carte d'un Kanban) ; again(changement) l'applique puis redessine,
+// setEditing(ce qu'on modifie) dit ce qui est en saisie.
+function checklistActs(a, again, setEditing) {
+  const done = (change) => again(() => (change(), setEditing(null)));
+  return {
+    edit: (what) => again(() => setEditing(what)),
+    addChecklist: (name) => done(() => checklists.addChecklist(a, name)),
+    renameChecklist: (k, name) => done(() => checklists.renameChecklist(a, k, name)),
+    deleteChecklist: (k) => again(() => checklists.deleteChecklist(a, k)),
+    addItem: (k, text) => again(() => checklists.addItem(a, k, text)),
+    setDone: (k, n, isDone) => again(() => checklists.setDone(a, k, n, isDone)),
+    deleteItem: (k, n) => again(() => checklists.deleteItem(a, k, n)),
+  };
+}
+
 // a : l'action saisie (id null : nouvelle). save(corps) et remove() l'envoient et rendent true si c'est fait. Une
 // action existante a des liens vers sa page (pièces jointes…) et, dans le Kanban, vers sa personne. people : pour une
 // nouvelle action du Kanban, la personne à choisir (a.personId) ; columnStatus : le statut de sa colonne.
 export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, history = null, email = null, people = null, columnStatus, projects = [] }) {
   const isNew = !a.id;
+  let editing = null; // ce qu'on modifie dans les checklists (comme dans la carte d'un Kanban)
+  a.checklists = structuredClone(a.checklists ?? []); // modifiées ici, envoyées avec « Enregistrer »
   const close = () => dialog.open && dialog.close();
   const copy = copyEmail(email);
   const historyPart = !isNew && history ? [historyBlock(history)] : []; // sous les boutons : le formulaire et ses boutons restent ensemble
@@ -164,6 +191,7 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       const confirmed = await confirmDialog({ title: "Supprimer cette action ?", message: `« ${a.title} » sera supprimée.`, confirm: "Supprimer" });
       if (confirmed && (await remove())) close();
     };
+    const act = checklistActs(a, (change) => (c.read(), change(), draw()), (what) => (editing = what)); // le reste du formulaire est gardé
     c.title.addEventListener("keydown", (event) => event.key === "Enter" && (event.preventDefault(), submit()));
     dialog.replaceChildren(
       el("div", { class: "crm-dialog-head" }, [
@@ -180,11 +208,9 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       ...(c.project ? [field("Projet", c.project)] : []),
       field("Titre", c.title),
       field("Description", dictatable(c.description)),
+      checklistsSection(a, { editing }, act),
       ...(isNew ? [] : [el("p", { class: "crm-meta" }, [`Saisie par ${a.author || "inconnu"} · entreprise : ${a.company || "NODATA"}`])]),
-      el("div", { class: "crm-dialog-foot" }, [
-        ...(isNew ? [] : [el("button", { type: "button", class: "button danger", "aria-label": "Supprimer l'action", onclick: confirmRemove }, ["Supprimer"])]),
-        el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer l'action", onclick: submit }, ["Enregistrer"]),
-      ]),
+      dialogFoot({ isNew, confirmRemove, submit }),
       ...historyPart,
     );
   }

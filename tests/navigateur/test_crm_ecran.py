@@ -543,6 +543,33 @@ def test_the_action_panel_has_no_copy_link_for_a_person_without_email(wiki):
     expect(page.get_by_role("button", name="Copier l'e-mail")).to_have_count(0)
 
 
+def test_an_action_has_checklists_like_a_kanban_card(wiki):
+    page = open_board(wiki)
+    page.locator(".kanban-card").first.click()
+    panel = page.locator("dialog.crm-dialog")
+
+    panel.get_by_role("button", name="Ajouter une checklist").click()
+    panel.get_by_label("Nom de la checklist").fill("Préparation")
+    panel.get_by_label("Nom de la checklist").press("Enter")
+    panel.get_by_role("button", name="Ajouter un élément").click()
+    panel.get_by_label("Nouvel élément").fill("Chiffrer")
+    panel.get_by_label("Nouvel élément").press("Enter")
+    panel.get_by_label("Nouvel élément").fill("Relire")
+    panel.get_by_label("Nouvel élément").press("Enter")
+    panel.get_by_label("Nouvel élément").press("Escape")
+    panel.get_by_role("checkbox", name="Chiffrer").check()
+    expect(panel.locator(".kanban-progress")).to_have_text("50 %")
+    panel.get_by_role("button", name="Enregistrer l'action").click()
+
+    expect(page.locator(".kanban-card").first.locator(".kanban-badge-checklist")).to_have_text("1/2")  # comme sur une carte de Kanban
+    file = wiki.fichier(f"{ACTIONS}/{DEVIS[0]}.md")
+    assert "#### Checklist : Préparation\n- [x] Chiffrer\n- [ ] Relire" in file
+
+    page.locator(".kanban-card").first.click()  # rouverte : les cases sont retrouvées
+    expect(panel.get_by_role("checkbox", name="Chiffrer")).to_be_checked()
+    expect(panel.get_by_role("checkbox", name="Relire")).not_to_be_checked()
+
+
 def test_the_companies_tab_is_a_tree_company_then_people_then_open_actions(wiki):
     yesterday = (DAY - timedelta(days=1)).isoformat()
     open_jean(wiki, ("a-vieille", "Relance", "IN", "TODO", "2020-01-01"), ("b-hier", "Rappel", "OUT", "Progress", yesterday),

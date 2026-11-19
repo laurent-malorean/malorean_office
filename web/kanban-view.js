@@ -192,7 +192,7 @@ function descriptionSection(c, ui, act) {
 }
 
 // Checklists : une ou plusieurs, chacune avec son avancement.
-function checklistsSection(c, ui, act) {
+export function checklistsSection(c, ui, act) {
   const list = c.checklists.map((checklist, k) => {
     const { percent } = progress(checklist);
     const name = el("span", { class: "kanban-checklist-name", title: "Cliquer pour renommer" }, [checklist.name]);

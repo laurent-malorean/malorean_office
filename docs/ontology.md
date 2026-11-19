@@ -49,7 +49,7 @@ Code : `MindMap`, `Root`, `Node`.
 | **Kanban** (tableau) | Type de page. Des colonnes de cartes. |
 | **Colonne** | Un titre et des cartes, dans l'ordre. |
 | **Carte** | Un titre, une description, des checklists, des commentaires, une couleur facultative. |
-| **Checklist** | Des éléments à cocher, sur une carte. |
+| **Checklist** | Des éléments à cocher, sur une carte de Kanban ou sur une action du CRM : un nom et des éléments, chacun coché ou non. Une carte ou une action peut en avoir plusieurs. |
 | **Commentaire** | Texte **signé et daté par le wiki**, jamais au nom d'un autre. |
 
 Code : `Board`, `Column`, `Card`, `Checklist`, `Comment`.
@@ -65,7 +65,7 @@ Code : `Board`, `Column`, `Card`, `Checklist`, `Comment`.
 | **Personne** | Quelqu'un, rattaché à **une** entreprise à la fois (NODATA sinon). Son nom est unique dans le CRM. |
 | **Parcours** | Les entreprises par lesquelles une personne est passée, avec leurs dates. |
 | **Passage** | Un élément du parcours : une entreprise, du … au … (fin vide : elle y est encore). |
-| **Action** | Un échange entre nous et **une personne précise** : sens, statut, date, titre, canal, description. Auteur et entreprise sont fixés par le wiki. |
+| **Action** | Un échange entre nous et **une personne précise** : sens, statut, date, titre, canal, description, checklists. Auteur et entreprise sont fixés par le wiki. |
 | **Sens** | **IN** : de la personne vers nous. **OUT** : de nous vers la personne. |
 | **Statut** | TODO, Progress, WaitingFor, Done, Cancel. On passe librement de l'un à l'autre. |
 | **Date** (d'une action) | Pour une action en cours, la date où elle est à faire (la date butoir) ; pour une action terminée, le jour où elle a été faite. | `Action.date` |

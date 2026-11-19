@@ -10,6 +10,7 @@ import re
 from dataclasses import dataclass, replace
 from datetime import date as calendar
 
+from wiki.domain.kanban import Checklist, ChecklistItem
 from wiki.domain.model import TYPE_PROPERTY, Page, PageType
 
 CRM_TYPE = "crm"
@@ -171,6 +172,7 @@ class Action:
     company: str = ""  # l'entreprise de la personne au moment de l'action : fixée par le wiki
     person: str = ""  # le nom de la page de sa personne, dans le dossier des personnes
     project: str = ""  # le nom de la page de son projet, dans le dossier des projets ; vide : sans projet
+    checklists: tuple[Checklist, ...] = ()  # écrites après la description, comme celles d'une carte de Kanban
 
     def __post_init__(self) -> None:
         if self.direction not in DIRECTIONS:
@@ -234,12 +236,36 @@ def action_properties(action: Action) -> dict[str, str]:
     return {TYPE_PROPERTY: ACTION_TYPE, **values}
 
 
+_CHECKLIST_HEAD = re.compile(r"^####[ \t]+Checklist[ \t]*:[ \t]*(.+?)[ \t]*$", re.IGNORECASE)
+_CHECKLIST_ITEM = re.compile(r"^[-*][ \t]+\[([ xX])\][ \t]+(.+?)[ \t]*$")
+
+
+def split_body(body: str) -> tuple[str, tuple[Checklist, ...]]:
+    """Le texte d'une action : sa description, puis ses checklists (« #### Checklist : nom » et ses cases)."""
+    lines = body.split("\n")
+    heads = [i for i, line in enumerate(lines) if _CHECKLIST_HEAD.match(line)]
+    if not heads:
+        return body, ()
+    checklists = []
+    for start, end in zip(heads, [*heads[1:], len(lines)], strict=True):
+        items = [ChecklistItem(m[2], m[1] != " ") for m in map(_CHECKLIST_ITEM.match, lines[start + 1:end]) if m]
+        checklists.append(Checklist(_CHECKLIST_HEAD.match(lines[start])[1], tuple(items)))
+    return "\n".join(lines[:heads[0]]).rstrip(), tuple(checklists)
+
+
+def body_of(action: Action) -> str:
+    """Le texte de la page d'une action : sa description, puis ses checklists."""
+    lists = [f"#### Checklist : {c.name}" + "".join(f"\n- [{'x' if i.done else ' '}] {i.text}" for i in c.items) for c in action.checklists]
+    return "\n\n".join(part for part in (action.description, *lists) if part)
+
+
 def action_from(properties: dict[str, str], title: str, description: str) -> Action:
     """L'action d'après les propriétés de sa page ; InvalidAction si elles ne forment pas une action."""
     fields = {field: properties.get(name, "") for name, field in _FIELDS.items()}
     fields["person"] = _unlinked(fields["person"])
     fields["project"] = _unlinked(fields["project"])
-    return Action(**fields, title=title, description=description)
+    description, checklists = split_body(description)
+    return Action(**fields, title=title, description=description, checklists=checklists)
 
 
 def action_of(page: Page) -> Action:

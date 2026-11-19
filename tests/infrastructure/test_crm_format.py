@@ -3,6 +3,7 @@ description en texte. Les propriétés ajoutées à la main sont gardées. L'ent
 deux lignes de l'en-tête de sa page."""
 
 from wiki.domain.crm import Action, Career, Project, Stint
+from wiki.domain.kanban import Checklist, ChecklistItem
 from wiki.infrastructure.markdown_fs.crm_format import action_file, career_file, project_file, read_action, read_career, read_project
 
 FILE = """---
@@ -102,3 +103,37 @@ def test_a_project_is_read_from_its_file_and_written_in_place():
     assert project_file(PROJECT.replace("couleur: bleu\n", "couleur: bleu\npriorite: haute\n"), Project("Site 2027", "rouge")) == (
         "---\ntitle: Site 2027\ntype: crm-projet\ncouleur: rouge\npriorite: haute\n---\n"
     )
+
+
+WITH_CHECKLISTS = FILE + """
+#### Checklist : Préparation
+- [x] Lire le brief
+- [ ] Chiffrer
+
+#### Checklist : Envoi
+- [ ] Relire
+"""
+
+CHECKLISTS = (
+    Checklist("Préparation", (ChecklistItem("Lire le brief", True), ChecklistItem("Chiffrer"))),
+    Checklist("Envoi", (ChecklistItem("Relire"),)),
+)
+
+
+def test_the_checklists_of_an_action_are_read_after_its_description():
+    action = read_action(WITH_CHECKLISTS)
+    assert action.description == "Pour **3** postes."
+    assert action.checklists == CHECKLISTS
+
+
+def test_the_checklists_of_an_action_are_written_after_its_description():
+    from dataclasses import replace
+
+    assert action_file("", replace(ACTION, checklists=CHECKLISTS)) == WITH_CHECKLISTS
+
+
+def test_an_action_with_checklists_and_no_description_round_trips():
+    from dataclasses import replace
+
+    action = replace(ACTION, description="", checklists=CHECKLISTS)
+    assert read_action(action_file("", action)) == action

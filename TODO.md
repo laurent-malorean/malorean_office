@@ -160,7 +160,7 @@ Ordre voulu : du plus simple au plus gros. Chaque tâche : ontologie, test, code
 - [x] 59. Onglet Entreprises en arbre dépliable : niveau 1 l'entreprise, niveau 2 ses personnes, niveau 3 les actions en cours de chaque personne (une par ligne), avec les actions en retard et à faire aujourd'hui mises en avant
 - [x] 68. Kanban du CRM — sur un grand écran, les colonnes s'élargissent jusqu'à deux fois leur largeur de laptop (272 px → 544 px au plus), sans jamais dépasser la largeur de l'écran ; sur un laptop, rien ne change
 - [x] 69. Fenêtre de l'action — à côté du nom de la personne, un lien « Copier l'e-mail » (seulement si la personne a un e-mail) qui le copie dans le presse-papiers
-
+- [x] 70. Actions — des checklists comme dans un Kanban (plusieurs, des éléments à cocher, l'avancement) dans le panneau de l'action, enregistrées avec « Enregistrer », écrites dans la page après la description ; l'avancement (« 1/2 ») sur la carte ; une IA qui modifie une action les garde
 ## CRM — améliorations
 
 Décidées avec toi ; pas retenues pour l'instant : actions récurrentes, projets pour les IA (55), dictée, suppression/renommage par les IA.

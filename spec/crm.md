@@ -93,6 +93,7 @@ CRM (un ou plusieurs par workspace)
 
 - **La fenêtre d'une action** est un **panneau à droite**, sur toute la hauteur de l'écran (600 px au plus), qui défile quand il est long ; un clic à côté, ou Échap, le ferme.
   - À côté du **nom de la personne** (dans la ligne des liens), un lien **« Copier l'e-mail »** copie son e-mail dans le presse-papiers et le dit (« E-mail copié. »). Il n'apparaît que si la personne a un e-mail.
+  - **Checklists** : comme sur une carte de Kanban — plusieurs, chacune avec son nom, ses éléments à cocher et son avancement en pourcentage, sous la description. Elles se modifient dans le panneau et s'enregistrent **avec « Enregistrer »**, comme le reste. Sur la carte de l'action, un repère « 1/2 » (éléments cochés / éléments), sans rien si elle n'a pas d'élément. Dans la page de l'action, elles suivent la description : `#### Checklist : nom` puis une ligne `- [ ]` ou `- [x]` par élément. La description d'une action, pour une IA, ne contient pas ses checklists ; une IA qui modifie une action les garde.
 
 ### 2.01 Historique d'une action
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from wiki.application.clock import SYSTEM_CLOCK
 from wiki.application.ports import AlreadyExists, Clock, TrashEntry, WorkspaceRepository
@@ -34,6 +34,7 @@ from wiki.domain.crm import (
     NotAPerson,
     action_of,
     action_properties,
+    body_of,
     change_company,
     company_of,
     initial_status,
@@ -44,6 +45,7 @@ from wiki.domain.crm import (
     ordered,
     updated,
 )
+from wiki.domain.kanban import Checklist
 from wiki.domain.model import (
     TYPE_PROPERTY,
     Block,
@@ -303,6 +305,7 @@ class NewAction:
     channel: str = ""
     description: str = ""
     project: PageId | None = None  # la page de son projet ; sans elle, sans projet
+    checklists: tuple[Checklist, ...] = ()
 
 
 class AddAction:
@@ -320,13 +323,13 @@ class AddAction:
             project_in(self._repository, workspace, crm_of(person_id), given.project)
         action = Action(given.direction, initial_status(given.direction, given.status), given.date or self._clock.today(),
                         given.title, given.channel, given.description, author, company_of(page), person_id.segments[-1],
-                        given.project.segments[-1] if given.project else "")
+                        given.project.segments[-1] if given.project else "", given.checklists)
         folder = folder_of(self._repository, workspace, crm_of(person_id), ACTIONS_FOLDER)
         name = page_name(f"{action.date} {action.title}")
         for number in range(1, 1000):
             action_id = folder.child(name if number == 1 else f"{name}-{number}")
             try:
-                self._repository.create_page(workspace, action_id, action.title, action.description, action_properties(action))
+                self._repository.create_page(workspace, action_id, action.title, body_of(action), action_properties(action))
             except AlreadyExists:
                 continue
             return PageSummary(action_id, action.title)
@@ -339,15 +342,17 @@ class UpdateAction:
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
 
-    def __call__(self, workspace: str, action_id: PageId, version: str, fields: Action) -> str:
+    def __call__(self, workspace: str, action_id: PageId, version: str, fields: Action,
+                 checklists: tuple[Checklist, ...] | None = None) -> str:
         """fields : sens, statut, date, titre, canal et description ; l'auteur, l'entreprise et la personne sont ceux de
-        l'action."""
+        l'action. checklists : les nouvelles ; sans elles (None), celles de l'action restent."""
         page = self._repository.get_page(workspace, action_id)
         if not is_action(page):
             raise NotAnAction(f"« {page.title} » n'est pas une action d'un CRM")
         if fields.project:
             project_in(self._repository, workspace, crm_of(action_id), crm_of(action_id).child(PROJECTS_FOLDER[0]).child(fields.project))
-        after = updated(action_of(page), fields)
+        current = action_of(page)
+        after = updated(current, replace(fields, checklists=current.checklists if checklists is None else checklists))
         return self._repository.write_typed(workspace, action_id, ACTION_TYPE, after, version)
 
 

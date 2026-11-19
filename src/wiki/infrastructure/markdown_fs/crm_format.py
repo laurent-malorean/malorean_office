@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from wiki.domain.crm import (
     CAREER_PROPERTY, COLOR_PROPERTY, COMPANY_PROPERTY, NODATA, PROJECT_PROPERTY, PROJECT_TYPE, Action, Career, Project, action_from,
-    action_properties, stint_from, stint_text,
+    action_properties, body_of, stint_from, stint_text,
 )
 from wiki.domain.model import TYPE_PROPERTY
 from wiki.infrastructure.markdown_fs.front_matter import with_property, with_title, with_yaml_property, without_property
@@ -45,7 +45,8 @@ def action_file(file: str, action: Action) -> str:
         header = with_property(header, name, value)
     if not action.project:
         header = without_property(header, PROJECT_PROPERTY)
-    return header + (f"{action.description}\n" if action.description else "")
+    body = body_of(action)
+    return header + (f"{body}\n" if body else "")
 
 
 def read_project(file: str) -> Project:
