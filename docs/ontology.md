@@ -16,6 +16,7 @@ Les noms de la colonne « Dans le code » sont ceux des classes et des types ; l
 | **Workspace** | Un wiki complet, **indépendant** des autres : ni pages, ni mémoire, ni limites, ni fichiers partagés. A une seule page principale. Se crée, ne se supprime pas. | `Workspace` |
 | **Page** | L'unité du wiki : un titre, une suite de blocs, des propriétés. Un fichier Markdown. Ne contient pas d'autres pages : elle y renvoie par des liens. | `Page` |
 | **Page principale** | La page racine d'un workspace. Une seule ; ne se supprime pas. | — |
+| **Dernier workspace ouvert** | Le workspace où l'on était en dernier, sur cet appareil : le wiki ouvert sans workspace dans son adresse y revient (sur sa page principale). S'il n'existe plus, ou la première fois, c'est le premier workspace par ordre alphabétique. | `openingWorkspace` |
 | **Identifiant de page** | La position d'une page dans le rangement, de la page principale à elle-même (`accueil/livre/texte`). Ce n'est **pas** un lien Markdown. | `PageId` |
 | **Sous-page** (page enfant) | Page rangée sous une autre. Deux sous-pages d'une même page ne portent pas le même nom. | `PageSummary`, enfants |
 | **Branche** | Une page de l'arborescence de la barre latérale avec ses sous-pages directes ; sert à déplier un niveau à la fois. | `Branch` |

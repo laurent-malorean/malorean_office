@@ -287,6 +287,10 @@ Saisir à la voix dans les champs de texte (description d'une action CRM, notes,
 
 - [x] Retirer le type de page Kanban : plus de « /kanban », d'écran du tableau, de routes ni d'outils pour les IA ; une ancienne page Kanban et ses cartes s'ouvrent comme des pages ordinaires ; le code partagé avec le CRM reste ; ontologie (et la raison du choix), spec, architecture, `docs/mcp.md`, `docs/migration.md`, tests
 
+## Ouverture du wiki
+
+- [x] Le wiki ouvert sans workspace dans son adresse revient au dernier workspace ouvert sur l'appareil (le premier par ordre alphabétique la première fois, ou s'il n'existe plus)
+
 ## Plus tard
 
 - [x] Mise en ligne : Tailscale Funnel + `.env` (WIKI_SECURE_COOKIES) — voir docs/chatgpt.md

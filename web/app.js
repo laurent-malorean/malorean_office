@@ -1,11 +1,12 @@
 // Front de lecture : client de l'API, sans étape de build.
-// Routes : #/  →  premier workspace ; #/<workspace>  →  sa page principale ; #/<workspace>/<page>  →  page.
+// Routes : #/  →  dernier workspace ouvert (le premier, la première fois) ; #/<workspace>  →  sa page principale ; #/<workspace>/<page>  →  page.
 
 
 import { createApi, pageUrl, workspaceUrl } from "./api-client.js";
 import { $, el, pageHref } from "./dom.js";
 import { renderBlocks } from "./render.js";
 import { clearSearch, initSearch, setSearchWorkspace } from "./search.js";
+import { openingWorkspace, rememberWorkspace, rememberedWorkspace } from "./last-workspace.js";
 import { attachBlockEditor, hasUnsavedBlock } from "./block-editor.js";
 import { notify } from "./notify.js";
 import { attachMindMap } from "./mindmap.js";
@@ -354,9 +355,11 @@ async function route() {
     offline.saveWorkspaces(workspaces).catch(() => {}); // pour en changer sans réseau
     await loadConfig(api); // couleurs, types de callout : donnés par le serveur
     if (!workspace) {
-      if (!workspaces.length) return renderError("Aucun workspace.");
-      return location.replace(pageHref(workspaces[0].name, workspaces[0].main_page));
+      const opening = openingWorkspace(workspaces, rememberedWorkspace());
+      if (!opening) return renderError("Aucun workspace.");
+      return location.replace(pageHref(opening.name, opening.main_page));
     }
+    if (workspaces.some((w) => w.name === workspace)) rememberWorkspace(workspace);
     if (!rest.length) {
       const ws = await api(workspaceUrl(workspace));
       return location.replace(pageHref(ws.name, ws.main_page));

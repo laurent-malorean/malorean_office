@@ -24,6 +24,7 @@ Projet
 - Un workspace a **une et une seule page principale**.
 - Les workspaces sont **indépendants entre eux** : aucune page ne pointe vers une page d'un autre workspace.
 - On peut **créer** un workspace. On ne peut **pas en supprimer** dans cette version.
+- Le wiki ouvert sans workspace dans son adresse revient au **dernier workspace ouvert** sur l'appareil, sur sa page principale ; la première fois, ou s'il n'existe plus, le premier par ordre alphabétique.
 - La page principale **ne peut pas être supprimée**.
 
 ### 1.3 Page

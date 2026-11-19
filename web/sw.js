@@ -52,6 +52,7 @@ const SHELL = [
   "dom.js",
   "index.html",
   "kanban-board.js",
+  "last-workspace.js",
   "kanban-view.js",
   "live.js",
   "mindmap-export.js",
