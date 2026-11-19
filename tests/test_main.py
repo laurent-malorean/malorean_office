@@ -101,3 +101,19 @@ def test_api_keys_in_mcp_addresses_never_reach_the_logs():
     assert HideApiKeys().filter(record)
     assert "wiki_secret" not in record.getMessage()
     assert "/api/mcp/•••?x=1" in record.getMessage()
+
+
+def test_listening_on_all_addresses_accepts_ipv4_and_ipv6():
+    import socket
+
+    from wiki.main import listening_socket
+
+    server = listening_socket("::", 0)
+    port = server.getsockname()[1]
+    server.listen()
+    try:
+        for family, address in [(socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1")]:
+            with socket.socket(family) as client:
+                client.connect((address, port))
+    finally:
+        server.close()

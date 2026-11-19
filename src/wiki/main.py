@@ -16,6 +16,7 @@ import logging
 import os
 import re
 import secrets
+import socket
 from pathlib import Path
 
 import uvicorn
@@ -109,6 +110,20 @@ def build_app(
     )
 
 
+def listening_socket(host: str, port: int) -> socket.socket:
+    """Socket d'écoute ; « :: » écoute toutes les adresses, en IPv6 et en IPv4 à la fois
+    (le serveur web, seul, n'écouterait qu'en IPv6 : Tailscale Funnel, qui passe par 127.0.0.1, échouerait)."""
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
+    sock = socket.socket(family, socket.SOCK_STREAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    if family == socket.AF_INET6:
+        sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+    sock.bind((host, port))
+    return sock
+
+
 def run() -> None:
     load_env(ENV_FILE)
-    uvicorn.run(build_app(), host=os.environ.get("WIKI_HOST", "127.0.0.1"), port=PORT)
+    host = os.environ.get("WIKI_HOST", "127.0.0.1")
+    server = uvicorn.Server(uvicorn.Config(build_app(), host=host, port=PORT))
+    server.run(sockets=[listening_socket(host, PORT)])

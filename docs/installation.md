@@ -66,7 +66,7 @@ Pour l'ouvrir aussi depuis les autres machines du réseau local (par exemple htt
 WIKI_HOST=::
 ```
 
-`::` accepte l'IPv4 et l'IPv6. Avec `0.0.0.0` (IPv4 seulement), une machine qui joint malorean en IPv6 n'obtient aucune réponse.
+`::` accepte l'IPv4 et l'IPv6 (Tailscale Funnel passe par l'IPv4, les navigateurs souvent par l'IPv6). Avec `0.0.0.0` (IPv4 seulement), une machine qui joint malorean en IPv6 n'obtient aucune réponse.
 
 Une fois `WIKI_SECURE_COOKIES=1` ajouté pour Tailscale Funnel, la connexion ne marche plus qu'en HTTPS, donc par l'adresse en `.ts.net` : le navigateur refuse le cookie de session sur une adresse en `http://`.
 
