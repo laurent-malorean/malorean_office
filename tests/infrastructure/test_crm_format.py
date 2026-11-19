@@ -3,7 +3,7 @@ description en texte. Les propriétés ajoutées à la main sont gardées. L'ent
 deux lignes de l'en-tête de sa page."""
 
 from wiki.domain.crm import Action, Career, Project, Stint
-from wiki.domain.kanban import Checklist, ChecklistItem
+from wiki.domain.kanban import Checklist, ChecklistItem, Comment
 from wiki.infrastructure.markdown_fs.crm_format import action_file, career_file, project_file, read_action, read_career, read_project
 
 FILE = """---
@@ -136,4 +136,33 @@ def test_an_action_with_checklists_and_no_description_round_trips():
     from dataclasses import replace
 
     action = replace(ACTION, description="", checklists=CHECKLISTS)
+    assert read_action(action_file("", action)) == action
+
+
+WITH_COMMENTS = WITH_CHECKLISTS + """
+#### Commentaires
+- **laurent** · 2026-11-02 10:12 · Relancé par téléphone
+  Rappeler jeudi
+- **clé chatgpt** · 2026-11-02 11:00 · Devis envoyé
+"""
+
+COMMENTS = (Comment("laurent", "2026-11-02 10:12", "Relancé par téléphone\nRappeler jeudi"), Comment("clé chatgpt", "2026-11-02 11:00", "Devis envoyé"))
+
+
+def test_the_comments_of_an_action_are_read_after_its_checklists():
+    action = read_action(WITH_COMMENTS)
+    assert action.checklists == CHECKLISTS
+    assert action.comments == COMMENTS
+
+
+def test_the_comments_of_an_action_are_written_after_its_checklists():
+    from dataclasses import replace
+
+    assert action_file("", replace(ACTION, checklists=CHECKLISTS, comments=COMMENTS)) == WITH_COMMENTS
+
+
+def test_an_action_with_comments_and_no_checklist_round_trips():
+    from dataclasses import replace
+
+    action = replace(ACTION, comments=COMMENTS)
     assert read_action(action_file("", action)) == action

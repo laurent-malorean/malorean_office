@@ -289,7 +289,7 @@ def test_the_filter_changes_the_cards_of_the_columns_but_not_the_total_of_the_ba
 
     todo = page.locator(".crm-board .kanban-column").first
     expect(todo.locator(".kanban-count")).to_have_text("1")
-    expect(page.locator(".crm-open-count")).to_have_text("4 actions en cours")
+    expect(page.locator(".crm-open-count")).to_have_text(["3 actions à faire", "1 action en cours"])
 
 
 def test_a_new_action_takes_the_filtered_project_only_when_there_is_exactly_one(wiki):

@@ -37,6 +37,18 @@ export function cardList(tiles, { accepts, onDrop }) {
   return cards;
 }
 
+// Toute la colonne reçoit la carte lâchée (en-tête, bas, colonne vide), pas seulement sa liste de cartes. Les cartes lâchées
+// sur la liste sont déjà prises par cardList, qui arrête l'événement.
+export function acceptDropsOnColumn(section, { accepts, onDrop }) {
+  section.addEventListener("dragover", (event) => accepts() && event.preventDefault());
+  section.addEventListener("drop", (event) => {
+    if (!accepts()) return;
+    event.preventDefault();
+    onDrop();
+  });
+  return section;
+}
+
 // La place où déposer : avant le premier élément dont le milieu est après le pointeur.
 export function insertionIndex(parent, selector, position, axis) {
   const items = [...parent.querySelectorAll(`:scope > ${selector}`)].filter((item) => !item.classList.contains("dragging"));

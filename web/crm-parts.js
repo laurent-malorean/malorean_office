@@ -8,7 +8,7 @@ import { dictatable } from "./dictation-button.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
-import { checklistsSection } from "./kanban-view.js";
+import { checklistsSection, commentsSection } from "./kanban-view.js";
 import * as checklists from "./kanban-board.js";
 import { actionLine, changeLabel, initialStatus, isDueToday, lateDays, lateLabel, today } from "./crm-model.js";
 
@@ -30,6 +30,7 @@ export async function send(request, message, reload) {
 export const actionBody = (a) => ({
   direction: a.direction, status: a.status, date: a.date, title: a.title, channel: a.channel, description: a.description,
   checklists: a.checklists, // sans elles (undefined), celles de l'action restent
+  comments: a.comments, // idem : le wiki les signe et les date à l'enregistrement
   project: a.project_id ?? null, // la page de son projet ; null : sans projet (toujours envoyé : une action modifiée garde son projet)
 });
 
@@ -155,7 +156,19 @@ function checklistActs(a, again, setEditing) {
     addItem: (k, text) => again(() => checklists.addItem(a, k, text)),
     setDone: (k, n, isDone) => again(() => checklists.setDone(a, k, n, isDone)),
     deleteItem: (k, n) => again(() => checklists.deleteItem(a, k, n)),
+    comment: (text) => again(() => checklists.addComment(a, login(), now(), text)), // signé et daté à nouveau par le wiki
+    editComment: (n, text) => again(() => checklists.editComment(a, n, text) && setEditing(null)),
+    deleteComment: (n) => again(() => checklists.deleteComment(a, n)),
   };
+}
+
+const login = () => document.getElementById("session-login").textContent;
+
+// « AAAA-MM-JJ HH:MM », l'heure de l'appareil : seulement pour afficher le commentaire avant son enregistrement.
+function now() {
+  const d = new Date();
+  const two = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
 }
 
 // a : l'action saisie (id null : nouvelle). save(corps) et remove() l'envoient et rendent true si c'est fait. Une
@@ -163,8 +176,8 @@ function checklistActs(a, again, setEditing) {
 // nouvelle action du Kanban, la personne à choisir (a.personId) ; columnStatus : le statut de sa colonne.
 export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, history = null, email = null, people = null, columnStatus, projects = [] }) {
   const isNew = !a.id;
-  let editing = null; // ce qu'on modifie dans les checklists (comme dans la carte d'un Kanban)
-  a.checklists = structuredClone(a.checklists ?? []); // modifiées ici, envoyées avec « Enregistrer »
+  let editing = null; // ce qu'on modifie dans les checklists et les commentaires (comme dans la carte d'un Kanban)
+  Object.assign(a, { checklists: structuredClone(a.checklists ?? []), comments: structuredClone(a.comments ?? []) }); // modifiés ici, envoyés avec « Enregistrer »
   const close = () => dialog.open && dialog.close();
   const copy = copyEmail(email);
   const historyPart = !isNew && history ? [historyBlock(history)] : []; // sous les boutons : le formulaire et ses boutons restent ensemble
@@ -183,6 +196,7 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       }, [d === "IN" ? "← IN" : "OUT →"]);
     const submit = async () => {
       c.read();
+      checklists.addComment(a, login(), now(), dialog.querySelector(".kanban-comment-input")?.value ?? ""); // un commentaire écrit, pas encore ajouté
       if (c.person && !a.personId) return c.person.focus();
       if (!a.title.trim()) return c.title.focus();
       if (await save(actionBody(a))) close();
@@ -209,6 +223,7 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       field("Titre", c.title),
       field("Description", dictatable(c.description)),
       checklistsSection(a, { editing }, act),
+      ...(isNew ? [] : [commentsSection(a, { editing, login: login() }, act)]),
       ...(isNew ? [] : [el("p", { class: "crm-meta" }, [`Saisie par ${a.author || "inconnu"} · entreprise : ${a.company || "NODATA"}`])]),
       dialogFoot({ isNew, confirmRemove, submit }),
       ...historyPart,

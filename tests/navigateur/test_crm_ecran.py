@@ -193,6 +193,15 @@ def test_dragging_an_action_to_another_column_changes_its_status(wiki):
     expect(board_column(page, "WaitingFor").locator(".crm-card-title")).to_have_text(["Demande de devis"])
 
 
+def test_an_action_dropped_anywhere_on_a_column_takes_its_status(wiki):
+    page = open_board(wiki)
+
+    board_column(page, "TODO").locator(".kanban-card").drag_to(board_column(page, "WaitingFor").locator(".kanban-column-header"))
+
+    saved(wiki, f"{ACTIONS}/devis.md", "statut: WaitingFor\n")
+    expect(board_column(page, "WaitingFor").locator(".crm-card-title")).to_have_text(["Demande de devis"])
+
+
 def test_an_action_of_the_kanban_opens_in_its_window(wiki):
     page = open_board(wiki)
 
@@ -207,7 +216,8 @@ def test_an_action_of_the_kanban_opens_in_its_window(wiki):
 def test_the_tab_row_shows_how_many_actions_are_open(wiki):
     page = open_board(wiki)
 
-    expect(page.locator(".crm-open-count")).to_have_text("1 action en cours · 1 en retard")  # son action date du 20 octobre
+    # son action TODO date du 20 octobre : une pastille « à faire » en retard, une pastille « en cours » vide
+    expect(page.locator(".crm-open-count")).to_have_text(["1 action à faire · 1 en retard", "0 action en cours"])
     expect(page.get_by_role("tab", name="Kanban")).to_have_attribute("aria-selected", "true")
     expect(page.locator(".crm-board")).to_be_visible()
     expect(page.locator(".crm-people")).to_be_hidden()
@@ -230,7 +240,7 @@ def test_a_person_shows_its_open_actions_and_unfolds_its_actions(wiki):
     page.get_by_role("button", name="Enregistrer l'action").click()
 
     saved(wiki, f"{ACTIONS}/devis.md", "statut: Done\n")
-    expect(page.locator(".crm-open-count")).to_have_text("Aucune action en cours")
+    expect(page.locator(".crm-open-count")).to_have_text(["0 action à faire", "0 action en cours"])
     expect(page.locator(".crm-person-open")).to_have_text(["0 en cours"])
     expect(page.locator(".crm-person-actions .crm-action-line")).to_have_count(2)  # toujours dépliée
 
@@ -425,7 +435,7 @@ def test_each_column_counts_its_late_actions_and_the_banner_counts_them_all(wiki
     expect(board_column(page, "TODO").locator(".crm-late-count")).to_have_text("2")
     expect(board_column(page, "Progress").locator(".crm-late-count")).to_have_count(0)
     expect(board_column(page, "Done").locator(".crm-late-count")).to_have_count(0)
-    expect(page.locator(".crm-open-count")).to_have_text("4 actions en cours · 2 en retard")
+    expect(page.locator(".crm-open-count")).to_have_text(["3 actions à faire · 2 en retard", "1 action en cours"])
 
 
 def hue_and_saturation(page, locator):

@@ -100,10 +100,16 @@ export const actionsOf = (actions, personId) => actions.filter((a) => a.person?.
 
 export const openCount = (actions) => actions.filter((a) => isOpen(a.status)).length;
 
-// La bannière du CRM : les actions en cours, et combien sont en retard.
-export function openLabel(count, late = 0) {
-  if (count === 0) return "Aucune action en cours";
-  return `${count} action${count > 1 ? "s" : ""} en cours${late > 0 ? ` · ${late} en retard` : ""}`;
+// La bannière du CRM : deux pastilles, les actions à faire (TODO) et les actions en cours (Progress), chacune suivie de
+// « · M en retard » s'il y en a. Une action en attente (WaitingFor) n'est dans aucune des deux.
+const BANNER_CHIPS = [["todo", "TODO", "à faire"], ["progress", "Progress", "en cours"]];
+
+export function countChips(actions, day) {
+  return BANNER_CHIPS.map(([kind, status, label]) => {
+    const mine = actions.filter((a) => a.status === status);
+    const late = lateCount(mine, day);
+    return { kind, text: `${mine.length} action${mine.length > 1 ? "s" : ""} ${label}${late > 0 ? ` · ${late} en retard` : ""}`, empty: mine.length === 0 };
+  });
 }
 
 // --- Le filtre du Kanban par projets : des projets cochés, cumulables ; aucun coché : tous ---

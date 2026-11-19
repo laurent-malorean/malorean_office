@@ -239,3 +239,32 @@ def test_the_lateness_rule_gives_the_same_results_as_the_interface_on_the_same_c
 
     assert late_days(action, case["today"]) == case["late_days"]
     assert is_due_today(action, case["today"]) == case["due_today"]
+
+
+# --- Les commentaires d'une action : signés et datés par le wiki ---
+
+from wiki.domain.kanban import Comment, ForeignComment  # noqa: E402
+from wiki.domain.crm import sign_action_comments  # noqa: E402
+
+NOW = "2026-11-02 14:30"
+MINE = Comment("laurent", "2026-11-01 09:00", "Premier appel")
+OTHERS = Comment("clé chatgpt", "2026-11-01 10:00", "Devis envoyé")
+
+
+def test_a_new_comment_is_signed_and_dated_by_the_wiki_whatever_its_writer_says():
+    signed = sign_action_comments((MINE,), (MINE, Comment("quelqu'un d'autre", "1999-01-01 00:00", "Relance")), "laurent", NOW)
+    assert signed == (MINE, Comment("laurent", NOW, "Relance"))
+
+
+def test_the_author_edits_and_deletes_their_own_comments_but_the_date_stays():
+    assert sign_action_comments((MINE,), (Comment("laurent", MINE.date, "Premier appel, sans réponse"),), "laurent", NOW) == (
+        Comment("laurent", MINE.date, "Premier appel, sans réponse"),
+    )
+    assert sign_action_comments((MINE, OTHERS), (OTHERS,), "laurent", NOW) == (OTHERS,)
+
+
+def test_the_comment_of_someone_else_is_neither_edited_nor_deleted():
+    with pytest.raises(ForeignComment):
+        sign_action_comments((OTHERS,), (Comment("clé chatgpt", OTHERS.date, "Autre texte"),), "laurent", NOW)
+    with pytest.raises(ForeignComment):
+        sign_action_comments((OTHERS,), (), "laurent", NOW)

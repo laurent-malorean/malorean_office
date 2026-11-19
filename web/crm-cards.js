@@ -11,12 +11,17 @@ export const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 // Une action en retard porte une pastille rouge à la place de sa date ; celle du jour, une pastille orange.
 // projects : ceux du CRM ; open(a) : l'ouvrir ; onDragStart(a) : on commence à la glisser.
-// L'avancement des checklists d'une action sur sa carte (« 1/2 »), comme sur une carte de Kanban ; rien sans élément.
-function checklistBadge(a) {
+// Les repères d'une action sur sa carte, comme sur une carte de Kanban : une description, l'avancement de ses checklists
+// (« 1/2 »), le nombre de ses commentaires ; rien sans aucun des trois.
+function badges(a) {
   const { done, total } = cardProgress({ checklists: a.checklists ?? [] });
-  return total ? [el("div", { class: "kanban-badges" }, [
-    el("span", { class: `kanban-badge kanban-badge-checklist${done === total ? " complete" : ""}`, title: "Checklists" }, [`${done}/${total}`]),
-  ])] : [];
+  const comments = a.comments?.length ?? 0;
+  const marks = [
+    a.description ? el("span", { class: "kanban-badge kanban-badge-description", title: "Cette action a une description" }, ["≡"]) : null,
+    total ? el("span", { class: `kanban-badge kanban-badge-checklist${done === total ? " complete" : ""}`, title: "Checklists" }, [`${done}/${total}`]) : null,
+    comments ? el("span", { class: "kanban-badge kanban-badge-comments", title: "Commentaires" }, [String(comments)]) : null,
+  ].filter(Boolean);
+  return marks.length ? [el("div", { class: "kanban-badges" }, marks)] : [];
 }
 
 export function actionCard(a, day, { projects, open, onDragStart }) {
@@ -35,7 +40,7 @@ export function actionCard(a, day, { projects, open, onDragStart }) {
       el("div", { class: "kanban-card-title crm-card-title" }, [a.title]),
       el("div", { class: "crm-card-person" }, [`${a.person?.title ?? "?"} · ${a.company || "NODATA"}`]),
       ...(project ? [projectTag(project)] : []),
-      ...checklistBadge(a),
+      ...badges(a),
     ],
     label: a.title,
     onOpen: () => open(a),

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionLine, actionsOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, openLabel,
+  actionLine, actionsOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, countChips,
   keptProjects, projectForNewAction, splitActions, toggleProject, today, visibleActions,
 } from "../../web/crm-model.js";
 
@@ -82,7 +82,6 @@ test("le nombre d'actions en cours, en tout ou d'une personne, et son libellé",
   assert.equal(openCount(actions), 3);
   assert.deepEqual(actionsOf(actions, "p/jean").map((a) => a.status), ["TODO", "WaitingFor", "Done"]);
   assert.equal(openCount(actionsOf(actions, "p/jean")), 2);
-  assert.deepEqual([0, 1, 2].map((n) => openLabel(n)), ["Aucune action en cours", "1 action en cours", "2 actions en cours"]);
 });
 
 test("le retard commence le jour qui suit la date, et se compte en jours", () => {
@@ -136,12 +135,21 @@ test("le nombre d'actions en retard dans une liste", () => {
   assert.equal(lateCount([], "2026-10-27"), 0);
 });
 
-test("la bannière dit aussi combien d'actions en cours sont en retard", () => {
-  assert.equal(openLabel(5, 2), "5 actions en cours · 2 en retard");
-  assert.equal(openLabel(1, 1), "1 action en cours · 1 en retard");
-  assert.equal(openLabel(3, 0), "3 actions en cours");
-  assert.equal(openLabel(3), "3 actions en cours");
-  assert.equal(openLabel(0, 0), "Aucune action en cours");
+test("la bannière a deux pastilles : les actions à faire (TODO) et les actions en cours (Progress)", () => {
+  const actions = [
+    { status: "TODO", date: "2026-11-02" }, { status: "TODO", date: "2026-11-05" },
+    { status: "WaitingFor", date: "2026-11-02" }, { status: "Done", date: "2026-11-01" },
+  ];
+  assert.deepEqual(countChips(actions, "2026-11-02"), [
+    { kind: "todo", text: "2 actions à faire", empty: false },
+    { kind: "progress", text: "0 action en cours", empty: true },
+  ]);
+  assert.deepEqual(countChips([{ status: "Progress", date: "2026-11-02" }], "2026-11-02").map((c) => c.text), ["0 action à faire", "1 action en cours"]);
+});
+
+test("chaque pastille dit combien de ses actions sont en retard", () => {
+  const actions = [{ status: "TODO", date: "2026-10-20" }, { status: "TODO", date: "2026-11-02" }, { status: "Progress", date: "2026-10-30" }, { status: "Progress", date: "2026-11-02" }];
+  assert.deepEqual(countChips(actions, "2026-11-02").map((c) => c.text), ["2 actions à faire · 1 en retard", "2 actions en cours · 1 en retard"]);
 });
 
 // --- Le filtre du Kanban par projets : des projets cochés, cumulables ; aucun coché : tous ---

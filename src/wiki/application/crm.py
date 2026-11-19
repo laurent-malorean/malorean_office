@@ -43,9 +43,10 @@ from wiki.domain.crm import (
     is_open,
     is_person,
     ordered,
+    sign_action_comments,
     updated,
 )
-from wiki.domain.kanban import Checklist
+from wiki.domain.kanban import Checklist, Comment
 from wiki.domain.model import (
     TYPE_PROPERTY,
     Block,
@@ -339,20 +340,24 @@ class AddAction:
 class UpdateAction:
     """Modifie une action ; son auteur, son entreprise et sa personne ne changent pas."""
 
-    def __init__(self, repository: WorkspaceRepository) -> None:
+    def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
         self._repository = repository
+        self._clock = clock
 
     def __call__(self, workspace: str, action_id: PageId, version: str, fields: Action,
-                 checklists: tuple[Checklist, ...] | None = None) -> str:
+                 checklists: tuple[Checklist, ...] | None = None, comments: tuple[Comment, ...] | None = None,
+                 author: str = "") -> str:
         """fields : sens, statut, date, titre, canal et description ; l'auteur, l'entreprise et la personne sont ceux de
-        l'action. checklists : les nouvelles ; sans elles (None), celles de l'action restent."""
+        l'action. checklists, comments : les nouveaux ; sans eux (None), ceux de l'action restent. Les commentaires
+        sont signés author et datés par le wiki (sign_action_comments)."""
         page = self._repository.get_page(workspace, action_id)
         if not is_action(page):
             raise NotAnAction(f"« {page.title} » n'est pas une action d'un CRM")
         if fields.project:
             project_in(self._repository, workspace, crm_of(action_id), crm_of(action_id).child(PROJECTS_FOLDER[0]).child(fields.project))
         current = action_of(page)
-        after = updated(current, replace(fields, checklists=current.checklists if checklists is None else checklists))
+        signed = current.comments if comments is None else sign_action_comments(current.comments, comments, author, self._clock.now())
+        after = updated(current, replace(fields, checklists=current.checklists if checklists is None else checklists, comments=signed))
         return self._repository.write_typed(workspace, action_id, ACTION_TYPE, after, version)
 
 

@@ -35,7 +35,7 @@ from wiki.application.crm_common import ProjectLine
 from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
 from wiki.application.ports import WorkspaceRepository
 from wiki.domain.crm import CHANNELS, PROJECT_COLORS, PROJECTS_FOLDER, STATUSES, Action
-from wiki.domain.kanban import Checklist, ChecklistItem
+from wiki.domain.kanban import Checklist, ChecklistItem, Comment
 
 
 def _id(page_id) -> str | None:
@@ -69,6 +69,19 @@ class ChecklistModel(BaseModel):
         return Checklist(self.name, tuple(ChecklistItem(i.text, i.done) for i in self.items))
 
 
+class CommentModel(BaseModel):
+    """Un commentaire : à l'enregistrement, le wiki le signe et le date lui-même (auteur et date reçus sont ignorés
+    pour un nouveau commentaire)."""
+
+    author: str = ""
+    date: str = ""
+    text: str
+
+    @classmethod
+    def of(cls, comment: Comment) -> CommentModel:
+        return cls(author=comment.author, date=comment.date, text=comment.text)
+
+
 def _domain_checklists(models: list[ChecklistModel]) -> tuple[Checklist, ...]:
     return tuple(m.to_domain() for m in models)
 
@@ -89,6 +102,7 @@ class ActionOut(BaseModel):
     person: PageSummaryOut | None = None
     project_id: str | None = None  # la page de son projet ; None : sans projet
     checklists: list[ChecklistModel] = []
+    comments: list[CommentModel] = []
 
     @classmethod
     def of(cls, entry: ActionEntry, titles: Mapping[str, str]) -> ActionOut:
@@ -98,7 +112,7 @@ class ActionOut(BaseModel):
                    title=a.title, channel=a.channel, description=a.description, author=a.author,
                    company=titles.get(a.company, a.company), person=PageSummaryOut.of(person) if person else None,
                    project_id=str(entry.id.parent.parent.child(PROJECTS_FOLDER[0]).child(a.project)) if a.project else None,
-                   checklists=[ChecklistModel.of(c) for c in a.checklists])
+                   checklists=[ChecklistModel.of(c) for c in a.checklists], comments=[CommentModel.of(c) for c in a.comments])
 
 
 class ProjectOut(BaseModel):
@@ -248,6 +262,7 @@ class ActionIn(BaseModel):
     description: str = ""
     project: str | None = None  # la page de son projet ; sans elle (ou None), l'action n'a pas de projet
     checklists: list[ChecklistModel] | None = None  # sans elles, celles de l'action restent
+    comments: list[CommentModel] | None = None  # sans eux, ceux de l'action restent
 
 
 class ProjectIn(BaseModel):
@@ -340,12 +355,14 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
         ))
 
     @router.put("/api/workspaces/{workspace}/crm-action/{page_id:path}")
-    def put_action(workspace: str, page_id: str, body: ActionIn) -> SavedOut:
+    def put_action(workspace: str, page_id: str, body: ActionIn, request: Request) -> SavedOut:
         return SavedOut(version=update_action(
             workspace, parse_page_id(page_id), body.version,
             Action(body.direction, body.status, body.date, body.title, body.channel, body.description,
                    project=parse_page_id(body.project).segments[-1] if body.project else ""),
             None if body.checklists is None else _domain_checklists(body.checklists),
+            None if body.comments is None else tuple(Comment(c.author, c.date, c.text) for c in body.comments),
+            request.state.login,
         ))
 
     @router.delete("/api/workspaces/{workspace}/crm-action/{page_id:path}", status_code=204)

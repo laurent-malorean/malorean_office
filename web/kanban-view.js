@@ -232,7 +232,7 @@ export function checklistsSection(c, ui, act) {
 }
 
 // Commentaires : du plus récent au plus ancien ; on modifie ou supprime les siens.
-function commentsSection(c, ui, act) {
+export function commentsSection(c, ui, act) {
   const input = el("textarea", { class: "kanban-comment-input", "aria-label": "Écrire un commentaire", placeholder: "Écrire un commentaire…", rows: 2 });
   const comments = c.comments.map((comment, n) => ({ comment, n })).reverse().map(({ comment, n }) => {
     if (editingIs(ui, "comment", n)) {

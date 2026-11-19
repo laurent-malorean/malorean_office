@@ -3,6 +3,8 @@ chacune), les modifier et les envoyer à la corbeille, enregistrer les notes d'u
 
 from pathlib import Path
 
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -173,7 +175,7 @@ def test_the_crm_lists_its_people_and_the_actions_for_its_board(client):
         "id": "accueil/clients/actions/2026-10-26-demande-de-devis", "version": action_version(client),
         "person": {"id": "accueil/clients/personnes/jean-dupont", "title": "Jean Dupont"},
         "direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "channel": "e-mail",
-        "description": "", "author": "laurent", "company": "NODATA", "project_id": None, "checklists": [],
+        "description": "", "author": "laurent", "company": "NODATA", "project_id": None, "checklists": [], "comments": [],
     }]
     assert crm["statuses"] == ["TODO", "Progress", "WaitingFor", "Done", "Cancel"]
     assert "appel" in crm["channels"]
@@ -411,3 +413,19 @@ def test_without_a_history_an_action_has_no_history_lines(client):
     create_jean(client)
     add(client)
     assert client.get("/api/workspaces/doc/crm-action-history/accueil/clients/actions/2026-10-26-demande-de-devis").json() == []
+
+
+def test_a_comment_added_to_an_action_is_signed_and_dated_by_the_wiki(client):
+    create_jean(client)
+    add(client)
+    body = {"direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis"}
+
+    comment = {"author": "quelqu'un d'autre", "date": "1999-01-01 00:00", "text": "Relancé par téléphone"}
+    assert client.put(DEVIS, json={**body, "version": action_version(client), "comments": [comment]}).status_code == 200
+    saved = client.get(PERSON).json()["actions"][0]["comments"]
+    assert [(c["author"], c["text"]) for c in saved] == [("laurent", "Relancé par téléphone")]
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", saved[0]["date"])
+
+    assert client.put(DEVIS, json={**body, "version": action_version(client)}).status_code == 200
+    assert client.get(PERSON).json()["actions"][0]["comments"] == saved  # omis : gardés
+

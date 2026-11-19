@@ -10,7 +10,7 @@ import { pageUrl } from "./api-client.js";
 import { boardPanel } from "./crm-board.js";
 import { filterBar } from "./crm-filters.js";
 import { companiesPanel, peoplePanel } from "./crm-lists.js";
-import { lateCount, openCount, openLabel, today } from "./crm-model.js";
+import { countChips, today } from "./crm-model.js";
 import { actionDialog, actionOpener } from "./crm-parts.js";
 import { projectsPanel } from "./crm-projects.js";
 import { weekPanel } from "./crm-week.js";
@@ -23,10 +23,10 @@ const FILTERED = ["kanban", "week", "status"]; // les onglets que les filtres de
 
 const tabPanel = (name, children) => el("div", { role: "tabpanel", "aria-label": name }, children);
 
-// La ligne des onglets (au bout, le nombre d'actions en cours), les filtres et les panneaux ; show(nom) en affiche un.
+// La ligne des onglets (au bout, les pastilles d'actions à faire et en cours), les filtres et les panneaux ; show(nom) en affiche un.
 function crmTabs({ board, week, people, companies, projects, filters }) {
   const tabs = Object.fromEntries(TABS.map(([key, label]) => [key, el("button", { type: "button", role: "tab", class: "crm-tab", onclick: () => show(key) }, [label])]));
-  const count = el("span", { class: "crm-open-count" });
+  const count = el("div", { class: "crm-open-counts" });
   const panels = {
     kanban: tabPanel("Kanban", [board.board]),
     week: tabPanel("Ma semaine", [week.el]),
@@ -77,9 +77,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   }
 
   function render() {
-    const open = openCount(crm.actions);
-    ui.count.textContent = openLabel(open, lateCount(crm.actions, today()));
-    ui.count.classList.toggle("none", open === 0);
+    ui.count.replaceChildren(...countChips(crm.actions, today()).map((chip) => el("span", { class: `crm-open-count ${chip.kind}${chip.empty ? " none" : ""}` }, [chip.text])));
     filters.render(crm);
     board.render();
     week.render(filters.shown(), today());

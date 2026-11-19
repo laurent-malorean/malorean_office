@@ -3,7 +3,7 @@
 // carte, ajouter une action.
 
 import { pageUrl } from "./api-client.js";
-import { cardList } from "./board-view.js";
+import { acceptDropsOnColumn, cardList } from "./board-view.js";
 import { actionCard, lateInColumn, plural } from "./crm-cards.js";
 import { allOfStatus, boardColumns, FIRST_OPEN_STATUS, initialStatus, projectForNewAction, today } from "./crm-model.js";
 import { actionBody, actionItems, openActionDialog, send } from "./crm-parts.js";
@@ -47,16 +47,18 @@ export function boardPanel({ workspace, api, reload, openAction, dialog, filters
   }
 
   function column({ status, cards, total }, day) {
-    return el("section", { class: "kanban-column" }, [
+    const accepts = () => dragging !== null;
+    const onDrop = () => dropWith("status", status, status);
+    return acceptDropsOnColumn(el("section", { class: "kanban-column" }, [
       el("div", { class: "kanban-column-header" }, [
         el("h2", { class: "kanban-column-title" }, [status]),
         el("span", { class: "kanban-count" }, [String(total)]),
         ...lateInColumn(cards, day),
       ]),
-      cardList(cards.map((a) => card(a, day)), { accepts: () => dragging !== null, onDrop: () => dropWith("status", status, status) }),
+      cardList(cards.map((a) => card(a, day)), { accepts, onDrop }),
       ...(total > cards.length ? [el("button", { type: "button", class: "kanban-more", onclick: () => statuses.open(status) }, [`Voir tout (${total})`])] : []),
       el("button", { type: "button", class: "kanban-add-card", "aria-label": "Ajouter une action", onclick: () => newAction(status) }, ["+ Ajouter une action"]),
-    ]);
+    ]), { accepts, onDrop });
   }
 
   function renderBoard() {

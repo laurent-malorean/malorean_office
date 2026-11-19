@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from typing import BinaryIO
 
 from wiki.application.clock import SYSTEM_CLOCK
+from wiki.application.action_comments import signed_action
 from wiki.application.kanban_comments import signed_board
 from wiki.application.ports import (
     Clock,
@@ -16,6 +17,7 @@ from wiki.application.ports import (
 )
 from wiki.application.reading import OpenPage, PageView
 from wiki.domain.editing import BlockEdit, insert_block
+from wiki.domain.crm import ACTION_TYPE
 from wiki.domain.kanban import KANBAN_TYPE
 from wiki.domain.model import (
     InvalidProperty,
@@ -46,6 +48,9 @@ class SavePageSource:
         page = self._repository.get_page(workspace, page_id)
         if (board := signed_board(self._repository, workspace, page, markdown, author, self._clock)) is not None:
             self._repository.write_typed(workspace, page_id, KANBAN_TYPE, board, version)
+            return self._repository.read_source(workspace, page_id)
+        if (action := signed_action(page, markdown, author, self._clock)) is not None:
+            self._repository.write_typed(workspace, page_id, ACTION_TYPE, action, version)
             return self._repository.read_source(workspace, page_id)
         return self._repository.write_source(workspace, page_id, markdown, version)
 

@@ -823,3 +823,33 @@ def test_the_history_of_a_page_that_is_not_an_action_is_refused(repo):
 
     with pytest.raises(NotAnAction):
         ActionHistory(repo, FakeHistory())("doc", JEAN)
+
+
+def test_an_action_update_signs_new_comments_with_the_author_and_the_clock_and_keeps_them_when_not_given(repo):
+    from wiki.domain.kanban import Comment
+
+    jean(repo)
+    add(repo)
+    plain = Action("IN", "TODO", "2026-10-26", "Devis")
+    update = UpdateAction(repo, FixedClock("2026-11-02"))
+
+    update("doc", DEVIS, version(repo, DEVIS), plain, comments=(Comment("n'importe qui", "1999-01-01 00:00", "Relancé"),), author="laurent")
+    signed = (Comment("laurent", "2026-11-02 09:30", "Relancé"),)
+    assert OpenPerson(repo)("doc", JEAN).actions[0].action.comments == signed
+
+    update("doc", DEVIS, version(repo, DEVIS), plain, author="marie")
+    assert OpenPerson(repo)("doc", JEAN).actions[0].action.comments == signed
+
+
+def test_a_comment_written_in_the_markdown_of_an_action_is_signed_by_the_wiki(repo):
+    from wiki.application.writing import SavePageSource
+    from wiki.domain.kanban import Comment
+
+    jean(repo)
+    add(repo)
+    source = repo.read_source("doc", DEVIS)
+    forged = source.markdown.rstrip("\n") + "\n\n#### Commentaires\n- **laurent** · 1999-01-01 00:00 · Écrit par une IA\n"
+
+    SavePageSource(repo, FixedClock("2026-11-02"))("doc", DEVIS, forged, version(repo, DEVIS), "clé chatgpt")
+
+    assert OpenPerson(repo)("doc", JEAN).actions[0].action.comments == (Comment("clé chatgpt", "2026-11-02 09:30", "Écrit par une IA"),)

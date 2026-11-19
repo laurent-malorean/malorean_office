@@ -53,9 +53,9 @@ Code : `MindMap`, `Root`, `Node`.
 | **Colonne** | Un titre et des cartes, dans l'ordre. |
 | **Carte** | Un titre, une description, des checklists, des commentaires, une couleur facultative. |
 | **Checklist** | Des éléments à cocher, sur une carte de Kanban ou sur une action du CRM : un nom et des éléments, chacun coché ou non. Une carte ou une action peut en avoir plusieurs. |
-| **Commentaire** | Texte **signé et daté par le wiki**, jamais au nom d'un autre. |
+| **Commentaire** | Texte **signé et daté par le wiki**, jamais au nom d'un autre. Sur une carte de Kanban comme sur une action du CRM : le plus récent d'abord, l'auteur modifie et supprime les siens seulement. |
 
-Code : `Board`, `Column`, `Card`, `Checklist`, `Comment`.
+Code : `Board`, `Column`, `Card`, `Checklist`, `Comment` ; `sign_action_comments` signe ceux d'une action.
 
 ### CRM
 | Concept | Définition |
@@ -68,7 +68,7 @@ Code : `Board`, `Column`, `Card`, `Checklist`, `Comment`.
 | **Personne** | Quelqu'un, rattaché à **une** entreprise à la fois (NODATA sinon). Son nom est unique dans le CRM. |
 | **Parcours** | Les entreprises par lesquelles une personne est passée, avec leurs dates. |
 | **Passage** | Un élément du parcours : une entreprise, du … au … (fin vide : elle y est encore). |
-| **Action** | Un échange entre nous et **une personne précise** : sens, statut, date, titre, canal, description, checklists. Auteur et entreprise sont fixés par le wiki. |
+| **Action** | Un échange entre nous et **une personne précise** : sens, statut, date, titre, canal, description, checklists, commentaires. Auteur et entreprise sont fixés par le wiki. |
 | **Sens** | **IN** : de la personne vers nous. **OUT** : de nous vers la personne. |
 | **Statut** | TODO, Progress, WaitingFor, Done, Cancel. On passe librement de l'un à l'autre. |
 | **Date** (d'une action) | Pour une action en cours, la date où elle est à faire (la date butoir) ; pour une action terminée, le jour où elle a été faite. | `Action.date` |
@@ -143,6 +143,7 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 - **Entreprise / NODATA** : NODATA n'est pas une entreprise, c'est l'absence d'entreprise.
 - **Dictée** : saisie à la voix dans un champ **≠** transcription (le texte d'un PDF ou d'une page web importés). Dire « dictée » pour la voix, « transcription » pour un import.
 - **Clé** : la clé d'API d'une IA **≠** la clé secrète de signature des sessions.
+- **À faire ≠ en cours** : sur les pastilles de la bannière du CRM, « à faire » est le statut TODO et « en cours » le statut Progress. Ailleurs (arbre, personnes, projets), « actions en cours » désigne encore TODO, Progress et WaitingFor.
 - **Ma journée ≠ Ma semaine** : « Ma journée » est une vue du workspace (tous ses CRM, en retard et du jour) ; « Ma semaine » est un onglet d'un seul CRM (les sept jours).
 
 ### Mots refusés dans l'interface

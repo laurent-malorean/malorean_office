@@ -1,7 +1,7 @@
 """CRM : un type de page du wiki, pour une petite équipe. Sous un CRM, un dossier par sorte de fiche : les personnes,
 les actions (et bientôt les entreprises), chacune une page à elle. Une action est un échange entre nous et une
 personne : IN (elle vient vers nous) ou OUT (nous allons vers elle), avec un statut ; ses champs sont les propriétés de
-sa page, sa description son texte (une page qui recevra aussi pièces jointes et commentaires). Les champs d'une
+sa page, sa description son texte (suivi de ses checklists et de ses commentaires ; une page qui reçoit aussi des pièces jointes). Les champs d'une
 personne (fonction, e-mail…) sont des propriétés de sa page, ses notes son texte."""
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from datetime import date as calendar
 
-from wiki.domain.kanban import Checklist, ChecklistItem
+from wiki.domain.kanban import Checklist, ChecklistItem, Comment, ForeignComment
 from wiki.domain.model import TYPE_PROPERTY, Page, PageType
 
 CRM_TYPE = "crm"
@@ -174,6 +174,7 @@ class Action:
     person: str = ""  # le nom de la page de sa personne, dans le dossier des personnes
     project: str = ""  # le nom de la page de son projet, dans le dossier des projets ; vide : sans projet
     checklists: tuple[Checklist, ...] = ()  # écrites après la description, comme celles d'une carte de Kanban
+    comments: tuple[Comment, ...] = ()  # écrits après les checklists, signés et datés par le wiki
 
     def __post_init__(self) -> None:
         if self.direction not in DIRECTIONS:
@@ -239,25 +240,52 @@ def action_properties(action: Action) -> dict[str, str]:
 
 _CHECKLIST_HEAD = re.compile(r"^####[ \t]+Checklist[ \t]*:[ \t]*(.+?)[ \t]*$", re.IGNORECASE)
 _CHECKLIST_ITEM = re.compile(r"^[-*][ \t]+\[([ xX])\][ \t]+(.+?)[ \t]*$")
+_COMMENTS_HEAD = re.compile(r"^####[ \t]+Commentaires[ \t]*$", re.IGNORECASE)
+_COMMENT = re.compile(r"^[-*+][ \t]+\*\*(.+?)\*\*[ \t]*·[ \t]*([^·]+?)[ \t]*·[ \t]?(.*)$")
+_INDENT = "  "
 
 
-def split_body(body: str) -> tuple[str, tuple[Checklist, ...]]:
-    """Le texte d'une action : sa description, puis ses checklists (« #### Checklist : nom » et ses cases)."""
+def _comments(lines: list[str]) -> tuple[Comment, ...]:
+    """Les commentaires : « - **auteur** · date · texte », les lignes suivantes d'un commentaire en retrait."""
+    found: list[list] = []
+    for line in lines:
+        if match := _COMMENT.match(line):
+            found.append([match[1], match[2], [match[3]]])
+        elif line.startswith(_INDENT) and found:
+            found[-1][2].append(line[len(_INDENT):])
+    return tuple(Comment(author, date, "\n".join(text)) for author, date, text in found if "".join(text).strip())
+
+
+def split_body(body: str) -> tuple[str, tuple[Checklist, ...], tuple[Comment, ...]]:
+    """Le texte d'une action : sa description, puis ses checklists (« #### Checklist : nom » et ses cases), puis ses
+    commentaires (« #### Commentaires »)."""
     lines = body.split("\n")
+    comments_at = next((i for i, line in enumerate(lines) if _COMMENTS_HEAD.match(line)), len(lines))
+    comments = _comments(lines[comments_at + 1:])
+    lines = lines[:comments_at]
     heads = [i for i, line in enumerate(lines) if _CHECKLIST_HEAD.match(line)]
     if not heads:
-        return body, ()
+        return "\n".join(lines).rstrip(), (), comments
     checklists = []
     for start, end in zip(heads, [*heads[1:], len(lines)], strict=True):
         items = [ChecklistItem(m[2], m[1] != " ") for m in map(_CHECKLIST_ITEM.match, lines[start + 1:end]) if m]
         checklists.append(Checklist(_CHECKLIST_HEAD.match(lines[start])[1], tuple(items)))
-    return "\n".join(lines[:heads[0]]).rstrip(), tuple(checklists)
+    return "\n".join(lines[:heads[0]]).rstrip(), tuple(checklists), comments
+
+
+def _comments_text(comments: tuple[Comment, ...]) -> str:
+    lines = []
+    for comment in comments:
+        first, *rest = comment.text.split("\n")
+        lines.append(f"- **{comment.author}** · {comment.date} · {first}")
+        lines.extend(f"{_INDENT}{line}" if line else _INDENT.rstrip() for line in rest)
+    return "#### Commentaires\n" + "\n".join(lines) if comments else ""
 
 
 def body_of(action: Action) -> str:
-    """Le texte de la page d'une action : sa description, puis ses checklists."""
+    """Le texte de la page d'une action : sa description, puis ses checklists, puis ses commentaires."""
     lists = [f"#### Checklist : {c.name}" + "".join(f"\n- [{'x' if i.done else ' '}] {i.text}" for i in c.items) for c in action.checklists]
-    return "\n\n".join(part for part in (action.description, *lists) if part)
+    return "\n\n".join(part for part in (action.description, *lists, _comments_text(action.comments)) if part)
 
 
 def action_from(properties: dict[str, str], title: str, description: str) -> Action:
@@ -265,8 +293,8 @@ def action_from(properties: dict[str, str], title: str, description: str) -> Act
     fields = {field: properties.get(name, "") for name, field in _FIELDS.items()}
     fields["person"] = _unlinked(fields["person"])
     fields["project"] = _unlinked(fields["project"])
-    description, checklists = split_body(description)
-    return Action(**fields, title=title, description=description, checklists=checklists)
+    description, checklists, comments = split_body(description)
+    return Action(**fields, title=title, description=description, checklists=checklists, comments=comments)
 
 
 def action_of(page: Page) -> Action:
@@ -304,6 +332,35 @@ def ordered(actions) -> tuple:
         return (not is_open(a.status), -calendar.fromisoformat(a.date).toordinal())
 
     return tuple(sorted(actions, key=key))
+
+
+def sign_action_comments(before: tuple[Comment, ...], after: tuple[Comment, ...], author: str, now: str) -> tuple[Comment, ...]:
+    """Les commentaires à enregistrer : ceux déjà là restent tels quels ; un nouveau est signé author et daté now, quoi
+    qu'en dise qui enregistre ; l'auteur modifie (sa date reste) ou supprime les siens. ForeignComment si celui de
+    quelqu'un d'autre change ou disparaît."""
+    remaining = list(before)
+
+    def take(match) -> Comment | None:
+        found = next((kept for kept in remaining if match(kept)), None)
+        if found is not None:
+            remaining.remove(found)
+        return found
+
+    def signed(comment: Comment) -> Comment:
+        if take(lambda kept: kept == comment):
+            return comment
+        stored = take(lambda kept: (kept.author, kept.date) == (comment.author, comment.date))
+        if stored is None:
+            return Comment(author, now, comment.text)
+        if stored.author != author:
+            raise ForeignComment(f"le commentaire de {stored.author} ne se modifie pas")
+        return Comment(author, stored.date, comment.text)
+
+    result = tuple(signed(comment) for comment in after)
+    for comment in remaining:
+        if comment.author != author:
+            raise ForeignComment(f"le commentaire de {comment.author} ne se supprime pas")
+    return result
 
 
 def updated(before: Action, after: Action) -> Action:

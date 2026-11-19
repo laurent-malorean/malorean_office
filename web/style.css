@@ -947,7 +947,8 @@ dialog.kanban-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-tab { padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
 .crm-tab:hover { color: var(--fg); }
 .crm-tab.chosen { color: var(--fg); border-bottom-color: var(--fg); }
-.crm-open-count { margin-left: auto; padding: 4px 10px; border-radius: 999px; background: #c4473a; color: #ffffff; font-size: 13px; font-weight: 700; }
+.crm-open-counts { margin-left: auto; display: flex; gap: 6px; }
+.crm-open-count { padding: 4px 10px; border-radius: 999px; background: #c4473a; color: #ffffff; font-size: 13px; font-weight: 700; }
 .crm-open-count.none { background: var(--hover); color: var(--muted); }
 .crm-people { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
 .crm-person { border-bottom: 1px solid var(--border); }
