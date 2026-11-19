@@ -61,3 +61,13 @@ def test_an_open_card_is_the_one_clicked_even_when_the_search_hides_others(wiki)
     page.locator(".kanban-card", has_text="Relire le contrat").click()
 
     expect(page.locator("dialog.kanban-dialog[open] .kanban-dialog-title")).to_have_value("Relire le contrat")
+
+
+def test_a_card_dropped_anywhere_on_a_column_goes_last_even_when_the_column_is_empty(wiki):
+    page = open_board(wiki, "## À faire\n\n### Préparer la démo\n\n### Relire le contrat\n\n## En cours\n\n## Fait\n")
+
+    column(page, "À faire").locator(".kanban-card", has_text="Préparer").drag_to(column(page, "En cours").locator(".kanban-column-header"))
+    column(page, "À faire").locator(".kanban-card", has_text="Relire").drag_to(column(page, "En cours").locator(".kanban-add-card"))
+
+    expect(cards(page, "En cours")).to_have_text(["Préparer la démo", "Relire le contrat"])
+    expect(cards(page, "À faire")).to_have_count(0)

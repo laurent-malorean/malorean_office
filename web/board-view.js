@@ -58,14 +58,16 @@ export function cardList(tiles, { accepts, onDrop }) {
   return cards;
 }
 
-// Toute la colonne reçoit la carte lâchée (en-tête, bas, colonne vide), pas seulement sa liste de cartes. Les cartes lâchées
-// sur la liste sont déjà prises par cardList, qui arrête l'événement.
-export function acceptDropsOnColumn(section, { accepts, onDrop }) {
+// Une colonne : son en-tête, la liste de ses cartes (où l'on lâche une carte, à sa place), puis son pied (ajouter une carte,
+// « voir tout »). Toute la colonne reçoit une carte lâchée (en-tête, pied, colonne vide) : hors de la liste, elle va en dernier
+// (onDrop(Infinity)). Les cartes lâchées sur la liste sont prises par cardList, qui arrête l'événement.
+export function boardColumn({ header, tiles, footer = [], accepts, onDrop, attributes = {} }) {
+  const section = el("section", { class: "kanban-column", ...attributes }, [header, cardList(tiles, { accepts, onDrop }), ...footer]);
   section.addEventListener("dragover", (event) => accepts() && event.preventDefault());
   section.addEventListener("drop", (event) => {
     if (!accepts()) return;
     event.preventDefault();
-    onDrop();
+    onDrop(Infinity);
   });
   return section;
 }

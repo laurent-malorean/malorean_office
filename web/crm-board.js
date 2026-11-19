@@ -3,7 +3,7 @@
 // carte, ajouter une action.
 
 import { pageUrl } from "./api-client.js";
-import { acceptDropsOnColumn, cardList } from "./board-view.js";
+import { boardColumn } from "./board-view.js";
 import { actionCard, lateInColumn, plural } from "./crm-cards.js";
 import { allOfStatus, boardColumns, FIRST_OPEN_STATUS, initialStatus, projectForNewAction } from "./crm-model.js";
 import { today } from "./dates.js";
@@ -48,18 +48,13 @@ export function boardPanel({ workspace, api, reload, openAction, dialog, filters
     details: (status, preset) => newAction(status, today(), preset) });
 
   function column({ status, cards, total }, day) {
-    const accepts = drops.isDragging;
-    const onDrop = (place = Infinity) => drops.drop("status", status, status, place); // hors des cartes : en dernier
-    return acceptDropsOnColumn(el("section", { class: "kanban-column" }, [
-      el("div", { class: "kanban-column-header" }, [
-        el("h2", { class: "kanban-column-title" }, [status]),
-        el("span", { class: "kanban-count" }, [String(total)]),
-        ...lateInColumn(cards, day),
-      ]),
-      cardList(cards.map((a) => card(a, day)), { accepts, onDrop }),
-      ...(total > cards.length ? [el("button", { type: "button", class: "kanban-more", onclick: () => statuses.open(status) }, [`Voir tout (${total})`])] : []),
-      quick.footer(status),
-    ]), { accepts, onDrop });
+    const header = el("div", { class: "kanban-column-header" }, [
+      el("h2", { class: "kanban-column-title" }, [status]),
+      el("span", { class: "kanban-count" }, [String(total)]),
+      ...lateInColumn(cards, day),
+    ]);
+    const more = total > cards.length ? [el("button", { type: "button", class: "kanban-more", onclick: () => statuses.open(status) }, [`Voir tout (${total})`])] : [];
+    return boardColumn({ header, tiles: cards.map((a) => card(a, day)), footer: [...more, quick.footer(status)], accepts: drops.isDragging, onDrop: (place) => drops.drop("status", status, status, place) });
   }
 
   function renderBoard() {

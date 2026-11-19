@@ -9,7 +9,7 @@ import { el } from "./dom.js";
 import { colorLabel, config } from "./config.js";
 import { renderBlocks } from "./render.js";
 import { boardTags, cardDue, cardMatches, cardProgress, progress, tagColor } from "./kanban-board.js";
-import { cardBadges, cardList, cardTile, duePill, insertionIndex } from "./board-view.js";
+import { boardColumn, cardBadges, cardTile, duePill, insertionIndex } from "./board-view.js";
 
 // Les couleurs des canevas Obsidian, données par le serveur (config.js).
 const colors = () => config.colors.map((color) => [color, colorLabel(color)]);
@@ -41,17 +41,13 @@ function renderColumn(board, column, i, ui, act) {
     event.dataTransfer.setData("text/plain", column.title);
     event.dataTransfer.effectAllowed = "move";
   });
-  const cards = cardList(shown.map(({ card, j }) => renderCardTile(card, i, j, ui, act)), {
-    accepts: () => act.isDragging("card"),
-    onDrop: (place) => act.dropCard(i, place),
+  const adding = ui.addingCardTo === i
+    ? inlineInput({ label: "Titre de la carte", onEnter: (text) => act.addCard(i, text), onClose: act.stopAddingCard, keepOpen: true })
+    : el("button", { type: "button", class: "kanban-add-card", "aria-label": "Ajouter une carte", onclick: () => act.startAddingCard(i) }, ["+ Ajouter une carte"]);
+  const section = boardColumn({
+    header, tiles: shown.map(({ card, j }) => renderCardTile(card, i, j, ui, act)), footer: [adding], attributes: { "data-index": i },
+    accepts: () => act.isDragging("card"), onDrop: (place) => act.dropCard(i, place),
   });
-  const section = el("section", { class: "kanban-column", "data-index": i }, [
-    header,
-    cards,
-    ui.addingCardTo === i
-      ? inlineInput({ label: "Titre de la carte", onEnter: (text) => act.addCard(i, text), onClose: act.stopAddingCard, keepOpen: true })
-      : el("button", { type: "button", class: "kanban-add-card", "aria-label": "Ajouter une carte", onclick: () => act.startAddingCard(i) }, ["+ Ajouter une carte"]),
-  ]);
   section.addEventListener("dragover", (event) => {
     if (act.isDragging("column")) event.preventDefault();
   });
