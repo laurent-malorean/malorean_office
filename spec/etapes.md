@@ -93,7 +93,11 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Un titre tient sur une ligne ; les espaces en trop sont retirés ; un titre vide est refusé.
     - La page garde son nom de fichier, donc sa place et les liens vers elle restent valables.
     - Seule la ligne du titre change dans l'en-tête du fichier ; le reste de l'en-tête est conservé.
-11. **Créer un workspace** avec sa page principale.
+11. **Créer un workspace** avec sa page principale. — *terminée*
+    - Depuis le sélecteur de workspace : « Nouveau workspace », puis un nom.
+    - Le nom saisi devient le titre de la page principale ; le nom du workspace et celui de sa page principale en sont tirés (minuscules, sans accents, mots séparés par des tirets).
+    - Refus si un workspace porte déjà ce nom, majuscules, accents et ponctuation ignorés ; refus si le nom ne contient ni lettre ni chiffre.
+    - À la première visite d'un workspace, sa page principale est dépliée dans la barre latérale.
 12. **Édition par blocs**, comme dans Notion : modifier un bloc, insérer un bloc entre deux blocs, supprimer, monter, descendre. Coexiste avec la modification du Markdown entier. Le choix d'un front sans build y sera réexaminé.
 13. **Créer une page enfant depuis un endroit de la page** : le lien vers la nouvelle page apparaît à cet endroit ; nom de fichier dérivé du titre ; refus si le nom existe déjà sous la même page.
 
