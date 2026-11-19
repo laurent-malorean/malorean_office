@@ -66,7 +66,6 @@ class PersonLine:
     page: PageSummary
     company: str
     function: str
-    latest: Action | None  # sa dernière action (la plus récente), s'il y en a
 
 
 @dataclass(frozen=True)
@@ -109,12 +108,8 @@ class OpenCrm:
             CrmAction(a.id, a.version, a.action, people[a.action.person].summary if a.action.person in people else None)
             for a in _actions(self._repository, workspace, crm_id)
         )
-        lines = []
-        for name, person in people.items():
-            mine = [a.action for a in actions if a.action.person == name]
-            latest = max(mine, key=lambda a: a.date, default=None)
-            lines.append(PersonLine(person.summary, company_of(person), _property(person, "fonction"), latest))
-        return CrmView(page.summary, tuple(lines), actions)
+        lines = tuple(PersonLine(p.summary, company_of(p), _property(p, "fonction")) for p in people.values())
+        return CrmView(page.summary, lines, actions)
 
 
 class CreatePerson:

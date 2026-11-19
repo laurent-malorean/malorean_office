@@ -140,7 +140,6 @@ def test_the_crm_lists_its_people_and_the_actions_for_its_board(client):
     assert crm["title"] == "Clients"
     assert crm["people"] == [{
         "id": "accueil/clients/personnes/jean-dupont", "title": "Jean Dupont", "company": "NODATA", "function": "Acheteur",
-        "latest": {"date": "2026-10-26", "direction": "IN", "status": "TODO", "title": "Demande de devis"},
     }]
     assert crm["actions"] == [{
         "id": "accueil/clients/actions/2026-10-26-demande-de-devis", "version": action_version(client),

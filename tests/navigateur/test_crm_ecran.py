@@ -62,7 +62,7 @@ def test_crm_command_creates_a_crm(wiki):
     page.keyboard.press("Enter")
 
     expect(page.locator("h1")).to_have_text("Clients")
-    expect(page.get_by_role("button", name="Nouvelle personne")).to_be_visible()
+    expect(page.get_by_role("tab", name="Kanban")).to_have_attribute("aria-selected", "true")
     assert "type: crm" in wiki.fichier(CRM)
 
 
@@ -71,6 +71,7 @@ def test_a_person_is_created_from_the_crm_then_listed_and_found(wiki):
     wiki.ecrire("accueil/glossaire-metier/clients/personnes/jean-dupont.md", "---\ntitle: Jean Dupont\ntype: crm-personne\n---\n")
     page = wiki.ouvrir("accueil/glossaire-metier/clients", "Clients")
 
+    page.get_by_role("tab", name="Personnes").click()
     page.get_by_role("button", name="Nouvelle personne").click()
     page.get_by_label("Prénom et nom").fill("Marie Martin")
     page.keyboard.press("Enter")
@@ -78,6 +79,7 @@ def test_a_person_is_created_from_the_crm_then_listed_and_found(wiki):
     expect(page.locator("h1")).to_have_text("Marie Martin")
     assert "type: crm-personne" in wiki.fichier("accueil/glossaire-metier/clients/personnes/marie-martin.md")
     page.locator(".crm-company").get_by_role("link", name="Clients").click()
+    page.get_by_role("tab", name="Personnes").click()
     expect(page.locator(".crm-person-name")).to_have_text(["Jean Dupont", "Marie Martin"])
     page.get_by_label("Rechercher une personne").fill("mar")
     expect(page.locator(".crm-person-name")).to_have_text(["Marie Martin"])
@@ -194,3 +196,34 @@ def test_an_action_of_the_kanban_opens_in_its_window(wiki):
 
     saved(wiki, f"{ACTIONS}/devis.md", "title: Devis pour 3 postes\n")
     expect(board_column(page, "TODO").locator(".crm-card-title")).to_have_text(["Devis pour 3 postes"])
+
+
+def test_the_tab_row_shows_how_many_actions_are_open(wiki):
+    page = open_board(wiki)
+
+    expect(page.locator(".crm-open-count")).to_have_text("1 action en cours")
+    expect(page.get_by_role("tab", name="Kanban")).to_have_attribute("aria-selected", "true")
+    expect(page.locator(".crm-board")).to_be_visible()
+    expect(page.locator(".crm-people")).to_be_hidden()
+
+
+def test_a_person_shows_its_open_actions_and_unfolds_its_actions(wiki):
+    page = open_board(wiki)
+
+    page.get_by_role("tab", name="Personnes").click()
+    expect(page.locator(".crm-board")).to_be_hidden()
+    expect(page.locator(".crm-person-open")).to_have_text(["1 en cours"])
+
+    page.get_by_role("button", name="Déplier Jean Dupont").click()
+    expect(page.locator(".crm-person-actions .crm-action-line")).to_have_text([
+        "2026-10-20 · IN · TODO · Demande de devis", "2020-01-01 · OUT · Done · Appel ancien",
+    ])
+
+    page.locator(".crm-person-actions .crm-action").first.click()
+    page.get_by_label("Statut").select_option("Done")
+    page.get_by_role("button", name="Enregistrer l'action").click()
+
+    saved(wiki, f"{ACTIONS}/devis.md", "statut: Done\n")
+    expect(page.locator(".crm-open-count")).to_have_text("Aucune action en cours")
+    expect(page.locator(".crm-person-open")).to_have_text(["0 en cours"])
+    expect(page.locator(".crm-person-actions .crm-action-line")).to_have_count(2)  # toujours dépliée

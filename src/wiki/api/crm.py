@@ -23,14 +23,7 @@ from wiki.application.crm import (
     UpdateAction,
 )
 from wiki.application.ports import WorkspaceRepository
-from wiki.domain.crm import CHANNELS, STATUSES, Action
-
-
-class LatestOut(BaseModel):
-    date: str
-    direction: str
-    status: str
-    title: str
+from wiki.domain.crm import CHANNELS, STATUSES
 
 
 class PersonLineOut(BaseModel):
@@ -38,7 +31,6 @@ class PersonLineOut(BaseModel):
     title: str
     company: str
     function: str
-    latest: LatestOut | None
 
 
 class ActionOut(BaseModel):
@@ -75,12 +67,8 @@ class CrmOut(BaseModel):
 
     @classmethod
     def of(cls, view: CrmView) -> CrmOut:
-        def latest(a: Action | None) -> LatestOut | None:
-            return a and LatestOut(date=a.date, direction=a.direction, status=a.status, title=a.title)
-
         return cls(id=str(view.page.id), title=view.page.title, people=[
-            PersonLineOut(id=str(p.page.id), title=p.page.title, company=p.company, function=p.function,
-                          latest=latest(p.latest))
+            PersonLineOut(id=str(p.page.id), title=p.page.title, company=p.company, function=p.function)
             for p in view.people
         ], actions=[ActionOut.of(a) for a in view.actions])
 

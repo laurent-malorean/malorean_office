@@ -215,8 +215,6 @@ def test_the_crm_lists_its_people_and_all_their_actions(repo):
     assert [(p.page.title, p.company, p.function) for p in view.people] == [
         ("Jean Dupont", "NODATA", "Acheteur"), ("Marie Martin", "NODATA", ""),
     ]
-    assert view.people[0].latest.title == "Demande de devis"
-    assert view.people[1].latest is None
     assert [(e.action.title, e.person.title) for e in view.actions] == [
         ("Demande de devis", "Jean Dupont"), ("Livre blanc envoyé", "Jean Dupont"),
     ]

@@ -2,7 +2,7 @@
 // recherche d'une personne, colonnes du Kanban des actions).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { actionLine, boardColumns, filterPeople, initialStatus, isLate, splitActions, today } from "../../web/crm-model.js";
+import { actionLine, actionsOf, boardColumns, filterPeople, initialStatus, isLate, openCount, openLabel, splitActions, today } from "../../web/crm-model.js";
 
 test("la date du jour au format 2026-10-26", () => {
   assert.equal(today(new Date(2026, 9, 6, 23, 59)), "2026-10-06");
@@ -61,4 +61,17 @@ test("Done et Cancel ne montrent que les 30 derniers jours ; une action en cours
   assert.deepEqual(columns.Done, ["limite"]);
   assert.deepEqual(columns.Cancel, []);
   assert.deepEqual(columns.TODO, ["oubliée"]);
+});
+
+test("le nombre d'actions en cours, en tout ou d'une personne, et son libellé", () => {
+  const actions = [
+    { status: "TODO", person: { id: "p/jean" } },
+    { status: "WaitingFor", person: { id: "p/jean" } },
+    { status: "Done", person: { id: "p/jean" } },
+    { status: "Progress", person: { id: "p/marie" } },
+  ];
+  assert.equal(openCount(actions), 3);
+  assert.deepEqual(actionsOf(actions, "p/jean").map((a) => a.status), ["TODO", "WaitingFor", "Done"]);
+  assert.equal(openCount(actionsOf(actions, "p/jean")), 2);
+  assert.deepEqual([0, 1, 2].map(openLabel), ["Aucune action en cours", "1 action en cours", "2 actions en cours"]);
 });

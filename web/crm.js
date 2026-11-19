@@ -1,4 +1,5 @@
-// CRM : la page d'un CRM (le Kanban de ses actions, ses personnes, une recherche, « Nouvelle personne ») et la fiche
+// CRM : la page d'un CRM, en deux onglets (le Kanban de ses actions ; ses personnes, dépliables sur leurs actions, une
+// recherche, « Nouvelle personne »), avec le nombre d'actions en cours au bout de la ligne des onglets, et la fiche
 // d'une personne (ses champs, ses notes, ses actions en cours puis terminées). Une action est une page à elle : elle
 // s'ajoute (« + IN », « + OUT »), se modifie et part à la corbeille depuis une fenêtre, commune aux deux écrans, qui
 // ouvre aussi sa page ; dans le Kanban, la glisser dans une autre colonne change son statut. Chaque geste est envoyé
@@ -12,7 +13,7 @@ import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
 import { cardList, cardTile } from "./board-view.js";
-import { actionLine, boardColumns, filterPeople, initialStatus, isLate, splitActions, today } from "./crm-model.js";
+import { actionLine, actionsOf, boardColumns, filterPeople, initialStatus, isLate, openCount, openLabel, splitActions, today } from "./crm-model.js";
 
 // Un geste envoyé au serveur, puis l'écran relu (reload). Changé ailleurs entre-temps (409) : relu aussi, le geste
 // est à refaire. Rend true si le geste est fait.
@@ -39,6 +40,8 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   let query = "";
   let adding = false;
   let dragging = null; // l'action glissée dans le Kanban
+  let tab = "kanban"; // l'onglet affiché : « kanban » ou « people »
+  const unfolded = new Set(); // les personnes dépliées sur leurs actions (gardées quand la page est relue)
 
   const board = el("div", { class: "kanban crm-board", role: "region", "aria-label": "Kanban des actions" });
   const search = el("input", { class: "crm-search", type: "search", placeholder: "Rechercher une personne", "aria-label": "Rechercher une personne" });
@@ -47,15 +50,26 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   const addRow = el("div", { class: "crm-adding" });
   const list = el("div", { class: "crm-people" });
   const dialog = actionDialog();
+  const tabs = { kanban: el("button", { type: "button", role: "tab", class: "crm-tab", onclick: () => show("kanban") }, ["Kanban"]),
+    people: el("button", { type: "button", role: "tab", class: "crm-tab", onclick: () => show("people") }, ["Personnes"]) };
+  const count = el("span", { class: "crm-open-count" });
+  const panels = { kanban: el("div", { role: "tabpanel", "aria-label": "Kanban" }, [board]),
+    people: el("div", { role: "tabpanel", "aria-label": "Personnes" }, [el("div", { class: "crm-toolbar" }, [search, addButton]), addRow, list]) };
   container.replaceChildren(
-    el("h2", { class: "crm-heading" }, ["Actions"]),
-    board,
-    el("h2", { class: "crm-heading" }, ["Personnes"]),
-    el("div", { class: "crm-toolbar" }, [search, addButton]),
-    addRow,
-    list,
+    el("div", { class: "crm-tabs", role: "tablist" }, [tabs.kanban, tabs.people, count]),
+    panels.kanban,
+    panels.people,
     dialog,
   );
+
+  function show(name) {
+    tab = name;
+    for (const [key, button] of Object.entries(tabs)) {
+      button.setAttribute("aria-selected", String(key === tab));
+      button.classList.toggle("chosen", key === tab);
+      panels[key].hidden = key !== tab;
+    }
+  }
 
   const reload = async () => {
     crm = await api(url);
@@ -63,6 +77,9 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   };
 
   function render() {
+    const open = openCount(crm.actions);
+    count.textContent = openLabel(open);
+    count.classList.toggle("none", open === 0);
     renderBoard();
     renderList();
   }
@@ -141,16 +158,24 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     if (!crm.people.length) return list.replaceChildren(el("p", { class: "crm-empty" }, ["Aucune personne pour l'instant."]));
     if (!people.length) return list.replaceChildren(el("p", { class: "crm-empty" }, ["Aucune personne ne correspond."]));
     list.replaceChildren(
-      ...people.map((p) =>
-        el("a", { class: "crm-person", href: pageHref(workspace, p.id) }, [
-          el("span", { class: "crm-person-name" }, [p.title]),
-          el("span", { class: "crm-person-meta" }, [[p.function, p.company].filter(Boolean).join(" · ")]),
-          el("span", { class: `crm-person-latest${p.latest && isLate(p.latest, today()) ? " late" : ""}` }, [p.latest ? actionLine(p.latest) : "Aucune action"]),
-        ]),
-      ),
+      ...people.map((p) => {
+        const actions = actionsOf(crm.actions, p.id);
+        const isUnfolded = unfolded.has(p.id);
+        const fold = () => (isUnfolded ? unfolded.delete(p.id) : unfolded.add(p.id), renderList());
+        return el("div", { class: "crm-person" }, [
+          el("div", { class: "crm-person-row" }, [
+            el("button", { type: "button", class: "crm-unfold", "aria-expanded": String(isUnfolded), "aria-label": `${isUnfolded ? "Replier" : "Déplier"} ${p.title}`, onclick: fold }, [isUnfolded ? "▾" : "▸"]),
+            el("a", { class: "crm-person-name", href: pageHref(workspace, p.id) }, [p.title]),
+            el("span", { class: "crm-person-meta" }, [[p.function, p.company].filter(Boolean).join(" · ")]),
+            el("span", { class: "crm-person-open" }, [`${openCount(actions)} en cours`]),
+          ]),
+          ...(isUnfolded ? [el("div", { class: "crm-person-actions" }, [actionItems(actions, openAction, "Aucune action.")])] : []),
+        ]);
+      }),
     );
   }
 
+  show(tab);
   render();
   return {
     // Changé ailleurs (une IA, un autre onglet, Obsidian) : relu, sauf pendant une saisie ou un glisser.
@@ -264,19 +289,9 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
   }
 
   function actionList(title, kind, actions) {
-    const day = today();
     return el("section", { class: `crm-section ${kind}` }, [
       el("h3", {}, [`${title} (${actions.length})`]),
-      actions.length
-        ? el("ul", { class: "crm-action-list" }, actions.map((a) =>
-            el("li", {}, [
-              el("button", { type: "button", class: `crm-action${isLate(a, day) ? " late" : ""}`, onclick: () => openAction(a) }, [
-                el("span", { class: `crm-direction ${a.direction.toLowerCase()}`, "aria-hidden": "true" }, [a.direction === "IN" ? "←" : "→"]),
-                el("span", { class: "crm-action-line" }, [actionLine(a)]),
-              ]),
-            ]),
-          ))
-        : el("p", { class: "crm-empty" }, [kind === "crm-open" ? "Aucune action en cours." : "Aucune action terminée."]),
+      actionItems(actions, openAction, kind === "crm-open" ? "Aucune action en cours." : "Aucune action terminée."),
     ]);
   }
 
@@ -308,7 +323,21 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
   };
 }
 
-// --- La fenêtre d'une action (commune à la fiche personne et au Kanban du CRM) ---
+// Une liste d'actions (fiche personne, personne dépliée du CRM) : un clic en ouvre une (open). empty : sans action.
+function actionItems(actions, open, empty) {
+  if (!actions.length) return el("p", { class: "crm-empty" }, [empty]);
+  const day = today();
+  return el("ul", { class: "crm-action-list" }, actions.map((a) =>
+    el("li", {}, [
+      el("button", { type: "button", class: `crm-action${isLate(a, day) ? " late" : ""}`, onclick: () => open(a) }, [
+        el("span", { class: `crm-direction ${a.direction.toLowerCase()}`, "aria-hidden": "true" }, [a.direction === "IN" ? "←" : "→"]),
+        el("span", { class: "crm-action-line" }, [actionLine(a)]),
+      ]),
+    ]),
+  ));
+}
+
+// --- La fenêtre d'une action (commune à la fiche personne et au CRM) ---
 
 function actionDialog() {
   const dialog = el("dialog", { class: "crm-dialog", "aria-label": "Action" });

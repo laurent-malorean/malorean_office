@@ -47,3 +47,10 @@ function daysBefore(day, days) {
   date.setUTCDate(date.getUTCDate() - days);
   return date.toISOString().slice(0, 10);
 }
+
+// Les actions d'une personne (celles du CRM qui la nomment), dans l'ordre du serveur.
+export const actionsOf = (actions, personId) => actions.filter((a) => a.person?.id === personId);
+
+export const openCount = (actions) => actions.filter((a) => isOpen(a.status)).length;
+
+export const openLabel = (count) => (count === 0 ? "Aucune action en cours" : `${count} action${count > 1 ? "s" : ""} en cours`);

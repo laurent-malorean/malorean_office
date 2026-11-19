@@ -24,7 +24,7 @@ CRM (un ou plusieurs par workspace)
 - Un **type de page** du wiki, comme la carte mentale et le Kanban.
 - La commande **« /crm »** demande un nom et crée le CRM sous la page, à l'endroit de la commande (son lien y apparaît), avec l'entreprise **NODATA** ; le fichier porte le nom en kebab-case.
 - Un workspace peut avoir **plusieurs CRM** (ex. « Clients », « Partenaires »). Ils sont **indépendants** : chacun a ses entreprises, ses personnes, ses actions et son NODATA.
-- Le CRM est la porte d'entrée : les **actions en cours** (voir 2.0), la liste des entreprises, la liste des personnes, une recherche par nom, et les boutons « Nouvelle entreprise », « Nouvelle personne ».
+- Le CRM est la porte d'entrée, en onglets (voir 2.0) : le Kanban des actions, les personnes (et bientôt les entreprises).
 - Sous le CRM, **un dossier par sorte de fiche** : Entreprises, Personnes, Actions ; **une page par fiche**. Un dossier naît avec sa première fiche. On n'y crée pas d'autres pages.
 
 ### 1.2 Entreprise
@@ -74,13 +74,16 @@ CRM (un ou plusieurs par workspace)
 
 ## 2. Les fiches
 
-### 2.0 Kanban des actions (page CRM)
+### 2.0 Page du CRM : deux onglets
 
-- En haut de la page CRM, les actions du CRM en **Kanban** : une colonne par statut, TODO, Progress, WaitingFor, Done, Cancel.
-- **Glisser une action** d'une colonne à l'autre change son statut (un seul fichier écrit : celui de la personne).
-- Done et Cancel ne montrent que les actions des **30 derniers jours** : les colonnes ne grandissent pas sans fin (les plus anciennes restent sur la fiche de la personne).
-- Dans chaque colonne, par date, la plus ancienne d'abord ; une action en cours en retard est marquée.
-- Une carte : date, sens (IN ← / OUT →), titre, personne (entreprise) ; un clic ouvre la fenêtre de l'action.
+- **Onglet Kanban** (ouvert d'office) : les actions du CRM, une colonne par statut, TODO, Progress, WaitingFor, Done, Cancel.
+  - **Glisser une action** d'une colonne à l'autre change son statut (un seul fichier écrit : celui de l'action).
+  - Done et Cancel ne montrent que les actions des **30 derniers jours** (les plus anciennes restent sur la fiche de la personne).
+  - Dans chaque colonne, par date, la plus ancienne d'abord ; une action en cours en retard est marquée.
+  - Une carte : date, sens (IN ← / OUT →), titre, personne (entreprise) ; un clic ouvre la fenêtre de l'action.
+- **Onglet Personnes** : une recherche par nom, « Nouvelle personne », et le tableau des personnes : nom (lien vers sa fiche), fonction et entreprise, **nombre d'actions en cours**.
+  - Une personne **se déplie** sur la liste de ses actions (en cours d'abord) ; un clic sur une action ouvre **la même fenêtre** que dans le Kanban. Une personne dépliée le reste quand la page se met à jour.
+- **Au bout de la ligne des onglets**, à droite : « N actions en cours » (TODO, Progress, WaitingFor de tout le CRM), en blanc sur fond rouge ; « Aucune action en cours » en gris.
 - Calculé à l'affichage, jamais écrit dans un fichier ; mis à jour en direct.
 
 ### 2.1 Fiche entreprise

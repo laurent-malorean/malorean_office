@@ -930,13 +930,23 @@ dialog.kanban-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-textarea { width: 100%; resize: vertical; }
 .crm-adding { margin-bottom: 8px; }
 .crm-adding .crm-input { width: 100%; }
+.crm-tabs { display: flex; align-items: center; gap: 4px; margin: 8px 0 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.crm-tab { padding: 8px 14px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.crm-tab:hover { color: var(--fg); }
+.crm-tab.chosen { color: var(--fg); border-bottom-color: var(--fg); }
+.crm-open-count { margin-left: auto; padding: 4px 10px; border-radius: 999px; background: #c4473a; color: #ffffff; font-size: 13px; font-weight: 700; }
+.crm-open-count.none { background: var(--hover); color: var(--muted); }
 .crm-people { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
-.crm-person { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(100px, 1fr) minmax(160px, 2fr); gap: 12px; padding: 8px 6px; border-bottom: 1px solid var(--border); color: var(--fg); text-decoration: none; }
-.crm-person:hover { background: var(--hover); }
-.crm-person-name { font-weight: 600; overflow-wrap: anywhere; }
-.crm-person-meta, .crm-person-latest { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
-.crm-person-latest.late, .crm-action.late .crm-action-line { color: var(--error); }
-@media (max-width: 640px) { .crm-person { grid-template-columns: 1fr; gap: 2px; } }
+.crm-person { border-bottom: 1px solid var(--border); }
+.crm-person-row { display: grid; grid-template-columns: 24px minmax(140px, 1fr) minmax(100px, 1fr) max-content; align-items: center; gap: 12px; padding: 6px; }
+.crm-person-row:hover { background: var(--hover); }
+.crm-unfold { border: 0; background: none; color: var(--muted); font-size: 14px; cursor: pointer; padding: 2px; }
+.crm-person-name { font-weight: 600; color: var(--fg); overflow-wrap: anywhere; }
+.crm-person-meta { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+.crm-person-open { color: var(--muted); font-size: 14px; }
+.crm-person-actions { padding: 0 6px 8px 42px; }
+.crm-action.late .crm-action-line { color: var(--error); }
+@media (max-width: 640px) { .crm-person-row { grid-template-columns: 24px 1fr max-content; } .crm-person-meta { display: none; } }
 .crm-empty { color: var(--muted); }
 .crm-company { margin: 4px 0 12px; color: var(--muted); }
 .crm-fields { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 0 8px; }
@@ -975,7 +985,6 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-meta { color: var(--muted); font-size: 13px; }
 .crm-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 /* Kanban des actions du CRM : les colonnes et cartes du Kanban (board-view.js), une carte par action. */
-.crm-heading { margin: 16px 0 8px; font-size: 18px; }
 .crm-board { min-height: 160px; }
 .crm-card.in { border-left: 4px solid rgb(var(--color-blue-rgb)); }
 .crm-card.out { border-left: 4px solid rgb(var(--color-green-rgb)); }
