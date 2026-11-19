@@ -349,13 +349,13 @@ def test_siblings_with_a_note_are_set_further_apart(wiki):
     assert abs((d["y"] - (c["y"] + c["height"])) / scale - 20) < 1
 
 
-def test_a_tall_node_is_widened_until_twice_as_wide_as_high(wiki):
+def test_a_tall_node_is_widened_until_two_and_a_half_times_as_wide_as_high(wiki):
     long = "Une note faite d'un long paragraphe qui, à la largeur ordinaire, occuperait de nombreuses lignes " * 8
     page, scale = open_map(wiki, f"- Racine\n  - Long\n    > {long}\n  - Court\n")
 
     tall, short = box(page, "Long"), box(page, "Court")
 
-    assert tall["width"] / tall["height"] >= 2
+    assert tall["width"] / tall["height"] >= 2.5
     assert tall["width"] / scale <= 800
     assert short["width"] == tall["width"]  # même niveau, même largeur
 

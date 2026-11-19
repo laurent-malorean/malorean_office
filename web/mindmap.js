@@ -25,9 +25,9 @@ import { renderBlocks } from "./render.js";
 const H_GAP = 48;
 const H_GAP_MAX = 200;
 const H_GAP_RATIO = 0.3;
-// Un nœud au moins deux fois plus large que haut : un nœud trop haut est élargi (sa note passe sur moins de lignes),
+// Un nœud au moins 2,5 fois plus large que haut : un nœud trop haut est élargi (sa note passe sur moins de lignes),
 // tant que ça le rend moins haut et sans dépasser 800 px.
-const MIN_RATIO = 2;
+const MIN_RATIO = 2.5;
 const MAX_WIDTH = 800;
 const V_GAP = 12; // entre deux frères
 const V_GAP_NOTE = 20; // entre deux frères dont l'un a une note
@@ -297,7 +297,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     }
   }
 
-  // La largeur dont un nœud a besoin : la sienne, élargie tant qu'il est moins de deux fois plus large que haut,
+  // La largeur dont un nœud a besoin : la sienne, élargie tant qu'il est moins de MIN_RATIO fois plus large que haut,
   // que ça le rend moins haut (une note de puces courtes ne gagne rien à s'élargir) et sans dépasser MAX_WIDTH.
   function wantedWidth(element) {
     let width = element.offsetWidth;
