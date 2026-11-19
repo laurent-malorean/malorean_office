@@ -216,6 +216,16 @@ def test_callout_with_several_paragraphs():
     assert parse_blocks("> [!note]\n> un\n>\n> deux") == (Callout("note", (), (Span("un\ndeux"),)),)
 
 
+def test_callout_keeps_line_breaks():
+    assert parse_blocks("> [!note] Titre\n> un\n> **deux**\n> trois") == (
+        Callout("note", (Span("Titre"),), (Span("un\n"), Span("deux", B), Span("\ntrois"))),
+    )
+
+
+def test_callout_keeps_line_breaks_after_a_blank_line():
+    assert parse_blocks("> [!note]\n> un\n>\n> deux\n> trois") == (Callout("note", (), (Span("un\ndeux\ntrois"),)),)
+
+
 S = frozenset({Mark.STRIKE})
 C = frozenset({Mark.CODE})
 

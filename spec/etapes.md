@@ -172,6 +172,10 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Sept opérations : lister les workspaces, chercher partout, arborescence, lire, créer une page (avec contenu), ajouter à la fin d'une page, remplacer une page (avec contrôle de version).
     - Les écritures peuvent être « toujours autorisées » dans ChatGPT.
 
+22. **Callouts sur plusieurs lignes** — *terminée*
+    - Chaque ligne écrite dans un callout reste une ligne à l'affichage, comme dans Obsidian.
+    - Maj+Entrée dans un callout ou une citation ajoute une ligne au même bloc.
+
 ### À part
 
 - **MCP** : plus tard, si besoin (par exemple pour Claude, ou si ChatGPT ouvre l'écriture aux connecteurs).

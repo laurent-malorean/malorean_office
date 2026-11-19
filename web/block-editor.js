@@ -398,6 +398,11 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, p
       } else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
         finish({ save: true });
+      } else if (event.key === "Enter" && event.shiftKey && textarea.value.startsWith(">")) {
+        // Maj+Entrée dans un callout ou une citation : nouvelle ligne du même bloc.
+        event.preventDefault();
+        textarea.setRangeText("\n> ", textarea.selectionStart, textarea.selectionEnd, "end");
+        resize();
       } else if (event.key === "Enter" && !event.shiftKey && !code) {
         event.preventDefault();
         if (ONLY_MARKER.test(textarea.value)) {

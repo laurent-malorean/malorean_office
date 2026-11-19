@@ -183,13 +183,16 @@ class _Parser:
         if not header:
             spans, _ = self._container(tokens, allow_lists=False)
             return Quote(spans)
-        body, _ = self._container(tokens[3:], allow_lists=False)
-        texts = [self._inline_text(rest)] if rest.strip() else []
+        # Dans un callout, chaque ligne écrite reste une ligne, comme dans Obsidian.
+        body, _ = self._container(tokens[3:], allow_lists=False, line_breaks=True)
+        texts = [self._inline_text(rest, line_breaks=True)] if rest.strip() else []
         if body:
             texts.append(body)
         return Callout(callout_kind(header.group(1)), self._inline_text(header.group(2)), _join_lines(texts))
 
-    def _container(self, tokens: list[Token], *, allow_lists: bool) -> tuple[tuple[Span, ...], list[ListItem]]:
+    def _container(
+        self, tokens: list[Token], *, allow_lists: bool, line_breaks: bool = False
+    ) -> tuple[tuple[Span, ...], list[ListItem]]:
         """Contenu d'un élément de liste ou d'une citation : texte (un paragraphe par ligne) et sous-listes."""
         texts: list[tuple[Span, ...]] = []
         children: list[ListItem] = []
@@ -198,7 +201,7 @@ class _Parser:
             token = tokens[i]
             end = _skip_block(tokens, i)
             if token.type == "paragraph_open":
-                texts.append(self._inline(tokens[i + 1]))
+                texts.append(self._inline(tokens[i + 1], line_breaks=line_breaks))
             elif allow_lists and token.type in _LIST_ITEM_TYPES:
                 children.extend(self._list(tokens[i:end]))
             else:
@@ -212,11 +215,12 @@ class _Parser:
         start, end = token.map or (0, 0)
         return textwrap.dedent("\n".join(self._lines[start:end])).strip()
 
-    def _inline_text(self, text: str) -> tuple[Span, ...]:
+    def _inline_text(self, text: str, *, line_breaks: bool = False) -> tuple[Span, ...]:
         tokens = _md.parseInline(text.strip())
-        return self._inline(tokens[0]) if tokens else ()
+        return self._inline(tokens[0], line_breaks=line_breaks) if tokens else ()
 
-    def _inline(self, inline: Token) -> tuple[Span, ...]:
+    def _inline(self, inline: Token, *, line_breaks: bool = False) -> tuple[Span, ...]:
+        """line_breaks : un simple retour à la ligne est gardé au lieu de devenir une espace."""
         spans: list[Span] = []
         marks: set[Mark] = set()
         link: Link | None = None
@@ -232,6 +236,8 @@ class _Parser:
                 _append(spans, Span(child.content, frozenset(marks | {Mark.CODE}), link))
             elif child.type == "image":
                 _append(spans, Span(child.content, frozenset(marks), link))
+            elif child.type == "softbreak" and line_breaks:
+                _append(spans, Span("\n", frozenset(marks), link))
             elif child.type in _TEXT_TOKENS:
                 text = _TEXT_TOKENS[child.type] or child.content
                 _append(spans, Span(text, frozenset(marks), link))

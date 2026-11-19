@@ -142,6 +142,22 @@ def test_plus_button_opens_the_slash_menu(wiki):
     assert "> [!note]\n> Un callout créé par le menu." in wiki.fichier("accueil/glossaire-metier.md")
 
 
+def test_callout_on_several_lines(wiki):
+    page = wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
+
+    page.click(".blocks-end")
+    page.keyboard.type("/callout note")
+    page.keyboard.press("Enter")
+    page.keyboard.type("Première ligne")
+    page.keyboard.press("Shift+Enter")
+    expect(page.locator(".block-textarea")).to_have_value("> [!note]\n> Première ligne\n> ")
+    page.keyboard.type("Deuxième ligne")
+    page.keyboard.press("Control+Enter")
+
+    expect(page.locator(".callout-body")).to_have_text("Première ligne\nDeuxième ligne")
+    assert "> [!note]\n> Première ligne\n> Deuxième ligne" in wiki.fichier("accueil/glossaire-metier.md")
+
+
 def test_slash_menu_with_arrows_accents_and_escape(wiki):
     page = wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
 
