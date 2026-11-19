@@ -82,7 +82,12 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 
 ### Écriture : ouvrir par le plus simple
 
-9. **Modifier tout le Markdown d'une page** dans une zone de texte ; enregistrement refusé si le fichier a changé entre-temps.
+9. **Modifier tout le Markdown d'une page** dans une zone de texte ; enregistrement refusé si le fichier a changé entre-temps. — *terminée*
+   - Chaque page lue porte une empreinte de son état enregistré ; un enregistrement fait sur une empreinte périmée est refusé, que la modification concurrente vienne du wiki ou d'un éditeur extérieur.
+   - En cas de refus, le texte saisi reste à l'écran ; on peut recharger la version enregistrée (après confirmation).
+   - Le Markdown modifié est le corps de la page : l'en-tête du fichier (titre) est conservé tel quel.
+   - Quitter la page avec des modifications non enregistrées demande confirmation.
+   - L'écriture d'un fichier est atomique : jamais de fichier à moitié écrit.
 10. **Modifier le titre d'une page** (le nom du fichier ne change pas).
 11. **Créer un workspace** avec sa page principale.
 12. **Édition par blocs**, comme dans Notion : modifier un bloc, insérer un bloc entre deux blocs, supprimer, monter, descendre. Coexiste avec la modification du Markdown entier. Le choix d'un front sans build y sera réexaminé.
