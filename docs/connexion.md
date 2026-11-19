@@ -10,7 +10,7 @@ L'environnement virtuel doit d'abord être rempli (voir [installation.md](instal
 uv run wiki-compte ajouter laurent
 ```
 
-Le mot de passe est demandé deux fois, sans s'afficher. Relancer la même commande sur un compte existant change son mot de passe.
+Le mot de passe est demandé deux fois, sans s'afficher. Il doit faire **au moins 12 caractères** (le wiki est publié sur internet : c'est sa longueur qui le protège des essais en masse). Les mots de passe existants restent valables ; changer un mot de passe plus court se fait avec la même commande. Relancer la même commande sur un compte existant change son mot de passe.
 
 ## Autres commandes
 

@@ -4,7 +4,7 @@
     uv run wiki-compte supprimer <login>   supprime un compte
     uv run wiki-compte lister              liste les comptes
 
-Le mot de passe est demandé au clavier, sans être affiché, puis stocké sous forme d'empreinte.
+Le mot de passe (12 caractères au moins) est demandé au clavier, sans être affiché, puis stocké sous forme d'empreinte.
 """
 
 from __future__ import annotations
@@ -15,6 +15,9 @@ from getpass import getpass
 
 from wiki.infrastructure.accounts import FileAccounts
 from wiki.main import ENV_FILE, accounts_file, load_env
+
+# Le wiki est publié sur internet : seule la longueur du mot de passe le protège des essais en masse.
+MIN_PASSWORD_LENGTH = 12
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -43,6 +46,9 @@ def main(argv: list[str] | None = None) -> int:
     password = getpass("Mot de passe : ")
     if getpass("Mot de passe (confirmation) : ") != password:
         print("Les deux mots de passe ne correspondent pas : rien n'a été changé.", file=sys.stderr)
+        return 1
+    if len(password) < MIN_PASSWORD_LENGTH:
+        print(f"Refusé : le mot de passe doit faire au moins {MIN_PASSWORD_LENGTH} caractères.", file=sys.stderr)
         return 1
     try:
         existed = args.login in accounts.logins()

@@ -18,4 +18,8 @@
 
 - **Un dossier par outil dans chaque workspace** : les pages d'un workspace passent de `workspaces/<ws>/` à `workspaces/<ws>/wiki/`, avec leurs pièces jointes, la corbeille et l'historique. Le journal du wiki affiche « Workspace « <ws> » rangé dans son dossier wiki/. » pour chacun.
 
+## Actions à faire à la main
+
+- **Mots de passe de 12 caractères au moins** : les nouveaux mots de passe doivent faire 12 caractères ou plus. Les mots de passe existants restent valables, mais un mot de passe plus court est à changer, sur le Pi : `uv run --no-dev wiki-compte ajouter <login>`.
+
 En cas de problème : remettre la sauvegarde (`tar xzf ~/wiki-sauvegarde-….tgz -C ~/wiki`) et l'ancien code.
