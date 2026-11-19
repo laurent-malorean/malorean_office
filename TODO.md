@@ -158,6 +158,14 @@ Décidé le 2 novembre 2026 ; un commit par tâche. Détail : `spec/spec-fonctio
 - [x] 8. Mutualiser : les gestes sur les checklists et les commentaires (`kanban.js`, `checklistActs` de `crm-parts.js`) ; raccourcit aussi `attachKanban`
 - [x] 9. Mutualiser : le squelette d'une colonne (titre et compteur, liste de cartes, bouton d'ajout) de `kanban-view.js` et `crm-board.js`
 
+## Étapes libres du CRM et personne facultative
+
+Décidé le 2 novembre 2026 ; un commit par tâche.
+
+- [x] 1. Personne facultative : une action peut n'avoir personne (ajout rapide, fenêtre, MCP ; on la donne ou on la retire après coup) ; son entreprise est alors NODATA
+- [ ] 2. Étapes libres, côté serveur : chaque CRM a sa liste d'étapes entre TODO et Done (Progress et WaitingFor par défaut) ; ajouter, renommer, supprimer (les actions repartent en TODO), réordonner
+- [ ] 3. Étapes libres, à l'écran : colonnes du Kanban du CRM tirées de la liste, « + Ajouter une étape », renommer au clic, supprimer avec confirmation, glisser les colonnes ; la pastille « en cours » compte toutes les étapes d'entre les deux
+
 ## Nettoyage du code en double (revue du 2 novembre 2026)
 
 Chaque tâche est un commit, tests d'abord, sans changer ce que voit l'utilisateur (sauf les deux premières, qui corrigent un défaut).

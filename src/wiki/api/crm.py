@@ -33,9 +33,10 @@ from wiki.application.crm import (
 )
 from wiki.application.crm_common import ProjectLine, project_id_of
 from wiki.application.crm_order import OrderActions
+from wiki.application.crm_person import AssignPerson
 from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
 from wiki.application.ports import WorkspaceRepository
-from wiki.domain.crm import CHANNELS, PROJECT_COLORS, STATUSES, Action
+from wiki.domain.crm import CHANNELS, NODATA, PROJECT_COLORS, STATUSES, Action
 from wiki.domain.kanban import Checklist
 
 
@@ -80,7 +81,7 @@ class ActionOut(BaseModel):
         person = getattr(entry, "person", None)
         return cls(id=str(entry.id), version=entry.version, direction=a.direction, status=a.status, date=a.date,
                    title=a.title, channel=a.channel, description=a.description, author=a.author,
-                   company=titles.get(a.company, a.company), person=PageSummaryOut.of(person) if person else None,
+                   company=titles.get(a.company, a.company) or NODATA, person=PageSummaryOut.of(person) if person else None,
                    project_id=str(project_id_of(entry.id, a.project)) if a.project else None,
                    checklists=[ChecklistIO.of(c) for c in a.checklists], comments=[CommentIO.of(c) for c in a.comments], rank=a.rank)
 
@@ -233,6 +234,7 @@ class ActionIn(BaseModel):
     project: str | None = None  # la page de son projet ; sans elle (ou None), l'action n'a pas de projet
     checklists: list[ChecklistIO] | None = None  # sans elles, celles de l'action restent
     comments: list[CommentIO] | None = None  # sans eux, ceux de l'action restent
+    person: str | None = None  # la page de sa personne ; « » : sans personne ; sans elle (None), la personne ne change pas
 
 
 class OrderIn(BaseModel):
@@ -314,6 +316,7 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
     update_action = UpdateAction(repository)
     delete_action = DeleteAction(repository)
     order_actions = OrderActions(repository)
+    assign_person = AssignPerson(repository)
 
     @router.post("/api/workspaces/{workspace}/crm-actions/{page_id:path}", status_code=201)
     def new_action(workspace: str, page_id: str, body: NewActionIn, request: Request) -> PageSummaryOut:
@@ -327,14 +330,18 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
 
     @router.put("/api/workspaces/{workspace}/crm-action/{page_id:path}")
     def put_action(workspace: str, page_id: str, body: ActionIn, request: Request) -> SavedOut:
-        return SavedOut(version=update_action(
-            workspace, parse_page_id(page_id), body.version,
+        action_id = parse_page_id(page_id)
+        version = update_action(
+            workspace, action_id, body.version,
             Action(body.direction, body.status, body.date, body.title, body.channel, body.description,
                    project=parse_page_id(body.project).segments[-1] if body.project else ""),
             None if body.checklists is None else _domain_checklists(body.checklists),
             None if body.comments is None else tuple(c.to_domain() for c in body.comments),
             request.state.login,
-        ))
+        )
+        if body.person is not None:  # « » : plus de personne ; sans « person » : la personne ne change pas
+            version = assign_person(workspace, action_id, parse_page_id(body.person) if body.person else None, version)
+        return SavedOut(version=version)
 
     @router.put("/api/workspaces/{workspace}/crm-order/{page_id:path}", status_code=204)
     def order(workspace: str, page_id: str, body: OrderIn) -> Response:

@@ -1,0 +1,69 @@
+"""CRM : la personne d'une action est facultative : l'ajout rapide et la fenêtre proposent « Sans personne », et on peut donner ou
+retirer la personne d'une action existante."""
+
+from playwright.sync_api import expect
+
+from tests.navigateur.test_crm_ecran import ACTIONS, DEVIS, TODAY, board_column, open_board, saved, with_crm
+from tests.navigateur.test_crm_ajout_rapide import add_button
+
+NONE = "— Sans personne —"
+
+
+def test_a_quick_action_can_be_added_without_a_person(wiki):
+    page = open_board(wiki)
+    add_button(page, "TODO").click()
+    page.get_by_label("Personne", exact=True).select_option(label=NONE)
+
+    page.get_by_label("Titre de l'action").fill("Préparer la démo")
+    page.get_by_label("Titre de l'action").press("Enter")
+
+    saved(wiki, f"{ACTIONS}/{TODAY}-preparer-la-demo.md", "sens: OUT")
+    assert "personne: '[[" not in wiki.fichier(f"{ACTIONS}/{TODAY}-preparer-la-demo.md")
+    card = board_column(page, "TODO").locator(".kanban-card", has_text="Préparer la démo")
+    expect(card.locator(".crm-card-person")).to_have_text("Sans personne · NODATA")
+
+
+def test_the_full_window_creates_an_action_without_a_person(wiki):
+    page = open_board(wiki)
+    add_button(page, "TODO").click()
+    page.get_by_role("button", name="Plus de détails").click()
+    page.get_by_label("Personne", exact=True).select_option(label=NONE)
+
+    page.get_by_label("Titre de l'action").fill("Sans personne")
+    page.get_by_role("button", name="Enregistrer l'action").click()
+
+    saved(wiki, f"{ACTIONS}/{TODAY}-sans-personne.md", "sens: OUT")
+    assert "personne: '[[" not in wiki.fichier(f"{ACTIONS}/{TODAY}-sans-personne.md")
+    expect(board_column(page, "TODO").locator(".crm-card-title", has_text="Sans personne")).to_have_count(1)
+
+
+def test_in_a_crm_without_any_person_the_window_still_creates_an_action(wiki):
+    with_crm(wiki)
+    page = wiki.ouvrir("accueil/glossaire-metier/clients", "Clients")
+
+    add_button(page, "TODO").click()
+    page.get_by_label("Titre de l'action").fill("Idée en l'air")
+    page.get_by_role("button", name="Enregistrer l'action").click()
+
+    expect(board_column(page, "TODO").locator(".crm-card-title")).to_have_text(["Idée en l'air"])
+
+
+def test_an_existing_action_gets_a_person_or_loses_it_from_its_window(wiki):
+    page = open_board(wiki)
+    board_column(page, "TODO").locator(".kanban-card", has_text="Demande de devis").click()
+    window = page.locator("dialog.crm-dialog[open]")
+    expect(window.get_by_label("Personne", exact=True).locator("option:checked")).to_have_text("Jean Dupont")
+
+    window.get_by_label("Personne", exact=True).select_option(label=NONE)
+    window.get_by_role("button", name="Enregistrer l'action").click()
+    for _ in range(50):
+        if "personne: '[[" not in wiki.fichier(f"{ACTIONS}/{DEVIS[0]}.md"):
+            break
+        page.wait_for_timeout(100)
+    assert "personne: '[[" not in wiki.fichier(f"{ACTIONS}/{DEVIS[0]}.md")
+    expect(board_column(page, "TODO").locator(".crm-card-person")).to_have_text("Sans personne · NODATA")
+
+    board_column(page, "TODO").locator(".kanban-card", has_text="Demande de devis").click()
+    window.get_by_label("Personne", exact=True).select_option(label="Jean Dupont")
+    window.get_by_role("button", name="Enregistrer l'action").click()
+    saved(wiki, f"{ACTIONS}/{DEVIS[0]}.md", "personne: '[[jean-dupont]]'")

@@ -55,7 +55,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   let crm = await api(url);
   const reload = async () => ((crm = await api(url)), render());
   const dialog = actionDialog();
-  const openAction = actionOpener({ dialog, api, workspace, reload, lists: () => ({ statuses: crm.statuses, channels: crm.channels, projects: crm.projects }) });
+  const openAction = actionOpener({ dialog, api, workspace, reload, lists: () => ({ statuses: crm.statuses, channels: crm.channels, projects: crm.projects, people: crm.people }) });
   const shared = { workspace, api, pageId, openAction, crm: () => crm, unfolded: new Set() }; // unfolded : les personnes dépliées
 
   const filters = filterBar({ onChange: () => (board.render(), week.render(filters.shown(), today())) });

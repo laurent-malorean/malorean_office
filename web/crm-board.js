@@ -32,9 +32,10 @@ function statusPage({ filters, openAction, show }) {
   return { el: page, render, open: (status) => ((shown = status), render(), show("status")) };
 }
 
-// Crée l'action d'une ligne d'ajout rapide : sens OUT, date du jour, statut de la colonne, projet filtré s'il n'y en a qu'un.
-const quickCreate = ({ api, workspace, filters, reload }) => (status, title, personId) =>
-  send(() => api(pageUrl(workspace, "crm-actions", personId), { method: "POST", body: actionBody({
+// Crée l'action d'une ligne d'ajout rapide : sens OUT, date du jour, statut de la colonne, projet filtré s'il n'y en a qu'un ;
+// sans personne, l'action est celle du CRM lui-même.
+const quickCreate = ({ api, workspace, filters, reload, crm }) => (status, title, personId) =>
+  send(() => api(pageUrl(workspace, "crm-actions", personId || crm().id), { method: "POST", body: actionBody({
     direction: "OUT", status: initialStatus("OUT", status), date: today(), title, channel: "", description: "", project_id: projectForNewAction(filters.selected()),
   }) }), null, reload);
 
@@ -44,7 +45,7 @@ export function boardPanel({ workspace, api, reload, openAction, dialog, filters
   const statuses = statusPage({ filters, openAction, show });
   const drops = cardDrops({ api, workspace, reload, filters, crm });
   const card = (a, day = today()) => actionCard(a, day, { projects: crm().projects, open: openAction, onDragStart: drops.start });
-  const quick = quickAdd({ people: () => crm().people, redraw: () => renderBoard(), create: quickCreate({ api, workspace, filters, reload }),
+  const quick = quickAdd({ people: () => crm().people, redraw: () => renderBoard(), create: quickCreate({ api, workspace, filters, reload, crm }),
     details: (status, preset) => newAction(status, today(), preset) });
 
   function column({ status, cards, total }, day) {
@@ -68,7 +69,7 @@ export function boardPanel({ workspace, api, reload, openAction, dialog, filters
     const a = { id: null, person: null, personId: preset.personId, direction: "OUT", status: initialStatus("OUT", status), date, title: preset.title ?? "", channel: "", description: "", project_id: projectForNewAction(filters.selected()) };
     openActionDialog(dialog, a, {
       statuses: crm().statuses, channels: crm().channels, workspace, people: crm().people, projects: crm().projects, columnStatus: status,
-      save: (body) => send(() => api(pageUrl(workspace, "crm-actions", a.personId), { method: "POST", body }), "Action ajoutée.", reload),
+      save: (body) => send(() => api(pageUrl(workspace, "crm-actions", a.personId || crm().id), { method: "POST", body }), "Action ajoutée.", reload),
     });
   }
 

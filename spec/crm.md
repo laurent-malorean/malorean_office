@@ -18,7 +18,7 @@ CRM (un ou plusieurs par workspace)
  ├── Personnes (dossier)
  │    └── Personne …
  └── Actions (dossier)
-      └── Action … (IN / OUT, avec un statut ; rattachée à une personne)
+      └── Action … (IN / OUT, avec un statut ; rattachée à une personne, ou à aucune)
 ```
 
 ### 1.1 CRM
@@ -44,7 +44,7 @@ CRM (un ou plusieurs par workspace)
 
 ### 1.4 Action
 
-- Un échange entre nous et une personne. Elle est toujours rattachée à **une personne précise** (jamais à une entreprise seule).
+- Un échange entre nous et une personne. Elle est rattachée à **une personne précise** (jamais à une entreprise seule), mais la personne est **facultative** : une action peut n'avoir **personne** (une tâche, une idée). Son entreprise est alors **NODATA**. On donne ou on retire la personne d'une action depuis sa fenêtre (liste « — Sans personne — »), l'entreprise de l'action devenant celle de la personne à ce moment. Une action sans personne est une page du dossier des actions comme les autres (propriété `personne` vide) ; elle n'apparaît sur la fiche d'aucune personne, seulement dans le Kanban, « Ma semaine » et les projets, avec « Sans personne ».
 - Champs :
   - **sens** : **IN** (elle vient de la personne vers nous : elle nous contacte, répond, demande un devis…) ou **OUT** (elle vient de nous vers la personne : appel, envoi d'un livre blanc…) ;
   - **statut** : voir 1.5 ;
@@ -116,8 +116,8 @@ CRM (un ou plusieurs par workspace)
   - **Recherche et filtres** : sur la même rangée que les projets, une **recherche d'action** (le mot est cherché dans le titre et la description, sans compter majuscules ni accents) et deux listes, **« Toutes les personnes »** et **« Toutes les entreprises »** (NODATA comprise). Les trois s'ajoutent au filtre par projet : une action n'est montrée que si elle répond à tout. Ils valent aussi pour la page « Voir tout » des statuts terminés ; le total de la bannière ne change pas.
   - **Filtre par projet** : entre le titre et les colonnes, un bouton **« Tous les projets »** à gauche (actif d'office), puis **un bouton arrondi par projet**, à sa couleur. Cliquer des projets les **cumule** (le bouton d'un projet coché est plein, à sa couleur) : le Kanban ne montre que les actions de ces projets, et une action sans projet est masquée ; cliquer de nouveau un projet le décoche ; « Tous les projets » les décoche tous. Sans projet dans le CRM, la rangée n'apparaît pas. Le filtre ne change ni les autres onglets ni le total de la bannière.
   - **Le projet sur la carte** : une étiquette à la couleur du projet, avec son nom ; rien pour une action « Sans projet ».
-  - **« + Ajouter une action »** en bas de chaque colonne : la fenêtre d'action s'ouvre au statut de la colonne, avec la **personne à choisir** (obligatoire) ; une action IN naît quand même en TODO. Quand **un seul** projet est filtré, la nouvelle action démarre dans ce projet ; sinon, sans projet.
-  - **Ajout rapide** : « + Ajouter une action » ouvre, en bas de la colonne, une **ligne** : un champ **Titre de l'action**, la **personne** à choisir dans une liste (la dernière choisie est proposée d'office) et « Plus de détails ». **Entrée** crée l'action (date du jour, sens **OUT**, statut de la colonne, le projet filtré s'il n'y en a qu'un) et la ligne **reste ouverte** pour la suivante ; **Échap** la ferme ; un titre vide ne crée rien ; un titre en cours de saisie est gardé quand l'écran se redessine. « Plus de détails » ouvre la fenêtre complète d'action avec le titre et la personne déjà remplis. Sans aucune personne dans le CRM, le bouton ouvre directement la fenêtre.
+  - **« + Ajouter une action »** en bas de chaque colonne : la fenêtre d'action s'ouvre au statut de la colonne, avec la **personne à choisir** (facultative : « — Sans personne — ») ; une action IN naît quand même en TODO. Quand **un seul** projet est filtré, la nouvelle action démarre dans ce projet ; sinon, sans projet.
+  - **Ajout rapide** : « + Ajouter une action » ouvre, en bas de la colonne, une **ligne** : un champ **Titre de l'action**, la **personne** à choisir dans une liste (la dernière choisie est proposée d'office ; « — Sans personne — » en tête) et « Plus de détails ». **Entrée** crée l'action (date du jour, sens **OUT**, statut de la colonne, le projet filtré s'il n'y en a qu'un) et la ligne **reste ouverte** pour la suivante ; **Échap** la ferme ; un titre vide ne crée rien ; un titre en cours de saisie est gardé quand l'écran se redessine. « Plus de détails » ouvre la fenêtre complète d'action avec le titre et la personne déjà remplis. Sans aucune personne dans le CRM, le bouton ouvre directement la fenêtre, où l'on peut créer l'action sans personne.
 - **Onglet Ma semaine** (à droite de Kanban) : les actions **en cours** (TODO, Progress, WaitingFor) du CRM rangées par jour. **Huit colonnes** : **« En retard »** à gauche (les actions en cours datées d'**avant le lundi affiché**, la plus ancienne d'abord), puis **lundi → dimanche**, les sept toujours visibles même vides, le jour d'aujourd'hui mis en évidence. Les cartes sont **celles du Kanban** (date, sens, titre, personne, projet, pastilles de retard). Un clic ouvre la fenêtre de l'action.
   - **Flèches** « ‹ » et « › » : semaine précédente et suivante ; un bouton **« Aujourd'hui »** revient à la semaine en cours. Le titre dit les dates (« Semaine du 26 oct. au 1 nov. »).
   - **Les filtres du Kanban** (projets, recherche, personne, entreprise) valent aussi pour la semaine.

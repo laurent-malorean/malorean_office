@@ -151,6 +151,14 @@ def crm_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -
     return page
 
 
+def owner_of(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> tuple[PageId, Page | None]:
+    """Le CRM et la personne d'une action à créer : page_id est une personne (le CRM est au-dessus d'elle) ou le CRM lui-même
+    (une action sans personne)."""
+    if is_crm(repository.get_page(workspace, page_id)):
+        return page_id, None
+    return crm_of(page_id), person_page(repository, workspace, page_id)
+
+
 def person_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
     page = repository.get_page(workspace, page_id)
     if not is_person(page):

@@ -23,7 +23,7 @@ from wiki.application.crm import (
 from wiki.application.clock import SYSTEM_CLOCK
 from wiki.application.crm_urgency import ActionUrgency, Urgency
 from wiki.application.ports import Clock, WorkspaceRepository
-from wiki.domain.crm import CRM_TYPE
+from wiki.domain.crm import CRM_TYPE, NODATA
 from wiki.domain.model import TYPE_PROPERTY, PageId, PageSummary
 
 STATUS_FIELD = "TODO, Progress, WaitingFor (en cours) ; Done, Cancel (terminées)."
@@ -113,7 +113,7 @@ def _action(entry: ActionEntry, titles: Mapping[str, str], urgency: Urgency, per
     return AiAction(
         page=str(entry.id), title=a.title, direction=a.direction, status=a.status, date=a.date, late_days=urgency.late_days,
         due_today=urgency.due_today, channel=a.channel,
-        description=a.description, author=a.author, company=titles.get(a.company, a.company),
+        description=a.description, author=a.author, company=titles.get(a.company, a.company) or NODATA,
         person=person.title if person else None, person_page=str(person.id) if person else None,
     )
 

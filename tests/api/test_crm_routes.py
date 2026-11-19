@@ -463,3 +463,28 @@ def test_changing_the_comment_of_someone_else_on_an_action_is_refused_with_a_mes
     assert refused.status_code == 422
     assert "commentaire" in refused.json()["detail"]
     assert "tableau" not in refused.json()["detail"]
+
+
+def test_an_action_is_created_for_the_crm_without_a_person_then_gets_one_or_loses_it(client):
+    create_jean(client)
+    created = client.post("/api/workspaces/doc/crm-actions/accueil/clients", json={"direction": "OUT", "date": "2026-10-26", "title": "Préparer la démo"})
+    assert created.status_code == 201
+    action = created.json()["id"]
+    body = {"direction": "OUT", "status": "Done", "date": "2026-10-26", "title": "Préparer la démo"}
+    url = f"/api/workspaces/doc/crm-action/{action}"
+
+    crm = client.get("/api/workspaces/doc/crm/accueil/clients").json()
+    assert [(a["title"], a["person"], a["company"]) for a in crm["actions"]] == [("Préparer la démo", None, "NODATA")]
+    assert client.get(PERSON).json()["actions"] == []
+
+    version = client.get("/api/workspaces/doc/crm/accueil/clients").json()["actions"][0]["version"]
+    assert client.put(url, json={**body, "version": version, "person": "accueil/clients/personnes/jean-dupont"}).status_code == 200
+    assert [a["title"] for a in client.get(PERSON).json()["actions"]] == ["Préparer la démo"]
+
+    version = client.get(PERSON).json()["actions"][0]["version"]
+    assert client.put(url, json={**body, "version": version}).status_code == 200  # sans « person » : inchangée
+    assert len(client.get(PERSON).json()["actions"]) == 1
+
+    version = client.get(PERSON).json()["actions"][0]["version"]
+    assert client.put(url, json={**body, "version": version, "person": ""}).status_code == 200  # « » : plus de personne
+    assert client.get(PERSON).json()["actions"] == []

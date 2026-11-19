@@ -9,11 +9,14 @@ import { lineInput } from "./line-input.js";
 // details(statut, { title, personId }) : ouvre la fenêtre complète ; redraw() : redessine le tableau.
 export function quickAdd({ people, create, details, redraw }) {
   let open = null; // le statut de la colonne dont la ligne est ouverte
-  let person = ""; // la dernière personne choisie
+  let person = null; // la dernière personne choisie (« » : sans personne) ; null : pas encore choisie, la première
   let draft = ""; // le titre en cours de saisie : gardé quand le tableau est redessiné
 
   function row(status) {
-    const who = el("select", { class: "crm-input", "aria-label": "Personne" }, people().map((p) => el("option", { value: p.id, selected: p.id === person }, [p.title])));
+    const who = el("select", { class: "crm-input", "aria-label": "Personne" }, [
+      el("option", { value: "", selected: person === "" }, ["— Sans personne —"]),
+      ...people().map((p) => el("option", { value: p.id, selected: p.id === person }, [p.title])),
+    ]);
     const close = () => ((open = null), (draft = ""), redraw());
     const title = lineInput({
       className: "kanban-inline", label: "Titre de l'action", value: draft, onEscape: close,
@@ -34,7 +37,7 @@ export function quickAdd({ people, create, details, redraw }) {
   // Le bas d'une colonne : le bouton « Ajouter une action », ou la ligne d'ajout si elle est ouverte ici.
   function footer(status) {
     if (open === status) return row(status);
-    const onclick = () => (people().length ? ((open = status), (person ||= people()[0].id), redraw()) : details(status, {}));
+    const onclick = () => (people().length ? ((open = status), (person ??= people()[0].id), redraw()) : details(status, {}));
     return el("button", { type: "button", class: "kanban-add-card", "aria-label": "Ajouter une action", onclick }, ["+ Ajouter une action"]);
   }
 

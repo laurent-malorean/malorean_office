@@ -124,3 +124,13 @@ def test_an_ai_reads_which_actions_are_late_or_due_today(root):
 
         read = content(client, "read_crm_person", person=person["page"])
         assert {a["title"]: a["late_days"] for a in read["actions"]}["Vieille"] == 3
+
+
+def test_an_ai_adds_an_action_without_a_person_by_giving_the_crm_page(client):
+    build(client)
+
+    action = content(client, "add_crm_action", person="accueil/clients", direction="OUT", title="Préparer la démo", date="2026-10-26")
+
+    assert action["page"] == "accueil/clients/actions/2026-10-26-preparer-la-demo"
+    crm = content(client, "read_crm", crm="accueil/clients")
+    assert [(a["title"], a["person"], a["person_page"], a["company"]) for a in crm["actions"]] == [("Préparer la démo", None, None, "NODATA")]

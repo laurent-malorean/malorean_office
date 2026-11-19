@@ -38,6 +38,7 @@ export const actionBody = (a) => ({
   direction: a.direction, status: a.status, date: a.date, title: a.title, channel: a.channel, description: a.description,
   checklists: a.checklists, // sans elles (undefined), celles de l'action restent
   comments: a.comments, // idem : le wiki les signe et les date à l'enregistrement
+  ...(a.id && a.personId !== undefined ? { person: a.personId } : {}), // sa personne (« » : aucune), si la fenêtre la propose ; sinon elle ne change pas
   project: a.project_id ?? null, // la page de son projet ; null : sans projet (toujours envoyé : une action modifiée garde son projet)
 });
 
@@ -99,9 +100,9 @@ function actionControls(a, { isNew, statuses, channels, people, projects }) {
   const title = el("input", { class: "crm-input crm-action-title", value: a.title, "aria-label": "Titre de l'action", placeholder: "Ex. : appel pour proposer une démo" });
   const description = el("textarea", { class: "crm-textarea", rows: 8, "aria-label": "Description" });
   description.value = a.description;
-  const person = people && el("select", { class: "crm-input", "aria-label": "Personne" }, [
-    el("option", { value: "" }, [people.length ? "— Choisir —" : "Aucune personne : créez-en une d'abord"]),
-    ...people.map((p) => el("option", { value: p.id, selected: p.id === a.personId }, [p.title])),
+  const person = people?.length && el("select", { class: "crm-input", "aria-label": "Personne" }, [ // la personne est facultative
+    el("option", { value: "" }, ["— Sans personne —"]),
+    ...people.map((p) => el("option", { value: p.id, selected: p.id === (a.personId ?? a.person?.id) }, [p.title])),
   ]);
   // Le projet : un seul, ou « Sans projet ».
   const project = projects.length && el("select", { class: "crm-input", "aria-label": "Projet" }, [
@@ -180,7 +181,6 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
     const submit = async () => {
       c.read();
       checklists.addComment(a, login(), dateTime(), dialog.querySelector(".kanban-comment-input")?.value ?? ""); // un commentaire écrit, pas encore ajouté
-      if (c.person && !a.personId) return c.person.focus();
       if (!a.title.trim()) return c.title.focus();
       if (await save(actionBody(a))) close();
     };

@@ -893,3 +893,37 @@ def test_the_page_of_an_action_is_checked_once_for_every_use_case_that_needs_one
     assert action_page(repo, "doc", action).id == action
     with pytest.raises(NotAnAction, match="n'est pas une action"):
         action_page(repo, "doc", JEAN)
+
+
+# --- La personne d'une action est facultative ---
+
+
+def test_an_action_can_be_added_to_the_crm_itself_without_any_person(repo):
+    from wiki.application.crm import OpenCrm
+
+    jean(repo)
+    summary = AddAction(repo)("doc", CRM, NewAction(direction="OUT", title="Préparer la démo", date="2026-11-02"), "laurent")
+
+    view = OpenCrm(repo)("doc", CRM)
+    (entry,) = view.actions
+    assert entry.id == summary.id
+    assert (entry.person, entry.action.person, entry.action.company, entry.action.author) == (None, "", "", "laurent")
+    assert OpenPerson(repo)("doc", JEAN).actions == ()  # elle n'est à personne
+
+
+def test_an_action_gets_a_person_later_or_loses_it_and_takes_that_persons_company(repo):
+    from wiki.application.crm_person import AssignPerson
+
+    crm(repo)
+    companies(repo)
+    CreatePerson(repo, FixedClock("2024-01-10"))("doc", CRM, "Jean Dupont", {}, company=ACME)
+    action = AddAction(repo)("doc", CRM, NewAction(direction="OUT", title="Préparer la démo"), "laurent").id
+
+    AssignPerson(repo)("doc", action, JEAN, version(repo, action))
+    given = OpenPerson(repo)("doc", JEAN).actions[0].action
+    assert (given.person, given.company) == ("jean-dupont", "acme")
+
+    AssignPerson(repo)("doc", action, None, version(repo, action))
+    assert OpenPerson(repo)("doc", JEAN).actions == ()
+    with pytest.raises(NotAPerson):
+        AssignPerson(repo)("doc", action, CRM, version(repo, action))  # une page qui n'est pas une personne

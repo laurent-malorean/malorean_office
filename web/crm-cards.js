@@ -20,7 +20,7 @@ export function actionCard(a, day, { projects, open, onDragStart }) {
     children: [
       el("div", { class: "crm-card-date" }, [when, ` · ${a.direction === "IN" ? "← IN" : "OUT →"}`]),
       el("div", { class: "kanban-card-title crm-card-title" }, [a.title]),
-      el("div", { class: "crm-card-person" }, [`${a.person?.title ?? "?"} · ${a.company || "NODATA"}`]),
+      el("div", { class: "crm-card-person" }, [`${a.person?.title ?? "Sans personne"} · ${a.company || "NODATA"}`]),
       ...(project ? [projectTag(project)] : []),
       ...cardBadges(a, { what: "action" }),
     ],

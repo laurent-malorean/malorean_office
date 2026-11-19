@@ -55,7 +55,7 @@ from wiki.domain.model import (
 
 from wiki.application.crm_common import (
     ActionEntry, ProjectLine, action_page, actions_of, clean_fields, company_in, company_page, company_ref, crm_of, crm_page, folder_of, pages_of,
-    person_page, project_id_of, project_in, project_lines, property_of, run_intent, titles_of,
+    owner_of, person_page, project_id_of, project_in, project_lines, property_of, run_intent, titles_of,
 )
 from wiki.application.crm_projects import DELETE_PROJECT, delete_project
 
@@ -307,7 +307,7 @@ class NewAction:
 
 
 class AddAction:
-    """Ajoute une action à une personne : une page du dossier des actions. Une action IN naît en TODO, une action OUT
+    """Ajoute une action à une personne (ou au CRM lui-même, sans personne) : une page du dossier des actions. Une action IN naît en TODO, une action OUT
     au statut choisi (Done par défaut). Elle est signée author et porte l'entreprise de la personne à ce moment, fixées
     par le wiki. Sa page est nommée d'après sa date et son titre (suivis d'un numéro si le nom est pris)."""
 
@@ -316,13 +316,13 @@ class AddAction:
         self._clock = clock
 
     def __call__(self, workspace: str, person_id: PageId, given: NewAction, author: str = "") -> PageSummary:
-        page = person_page(self._repository, workspace, person_id)
+        crm_id, page = owner_of(self._repository, workspace, person_id)
         if given.project is not None:
-            project_in(self._repository, workspace, crm_of(person_id), given.project)
+            project_in(self._repository, workspace, crm_id, given.project)
         action = Action(given.direction, initial_status(given.direction, given.status), given.date or self._clock.today(),
-                        given.title, given.channel, given.description, author, company_of(page), person_id.segments[-1],
-                        given.project.segments[-1] if given.project else "", given.checklists)
-        folder = folder_of(self._repository, workspace, crm_of(person_id), ACTIONS_FOLDER)
+                        given.title, given.channel, given.description, author, company_of(page) if page else "",
+                        person_id.segments[-1] if page else "", given.project.segments[-1] if given.project else "", given.checklists)
+        folder = folder_of(self._repository, workspace, crm_id, ACTIONS_FOLDER)
         name = page_name(f"{action.date} {action.title}")
         for number in range(1, 1000):
             action_id = folder.child(name if number == 1 else f"{name}-{number}")

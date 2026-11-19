@@ -71,7 +71,8 @@ def register_crm_writing_tools(server: MCPServer, repository: WorkspaceRepositor
         name = target(ctx, workspace)
         return run(lambda: Saved(workspace=name, page=person, version=crm_tools.change_company(name, parse(person), optional(company), date)))
 
-    @server.tool(description="Ajoute une action à une personne d'un CRM : direction IN (elle vient vers nous) ou OUT "
+    @server.tool(description="Ajoute une action à une personne d'un CRM (person : sa page ; pour une action sans personne, la page "
+                 "du CRM lui-même) : direction IN (elle vient vers nous) ou OUT "
                  "(nous allons vers elle), un titre, une date (AAAA-MM-JJ, aujourd'hui par défaut), un canal (appel, "
                  "e-mail, rendez-vous, courrier, salon, réseau social, autre) et une description facultatifs. Une action "
                  f"IN naît en TODO ; une action OUT au statut donné, Done par défaut ({STATUS_FIELD}) Signée par la clé.",
