@@ -4,7 +4,7 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 
 ---
 
-## Étape 1 — Tranche minimale en lecture seule *(en cours)*
+## Étape 1 — Tranche minimale en lecture seule *(terminée)*
 
 **Objectif** : poser l'architecture complète (API sans interface + front web) sur un périmètre réduit, et la tester sur un workspace d'exemple.
 
@@ -30,9 +30,26 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 
 ---
 
+## Étape 2 — Titres et table des matières *(terminée)*
+
+**Objectif** : lire confortablement une page longue.
+
+**Inclus**
+- Bloc titre, niveaux 1 à 5, avec gras et italique.
+- Table des matières à droite, à la manière d'Obsidian : tous les titres de la page, toujours dépliés, en retrait selon leur niveau.
+- Un clic sur une entrée fait défiler la page jusqu'au titre ; le titre en cours de lecture est mis en évidence.
+- Page d'exemple longue : *Manuel complet*, sous *Guide utilisateur*.
+
+**Décisions prises pendant l'étape**
+- Un titre de niveau 6 s'affiche en texte brut.
+- La table des matières n'apparaît que si la page contient au moins un titre.
+- Sur écran étroit, elle se replie derrière un bouton *Sommaire* en haut à droite.
+
+---
+
 ## Étapes suivantes *(ordre indicatif, à confirmer)*
 
-1. Les autres types de blocs : titres, puces, listes numérotées, cases à cocher, citations, callouts, blocs de code, séparateurs.
+1. Les autres types de blocs : puces, listes numérotées, cases à cocher, citations, callouts, blocs de code, séparateurs.
 2. Les autres mises en forme : barré, code dans la ligne, liens externes, liens vers une page.
 3. La recherche.
 4. L'écriture : création de pages, édition des blocs, création de workspace.
