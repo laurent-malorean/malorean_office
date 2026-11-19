@@ -17,9 +17,11 @@ import pytest
 import uvicorn
 from playwright.sync_api import Page, expect
 
+from wiki.infrastructure.accounts import FileAccounts
 from wiki.main import build_app
 
 DONNEES = Path(__file__).parents[1] / "donnees"
+LOGIN, PASSWORD = "testeur", "mot-de-passe-de-test"
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
@@ -35,11 +37,14 @@ def racine(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 
 @pytest.fixture(scope="session")
-def serveur(racine: Path):
+def serveur(racine: Path, tmp_path_factory: pytest.TempPathFactory):
+    secrets = tmp_path_factory.mktemp("secrets")
+    FileAccounts(secrets / "comptes.txt").save(LOGIN, PASSWORD)
+    app = build_app(workspaces_root=racine, accounts_path=secrets / "comptes.txt", env_file=secrets / ".env")
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
-    server = uvicorn.Server(uvicorn.Config(build_app(workspaces_root=racine), port=port, log_level="warning"))
+    server = uvicorn.Server(uvicorn.Config(app, port=port, log_level="warning"))
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()
     while not server.started:
@@ -87,5 +92,7 @@ def wiki(serveur: str, racine: Path, page: Page):
     page.on("dialog", lambda dialog: dialog.accept())
     erreurs: list[str] = []
     page.on("pageerror", lambda error: erreurs.append(str(error)))
+    # Connexion : le cookie de session est partagé avec le navigateur de la page.
+    assert page.request.post(f"{serveur}/api/connexion", data={"login": LOGIN, "password": PASSWORD}).ok
     yield Wiki(serveur, racine, page)
     assert erreurs == [], f"erreurs JavaScript : {erreurs}"

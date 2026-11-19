@@ -143,6 +143,20 @@ button { font: inherit; color: inherit; }
 .trash-link { display: block; margin: 0 6px 4px; padding: 5px 8px; border-radius: 4px; color: var(--muted); text-decoration: none; }
 .trash-link:hover, .trash-link.current { background: var(--hover); color: var(--fg); }
 
+.logout { width: calc(100% - 12px); border: 0; background: none; text-align: left; font: inherit; cursor: pointer; }
+.session-login { color: var(--muted); font-size: 12px; }
+
+/* Écran de connexion : seul affiché tant qu'on n'est pas connecté */
+.login-screen { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; background: var(--bg); z-index: 100; }
+.login-screen[hidden] { display: none; }
+.login-card { display: flex; flex-direction: column; gap: 14px; width: min(340px, 100%); padding: 28px; border: 1px solid var(--border); border-radius: 8px; }
+.login-title { font-size: 28px; font-weight: 700; margin: 0 0 4px; }
+.login-card label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
+.login-card input { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); font: 16px inherit; }
+.login-card input:focus { outline: 2px solid var(--selected); }
+.login-error { min-height: 1.2em; margin: 0; color: var(--error); font-size: 14px; }
+.login-error:empty { display: none; }
+
 /* Sélecteur de workspace, tout en bas */
 
 .switcher { position: relative; padding: 6px; border-top: 1px solid var(--border); }

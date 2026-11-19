@@ -23,12 +23,64 @@ async function api(path, { method = "GET", body } = {}) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = response.status === 204 ? null : await response.json();
+  // Session absente ou expirée : on demande de se connecter, puis on reprend où on en était.
+  if (response.status === 401 && path !== "/connexion") {
+    showLogin();
+    const error = new Error("Connexion requise.");
+    error.status = 401;
+    throw error;
+  }
   if (!response.ok) {
     const error = new Error(typeof data?.detail === "string" ? data.detail : response.statusText);
     error.status = response.status;
     throw error;
   }
   return data;
+}
+
+// --- Connexion ---
+
+const loginScreen = $("login-screen");
+const loginForm = $("login-form");
+const loginError = $("login-error");
+
+function showLogin() {
+  if (!loginScreen.hidden) return;
+  loginScreen.hidden = false;
+  loginError.textContent = "";
+  $("login-password").value = "";
+  $("login-name").focus();
+}
+
+loginForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  try {
+    const session = await api("/connexion", {
+      method: "POST",
+      body: { login: $("login-name").value.trim(), password: $("login-password").value },
+    });
+    loginScreen.hidden = true;
+    $("session-login").textContent = session.login;
+    route();
+  } catch (error) {
+    loginError.textContent = error.message;
+    $("login-password").select();
+  }
+});
+
+$("logout-button").addEventListener("click", async () => {
+  if ((hasUnsavedChanges() || hasUnsavedBlock()) && !confirm("Abandonner les modifications non enregistrées ?")) return;
+  await api("/deconnexion", { method: "POST" });
+  content.replaceChildren();
+  showLogin();
+});
+
+async function showSessionLogin() {
+  try {
+    $("session-login").textContent = (await api("/session")).login;
+  } catch {
+    /* pas connecté : l'écran de connexion est déjà affiché */
+  }
 }
 
 // --- Pages dépliées dans l'arborescence (mémorisées dans ce navigateur seulement) ---
@@ -560,10 +612,11 @@ async function route() {
     renderTree(workspace, root, pageId);
     renderPage(workspace, page, root);
   } catch (error) {
-    renderError(error.message);
+    if (error.status !== 401) renderError(error.message);
   }
 }
 
 initSearch(api);
+showSessionLogin();
 window.addEventListener("hashchange", () => guardNavigation() && route());
 route();
