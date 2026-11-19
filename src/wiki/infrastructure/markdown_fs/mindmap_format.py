@@ -18,12 +18,11 @@ from __future__ import annotations
 
 import re
 
-from wiki.domain.mindmap import MINDMAP_COLORS, MindMap, Node, Root
+from wiki.domain.mindmap import MINDMAP_COLORS, ROOT_SPACING, MindMap, Node, Root
 from wiki.infrastructure.markdown_fs.front_matter import with_yaml_property
 from wiki.infrastructure.markdown_fs.markdown_parser import split_front_matter, split_header
 
 ROOTS_PROPERTY = "racines"
-_ROOT_SPACING = 160  # écart vertical entre racines sans place
 _ITEM = re.compile(r"^([ \t]*)[-*+][ \t]+(.*\S)[ \t]*$")
 _QUOTE = re.compile(r"^([ \t]*)>[ ]?(.*)$")
 _COLOR = re.compile(r"\s*<!--\s*couleur\s*:\s*([^\s>]*)\s*-->\s*$")
@@ -38,7 +37,7 @@ def read_mindmap(file: str) -> MindMap:
     roots = []
     for index, tree in enumerate(trees):
         place = places[index] if index < len(places) and isinstance(places[index], dict) else {}
-        x, y = _number(place.get("x"), 0), _number(place.get("y"), index * _ROOT_SPACING)
+        x, y = _number(place.get("x"), 0), _number(place.get("y"), index * ROOT_SPACING)
         roots.append(Root(tree, x, y))
     return MindMap(tuple(roots))
 
