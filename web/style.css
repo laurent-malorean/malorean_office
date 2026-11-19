@@ -458,8 +458,7 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 
 .backlinks { margin-top: 24px; border-top: 1px solid var(--border); padding-top: 16px; }
 .backlinks h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
-.children { margin-top: 24px; border-top: 1px solid var(--border); padding-top: 16px; }
-.children h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
+.children { margin-top: 4px; }
 
 .page-list { list-style: none; margin: 0; padding: 0; }
 .page-list a { display: block; padding: 6px 8px; border-radius: 4px; text-decoration: none; }

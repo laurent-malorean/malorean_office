@@ -368,13 +368,12 @@ function renderPage(workspace, page, root) {
   renderBreadcrumb(workspace, page.breadcrumb, root);
   const blocks = el("div", { class: "blocks" }, renderBlocks(page.blocks, { workspace, page }));
   const newPage = el("button", { type: "button", class: "new-page" }, ["+ Nouvelle page"]);
-  const children = el("section", { class: "children" }, [
-    ...(page.children.length
-      ? [
-          el("h2", {}, ["Pages"]),
-          el("ul", { class: "page-list" }, page.children.map((p) => el("li", {}, [el("a", { href: pageHref(workspace, p.id) }, [p.title])]))),
-        ]
-      : []),
+  // Une page enfant est un bloc comme un autre, à l'endroit de son lien. Celles qui n'ont pas de lien
+  // (fichiers ajoutés à la main) s'affichent de la même façon, à la fin de la page.
+  const children = el("div", { class: "children" }, [
+    ...page.unlinked_children.map((p) =>
+      el("p", { class: "block-paragraph" }, [el("a", { class: "link-page", href: pageHref(workspace, p.id) }, [p.title])]),
+    ),
     newPage,
   ]);
   content.replaceChildren(editableTitle(workspace, page), blocks, children);

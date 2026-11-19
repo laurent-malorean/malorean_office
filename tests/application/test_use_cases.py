@@ -102,6 +102,14 @@ def test_children_follow_the_order_of_the_links_in_the_parent_page(repo):
     assert tuple(c.page.title for c in tree.children) == expected
 
 
+def test_children_without_link_in_the_page_are_listed_apart(repo):
+    repo.set_blocks("doc", "accueil", (link_to("accueil/glossaire"),))
+
+    view = OpenPage(repo)("doc", PageId.parse("accueil"))
+
+    assert view.unlinked_children == (summary("accueil/architecture", "Architecture"),)
+
+
 def test_page_tree_of_unknown_workspace(repo):
     with pytest.raises(WorkspaceNotFound):
         GetPageTree(repo)("inconnu")

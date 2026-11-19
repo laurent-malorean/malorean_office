@@ -187,6 +187,11 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Les pages enfants (barre latérale, bas de page, menus du fil d'Ariane) suivent l'ordre de leurs liens dans la page parente.
     - Celles qui n'ont pas de lien dans la page parente viennent ensuite, par ordre alphabétique.
 
+25. **Pages et blocs mêlés, sans séparation** — *terminée*
+    - Plus de liste « Pages » en bas de page : une page enfant est un bloc comme un autre, à l'endroit de son lien, déplaçable parmi les paragraphes, callouts, etc.
+    - Une page enfant sans lien dans sa page parente (fichier ajouté à la main) s'affiche de la même façon, à la fin de la page.
+    - Les pages d'exemple reçoivent les liens qui leur manquaient.
+
 ### À part
 
 - **MCP** : plus tard, si besoin (par exemple pour Claude, ou si ChatGPT ouvre l'écriture aux connecteurs).

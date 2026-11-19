@@ -36,6 +36,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 22. Callouts sur plusieurs lignes
 - [x] 23. Une clé d'API = un workspace
 - [x] 24. Ordre des pages enfants = ordre des liens dans la page parente
+- [x] 25. Pages et blocs mêlés, sans liste « Pages » séparée
 
 ## Finitions
 

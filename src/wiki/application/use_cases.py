@@ -29,6 +29,8 @@ class PageView:
     breadcrumb: tuple[PageSummary, ...]
     children: tuple[PageSummary, ...]
     missing_pages: frozenset[PageId] = frozenset()
+    # Pages enfants sans lien dans le contenu de la page (par exemple, fichiers ajoutés à la main).
+    unlinked_children: tuple[PageSummary, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -86,10 +88,13 @@ class OpenPage:
             self._repository.get_page(workspace, ancestor).summary
             for ancestor in page_id.lineage[:-1]
         )
+        children = tuple(_children(self._repository, workspace, page))
+        linked = page_links(page.blocks)
         return PageView(
             page=page,
             breadcrumb=(*ancestors, page.summary),
-            children=tuple(_children(self._repository, workspace, page)),
+            children=children,
+            unlinked_children=tuple(child for child in children if child.id not in linked),
             # Un lien vers une page absente ne mène nulle part.
             missing_pages=frozenset(
                 target for target in page_links(page.blocks) if not self._repository.page_exists(workspace, target)

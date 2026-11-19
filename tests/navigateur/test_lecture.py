@@ -143,3 +143,27 @@ def test_headings_have_a_blue_background_across_the_whole_page_width(wiki):
 
     # Plus le titre est important, plus son fond est soutenu.
     assert fonds == sorted(fonds, reverse=True)
+
+
+def test_child_pages_are_blocks_among_the_others(wiki):
+    wiki.ecrire(
+        "accueil/architecture.md",
+        "---\ntitle: Architecture\n---\nAvant.\n\n[API](architecture/api.md)\n\n> [!note]\n> Entre deux.\n\n"
+        "[Persistance](architecture/persistance.md)\n\nAprès.\n",
+    )
+    page = wiki.ouvrir("accueil/architecture", "Architecture")
+
+    expect(page.locator(".blocks > [data-block]")).to_have_count(5)
+    expect(page.locator(".blocks a.link-page")).to_have_text(["API", "Persistance"])
+    expect(page.locator(".children h2")).to_have_count(0)
+    expect(page.locator(".children a.link-page")).to_have_count(0)
+
+
+def test_a_child_page_without_link_shows_as_a_page_block_at_the_end(wiki):
+    wiki.ecrire("accueil/architecture.md", "---\ntitle: Architecture\n---\nVoir [API](architecture/api.md).\n")
+    page = wiki.ouvrir("accueil/architecture", "Architecture")
+
+    expect(page.locator(".blocks a.link-page")).to_have_text(["API"])
+    expect(page.locator(".children a.link-page")).to_have_text(["Persistance"])
+    page.click(".children a.link-page")
+    expect(page.locator("h1")).to_have_text("Persistance")

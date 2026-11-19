@@ -65,6 +65,7 @@ def test_get_page_with_breadcrumb_and_children(client):
             {"id": "accueil/architecture", "title": "Architecture"},
         ],
         "children": [{"id": "accueil/architecture/api", "title": "API"}],
+        "unlinked_children": [{"id": "accueil/architecture/api", "title": "API"}],
     }
 
 

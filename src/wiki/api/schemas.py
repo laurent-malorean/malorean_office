@@ -279,6 +279,8 @@ class PageOut(BaseModel):
     sources: list[str]
     breadcrumb: list[PageSummaryOut]
     children: list[PageSummaryOut]
+    # Pages enfants sans lien dans le contenu : listées à part, sous les blocs.
+    unlinked_children: list[PageSummaryOut]
 
     @classmethod
     def of(cls, view: PageView) -> PageOut:
@@ -290,4 +292,5 @@ class PageOut(BaseModel):
             sources=list(view.page.block_sources),
             breadcrumb=[PageSummaryOut.of(s) for s in view.breadcrumb],
             children=[PageSummaryOut.of(s) for s in view.children],
+            unlinked_children=[PageSummaryOut.of(s) for s in view.unlinked_children],
         )
