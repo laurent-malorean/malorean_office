@@ -64,13 +64,13 @@ class FileApiKeys:
             return None
         fingerprint = _fingerprint(key)
         found = None
-        for name, (workspace, stored) in self._read().items():
+        for name, (workspace, stored) in self._file.read().items():
             if hmac.compare_digest(stored, fingerprint):
                 found = ApiKey(name, workspace)
         return found
 
     def all(self) -> list[ApiKey]:
-        return [ApiKey(name, workspace) for name, (workspace, _) in sorted(self._read().items())]
+        return [ApiKey(name, workspace) for name, (workspace, _) in sorted(self._file.read().items())]
 
     def remove(self, name: str) -> bool:
         with self._lock:
@@ -81,6 +81,7 @@ class FileApiKeys:
             return True
 
     def _read(self) -> dict[str, tuple[str, str]]:
+        """Copie modifiable, pour écrire ; les lectures seules lisent self._file.read() directement."""
         return dict(self._file.read())
 
     def _write(self, keys: dict[str, tuple[str, str]]) -> None:

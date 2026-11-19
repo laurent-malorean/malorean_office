@@ -65,17 +65,17 @@ class FileAccounts:
         self._file = WatchedFile(path, _parse, dict)
 
     def check(self, login: str, password: str) -> bool:
-        stored = self._read().get(login)
+        stored = self._file.read().get(login)
         valid = verify_password(password, stored or _DUMMY)
         return valid and stored is not None
 
     def session_stamp(self, login: str) -> str | None:
         """Dérivée de l'empreinte du mot de passe (sel compris) : change à chaque changement de mot de passe."""
-        stored = self._read().get(login)
+        stored = self._file.read().get(login)
         return None if stored is None else hashlib.sha256(stored.encode()).hexdigest()[:16]
 
     def logins(self) -> list[str]:
-        return sorted(self._read())
+        return sorted(self._file.read())
 
     def save(self, login: str, password: str) -> None:
         """Ajoute le compte, ou change son mot de passe s'il existe."""
@@ -97,6 +97,7 @@ class FileAccounts:
             return True
 
     def _read(self) -> dict[str, str]:
+        """Copie modifiable, pour écrire ; les lectures seules lisent self._file.read() directement."""
         return dict(self._file.read())
 
     def _write(self, accounts: dict[str, str]) -> None:
