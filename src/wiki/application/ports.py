@@ -42,6 +42,36 @@ class AttachmentTooLarge(Exception):
     """Le fichier joint dépasse la taille permise."""
 
 
+class FetchError(Exception):
+    """Le document d'une adresse n'a pas pu être téléchargé ; le message s'adresse à l'utilisateur."""
+
+
+class ForbiddenAddress(FetchError):
+    """Adresse du réseau local (la machine, la box, les appareils de la maison) : jamais téléchargée."""
+
+
+@dataclass
+class Download:
+    """Un document téléchargé, dans un fichier temporaire fermé avec le bloc « with »."""
+
+    content: BinaryIO
+    content_type: str
+    filename: str
+
+    def __enter__(self) -> Download:
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.content.close()
+
+
+class Fetcher(Protocol):
+    def fetch(self, url: str, max_bytes: int) -> Download:
+        """FetchError si l'adresse n'est pas une adresse web publique ou ne répond pas ;
+        AttachmentTooLarge au-delà de max_bytes."""
+        ...
+
+
 class VersionConflict(Exception):
     """La page a changé depuis la version sur laquelle la modification a été faite."""
 
