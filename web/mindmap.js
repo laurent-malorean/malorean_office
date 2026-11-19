@@ -21,6 +21,10 @@ import { renderBlocks } from "./render.js";
 const H_GAP = 48;
 const H_GAP_MAX = 200;
 const H_GAP_RATIO = 0.3;
+// Un nœud au moins deux fois plus large que haut : un nœud trop haut est élargi (sa note passe sur moins de lignes),
+// tant que ça le rend moins haut et sans dépasser 800 px.
+const MIN_RATIO = 2;
+const MAX_WIDTH = 800;
 const V_GAP = 12; // entre deux frères
 const V_GAP_NOTE = 20; // entre deux frères dont l'un a une note
 const ROOT_GAP = 40; // sous une racine, pour la racine suivante créée avec Entrée
@@ -121,16 +125,18 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     };
     roots.forEach((root, i) => draw(root, [i]));
 
-    // Largeur de chaque niveau, dans l'arbre de chaque racine : celle de son nœud le plus large.
+    // Largeur de chaque niveau, dans l'arbre de chaque racine : celle dont a besoin son nœud le plus exigeant.
     const levels = roots.map(() => []);
     for (const [key, element] of elements) {
       const path = key.split(".");
       const level = path.length - 1;
-      levels[path[0]][level] = Math.max(levels[path[0]][level] ?? 0, element.offsetWidth);
+      levels[path[0]][level] = Math.max(levels[path[0]][level] ?? 0, wantedWidth(element));
     }
     for (const [key, element] of elements) {
       const path = key.split(".");
       element.style.width = `${levels[path[0]][path.length - 1]}px`;
+      const note = element.querySelector(".mindmap-note");
+      if (note) note.style.maxWidth = "none"; // la note occupe toute la largeur du nœud
     }
     const size = (key) => ({ w: elements.get(key).offsetWidth, h: elements.get(key).offsetHeight });
     const gapAfter = (children, i) => (children[i].note || children[i + 1].note ? V_GAP_NOTE : V_GAP);
@@ -192,6 +198,25 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
     );
     empty.hidden = roots.length > 0;
     surface.querySelector(".mindmap-input")?.focus();
+  }
+
+  // La largeur dont un nœud a besoin : la sienne, élargie tant qu'il est moins de deux fois plus large que haut,
+  // que ça le rend moins haut (une note de puces courtes ne gagne rien à s'élargir) et sans dépasser MAX_WIDTH.
+  function wantedWidth(element) {
+    let width = element.offsetWidth;
+    let height = element.offsetHeight;
+    if (width >= MIN_RATIO * height) return width;
+    const note = element.querySelector(".mindmap-note");
+    if (note) note.style.maxWidth = "none";
+    while (width < MIN_RATIO * height && width < MAX_WIDTH) {
+      const next = Math.min(MAX_WIDTH, Math.max(width * 1.15, Math.sqrt(MIN_RATIO * width * height)));
+      element.style.width = `${next}px`;
+      const nextHeight = element.offsetHeight;
+      if (nextHeight >= height) break; // plus large ne le rend plus moins haut : on garde la largeur d'avant
+      width = next;
+      height = nextHeight;
+    }
+    return width;
   }
 
   // Choisir un nœud ne redessine pas la carte : un double-clic doit retrouver le même élément.

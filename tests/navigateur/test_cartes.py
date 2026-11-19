@@ -347,3 +347,30 @@ def test_siblings_with_a_note_are_set_further_apart(wiki):
     assert abs((b["y"] - (a["y"] + a["height"])) / scale - 12) < 1  # sans note
     assert abs((c["y"] - (b["y"] + b["height"])) / scale - 20) < 1  # C a une note
     assert abs((d["y"] - (c["y"] + c["height"])) / scale - 20) < 1
+
+
+def test_a_tall_node_is_widened_until_twice_as_wide_as_high(wiki):
+    long = "Une note faite d'un long paragraphe qui, à la largeur ordinaire, occuperait de nombreuses lignes " * 8
+    page, scale = open_map(wiki, f"- Racine\n  - Long\n    > {long}\n  - Court\n")
+
+    tall, short = box(page, "Long"), box(page, "Court")
+
+    assert tall["width"] / tall["height"] >= 2
+    assert tall["width"] / scale <= 800
+    assert short["width"] == tall["width"]  # même niveau, même largeur
+
+
+def test_a_note_of_short_bullets_is_not_widened_for_nothing(wiki):
+    bullets = "".join(f"    > - Point {i}\n" for i in range(12))
+    page, scale = open_map(wiki, f"- Racine\n  - Liste\n{bullets}")
+
+    node = box(page, "Liste")
+
+    assert node["width"] / scale < 400  # élargir ne réduirait pas sa hauteur : il garde une largeur ordinaire
+
+
+def test_a_huge_note_stops_at_800_pixels(wiki):
+    huge = "Un texte vraiment très long, répété encore et encore pour remplir la note. " * 60
+    page, scale = open_map(wiki, f"- Racine\n  - Énorme\n    > {huge}\n")
+
+    assert abs(box(page, "Énorme")["width"] / scale - 800) < 1
