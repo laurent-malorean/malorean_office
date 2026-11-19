@@ -55,8 +55,14 @@ async function run(query) {
   const words = normalize(query).split(/\s+/).filter(Boolean);
   const current = ++sequence; // une réponse encore attendue ne s'affichera pas
   if (!words.length || !workspace) return show(false);
-  const found = await api(`/workspaces/${encodeURIComponent(workspace)}/search?q=${encodeURIComponent(query)}`);
-  if (current !== sequence) return; // une frappe plus récente a pris le relais
+  let found;
+  try {
+    found = await api(`/workspaces/${encodeURIComponent(workspace)}/search?q=${encodeURIComponent(query)}`);
+  } catch {
+    found = null;
+  }
+  if (current !== sequence) return; // une frappe plus récente a pris le relais, réponse ou échec
+  if (!found) return show(false);
   results.replaceChildren(
     ...(found.length
       ? found.map((r) =>
@@ -76,7 +82,7 @@ export function initSearch(apiCall) {
   document.querySelector(".search-key").textContent = mac ? "⌘K" : "Ctrl K";
   input.addEventListener("input", () => {
     clearTimeout(timer);
-    timer = setTimeout(() => run(input.value).catch(() => show(false)), 150);
+    timer = setTimeout(() => run(input.value), 150);
   });
   input.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {

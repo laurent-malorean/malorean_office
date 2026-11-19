@@ -107,6 +107,28 @@ def test_clearing_the_search_before_the_answer_arrives_keeps_the_tree(wiki):
     expect(page.locator("#search-results")).to_be_hidden()
 
 
+def test_a_late_failure_of_an_older_search_keeps_the_newer_results(wiki):
+    page = wiki.ouvrir("accueil", "Accueil")
+    held = []
+
+    def hold_the_first(route):
+        if held or "q=glo&" not in route.request.url + "&":
+            route.continue_()
+        else:
+            held.append(route)  # première recherche, retenue puis en échec
+
+    page.route("**/search?**", hold_the_first)
+    page.fill("#search", "glo")
+    while not held:
+        page.wait_for_timeout(20)
+    page.fill("#search", "glossaire")
+    expect(page.locator(".search-result .search-title").first).to_have_text("Glossaire métier")
+    held[0].abort()
+    page.wait_for_timeout(300)
+
+    expect(page.locator("#search-results")).to_be_visible()
+
+
 def test_search_highlights_the_right_word_after_an_emoji(wiki):
     wiki.ecrire("accueil/zephyr.md", "---\ntitle: 📄 Le zéphyr\n---\n")
     page = wiki.ouvrir("accueil", "Accueil")
