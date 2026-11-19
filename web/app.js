@@ -6,6 +6,7 @@ import { renderBlocks } from "./render.js";
 import { clearSearch, initSearch, setSearchWorkspace } from "./search.js";
 import { attachBlockEditor, hasUnsavedBlock } from "./block-editor.js";
 import { notify } from "./notify.js";
+import { confirmDialog } from "./confirm.js";
 import { renderProperties } from "./properties.js";
 import { watchWorkspace } from "./live.js";
 import { closeSourceEditor, hasUnsavedChanges, openSourceEditor } from "./source-editor.js";
@@ -666,15 +667,67 @@ async function renderTrash(workspace) {
       notify(error.message, "error");
     }
   };
+  // Suppression définitive, après confirmation ; puis la corbeille est réaffichée.
+  const purge = async (chosen) => {
+    const ok = await confirmDialog({
+      title: "Supprimer définitivement ?",
+      message:
+        chosen.length === 1
+          ? `« ${chosen[0].title} » sera supprimée définitivement, avec ${chosen[0].pages > 1 ? "ses pages enfants et " : ""}ses pièces jointes. Cette action est irréversible.`
+          : `${chosen.length} pages seront supprimées définitivement, avec leurs pages enfants et leurs pièces jointes. Cette action est irréversible.`,
+      confirm: "Supprimer définitivement",
+    });
+    if (!ok) return;
+    try {
+      await api(`/workspaces/${encodeURIComponent(workspace)}/trash/purge`, { method: "POST", body: { ids: chosen.map((e) => e.id) } });
+      notify(chosen.length === 1 ? `« ${chosen[0].title} » est supprimée définitivement.` : `${chosen.length} pages supprimées définitivement.`);
+    } catch (error) {
+      notify(error.message, "error");
+    }
+    await renderTrash(workspace);
+  };
+
+  // Sélection : une case par page, et une case « Tout sélectionner ».
+  const selected = new Set();
+  const boxes = new Map();
+  const selectAll = el("input", { type: "checkbox", class: "trash-select-all", "aria-label": "Tout sélectionner" });
+  const bulkDelete = el("button", { type: "button", class: "button danger trash-bulk-delete", disabled: true }, ["Supprimer la sélection"]);
+  const refreshSelection = () => {
+    bulkDelete.disabled = selected.size === 0;
+    bulkDelete.textContent = selected.size ? `Supprimer la sélection (${selected.size})` : "Supprimer la sélection";
+    selectAll.checked = selected.size > 0 && selected.size === entries.length;
+    selectAll.indeterminate = selected.size > 0 && selected.size < entries.length;
+  };
+  selectAll.addEventListener("change", () => {
+    for (const [entry, box] of boxes) {
+      box.checked = selectAll.checked;
+      if (selectAll.checked) selected.add(entry);
+      else selected.delete(entry);
+    }
+    refreshSelection();
+  });
+  bulkDelete.addEventListener("click", () => purge([...selected]));
+
   content.replaceChildren(
     el("h1", {}, ["Corbeille"]),
-    el("p", { class: "trash-intro" }, ["Les pages supprimées restent ici avec leurs pages enfants. Restaurer une page la remet à sa place, ou sous la page principale si sa page parente n'existe plus."]),
+    el("p", { class: "trash-intro" }, ["Les pages supprimées restent ici avec leurs pages enfants. Restaurer une page la remet à sa place, ou sous la page principale si sa page parente n'existe plus. Supprimer une page l'efface définitivement."]),
+    ...(entries.length
+      ? [el("div", { class: "trash-toolbar" }, [el("label", { class: "trash-select" }, [selectAll, "Tout sélectionner"]), bulkDelete])]
+      : []),
     entries.length
       ? el(
           "ul",
           { class: "trash-list" },
-          entries.map((entry) =>
-            el("li", { class: "trash-item" }, [
+          entries.map((entry) => {
+            const box = el("input", { type: "checkbox", "aria-label": `Sélectionner ${entry.title}` });
+            box.addEventListener("change", () => {
+              if (box.checked) selected.add(entry);
+              else selected.delete(entry);
+              refreshSelection();
+            });
+            boxes.set(entry, box);
+            return el("li", { class: "trash-item" }, [
+              box,
               el("div", { class: "trash-info" }, [
                 el("div", { class: "trash-title" }, [entry.title]),
                 el("div", { class: "trash-meta" }, [
@@ -683,9 +736,10 @@ async function renderTrash(workspace) {
                   ` · était : ${entry.original}`,
                 ]),
               ]),
-              el("button", { type: "button", class: "button", onclick: () => restore(entry) }, ["Restaurer"]),
-            ]),
-          ),
+              el("button", { type: "button", class: "button trash-restore", onclick: () => restore(entry) }, ["Restaurer"]),
+              el("button", { type: "button", class: "button danger trash-delete", onclick: () => purge([entry]) }, ["Supprimer"]),
+            ]);
+          }),
         )
       : el("p", { class: "empty" }, ["La corbeille est vide."]),
   );

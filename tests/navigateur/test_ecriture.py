@@ -138,7 +138,7 @@ def test_delete_and_restore_a_page(wiki):
     page.click("#trash-link")
     expect(page.locator(".trash-title")).to_have_text(["Architecture"])
     expect(page.locator(".trash-meta")).to_contain_text("avec 3 pages enfants")
-    page.click(".trash-item .button")
+    page.click(".trash-item .trash-restore")
     expect(page.locator("h1")).to_have_text("Architecture")
 
     wiki.ouvrir("accueil/mise-en-forme", "Mise en forme")
@@ -153,7 +153,7 @@ def test_a_page_whose_parent_is_in_the_trash_is_restored_under_the_main_page(wik
     expect(page.locator("h1")).to_have_text("Accueil")
 
     page.click("#trash-link")
-    page.locator(".trash-item", has_text="API").locator(".button").click()
+    page.locator(".trash-item", has_text="API").locator(".trash-restore").click()
 
     expect(page.locator("h1")).to_have_text("API")
     expect(page.locator(".toast").last).to_contain_text("sous la page principale")

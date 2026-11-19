@@ -283,3 +283,7 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - Une clé donne accès à une liste de workspaces ; le premier sert par défaut ; les autres workspaces restent introuvables.
     - `wiki-cle creer <nom> --workspace a --workspace b` ; `wiki-cle workspaces <nom> a b c` change la liste sans changer la clé.
     - MCP `list_workspaces` ; recherche sans workspace dans tous ceux de la clé.
+
+42. **Corbeille : suppression définitive** — *terminée*
+    - Bouton « Supprimer » par page, cases à cocher et « Tout sélectionner » pour supprimer en masse ; fenêtre de confirmation.
+    - Seulement depuis le wiki : refusé aux clés d'API, aucun outil MCP.

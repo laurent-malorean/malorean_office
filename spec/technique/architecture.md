@@ -145,6 +145,7 @@ workspaces/
 - `ReadPage` : `PageReading.links` ; `read_page` / `readPage` : `links_to_fix`, `broken_links`, `unlinked_children`.
 - Section : `section_range` / `replace_section` (`domain/editing.py`). `ReplaceSection` (MCP `replace_section`, GPT `replaceSection`, `POST /api/gpt/section`) : sur la version du moment ; `AppendToPage(section=…)`.
 - Ce qu'une réécriture fait perdre (`ReplacePage`, `ReplaceSection`) : `Written.removed` (blocs absents après, 80 caractères, 20 au plus) et `Written.unlinked` (sous-pages liées avant, plus après) ; réponses : `removed_blocks`, `unlinked_children`.
+- Suppression définitive : `purge_trash` (dépôt, supprime le dossier de l'entrée), `PurgeTrash` (toutes les entrées ou aucune) ; `POST /api/workspaces/{ws}/trash/purge` `{ids}` (204), 403 pour une clé d'API ; pas d'outil MCP ni d'action GPT. Front : cases à cocher, « Tout sélectionner », confirmation par `web/confirm.js` (`<dialog>`).
 - `RenamePageNow` (MCP `rename_page`, GPT `renamePage`) ; `DeletePage` / `RestorePage` (MCP `delete_page` / `restore_page`, GPT `trashPage` / `restorePage`) ; `trashPage` demande confirmation dans ChatGPT (`x-openai-isConsequential: true`). Propriété `transcript: wiki` (texte récupéré par le wiki, pages web et PDF) ou `ia`.
 - `SetTranscript` : remplace la section `## Transcript` (jusqu'au titre de niveau 2 suivant), ou l'ajoute ; puis `transcript: ia`.
 - Routes : `POST /api/workspaces/{ws}/web-imports/{page}` ; GPT `importPage`, `setTranscript` ; MCP `import_page`, `set_transcript`.

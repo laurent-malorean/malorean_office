@@ -616,6 +616,26 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 .trash-info { flex: 1; min-width: 0; }
 .trash-title { font-weight: 600; overflow-wrap: anywhere; }
 .trash-meta { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.trash-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
+.trash-select { display: flex; align-items: center; gap: 8px; color: var(--muted); cursor: pointer; }
+.trash-item input[type="checkbox"], .trash-select input { width: 16px; height: 16px; margin: 0; flex: none; }
+
+.button.danger { color: var(--error); border-color: var(--error); }
+.button.danger:hover:not(:disabled) { background: var(--error); color: var(--bg); }
+
+dialog.confirm {
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  box-shadow: var(--shadow);
+}
+dialog.confirm::backdrop { background: rgb(0 0 0 / 0.4); }
+dialog.confirm h2 { margin: 0 0 8px; font-size: 17px; }
+dialog.confirm p { margin: 0 0 20px; color: var(--muted); }
+.confirm-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* Petit écran : la barre latérale devient un panneau qu'on ouvre */
 

@@ -178,7 +178,10 @@ Pas de soulignement.
 - Une page peut être **restaurée** depuis la corbeille. Les liens qui pointaient vers elle **fonctionnent de nouveau**.
 - Restaurer une page **restaure aussi ses pages enfants**.
 - Une page enfant restaurée alors que sa page parente est encore dans la corbeille est **rangée à la racine du workspace**, directement sous la page principale.
-- La corbeille **ne se vide pas** : aucune suppression définitive dans cette version.
+- Depuis la page Corbeille, une page peut être **supprimée définitivement**, avec ses pages enfants et ses pièces jointes, après **confirmation** dans une fenêtre dédiée.
+- On peut **cocher plusieurs pages** (ou toutes, avec la case « Tout sélectionner ») et les supprimer définitivement en une fois.
+- La suppression définitive se fait **seulement depuis le wiki** : jamais par une IA (ChatGPT, MCP).
+- Le workspace garde dans son historique (git) une copie de ce qui a été supprimé ; elle ne se récupère pas depuis l'interface.
 
 ---
 
@@ -196,7 +199,6 @@ Pas de soulignement.
 - Sous-page affichée à l'intérieur d'une page
 - Liens entre workspaces
 - Suppression d'un workspace
-- Suppression définitive (vider la corbeille)
 - Callout repliable, bloc repliable
 - Langage du bloc de code
 - Image, tableau, colonnes, fichier joint, vidéo, intégration, formule, table des matières, couleur, mention
