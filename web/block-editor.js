@@ -18,6 +18,7 @@ const SLASH_COMMANDS = [
   { icon: "¶", label: "Texte", keys: "paragraphe", template: "" },
   { icon: "📄", label: "Page", keys: "sous-page enfant nouvelle", page: "page" },
   { icon: "🧠", label: "MindMapping", keys: "carte mentale mind map mindmap", page: "mindmap" },
+  { icon: "▦", label: "Kanban", keys: "tableau trello taches colonnes cartes", page: "kanban" },
   { icon: "📎", label: "Pièce jointe", keys: "fichier image document attachment upload", attach: true },
   { icon: "📑", label: "PDF depuis une adresse", keys: "pdf import adresse url source lien", importPdf: true },
   { icon: "H1", label: "Titre 1", keys: "heading h1", template: "# " },
@@ -102,6 +103,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
   const NEW_PAGE = {
     page: { route: "children", icon: "📄", label: "Titre de la nouvelle page", created: "Page" },
     mindmap: { route: "mindmaps", icon: "🧠", label: "Nom de la carte mentale", created: "Carte mentale" },
+    kanban: { route: "kanbans", icon: "▦", label: "Nom du tableau", created: "Tableau" },
   };
 
   async function createPage(position, title, kind = "page") {

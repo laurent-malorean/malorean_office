@@ -55,6 +55,8 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 43. Un dossier par outil dans chaque workspace (wiki/), migration au démarrage
 - [x] 44. Cartes mentales (première version)
 - [x] Cartes mentales : réordonner les frères, titres mis en forme et liens, mise à jour en direct, Ctrl+Z, replier une branche, couleurs, export PNG
+- [x] 45. Kanban (interface)
+- [ ] Kanban : outils pour ChatGPT (lire, ajouter et déplacer des cartes, cocher, commenter)
 - [ ] Cartes mentales : branches des deux côtés de la racine, recherche dans la carte, flèches du clavier, boutons + enfant / + frère sur écran tactile, liste ↔ carte
 - [ ] Sauvegarde hors du Pi (envoi du dépôt git ailleurs)
 

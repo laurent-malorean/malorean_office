@@ -199,6 +199,16 @@ Pas de soulignement.
 - Une carte **n'a pas de sous-pages** (création et déplacement d'une page sous elle refusés).
 - Fichier : une liste à puces (l'arbre), la couleur d'un nœud en commentaire au bout de son titre (`<!-- couleur: rouge -->`, invisible dans Obsidian en lecture), la note d'un nœud en citation (`>`) juste sous lui, la place des racines dans l'en-tête (`racines`) et `type: mindmapping`. Lisible dans Obsidian et par les IA, qui savent qu'une page est une carte.
 
+### 2.10 Kanban
+
+- Un **type de page** du wiki, comme Trello. **« /kanban »** demande un nom et crée le tableau sous la page, à l'endroit de la commande, avec trois colonnes : À faire, En cours, Fait. Un tableau n'a pas de sous-pages.
+- **Colonnes** : ajouter, renommer (clic sur le titre), supprimer (confirmation si elle a des cartes), réordonner en glissant leur titre.
+- **Cartes** : « + Ajouter une carte » en bas d'une colonne (Entrée pour la suivante, Échap pour finir) ; glisser une carte dans sa colonne ou vers une autre. Une carte fermée montre son titre, sa couleur et des repères : description, avancement de ses checklists (« 1/3 »), nombre de commentaires.
+- **Carte ouverte** (une fenêtre) : titre modifiable, couleur (celles des canevas Obsidian), puis dans l'ordre : la **description** (Markdown, affichée mise en forme), les **checklists** (une ou plusieurs : ajouter, renommer, supprimer ; éléments à cocher, ajouter, supprimer ; avancement en %), les **commentaires** (signés de la personne connectée et datés, du plus récent au plus ancien ; on modifie et supprime les siens). Supprimer la carte (confirmation).
+- Pas d'échéances ni d'étiquettes dans cette version.
+- Chaque changement est enregistré aussitôt ; un tableau ouvert se met à jour quand il change ailleurs (sauf pendant une saisie ou avec une carte ouverte : à la fin).
+- Fichier : un seul, lisible : `## colonne`, `### carte <!-- couleur: … -->`, la description sous le titre de la carte, `#### Checklist : nom` et ses cases, `#### Commentaires` et `- **auteur** · date · texte`.
+
 ## 3. Suppression et corbeille
 
 - Chaque workspace a **sa propre corbeille**.

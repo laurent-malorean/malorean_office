@@ -8,6 +8,7 @@ import { attachBlockEditor, hasUnsavedBlock } from "./block-editor.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { attachMindMap } from "./mindmap.js";
+import { attachKanban } from "./kanban.js";
 import { renderProperties } from "./properties.js";
 import { watchWorkspace } from "./live.js";
 import { closeSourceEditor, hasUnsavedChanges, isSourceEditorOpen, openSourceEditor } from "./source-editor.js";
@@ -340,7 +341,7 @@ function renderBacklinks(workspace, page, after) {
 
 function renderPage(workspace, page, root) {
   shownVersion = page.version;
-  content.classList.toggle("wide", Boolean(page.mindmap)); // une carte prend toute la largeur
+  content.classList.toggle("wide", Boolean(page.mindmap || page.kanban)); // carte et tableau prennent toute la largeur
   document.title = page.title;
   trashLink.classList.remove("current");
   editButton.hidden = false;
@@ -387,6 +388,7 @@ function renderPage(workspace, page, root) {
       .catch((error) => renderError(error.message));
   renderBreadcrumb(workspace, page.breadcrumb);
   if (page.mindmap) return renderMindMapPage(workspace, page);
+  if (page.kanban) return renderKanbanPage(workspace, page);
   const blocks = el("div", { class: "blocks" }, renderBlocks(page.blocks, { workspace, page }));
   // Une page enfant est un bloc comme un autre, à l'endroit de son lien. Celles qui n'ont pas de lien
   // (fichiers ajoutés à la main) s'affichent de la même façon, à la fin de la page.
@@ -424,6 +426,21 @@ function renderMindMapPage(workspace, page) {
     .then((mindmap) => {
       // Changée ailleurs (une IA, un autre onglet, Obsidian) : la carte se met à jour.
       watchWorkspace(workspace, (changed) => changed === page.id && mindmap.refresh(), () => mindmap.refresh());
+    })
+    .catch((error) => renderError(error.message));
+}
+
+// Un tableau Kanban : son titre, puis le tableau (module à part) à la place des blocs.
+function renderKanbanPage(workspace, page) {
+  editButton.hidden = true; // son Markdown se modifie dans le tableau
+  outline.hidden = true;
+  outlineButton.hidden = true;
+  const surface = el("div", { class: "kanban-page" });
+  content.replaceChildren(editableTitle(workspace, page), surface);
+  attachKanban({ container: surface, workspace, pageId: page.id, api, login: $("session-login").textContent })
+    .then((board) => {
+      // Changé ailleurs (une IA, un autre onglet, Obsidian) : le tableau se met à jour.
+      watchWorkspace(workspace, (changed) => changed === page.id && board.refresh(), () => board.refresh());
     })
     .catch((error) => renderError(error.message));
 }

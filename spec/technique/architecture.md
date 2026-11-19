@@ -227,3 +227,11 @@ Codes d'erreur : 401 connexion requise ou identifiants incorrects, 429 trop d'es
 - Cas d'usage `application/mindmaps.py` : `CreateMindMap` (sous-page avec `type: mindmapping`), `OpenMindMap`, `SaveMindMap`. Routes `api/mindmaps.py` : `POST /api/workspaces/{ws}/mindmaps/{parent}`, `GET|PUT /api/workspaces/{ws}/mindmap/{page}` (carte entière en JSON). `PageOut.mindmap`, `read_page.mindmap`.
 - Front `web/mindmap.js` (module à part) : nœuds posés puis mesurés, enfants rangés à droite (hauteur des branches), liens en courbes SVG ; carte enregistrée entière après chaque changement, enregistrements en file.
 - Pour une IA : opérations nœud par nœud dans le domaine (`add_node`, `update_node`, `move_node`, `delete_node`, chemins `0.1`), `ChangeMindMap` (version du moment), `api/ai_mindmaps.py` partagé par MCP (`read_mindmap`, `create_mindmap`, `*_mindmap_node`) et GPT (`readMindMap`, `createMindMap`, `*MindMapNode`). `racines` refusée par `set_page_property` sur une carte.
+
+## Kanban (type de page)
+
+- Domaine `domain/kanban.py` : `Board(columns)`, `Column(title, cards)`, `Card(title, description, checklists, comments, color)`, `Checklist(name, items)`, `ChecklistItem(text, done)`, `Comment(author, date, text)` ; `is_kanban`, `new_board` (trois colonnes). Type de page et couleurs communs (`TYPE_PROPERTY`, `CANVAS_COLORS`) et `check_can_have_sub_pages` (toute page d'un type) dans `domain/model.py`.
+- Format `markdown_fs/kanban_format.py` : `##` colonne, `###` carte (couleur en commentaire), description, `#### Checklist : …`, `#### Commentaires` (`- **auteur** · date · texte`, suite en retrait). Dépôt : `read_board`, `write_board` (version vérifiée).
+- Cas d'usage `application/kanbans.py` : `CreateBoard`, `OpenBoard` (descriptions en blocs, pages absentes), `SaveBoard`. Routes `api/kanbans.py` : `POST /api/workspaces/{ws}/kanbans/{parent}`, `GET|PUT /api/workspaces/{ws}/kanban/{page}`. `PageOut.kanban`.
+- Front `web/kanban.js` (module à part) : glisser-déposer HTML (cartes, colonnes), fenêtre de la carte (`<dialog>`), tableau enregistré entier après chaque changement.
+
