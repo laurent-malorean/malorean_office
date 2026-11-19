@@ -10,7 +10,9 @@ from fastapi.staticfiles import StaticFiles
 
 from wiki.api.schemas import (
     BlockEditIn,
+    ChildPageIn,
     PageOut,
+    PageSummaryOut,
     PageTreeOut,
     SearchResultOut,
     SourceIn,
@@ -29,6 +31,7 @@ from wiki.application.ports import (
     WorkspaceRepository,
 )
 from wiki.application.use_cases import (
+    CreateChildPage,
     CreateWorkspace,
     EditBlocks,
     GetPageSource,
@@ -56,6 +59,7 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     rename_page = RenamePage(repository)
     create_workspace = CreateWorkspace(repository)
     edit_blocks = EditBlocks(repository)
+    create_child_page = CreateChildPage(repository)
 
     @app.exception_handler(WorkspaceNotFound)
     @app.exception_handler(PageNotFound)
@@ -120,6 +124,11 @@ def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> 
     @app.post("/api/workspaces/{workspace}/blocks/{page_id:path}", response_model_exclude_none=True)
     def edit_page_blocks(workspace: str, page_id: str, body: BlockEditIn) -> PageOut:
         return PageOut.of(edit_blocks(workspace, _page_id(page_id), body.version, body.command()))
+
+    @app.post("/api/workspaces/{workspace}/children/{page_id:path}", status_code=201)
+    def new_child_page(workspace: str, page_id: str, body: ChildPageIn) -> PageSummaryOut:
+        child = create_child_page(workspace, _page_id(page_id), body.title, body.position, body.version)
+        return PageSummaryOut.of(child)
 
     @app.put("/api/workspaces/{workspace}/title/{page_id:path}")
     def rename(workspace: str, page_id: str, body: TitleIn) -> TitleOut:

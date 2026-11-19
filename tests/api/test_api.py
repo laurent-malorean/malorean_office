@@ -314,3 +314,26 @@ def test_block_editing_on_an_outdated_version_is_409(repo, client):
     response = client.post("/api/workspaces/doc/blocks/accueil", json={"action": "delete", "position": 0, "version": "x"})
 
     assert response.status_code == 409
+
+
+def test_create_child_page(repo, client):
+    repo.set_chunks("doc", "accueil", ("a",))
+    version = client.get("/api/workspaces/doc/pages/accueil").json()["version"]
+
+    response = client.post(
+        "/api/workspaces/doc/children/accueil", json={"title": "Fille", "position": 1, "version": version}
+    )
+
+    assert response.status_code == 201
+    assert response.json() == {"id": "accueil/fille", "title": "Fille"}
+    assert client.get("/api/workspaces/doc/pages/accueil").json()["sources"] == ["a", "[Fille](accueil/fille)"]
+
+
+def test_create_child_page_with_taken_name_is_409(repo, client):
+    version = client.get("/api/workspaces/doc/pages/accueil").json()["version"]
+
+    response = client.post(
+        "/api/workspaces/doc/children/accueil", json={"title": "Architecture", "position": 0, "version": version}
+    )
+
+    assert response.status_code == 409

@@ -216,6 +216,12 @@ class TitleOut(BaseModel):
     version: str
 
 
+class ChildPageIn(BaseModel):
+    title: str
+    position: int
+    version: str
+
+
 class BlockEditIn(BaseModel):
     action: Literal["insert", "replace", "delete", "move"]
     position: int

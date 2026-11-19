@@ -147,3 +147,35 @@ def test_write_blocks_reassembles_the_body_and_keeps_the_header(root, repo):
 def test_write_blocks_on_an_outdated_version_is_refused(repo):
     with pytest.raises(VersionConflict):
         repo.write_blocks("doc", ACCUEIL, ("x",), "perimee")
+
+
+def test_create_page_creates_the_file_under_its_parent(root, repo):
+    repo.create_page("doc", PageId.parse("accueil/nouvelle"), "Nouvelle page")
+
+    assert (root / "doc/accueil/nouvelle.md").read_text(encoding="utf-8") == "---\ntitle: Nouvelle page\n---\n"
+    assert repo.list_children("doc", ACCUEIL)[0].title == "Nouvelle page"
+
+
+def test_create_page_whose_name_is_taken_is_refused_whatever_the_case(root, repo):
+    (root / "doc/accueil").mkdir()
+    (root / "doc/accueil/Glossaire.md").write_text("x", encoding="utf-8")
+
+    with pytest.raises(AlreadyExists):
+        repo.create_page("doc", PageId.parse("accueil/glossaire"), "Glossaire")
+
+
+def test_create_page_under_a_missing_parent_is_refused(repo):
+    with pytest.raises(PageNotFound):
+        repo.create_page("doc", PageId.parse("accueil/absente/fille"), "Fille")
+
+
+def test_discard_page_removes_a_page_just_created(root, repo):
+    repo.create_page("doc", PageId.parse("accueil/nouvelle"), "Nouvelle")
+
+    repo.discard_page("doc", PageId.parse("accueil/nouvelle"))
+
+    assert not (root / "doc/accueil").exists()
+
+
+def test_link_markdown_is_relative_to_the_linking_page(repo):
+    assert repo.link_markdown(ACCUEIL, PageId.parse("accueil/fille"), "Ma [fille]") == "[Ma \\[fille\\]](accueil/fille.md)"

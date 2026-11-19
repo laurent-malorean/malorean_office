@@ -83,6 +83,19 @@ class InMemoryWorkspaceRepository:
         self.set_chunks(workspace, str(page_id), chunks)
         return self.read_source(workspace, page_id)
 
+    def create_page(self, workspace: str, page_id: PageId, title: str) -> None:
+        if page_id.parent is not None:
+            self.get_page(workspace, page_id.parent)
+        if (workspace, page_id) in self._pages:
+            raise AlreadyExists(page_id.segments[-1])
+        self._pages[(workspace, page_id)] = Page(page_id, title, ())
+
+    def discard_page(self, workspace: str, page_id: PageId) -> None:
+        del self._pages[(workspace, page_id)]
+
+    def link_markdown(self, source: PageId, target: PageId, text: str) -> str:
+        return f"[{text}]({target})"
+
     def create_workspace(self, name: str, title: str) -> Workspace:
         if name in self._workspaces:
             raise AlreadyExists(name)

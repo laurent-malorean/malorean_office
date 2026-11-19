@@ -52,6 +52,18 @@ class WorkspaceRepository(Protocol):
         """Remplace le contenu par ces blocs (Markdown de chacun) ; VersionConflict comme write_source."""
         ...
 
+    def create_page(self, workspace: str, page_id: PageId, title: str) -> None:
+        """Crée une page vide sous sa page parente ; AlreadyExists si une page voisine porte ce nom."""
+        ...
+
+    def discard_page(self, workspace: str, page_id: PageId) -> None:
+        """Défait la création d'une page qui vient d'être créée (sans passer par la corbeille)."""
+        ...
+
+    def link_markdown(self, source: PageId, target: PageId, text: str) -> str:
+        """Le Markdown d'un lien vers target, écrit dans la page source."""
+        ...
+
     def create_workspace(self, name: str, title: str) -> Workspace:
         """Crée le workspace et sa page principale ; AlreadyExists si le nom est pris."""
         ...

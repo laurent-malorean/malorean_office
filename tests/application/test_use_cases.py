@@ -3,6 +3,7 @@ import pytest
 from tests.fakes import InMemoryWorkspaceRepository
 from wiki.application.ports import AlreadyExists, PageNotFound, VersionConflict, WorkspaceNotFound
 from wiki.application.use_cases import (
+    CreateChildPage,
     CreateWorkspace,
     EditBlocks,
     GetPageSource,
@@ -178,3 +179,49 @@ def test_edit_blocks_on_an_outdated_version_is_refused(repo):
 
     with pytest.raises(VersionConflict):
         EditBlocks(repo)("doc", PageId.parse("accueil"), "perimee", DeleteBlock(0))
+
+
+def test_create_child_page_inserts_a_link_where_it_is_created(repo):
+    repo.set_chunks("doc", "accueil", ("a", "b"))
+    version = OpenPage(repo)("doc", PageId.parse("accueil")).page.version
+
+    child = CreateChildPage(repo)("doc", PageId.parse("accueil"), "  Nouvelle   Page ", 1, version)
+
+    assert child == PageSummary(PageId.parse("accueil/nouvelle-page"), "Nouvelle Page")
+    assert OpenPage(repo)("doc", PageId.parse("accueil")).page.block_sources == (
+        "a",
+        "[Nouvelle Page](accueil/nouvelle-page)",
+        "b",
+    )
+    assert OpenPage(repo)("doc", child.id).page.title == "Nouvelle Page"
+
+
+def test_create_child_page_with_a_taken_name_is_refused_and_changes_nothing(repo):
+    repo.set_chunks("doc", "accueil", ("a",))
+    version = OpenPage(repo)("doc", PageId.parse("accueil")).page.version
+
+    with pytest.raises(AlreadyExists):
+        CreateChildPage(repo)("doc", PageId.parse("accueil"), "ARCHITECTURE !", 0, version)
+    assert OpenPage(repo)("doc", PageId.parse("accueil")).page.block_sources == ("a",)
+
+
+def test_create_child_page_on_an_outdated_version_creates_nothing(repo):
+    repo.set_chunks("doc", "accueil", ("a",))
+
+    with pytest.raises(VersionConflict):
+        CreateChildPage(repo)("doc", PageId.parse("accueil"), "Nouvelle", 0, "perimee")
+    assert not repo.page_exists("doc", PageId.parse("accueil/nouvelle"))
+
+
+def test_create_child_page_rolls_back_if_the_page_changed_while_creating(repo, monkeypatch):
+    repo.set_chunks("doc", "accueil", ("a",))
+    version = OpenPage(repo)("doc", PageId.parse("accueil")).page.version
+
+    def conflict(*args):
+        raise VersionConflict("accueil")
+
+    monkeypatch.setattr(repo, "write_blocks", conflict)
+
+    with pytest.raises(VersionConflict):
+        CreateChildPage(repo)("doc", PageId.parse("accueil"), "Nouvelle", 0, version)
+    assert not repo.page_exists("doc", PageId.parse("accueil/nouvelle"))

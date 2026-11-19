@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from wiki.application.ports import VersionConflict, WorkspaceRepository
-from wiki.domain.editing import BlockEdit
+from wiki.domain.editing import BlockEdit, insert_block
 from wiki.domain.model import (
     Page,
     PageId,
@@ -162,3 +162,27 @@ class EditBlocks:
             raise VersionConflict(str(page_id))
         self._repository.write_blocks(workspace, page_id, edit.apply(page.block_sources), version)
         return self._open_page(workspace, page_id)
+
+
+class CreateChildPage:
+    """Comme dans Notion : la page enfant se crée à un endroit de la page, et son lien apparaît à cet endroit."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, parent_id: PageId, title: str, position: int, version: str) -> PageSummary:
+        title = clean_title(title)
+        child_id = parent_id.child(page_name(title))
+        parent = self._repository.get_page(workspace, parent_id)
+        if parent.version != version:
+            raise VersionConflict(str(parent_id))
+        link = self._repository.link_markdown(parent_id, child_id, title)
+        chunks = insert_block(parent.block_sources, position, link)
+        self._repository.create_page(workspace, child_id, title)
+        try:
+            self._repository.write_blocks(workspace, parent_id, chunks, version)
+        except Exception:
+            # La page d'origine a changé entre-temps : pas de page sans lien.
+            self._repository.discard_page(workspace, child_id)
+            raise
+        return PageSummary(child_id, title)

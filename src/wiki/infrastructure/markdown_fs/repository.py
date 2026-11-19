@@ -21,7 +21,7 @@ from wiki.application.ports import AlreadyExists, InvalidWorkspace, PageNotFound
 from wiki.domain.model import Page, PageId, PageSource, PageSummary, Workspace
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
-from wiki.infrastructure.markdown_fs.page_links import resolve_page_href
+from wiki.infrastructure.markdown_fs.page_links import page_href, resolve_page_href
 
 _EXTENSION = ".md"
 
@@ -77,6 +77,30 @@ class FileSystemWorkspaceRepository:
             return with_title(header, title) + body
 
         return self._rewrite(workspace, page_id, expected_version, replace_title)
+
+    def create_page(self, workspace: str, page_id: PageId, title: str) -> None:
+        if page_id.parent is None:
+            raise InvalidWorkspace("un workspace n'a qu'une page principale")
+        parent_file = self._page_file(workspace, page_id.parent)
+        folder = parent_file.with_suffix("")
+        name = page_id.segments[-1]
+        with self._write_lock:
+            if folder.is_dir() and any(entry.stem.lower() == name.lower() for entry in folder.iterdir()):
+                raise AlreadyExists(name)
+            folder.mkdir(exist_ok=True)
+            _write_atomically(folder / f"{name}{_EXTENSION}", with_title("", title))
+
+    def discard_page(self, workspace: str, page_id: PageId) -> None:
+        path = self._page_file(workspace, page_id)
+        with self._write_lock:
+            path.unlink()
+            folder = path.parent
+            if not any(folder.iterdir()):
+                folder.rmdir()
+
+    def link_markdown(self, source: PageId, target: PageId, text: str) -> str:
+        escaped = text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+        return f"[{escaped}]({page_href(source, target)})"
 
     def create_workspace(self, name: str, title: str) -> Workspace:
         with self._write_lock:
