@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
-from wiki.domain.model import CANVAS_COLORS, TYPE_PROPERTY, InvalidProperty, Page
+from wiki.domain.model import CANVAS_COLORS, TYPE_PROPERTY, Page, PageType
 
 MINDMAP_TYPE = "mindmapping"
 # La place des racines, dans l'en-tête : gérée par la carte, pas une propriété qu'on modifie à la main.
@@ -28,9 +28,9 @@ def is_mindmap(page: Page) -> bool:
     return any(p.name == TYPE_PROPERTY and p.value == MINDMAP_TYPE for p in page.properties)
 
 
-def check_editable_property(page: Page, name: str) -> None:
-    if is_mindmap(page) and name == ROOTS_PROPERTY:
-        raise InvalidProperty(f"« {ROOTS_PROPERTY} » garde la place des racines de la carte : elle change dans la carte")
+PAGE_TYPE = PageType(MINDMAP_TYPE, "une carte mentale", {
+    ROOTS_PROPERTY: f"« {ROOTS_PROPERTY} » garde la place des racines de la carte : elle change dans la carte",
+})
 
 
 @dataclass(frozen=True)

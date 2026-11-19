@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -285,22 +285,26 @@ TITLE_PROPERTY = "title"
 TYPE_PROPERTY = "type"
 # Les couleurs des canevas Obsidian, dans leur ordre (1 à 6) : celles des nœuds de cartes et des cartes de Kanban.
 CANVAS_COLORS = ("rouge", "orange", "jaune", "vert", "cyan", "violet")
-_TYPE_NAMES = {"mindmapping": "une carte mentale", "kanban": "un tableau Kanban"}
 
 
 class PageHasNoSubPages(ValueError):
     pass
 
 
+@dataclass(frozen=True)
+class PageType:
+    """Un type de page (carte mentale, Kanban…) : tout son contenu est dans son fichier, dans un format à lui. name : la
+    valeur de sa propriété « type » ; label : ce qu'elle est, pour les messages (« une carte mentale ») ; reserved :
+    les propriétés que le type gère lui-même, avec la raison pour laquelle elles ne se modifient pas à la main.
+    Inscrit au registre (domain/page_types.py), avec son format (infrastructure/markdown_fs/page_formats.py)."""
+
+    name: str
+    label: str
+    reserved: Mapping[str, str] = field(default_factory=dict)
+
+
 def page_type(page: "Page") -> str:
     return next((p.value for p in page.properties if p.name == TYPE_PROPERTY), "")
-
-
-def check_can_have_sub_pages(page: "Page") -> None:
-    """Une page d'un type (carte mentale, Kanban…) n'a pas de sous-pages : tout son contenu est dans son fichier."""
-    kind = page_type(page)
-    if kind:
-        raise PageHasNoSubPages(f"« {page.title} » est {_TYPE_NAMES.get(kind, f'une page « {kind} »')} : elle n'a pas de sous-pages")
 
 
 def clean_property(name: str, value: str) -> tuple[str, str]:

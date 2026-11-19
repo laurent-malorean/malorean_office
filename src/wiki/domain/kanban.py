@@ -5,10 +5,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from wiki.domain.model import CANVAS_COLORS, TYPE_PROPERTY, Page
+from wiki.domain.model import CANVAS_COLORS, TYPE_PROPERTY, Page, PageType
 
 KANBAN_TYPE = "kanban"
 DEFAULT_COLUMNS = ("À faire", "En cours", "Fait")
+PAGE_TYPE = PageType(KANBAN_TYPE, "un tableau Kanban")
 
 
 class InvalidBoard(ValueError):

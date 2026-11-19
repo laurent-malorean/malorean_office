@@ -8,8 +8,6 @@ from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from typing import Any, BinaryIO
 from typing import Protocol
 
-from wiki.domain.kanban import Board
-from wiki.domain.mindmap import MindMap
 from wiki.domain.model import Block, Page, PageId, PageOutline, PageSource, PageSummary, TrashEntry, Workspace
 
 
@@ -344,26 +342,19 @@ class Trash(Protocol):
 
 
 class TypedPages(Protocol):
-    """Les pages d'un type (Kanban, carte mentale), lues et écrites dans leur format."""
+    """Les pages d'un type (Kanban, carte mentale…), lues et écrites dans le format de leur type (page_type : la valeur
+    de leur propriété « type », par exemple KANBAN_TYPE)."""
 
-    def board_of(self, markdown: str) -> Board:
-        """Ce Markdown (le corps d'une page) lu comme un Kanban."""
+    def typed_of(self, page_type: str, markdown: str) -> Any:
+        """Ce Markdown (le corps d'une page) lu dans le format de ce type."""
         ...
 
-    def read_board(self, workspace: str, page_id: PageId) -> tuple[Board, str]:
-        """Le Kanban de la page, et sa version."""
+    def read_typed(self, workspace: str, page_id: PageId, page_type: str) -> tuple[Any, str]:
+        """Le contenu de la page dans le format de son type, et sa version."""
         ...
 
-    def write_board(self, workspace: str, page_id: PageId, board: Board, expected_version: str) -> str:
-        """Enregistre le Kanban (l'en-tête est gardé) ; VersionConflict si la page a changé. Rend la nouvelle version."""
-        ...
-
-    def read_mindmap(self, workspace: str, page_id: PageId) -> tuple[MindMap, str]:
-        """La carte mentale de la page, et sa version."""
-        ...
-
-    def write_mindmap(self, workspace: str, page_id: PageId, mindmap: MindMap, expected_version: str) -> str:
-        """Enregistre la carte (le reste de l'en-tête est gardé) ; VersionConflict si la page a changé. Rend la
+    def write_typed(self, workspace: str, page_id: PageId, page_type: str, content: Any, expected_version: str) -> str:
+        """Enregistre le contenu (le reste de l'en-tête est gardé) ; VersionConflict si la page a changé. Rend la
         nouvelle version."""
         ...
 

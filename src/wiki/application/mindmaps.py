@@ -41,7 +41,7 @@ class OpenMindMap:
 
     def __call__(self, workspace: str, page_id: PageId) -> MindMapView:
         page = _mindmap_page(self._repository, workspace, page_id)
-        mindmap, version = self._repository.read_mindmap(workspace, page_id)
+        mindmap, version = self._repository.read_typed(workspace, page_id, MINDMAP_TYPE)
         nodes = list(_nodes(mindmap))
         blocks_of = lambda markdown: self._repository.blocks_of(workspace, page_id, markdown)  # noqa: E731
         notes = {path: blocks_of(node.note) for path, node in nodes if node.note}
@@ -59,7 +59,7 @@ class SaveMindMap:
 
     def __call__(self, workspace: str, page_id: PageId, mindmap: MindMap, version: str) -> str:
         _mindmap_page(self._repository, workspace, page_id)
-        return self._repository.write_mindmap(workspace, page_id, mindmap, version)
+        return self._repository.write_typed(workspace, page_id, MINDMAP_TYPE, mindmap, version)
 
 
 def _nodes(mindmap: MindMap) -> Iterator[tuple[tuple[int, ...], Node]]:
@@ -92,6 +92,6 @@ class ChangeMindMap:
     ) -> tuple[MindMapView, Path | None]:
         current = self._open(workspace, page_id)
         changed, path = change(current.mindmap)
-        self._repository.write_mindmap(workspace, page_id, changed, current.version)
+        self._repository.write_typed(workspace, page_id, MINDMAP_TYPE, changed, current.version)
         return self._open(workspace, page_id), path
 

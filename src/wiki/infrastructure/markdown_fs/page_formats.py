@@ -1,0 +1,25 @@
+"""Le format de chaque type de page : comment son fichier se lit (read : le fichier → son contenu) et s'écrit (write :
+le fichier et le nouveau contenu → le nouveau fichier, en-tête gardé). Un nouveau type de page inscrit ici son format."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from wiki.domain.kanban import KANBAN_TYPE
+from wiki.domain.mindmap import MINDMAP_TYPE
+from wiki.infrastructure.markdown_fs.kanban_format import board_file, read_board
+from wiki.infrastructure.markdown_fs.mindmap_format import mindmap_file, read_mindmap
+
+
+@dataclass(frozen=True)
+class PageFormat:
+    read: Callable[[str], Any]
+    write: Callable[[str, Any], str]
+
+
+PAGE_FORMATS: dict[str, PageFormat] = {
+    KANBAN_TYPE: PageFormat(read_board, board_file),
+    MINDMAP_TYPE: PageFormat(read_mindmap, mindmap_file),
+}

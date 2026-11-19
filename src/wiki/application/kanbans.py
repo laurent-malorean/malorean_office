@@ -32,8 +32,8 @@ class CreateBoard:
 
     def __call__(self, workspace: str, parent_id: PageId, title: str, position: int, version: str) -> PageSummary:
         page = self._create(workspace, parent_id, title, position, version, "", {TYPE_PROPERTY: KANBAN_TYPE})
-        _, created = self._repository.read_board(workspace, page.id)
-        self._repository.write_board(workspace, page.id, new_board(), created)
+        _, created = self._repository.read_typed(workspace, page.id, KANBAN_TYPE)
+        self._repository.write_typed(workspace, page.id, KANBAN_TYPE, new_board(), created)
         return page
 
 
@@ -43,7 +43,7 @@ class OpenBoard:
 
     def __call__(self, workspace: str, page_id: PageId) -> BoardView:
         page = _board_page(self._repository, workspace, page_id)
-        board, version = self._repository.read_board(workspace, page_id)
+        board, version = self._repository.read_typed(workspace, page_id, KANBAN_TYPE)
         descriptions = {
             (i, j): self._repository.blocks_of(workspace, page_id, card.description)
             for i, column in enumerate(board.columns)
@@ -64,9 +64,9 @@ class SaveBoard:
 
     def __call__(self, workspace: str, page_id: PageId, board: Board, version: str, author: str = "") -> str:
         _board_page(self._repository, workspace, page_id)
-        before, _ = self._repository.read_board(workspace, page_id)
+        before, _ = self._repository.read_typed(workspace, page_id, KANBAN_TYPE)
         signed = sign_comments(before, board, author, comment_time())
-        return self._repository.write_board(workspace, page_id, signed, version)
+        return self._repository.write_typed(workspace, page_id, KANBAN_TYPE, signed, version)
 
 
 def _board_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:

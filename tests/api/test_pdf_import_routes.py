@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from tests.fakes import InMemoryAccounts, InMemoryWorkspaceRepository
 from wiki.api.app import create_app
 from wiki.application.ports import ApiKey, Download, FetchError, ForbiddenAddress
-from wiki.application.use_cases import TRANSCRIPT_PENDING, ImportPdf
+from wiki.application.use_cases import ImportPdf
 from wiki.domain.model import PageId
 
 URL = "https://exemple.org/rapport.pdf"

@@ -9,7 +9,6 @@ from tests.fakes import InMemoryAccounts, InMemoryWorkspaceRepository
 from wiki.api.app import create_app
 from wiki.application.ports import ApiKey, Download, FetchError
 from wiki.application.use_cases import ImportPage, ImportPdf
-from wiki.domain.model import PageId
 
 KEY = {"Authorization": "Bearer wiki_cle"}
 MCP_HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json"}
