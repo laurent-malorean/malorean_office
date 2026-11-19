@@ -1087,3 +1087,72 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-quick-add-line select { flex: 1; min-width: 0; }
 .crm-board .kanban-add-column { flex: 0 0 170px; align-self: flex-start; }
 .crm-step-add { flex: 0 0 240px; align-self: flex-start; }
+
+/* Barre de la page : sur un grand écran, les actions sont des icônes alignées ; « ⋯ », le retour à la page parente,
+   « Ajouter une propriété » et le nom des actions ne servent que sur téléphone. */
+
+.page-actions-menu { display: contents; }
+#outline-button { order: 1; }
+.action-label, .parent-link, .more-button, .phone-action { display: none; }
+
+@media (max-width: 760px) {
+  .topbar { padding: 6px 8px; gap: 2px; transition: transform 0.2s; }
+  .topbar.tucked { transform: translateY(-100%); }
+  .breadcrumb { flex: 1; flex-wrap: nowrap; }
+  .breadcrumb:not(.expanded) > :not(.parent-link, .current) { display: none; }
+  .breadcrumb .crumb.current { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; cursor: pointer; }
+  .breadcrumb.expanded { flex-wrap: wrap; }
+  .breadcrumb.expanded .crumb.current { white-space: normal; }
+  .breadcrumb.expanded .parent-link { display: none; }
+  .parent-link { display: block; flex: none; padding: 0 8px 2px; color: var(--muted); font-size: 24px; line-height: 1; text-decoration: none; }
+  .topbar-actions { flex: none; }
+  .more-button { display: grid; place-items: center; width: 36px; height: 32px; border: 0; border-radius: 4px; background: none; color: var(--muted); font-size: 20px; cursor: pointer; }
+  .topbar-actions.open .more-button { background: var(--hover); color: var(--fg); }
+  #edit-button { width: 36px; height: 32px; }
+
+  /* « ⋯ » : les autres actions de la page, chacune avec son nom, sous la barre */
+  .page-actions-menu { display: none; }
+  .topbar-actions.open .page-actions-menu {
+    position: absolute;
+    top: 100%;
+    right: 8px;
+    display: flex;
+    flex-direction: column;
+    width: min(320px, calc(100vw - 16px));
+    max-height: calc(100dvh - 70px);
+    overflow-y: auto;
+    padding: 4px;
+    border-radius: 6px;
+    background: var(--menu-bg);
+    box-shadow: var(--shadow);
+    z-index: 25;
+  }
+  .page-actions-menu .history-anchor { display: flex; flex-direction: column; }
+  .page-actions-menu :is(.icon-button, .outline-button, .phone-action):not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: auto;
+    padding: 10px 8px;
+    color: var(--fg);
+    font-size: 15px;
+    text-align: left;
+    text-decoration: none;
+  }
+  .page-actions-menu .action-label { display: inline; }
+  .page-actions-menu .phone-action { display: none; border: 0; border-radius: 4px; background: none; cursor: pointer; }
+  .page-actions-menu .phone-action::before { content: "+"; width: 16px; text-align: center; }
+  body:has(#content .property-add) .page-actions-menu .phone-action { display: flex; }
+  .page-actions-menu .history-list, .page-actions-menu .move-picker { position: static; width: auto; max-height: 50dvh; box-shadow: none; }
+
+  /* Lecture : titres, marges et propriétés à la taille d'un téléphone */
+  .content { padding: 16px 16px 64px; }
+  h1 { font-size: 26px; margin-bottom: 12px; }
+  .block-heading { margin-top: 1.2em; scroll-margin-top: 16px; }
+  .block-heading.level-1 { font-size: 22px; }
+  .block-heading.level-2 { font-size: 20px; }
+  .block-heading.level-3 { font-size: 18px; }
+  .properties .property-add { display: none; }
+  .properties.empty:not(:has(.adding)) { display: none; }
+}

@@ -23,6 +23,7 @@ import { closeOutlineOverlay, hideOutline, renderOutline } from "./outline.js";
 import { createPageTools } from "./page-tools.js";
 import { createSidebar } from "./sidebar.js";
 import { createSidebarTree } from "./sidebar-tree.js";
+import { attachPhoneBar } from "./phone-bar.js";
 import { content, deleteButton, downloadLink, editButton, historyButton, renderBreadcrumb, renderError, trashLink, dayLink } from "./shell.js";
 import { DAY, renderDay } from "./day-view.js";
 import { renderTrash, TRASH } from "./trash-view.js";
@@ -39,6 +40,7 @@ const tree = createSidebarTree({ api });
 const pageTools = createPageTools({ api, route: () => route() });
 const sidebar = createSidebar({ api, closeOthers: () => (pageTools.closePickers(), closeOutlineOverlay()) });
 const offlineUi = createOfflineUi({ api, offline, renderSwitcher: sidebar.renderSwitcher });
+attachPhoneBar();
 
 // --- Connexion ---
 

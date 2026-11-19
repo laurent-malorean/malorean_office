@@ -75,6 +75,14 @@ Projet
 - Sur grand écran, le menu de gauche se **replie** (bouton « « » en haut du menu) et se rouvre avec ☰. Le choix est retenu d'une visite à l'autre.
 - Sur petit écran, il reste un panneau qui s'ouvre avec ☰.
 
+### 1.9 Affichage téléphone
+
+- La barre de la page tient sur **une ligne** : ☰, « ‹ » (retour à la page parente), le titre de la page (coupé par « … » s'il est long ; un toucher montre le fil d'Ariane complet), le crayon (modifier) et « ⋯ ».
+- « ⋯ » ouvre les **autres actions de la page**, chacune avec son nom : mettre hors connexion, déplacer, historique, corbeille, télécharger, table des matières, ajouter une propriété. Déplacer et l'historique ouvrent leur liste dans ce menu.
+- La barre **se cache quand on descend** dans la page et revient dès qu'on remonte (toujours visible en haut de la page).
+- Titre de la page, titres des sections et marges sont plus petits. « + Ajouter une propriété » ne s'affiche pas sous le titre (il est dans « ⋯ »).
+- Sur un grand écran, rien ne change.
+
 ---
 
 ## 2. Le contenu d'une page
@@ -96,7 +104,7 @@ Projet
 
 | Bloc | Remarque |
 |---|---|
-| Paragraphe | |
+| Paragraphe | un simple retour à la ligne est affiché tel quel, comme dans Obsidian |
 | Titre | niveaux 1 à 5 |
 | Puce | peut contenir des puces ou des listes numérotées |
 | Liste numérotée | peut contenir des puces ou des listes numérotées |

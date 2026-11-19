@@ -20,8 +20,13 @@ def test_plain_paragraphs_are_separated_by_blank_lines():
     )
 
 
-def test_soft_line_break_inside_a_paragraph_becomes_a_space():
-    assert parse_blocks("une\nphrase") == (Paragraph((Span("une phrase"),)),)
+def test_soft_line_break_inside_a_paragraph_is_kept_as_in_obsidian():
+    assert parse_blocks("id: OUT00011\nStatut: en cours") == (Paragraph((Span("id: OUT00011\nStatut: en cours"),)),)
+
+
+def test_soft_line_break_inside_a_list_item_or_a_quote_is_kept():
+    assert parse_blocks("- une\n  suite") == (BulletItem((Span("une\nsuite"),)),)
+    assert parse_blocks("> une\n> suite") == (Quote((Span("une\nsuite"),)),)
 
 
 def test_bold_and_italic_become_marks():
@@ -163,7 +168,7 @@ def test_brackets_without_space_are_not_a_checkbox():
 
 def test_quote():
     assert parse_blocks("> une *citation*\n> sur deux lignes") == (
-        Quote((Span("une "), Span("citation", I), Span(" sur deux lignes"))),
+        Quote((Span("une "), Span("citation", I), Span("\nsur deux lignes"))),
     )
 
 

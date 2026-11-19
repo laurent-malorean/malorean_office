@@ -18,9 +18,13 @@ export function hidePageButtons() {
   for (const button of [editButton, deleteButton, historyButton, moveButton, downloadLink, offlineButton]) button.hidden = true;
 }
 
-// Fil d'Ariane : un clic sur un élément mène directement à sa page.
+// Fil d'Ariane : un clic sur un élément mène directement à sa page. Sur téléphone, seuls le retour à la page
+// parente (‹) et le titre de la page se montrent ; un toucher sur le titre montre le chemin complet.
 export function renderBreadcrumb(workspace, items) {
+  const parent = items.at(-2);
+  breadcrumb.classList.remove("expanded");
   breadcrumb.replaceChildren(
+    ...(parent ? [el("a", { class: "parent-link", href: pageHref(workspace, parent.id), "aria-label": `Page parente : ${parent.title}`, title: parent.title }, ["‹"])] : []),
     ...items.flatMap((item, i) => {
       const node =
         i === items.length - 1
