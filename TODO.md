@@ -102,12 +102,12 @@ Détail et décisions : `spec/crm.md`. Cinq livrables, chacun utilisable seul, d
   - [x] Supprimer une entreprise : corbeille, ses personnes passent à NODATA, leur parcours garde l'ancienne
   - [x] Restaurer une entreprise : ne rattache pas les personnes passées à NODATA
   - [x] `docs/migration.md` : rien à faire en production (le journal naît au premier geste)
-- [ ] 50. CRM — IA (MCP), peut avancer au fil des livrables
-  - [ ] Lire un CRM : personnes, entreprises, actions en cours
-  - [ ] Créer et modifier une personne, une entreprise ; changer d'entreprise
-  - [ ] Créer et modifier une action, changer son statut ; auteur = la clé d'API
-  - [ ] Aucune suppression définitive par une IA
-  - [ ] `docs/mcp.md` à jour dans le même commit
+- [x] 50. CRM — IA (MCP), peut avancer au fil des livrables
+  - [x] Lire un CRM : personnes, entreprises, actions en cours
+  - [x] Créer et modifier une personne, une entreprise ; changer d'entreprise
+  - [x] Créer et modifier une action, changer son statut ; auteur = la clé d'API
+  - [x] Aucune suppression définitive par une IA
+  - [x] `docs/mcp.md` à jour dans le même commit
 
 ## Finitions
 

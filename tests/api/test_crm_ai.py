@@ -1,0 +1,109 @@
+"""CRM pour une IA (serveur MCP) : créer un CRM, ses entreprises, ses personnes ; ajouter des actions (signées par la
+clé d'API), changer leur statut ; lire le CRM, une personne, une entreprise ; changer une personne d'entreprise."""
+
+from datetime import date
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.fakes import InMemoryAccounts
+from wiki.api.app import create_app
+from wiki.application.ports import ApiKey
+from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
+
+KEY = {"Authorization": "Bearer wiki_cle"}
+MCP_HEADERS = {"Accept": "application/json, text/event-stream", "Content-Type": "application/json", **KEY}
+
+
+class Keys:
+    def identify(self, key):
+        return ApiKey("chatgpt", "doc") if key == "wiki_cle" else None
+
+
+@pytest.fixture
+def root(tmp_path: Path) -> Path:
+    (tmp_path / "doc/wiki").mkdir(parents=True)
+    (tmp_path / "doc/wiki/accueil.md").write_text("---\ntitle: Accueil\n---\nIntro.\n", encoding="utf-8")
+    return tmp_path
+
+
+@pytest.fixture
+def client(root):
+    app = create_app(FileSystemWorkspaceRepository(root), accounts=InMemoryAccounts({}), api_keys=Keys(), secret_key="k")
+    with TestClient(app) as client:
+        yield client
+
+
+def call(client, tool, **arguments):
+    arguments.setdefault("workspace", "doc")
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": arguments}}
+    return client.post("/api/mcp", json=body, headers=MCP_HEADERS).json()["result"]
+
+
+def content(client, tool, **arguments):
+    result = call(client, tool, **arguments)
+    assert not result.get("isError"), result
+    return result["structuredContent"]
+
+
+def build(client):
+    content(client, "create_crm", parent="accueil", title="Clients")
+    content(client, "create_crm_company", crm="accueil/clients", title="Acme", fields={"secteur": "Industrie"})
+    return content(client, "create_crm_person", crm="accueil/clients", title="Jean Dupont",
+                   fields={"fonction": "Acheteur"}, company="accueil/clients/entreprises/acme")
+
+
+def test_an_ai_builds_a_crm_and_reads_it(client):
+    person = build(client)
+    assert person["page"] == "accueil/clients/personnes/jean-dupont"
+
+    action = content(client, "add_crm_action", person=person["page"], direction="IN", title="Demande de devis",
+                     channel="e-mail", description="Pour 3 postes.")
+    assert action["page"] == f"accueil/clients/actions/{date.today().isoformat()}-demande-de-devis"
+
+    crm = content(client, "read_crm", crm="accueil/clients")
+    assert crm["companies"] == [{"page": "accueil/clients/entreprises/acme", "title": "Acme"}]
+    assert crm["people"] == [{"page": "accueil/clients/personnes/jean-dupont", "title": "Jean Dupont", "company": "Acme",
+                              "function": "Acheteur", "open_actions": 1}]
+    assert [(a["title"], a["status"], a["direction"], a["person"], a["author"], a["company"]) for a in crm["actions"]] == [
+        ("Demande de devis", "TODO", "IN", "Jean Dupont", "clé chatgpt", "Acme"),
+    ]
+    assert crm["open_actions"] == 1
+
+
+def test_an_ai_changes_the_status_of_an_action_only_what_it_gives(client):
+    person = build(client)
+    action = content(client, "add_crm_action", person=person["page"], direction="OUT", title="Appel", date="2026-10-20",
+                     status="WaitingFor", description="Rappeler.")
+
+    content(client, "update_crm_action", action=action["page"], status="Done")
+
+    read = content(client, "read_crm_person", person=person["page"])
+    assert [(a["title"], a["status"], a["date"], a["description"]) for a in read["actions"]] == [
+        ("Appel", "Done", "2026-10-20", "Rappeler."),
+    ]
+    assert (read["company"], read["fields"]["fonction"]) == ("Acme", "Acheteur")
+
+
+def test_an_ai_moves_a_person_to_another_company_and_reads_the_companies(client):
+    person = build(client)
+    content(client, "create_crm_company", crm="accueil/clients", title="Globex")
+
+    content(client, "change_crm_company", person=person["page"], company="accueil/clients/entreprises/globex", date="2099-01-01")
+
+    read = content(client, "read_crm_person", person=person["page"])
+    assert read["company"] == "Globex"
+    assert [(s["company"], s["end"]) for s in read["career"]] == [("Acme", "2099-01-01"), ("Globex", "")]
+    acme = content(client, "read_crm_company", company="accueil/clients/entreprises/acme")
+    assert acme["people"] == [] and [p["title"] for p in acme["former"]] == ["Jean Dupont"]
+    assert acme["fields"]["secteur"] == "Industrie"
+
+
+def test_a_refused_change_comes_back_as_a_readable_message(client):
+    person = build(client)
+
+    result = call(client, "add_crm_action", person=person["page"], direction="SIDE", title="X")
+
+    assert result["isError"] is True
+    assert "sens inconnu" in result["content"][0]["text"]

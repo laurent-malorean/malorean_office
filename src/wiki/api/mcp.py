@@ -37,6 +37,7 @@ from wiki.api.ai_models import (
     branch_out,
 )
 from wiki.api.ai_mindmaps import COLOR_FIELD, AiMindMap, AiMindMaps, AiNodeChange
+from wiki.api.ai_crm import STATUS_FIELD, AiCompany, AiCrm, AiCrmTools, AiPerson
 from wiki.api.scope import check_workspace, key_workspaces
 from wiki.application.ports import WorkspaceNotFound, WorkspaceRepository
 from wiki.application.ai_writing import (
@@ -86,6 +87,15 @@ Tableaux Kanban (pages lues avec kanban à true) : tout le tableau est dans le M
 sa description dessous, « #### Checklist : nom » et ses cases, « #### Commentaires » et
 « - **auteur** · AAAA-MM-JJ HH:MM · texte » : le wiki signe et date lui-même les commentaires ajoutés ;
 ceux des autres ne se modifient ni ne se suppriment (refusé). Un tableau n'a pas de sous-pages.
+
+CRM (pages lues avec crm à true) : un CRM range ses entreprises, ses personnes et ses actions, une page chacune,
+dans ses dossiers. Le lire avec read_crm (personnes, entreprises, toutes les actions, nombre d'actions en cours), une
+fiche avec read_crm_person ou read_crm_company. Une action est un échange avec une personne : IN (elle vient vers
+nous : demande, appel reçu) ou OUT (nous allons vers elle : appel, envoi) ; l'ajouter avec add_crm_action (après un
+rendez-vous ou un e-mail : l'action et son résumé en description), changer son statut avec update_crm_action. Créer
+une entreprise ou une personne (create_crm_company, create_crm_person) ; changer une personne d'entreprise avec
+change_crm_company, jamais en modifiant ses propriétés. Les champs d'une fiche (fonction, e-mail, secteur…) se
+changent avec set_page_property, ses notes avec replace_page.
 
 Ajouter une page à partir d'une adresse (page web ou PDF : « ajoute une page avec ce lien / ce PDF ») : toujours
 import_page, jamais create_page avec un lien. import_page récupère le contenu complet de la page (ou du PDF, joint
@@ -266,6 +276,91 @@ def create_mcp(
     def delete_mindmap_node(workspace: str, page: str, node: str, ctx: Context) -> AiNodeChange:
         name = target(ctx, workspace)
         return run(lambda: mindmaps.delete(name, parse(page), node))
+    # --- CRM : entreprises, personnes et actions, une page chacune ---
+
+    crm_tools = AiCrmTools(repository)
+
+    def fiche(name: str, summary) -> PageRef:
+        return PageRef(workspace=name, page=str(summary.id), title=summary.title)
+
+    def optional(raw: str | None) -> PageId | None:
+        return parse(raw) if raw else None
+
+    @server.tool(description="Crée un CRM vide sous une page (son lien est ajouté à la fin de la page parente, ou de "
+                 "la section « section »). Puis y créer entreprises et personnes.", annotations=WRITE)
+    def create_crm(workspace: str, parent: str, title: str, ctx: Context, section: str | None = None) -> PageRef:
+        name = target(ctx, workspace)
+        return run(lambda: fiche(name, crm_tools.create_crm(name, parse(parent), title, section)))
+
+    @server.tool(description="Lit un CRM (page dont read_page dit crm à true) : ses entreprises, ses personnes (avec "
+                 "leur nombre d'actions en cours), toutes ses actions (en cours d'abord) et le nombre d'actions en cours.",
+                 annotations=READ)
+    def read_crm(workspace: str, crm: str, ctx: Context) -> AiCrm:
+        name = target(ctx, workspace)
+        return run(lambda: crm_tools.read_crm(name, parse(crm)))
+
+    @server.tool(description="Lit une personne d'un CRM : ses champs, son entreprise et son parcours, ses notes, ses "
+                 "actions (en cours d'abord), et les personnes au même e-mail (doublon possible).", annotations=READ)
+    def read_crm_person(workspace: str, person: str, ctx: Context) -> AiPerson:
+        name = target(ctx, workspace)
+        return run(lambda: crm_tools.read_person(name, parse(person)))
+
+    @server.tool(description="Lit une entreprise d'un CRM : ses champs, ses notes, ses personnes avec leurs 10 "
+                 "dernières actions, ses anciens contacts.", annotations=READ)
+    def read_crm_company(workspace: str, company: str, ctx: Context) -> AiCompany:
+        name = target(ctx, workspace)
+        return run(lambda: crm_tools.read_company(name, parse(company)))
+
+    @server.tool(description="Crée une entreprise dans un CRM, avec ses champs facultatifs (site, secteur, adresse, "
+                 "telephone). Refusé si une entreprise du CRM porte déjà ce nom.", annotations=WRITE)
+    def create_crm_company(workspace: str, crm: str, title: str, ctx: Context, fields: dict[str, str] | None = None) -> PageRef:
+        name = target(ctx, workspace)
+        return run(lambda: fiche(name, crm_tools.create_company(name, parse(crm), title, fields or {})))
+
+    @server.tool(description="Crée une personne dans un CRM, avec ses champs facultatifs (fonction, email, telephone, "
+                 "linkedin) et son entreprise (company : la page d'une entreprise du CRM ; sans elle, NODATA). Refusé si "
+                 "une personne du CRM porte déjà ce nom.", annotations=WRITE)
+    def create_crm_person(
+        workspace: str, crm: str, title: str, ctx: Context, fields: dict[str, str] | None = None, company: str | None = None,
+    ) -> PageRef:
+        name = target(ctx, workspace)
+        return run(lambda: fiche(name, crm_tools.create_person(name, parse(crm), title, fields or {}, optional(company))))
+
+    @server.tool(description="Change une personne d'entreprise (company : la page d'une entreprise du CRM, ou null "
+                 "pour NODATA) à une date (AAAA-MM-JJ, aujourd'hui par défaut) ; son parcours garde l'ancienne, ses "
+                 "actions passées aussi.", annotations=WRITE)
+    def change_crm_company(workspace: str, person: str, company: str | None, ctx: Context, date: str | None = None) -> Saved:
+        name = target(ctx, workspace)
+        return run(lambda: Saved(workspace=name, page=person, version=crm_tools.change_company(name, parse(person), optional(company), date)))
+
+    @server.tool(description="Ajoute une action à une personne d'un CRM : direction IN (elle vient vers nous) ou OUT "
+                 "(nous allons vers elle), un titre, une date (AAAA-MM-JJ, aujourd'hui par défaut), un canal (appel, "
+                 "e-mail, rendez-vous, courrier, salon, réseau social, autre) et une description facultatifs. Une action "
+                 f"IN naît en TODO ; une action OUT au statut donné, Done par défaut ({STATUS_FIELD}) Signée par la clé.",
+                 annotations=WRITE)
+    def add_crm_action(
+        workspace: str, person: str, direction: str, title: str, ctx: Context, date: str | None = None,
+        status: str | None = None, channel: str = "", description: str = "",
+    ) -> PageRef:
+        name = target(ctx, workspace)
+        return run(lambda: fiche(name, crm_tools.add_action(
+            name, parse(person), author(ctx), direction=direction, title=title, date=date, status=status,
+            channel=channel, description=description,
+        )))
+
+    @server.tool(description=f"Modifie une action d'un CRM (page donnée par read_crm ou read_crm_person) : seulement "
+                 f"ce qui est donné (statut : {STATUS_FIELD} titre, date, canal, description, direction). Son auteur, sa "
+                 "personne et son entreprise ne changent pas.", annotations=WRITE)
+    def update_crm_action(
+        workspace: str, action: str, ctx: Context, status: str | None = None, title: str | None = None,
+        date: str | None = None, channel: str | None = None, description: str | None = None, direction: str | None = None,
+    ) -> Saved:
+        name = target(ctx, workspace)
+        return run(lambda: Saved(workspace=name, page=action, version=crm_tools.update_action(
+            name, parse(action), status=status, title=title, date=date, channel=channel, description=description,
+            direction=direction,
+        )))
+
     move = MovePage(repository)
     rename = RenamePageNow(repository)
     delete = DeletePage(repository)
