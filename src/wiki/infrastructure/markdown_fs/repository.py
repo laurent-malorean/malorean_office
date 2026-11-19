@@ -194,15 +194,21 @@ class FileSystemWorkspaceRepository:
         return restored
 
     def _rebase_links(self, path: Path, original: PageId, restored: PageId) -> None:
-        """Une page restaurée ailleurs : ses liens, et ceux de ses enfants, sont récrits depuis leur nouvelle place."""
+        """Une page restaurée ailleurs : ses liens, et ceux de ses enfants, sont récrits depuis leur nouvelle place.
+        Les fichiers cachés (ou dans un dossier caché) et ceux qui ne sont pas en UTF-8 ne sont pas des pages : ignorés."""
+        folder = path.with_suffix("")
+        children = (child.relative_to(folder) for child in sorted(folder.rglob(f"*{_EXTENSION}")))
         pages = [(path, restored)] + [
-            (child, PageId(restored.segments + child.relative_to(path.with_suffix("")).with_suffix("").parts))
-            for child in sorted(path.with_suffix("").rglob(f"*{_EXTENSION}"))
-            if not child.name.startswith(".")
+            (folder / child, PageId(restored.segments + child.with_suffix("").parts))
+            for child in children
+            if not any(part.startswith(".") for part in child.parts)
         ]
         for file, page_id in pages:
             old_id = PageId(original.segments + page_id.segments[len(restored.segments) :])
-            raw = file.read_text(encoding="utf-8")
+            try:
+                raw = file.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue
             header, body = split_header(raw)
             rebased = rebase_links(body, old_id, page_id, (original, restored))
             if rebased != body:

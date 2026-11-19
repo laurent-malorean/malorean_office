@@ -205,3 +205,18 @@ def test_trashing_while_a_concurrent_request_just_trashed_the_page_is_not_found(
     with pytest.raises(PageNotFound):
         repo.trash_page("doc", API)
     assert len(repo.list_trash("doc")) == 1
+
+
+def test_restoring_elsewhere_skips_hidden_and_unreadable_files(root, repo):
+    write(root, "doc/accueil/glossaire.md", "Glossaire.")
+    write(root, "doc/accueil/architecture/api/.assets/notes.md", "[G](../../../glossaire.md)")
+    (root / "doc/accueil/architecture/api/latin1.md").write_bytes("[G](../../glossaire.md) é".encode("latin-1"))
+    write(root, "doc/accueil/architecture/api/v1.md", "[G](../../glossaire.md)")
+    api_entry = repo.trash_page("doc", API)
+    repo.trash_page("doc", ARCHI)
+
+    repo.restore_page("doc", api_entry.id, PageId.parse("accueil"))
+
+    assert (root / "doc/accueil/api/v1.md").read_text(encoding="utf-8") == "[G](../glossaire.md)"
+    assert (root / "doc/accueil/api/.assets/notes.md").read_text(encoding="utf-8") == "[G](../../../glossaire.md)"
+    assert (root / "doc/accueil/api/latin1.md").read_bytes() == "[G](../../glossaire.md) é".encode("latin-1")
