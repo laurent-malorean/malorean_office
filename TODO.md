@@ -120,7 +120,7 @@ Détail et décisions : `spec/crm.md`. Cinq livrables, chacun utilisable seul, d
 Audit du 28 octobre 2026 ; règles dans `spec/code.md`, vocabulaire dans `docs/ontology.md`. Chaque écart se traite en TDD.
 
 - [x] 1. Test d'architecture : le sens des dépendances entre couches est vérifié automatiquement (au pré-commit)
-- [ ] 2. `api/ai_crm.py` : descendre la logique dans l'application (actions ouvertes par personne, « ne changer que ce qui est donné », date du jour par défaut) ; plus d'accès direct au dépôt
+- [x] 2. `api/ai_crm.py` : descendre la logique dans l'application (actions ouvertes par personne, « ne changer que ce qui est donné », date du jour par défaut) ; plus d'accès direct au dépôt
 - [ ] 3. Horloge injectée (port) : fin de `today()` / `now()` en dur dans l'application et l'API (`application/crm.py`, `application/kanban_comments.py`, `api/ai_crm.py`)
 - [ ] 4. `AddAction` et `UpdateAction` : 10 paramètres, à regrouper ; 19 fonctions dépassent 6 paramètres
 - [ ] 5. 10 `except Exception` / `BaseException` : garder ceux qui sont à une frontière et le dire, supprimer les autres
@@ -131,4 +131,4 @@ Audit du 28 octobre 2026 ; règles dans `spec/code.md`, vocabulaire dans `docs/o
 
 ## Plus tard
 
-- [ ] Mise en ligne : Tailscale Funnel + `.env` (WIKI_PUBLIC_URL, WIKI_SECURE_COOKIES) — voir docs/chatgpt.md
+- [ ] Mise en ligne : Tailscale Funnel + `.env` (WIKI_SECURE_COOKIES) — voir docs/chatgpt.md

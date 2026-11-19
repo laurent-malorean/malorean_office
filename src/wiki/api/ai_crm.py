@@ -4,7 +4,6 @@ ne suit pas les versions). Une fiche se désigne par sa page ; une action écrit
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import date as calendar
 
 from pydantic import BaseModel, Field
 
@@ -12,16 +11,16 @@ from wiki.application.ai_writing import CreatePageAtEnd
 from wiki.application.crm import (
     ActionEntry,
     AddAction,
+    ChangeAction,
     ChangeCompany,
     CreateCompany,
     CreatePerson,
     OpenCompany,
     OpenCrm,
     OpenPerson,
-    UpdateAction,
 )
 from wiki.application.ports import WorkspaceRepository
-from wiki.domain.crm import CRM_TYPE, NotAnAction, action_of, is_action, is_open
+from wiki.domain.crm import CRM_TYPE
 from wiki.domain.model import TYPE_PROPERTY, PageId, PageSummary
 
 STATUS_FIELD = "TODO, Progress, WaitingFor (en cours) ; Done, Cancel (terminées)."
@@ -112,7 +111,6 @@ def _action(entry: ActionEntry, titles: Mapping[str, str], person: PageSummary |
 
 class AiCrmTools:
     def __init__(self, repository: WorkspaceRepository) -> None:
-        self._repository = repository
         self._create_at_end = CreatePageAtEnd(repository)
         self._open_crm = OpenCrm(repository)
         self._open_person = OpenPerson(repository)
@@ -121,7 +119,7 @@ class AiCrmTools:
         self._create_person = CreatePerson(repository)
         self._change_company = ChangeCompany(repository)
         self._add_action = AddAction(repository)
-        self._update_action = UpdateAction(repository)
+        self._change_action = ChangeAction(repository)
 
     def create_crm(self, workspace: str, parent: PageId, title: str, section: str | None) -> PageSummary:
         return self._create_at_end(workspace, parent, title, "", {TYPE_PROPERTY: CRM_TYPE}, section).page
@@ -129,16 +127,12 @@ class AiCrmTools:
     def read_crm(self, workspace: str, crm: PageId) -> AiCrm:
         view = self._open_crm(workspace, crm)
         actions = [_action(a, view.company_titles, a.person) for a in view.actions]
-        open_by_person = {}
-        for a in view.actions:
-            if a.person and is_open(a.action.status):
-                open_by_person[a.person.id] = open_by_person.get(a.person.id, 0) + 1
         return AiCrm(
             workspace=workspace, page=str(crm), title=view.page.title,
             companies=[AiFiche(page=str(c.id), title=c.title) for c in view.companies],
             people=[AiPersonLine(page=str(p.page.id), title=p.page.title, company=p.company, function=p.function,
-                                 open_actions=open_by_person.get(p.page.id, 0)) for p in view.people],
-            actions=actions, open_actions=sum(1 for a in view.actions if is_open(a.action.status)),
+                                 open_actions=p.open_actions) for p in view.people],
+            actions=actions, open_actions=view.open_actions,
         )
 
     def read_person(self, workspace: str, person: PageId) -> AiPerson:
@@ -171,19 +165,10 @@ class AiCrmTools:
         return self._create_person(workspace, crm, title, fields, company)
 
     def change_company(self, workspace: str, person: PageId, company: PageId | None, day: str | None) -> str:
-        version = self._repository.get_page(workspace, person).version
-        return self._change_company(workspace, person, company, day or calendar.today().isoformat(), version)
+        return self._change_company(workspace, person, company, day)
 
     def add_action(self, workspace: str, person: PageId, author: str, **fields) -> PageSummary:
-        fields["date"] = fields.get("date") or calendar.today().isoformat()
         return self._add_action(workspace, person, author=author, **fields)
 
     def update_action(self, workspace: str, action: PageId, **changes) -> str:
-        """Seulement ce qui est donné ; le reste de l'action ne change pas."""
-        page = self._repository.get_page(workspace, action)
-        if not is_action(page):
-            raise NotAnAction(f"« {page.title} » n'est pas une action d'un CRM")
-        current = action_of(page)
-        given = {name: value for name, value in changes.items() if value is not None}
-        fields = {name: getattr(current, name) for name in ("direction", "status", "date", "title", "channel", "description")}
-        return self._update_action(workspace, action, page.version, **(fields | given))
+        return self._change_action(workspace, action, **changes)

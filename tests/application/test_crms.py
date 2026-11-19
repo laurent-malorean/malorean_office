@@ -5,10 +5,13 @@ texte de sa page."""
 
 from pathlib import Path
 
+from datetime import date
+
 import pytest
 
 from wiki.application.crm import (
     AddAction,
+    ChangeAction,
     ChangeCompany,
     CreateCompany,
     CreateCrm,
@@ -436,3 +439,63 @@ def test_a_restored_company_does_not_take_back_its_people(repo):
 
     assert companies_of(repo)["Jean Dupont"] == "NODATA"
     assert [c.title for c in OpenCrm(repo)("doc", CRM).companies] == ["Acme", "Globex"]
+
+
+def test_the_crm_counts_the_open_actions_of_each_person_and_of_the_whole_crm(repo):
+    jean(repo)
+    CreatePerson(repo)("doc", CRM, "Marie Martin", {})
+    add(repo, direction="OUT", title="À rappeler", status="TODO")
+    add(repo, direction="OUT", title="Attente", status="WaitingFor")
+    add(repo, direction="OUT", title="Fait", status="Done")
+    add(repo, direction="OUT", title="Abandonnée", status="Cancel")
+
+    view = OpenCrm(repo)("doc", CRM)
+
+    assert [(p.page.title, p.open_actions) for p in view.people] == [("Jean Dupont", 2), ("Marie Martin", 0)]
+    assert view.open_actions == 2
+
+
+def test_an_action_changes_only_what_is_given(repo):
+    jean(repo)
+    add(repo, direction="OUT", status="WaitingFor", channel="appel", description="Rappeler.")
+
+    ChangeAction(repo)("doc", DEVIS, status="Done")
+
+    assert OpenPerson(repo)("doc", JEAN).actions[0].action == (
+        Action("OUT", "Done", "2026-10-26", "Demande de devis", "appel", "Rappeler.", "laurent", "NODATA", "jean-dupont")
+    )
+
+
+def test_changing_an_action_on_the_version_of_the_moment_gives_the_new_version(repo):
+    jean(repo)
+    add(repo)
+
+    new_version = ChangeAction(repo)("doc", DEVIS, title="Devis envoyé")
+
+    assert new_version == version(repo, DEVIS)
+
+
+def test_only_an_action_can_be_changed_as_an_action(repo):
+    jean(repo)
+
+    with pytest.raises(NotAnAction):
+        ChangeAction(repo)("doc", JEAN, status="Done")
+
+
+def test_an_action_added_without_a_date_is_dated_today(repo):
+    jean(repo)
+
+    added = AddAction(repo)("doc", JEAN, author="laurent", direction="OUT", title="Appel")
+
+    assert OpenPerson(repo)("doc", JEAN).actions[0].action.date == date.today().isoformat()
+    assert added.id.segments[-1].startswith(date.today().isoformat())
+
+
+def test_a_person_changes_company_today_on_the_version_of_the_moment_by_default(repo):
+    jean(repo)
+    companies(repo)
+
+    ChangeCompany(repo)("doc", JEAN, ACME)
+
+    view = OpenPerson(repo)("doc", JEAN)
+    assert (view.company, [(s.company, s.start) for s in view.career]) == ("Acme", [("Acme", date.today().isoformat())])

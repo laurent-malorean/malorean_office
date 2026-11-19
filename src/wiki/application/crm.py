@@ -10,6 +10,7 @@ cours, effacé une fois fini ; chaque étape se refait sans dommage : interrompu
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date as calendar
@@ -43,6 +44,7 @@ from wiki.domain.crm import (
     is_action,
     is_company,
     is_crm,
+    is_open,
     is_person,
     ordered,
     updated,
@@ -84,6 +86,7 @@ class PersonLine:
     company_id: PageId | None  # None : NODATA
     company: str  # le titre de son entreprise, ou NODATA
     function: str
+    open_actions: int = 0  # ses actions en cours
 
 
 @dataclass(frozen=True)
@@ -93,6 +96,11 @@ class CrmView:
     people: tuple[PersonLine, ...]
     actions: tuple[CrmAction, ...]  # celles de toutes ses personnes, en cours d'abord
     company_titles: Mapping[str, str]  # le nom de la page d'une entreprise → son titre
+
+    @property
+    def open_actions(self) -> int:
+        """Les actions en cours de tout le CRM."""
+        return sum(is_open(a.action.status) for a in self.actions)
 
 
 @dataclass(frozen=True)
@@ -167,8 +175,10 @@ class OpenCrm:
             CrmAction(a.id, a.version, a.action, people[a.action.person].summary if a.action.person in people else None)
             for a in _actions(self._repository, workspace, crm_id)
         )
+        open_by_person = Counter(a.action.person for a in actions if is_open(a.action.status))
         lines = tuple(
-            PersonLine(p.summary, *_company(crm_id, company_of(p), titles), _property(p, "fonction")) for p in people.values()
+            PersonLine(p.summary, *_company(crm_id, company_of(p), titles), _property(p, "fonction"), open_by_person[name])
+            for name, p in people.items()
         )
         return CrmView(page.summary, tuple(c.summary for c in companies), lines, actions, titles)
 
@@ -249,13 +259,16 @@ class ChangeCompany:
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
 
-    def __call__(self, workspace: str, person_id: PageId, company: PageId | None, day: str, version: str) -> str:
-        _person_page(self._repository, workspace, person_id)
+    def __call__(
+        self, workspace: str, person_id: PageId, company: PageId | None, day: str | None = None, version: str | None = None
+    ) -> str:
+        """day : aujourd'hui par défaut ; version : celle du moment par défaut (une IA ne suit pas les versions)."""
+        page = _person_page(self._repository, workspace, person_id)
         if company is not None:
             _company_in(self._repository, workspace, _crm_of(person_id), company)
         career, _ = self._repository.read_typed(workspace, person_id, PERSON_TYPE)
-        changed = change_company(career, company.segments[-1] if company else "", day)
-        return self._repository.write_typed(workspace, person_id, PERSON_TYPE, changed, version)
+        changed = change_company(career, company.segments[-1] if company else "", day or calendar.today().isoformat())
+        return self._repository.write_typed(workspace, person_id, PERSON_TYPE, changed, version or page.version)
 
 
 class OpenPerson:
@@ -292,11 +305,12 @@ class AddAction:
         self._repository = repository
 
     def __call__(
-        self, workspace: str, person_id: PageId, *, direction: str, date: str, title: str, status: str | None = None,
-        channel: str = "", description: str = "", author: str = "",
+        self, workspace: str, person_id: PageId, *, direction: str, title: str, date: str | None = None,
+        status: str | None = None, channel: str = "", description: str = "", author: str = "",
     ) -> PageSummary:
+        """date : aujourd'hui par défaut."""
         page = _person_page(self._repository, workspace, person_id)
-        action = Action(direction, initial_status(direction, status), date, title, channel, description, author,
+        action = Action(direction, initial_status(direction, status), date or calendar.today().isoformat(), title, channel, description, author,
                         company_of(page), person_id.segments[-1])
         folder = _folder(self._repository, workspace, _crm_of(person_id), ACTIONS_FOLDER)
         name = page_name(f"{action.date} {action.title}")
@@ -325,6 +339,26 @@ class UpdateAction:
             raise NotAnAction(f"« {page.title} » n'est pas une action d'un CRM")
         after = updated(action_of(page), Action(direction, status, date, title, channel, description))
         return self._repository.write_typed(workspace, action_id, ACTION_TYPE, after, version)
+
+
+class ChangeAction:
+    """Change d'une action seulement ce qui est donné ; le reste ne change pas. Sur la version du moment : une IA ne
+    suit pas les versions. Rend la nouvelle version."""
+
+    _FIELDS = ("direction", "status", "date", "title", "channel", "description")
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+        self._update = UpdateAction(repository)
+
+    def __call__(self, workspace: str, action_id: PageId, **changes: str | None) -> str:
+        page = self._repository.get_page(workspace, action_id)
+        if not is_action(page):
+            raise NotAnAction(f"« {page.title} » n'est pas une action d'un CRM")
+        current = action_of(page)
+        given = {name: value for name, value in changes.items() if value is not None}
+        fields = {name: getattr(current, name) for name in self._FIELDS}
+        return self._update(workspace, action_id, page.version, **(fields | given))
 
 
 class DeleteAction:
