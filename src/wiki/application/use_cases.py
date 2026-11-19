@@ -586,6 +586,12 @@ class Extractor(Protocol):
     def extract(self, content: bytes, url: str) -> str: ...
 
 
+class Browser(Protocol):
+    """Affiche une page comme un navigateur (JavaScript exécuté) ; rend son HTML. FetchError si impossible."""
+
+    def render(self, url: str) -> bytes: ...
+
+
 @dataclass(frozen=True)
 class ImportResult:
     page: PageSummary
@@ -603,7 +609,9 @@ _HTML_TYPES = {"text/html", "application/xhtml+xml", ""}
 class ImportPage:
     """Crée une page enfant à partir d'une adresse, avec sa source en propriété. Le contenu principal de la page
     (sans menus ni publicités) va sous « Transcript » quand le wiki peut le récupérer ; sinon, la page est créée
-    quand même et la réponse dit pourquoi (une IA peut alors fournir son transcript). Un PDF est importé comme tel."""
+    quand même et la réponse dit pourquoi (une IA peut alors fournir son transcript). Un PDF est importé comme tel.
+    Avec un navigateur (fonctionnalité facultative), une page sans texte est réessayée en l'affichant : c'est le cas
+    des pages construites en JavaScript."""
 
     def __init__(
         self,
@@ -612,12 +620,14 @@ class ImportPage:
         extractor: Extractor,
         import_pdf: ImportPdf,
         max_bytes: int,
+        browser: Browser | None = None,
     ) -> None:
         self._repository = repository
         self._fetcher = fetcher
         self._extractor = extractor
         self._import_pdf = import_pdf
         self._max_bytes = max_bytes
+        self._browser = browser
         self._create = CreateChildPage(repository)
 
     def __call__(
@@ -640,8 +650,13 @@ class ImportPage:
                 markdown = self._extractor.extract(download.content.read(), url).strip()
             else:
                 raise NotAWebPage(f"ce n'est pas une page web ({download.content_type})")
+        reason = "page construite en JavaScript, ou sans texte : son contenu n'est pas dans ce qu'envoie le site"
+        if not markdown and self._browser is not None and download.content_type in _HTML_TYPES:
+            try:
+                markdown = self._extractor.extract(self._browser.render(url), url).strip()
+            except FetchError as error:
+                reason = f"page construite en JavaScript, et le navigateur n'a pas pu l'afficher ({error})"
         if not markdown:
-            reason = "page construite en JavaScript, ou sans texte : son contenu n'est pas dans ce qu'envoie le site"
             return self._without_content(workspace, parent_id, url, title, position, version, reason)
         page = self._create(
             workspace, parent_id, title, position, version,

@@ -41,6 +41,25 @@ class Extractor:
         return self.text
 
 
+class ContentByPage:
+    """Extracteur qui reconnaît la page affichée par le navigateur."""
+
+    def extract(self, content, url):
+        return "Le contenu affiché par le navigateur." if content == b"<html>rendue</html>" else ""
+
+
+class Browser:
+    def __init__(self, html=b"<html>rendue</html>", error=None):
+        self.html, self.error = html, error
+        self.calls = []
+
+    def render(self, url):
+        self.calls.append(url)
+        if self.error:
+            raise self.error
+        return self.html
+
+
 @pytest.fixture
 def repo():
     repo = InMemoryWorkspaceRepository()
@@ -49,9 +68,9 @@ def repo():
     return repo
 
 
-def importer(repo, fetcher=None, extractor=None, later=None):
+def importer(repo, fetcher=None, extractor=None, later=None, browser=None):
     pdf = ImportPdf(repo, fetcher or Fetcher(), Transcriber(), later or Later(), max_bytes=1000)
-    return ImportPage(repo, fetcher or Fetcher(), extractor or Extractor(), pdf, max_bytes=1000)
+    return ImportPage(repo, fetcher or Fetcher(), extractor or Extractor(), pdf, max_bytes=1000, browser=browser)
 
 
 def version(repo):
@@ -94,6 +113,52 @@ def test_a_page_built_in_javascript_creates_the_page_and_says_why(repo):
     assert "JavaScript" in result.reason
     assert page(repo).properties == (Property("source", URL),)
     assert source(repo).startswith("## Transcript\n\n_Contenu non récupéré : ")
+
+
+# --- Avec le navigateur (fonctionnalité activée) : seulement quand la page n'a pas de texte sans lui ---
+
+
+def test_a_page_built_in_javascript_is_imported_through_the_browser(repo):
+    browser = Browser()
+
+    result = run(repo, extractor=ContentByPage(), browser=browser)
+
+    assert result.content_imported and result.reason is None
+    assert browser.calls == [URL]
+    assert source(repo) == "## Transcript\n\nLe contenu affiché par le navigateur."
+    assert page(repo).properties == (Property("source", URL), Property("transcript", "wiki"))
+
+
+def test_the_browser_is_not_used_when_the_page_already_has_its_text(repo):
+    browser = Browser()
+
+    run(repo, browser=browser)
+
+    assert browser.calls == []
+    assert source(repo) == "## Transcript\n\n### Le DDD\n\nLe métier au centre."
+
+
+def test_a_page_still_empty_in_the_browser_creates_the_page_and_says_why(repo):
+    result = run(repo, extractor=Extractor(text=""), browser=Browser())
+
+    assert not result.content_imported
+    assert "JavaScript" in result.reason
+
+
+def test_a_browser_failure_creates_the_page_and_says_why(repo):
+    result = run(repo, extractor=ContentByPage(), browser=Browser(error=FetchError("délai dépassé")))
+
+    assert not result.content_imported
+    assert "navigateur" in result.reason
+    assert page(repo).properties == (Property("source", URL),)
+
+
+def test_the_browser_is_not_used_when_the_site_refuses_the_page(repo):
+    browser = Browser()
+
+    run(repo, fetcher=Fetcher(error=FetchError("le site répond 403", 403)), browser=browser)
+
+    assert browser.calls == []
 
 
 @pytest.mark.parametrize(
