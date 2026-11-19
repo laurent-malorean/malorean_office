@@ -119,7 +119,13 @@ Historique et plan des versions successives. Référence fonctionnelle complète
 
 ### Suppression
 
-14. **Corbeille** : suppression avec les enfants, liens qui ne mènent plus nulle part, restauration avec les enfants, rangement sous la page principale si le parent est encore dans la corbeille ; la page principale ne peut pas être supprimée.
+14. **Corbeille** : suppression avec les enfants, liens qui ne mènent plus nulle part, restauration avec les enfants, rangement sous la page principale si le parent est encore dans la corbeille ; la page principale ne peut pas être supprimée. — *terminée*
+    - Bouton corbeille en haut de la page (absent sur la page principale), avec confirmation indiquant le nombre de pages enfants emportées ; on revient ensuite sur la page parente.
+    - Le lien vers une page supprimée reste dans le texte, affiché comme cassé ; il fonctionne de nouveau si la page est restaurée à sa place.
+    - « Corbeille » en bas de la barre latérale : pages supprimées, la plus récente d'abord, avec date, nombre de pages enfants et ancien emplacement.
+    - Une page restaurée sous la page principale (parent absent) change d'emplacement : les liens qui pointaient vers son ancien emplacement restent cassés.
+    - Restauration refusée si une page porte déjà ce nom à l'endroit visé ; la page reste alors dans la corbeille.
+    - Chaque workspace a sa propre corbeille, qui ne se vide pas.
 
 ### À part
 

@@ -21,7 +21,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 
 ## Suppression
 
-- [ ] 14. Corbeille : supprimer avec les enfants, liens cassés, restaurer
+- [x] 14. Corbeille : supprimer avec les enfants, liens cassés, restaurer
 
 ## Finitions
 
