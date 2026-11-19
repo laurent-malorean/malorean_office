@@ -57,7 +57,11 @@ Historique et plan des versions successives. Référence fonctionnelle complète
    - Comme dans Notion, chaque élément de liste est un bloc.
    - La numérotation suit la position de l'élément ; le numéro de départ écrit dans le fichier est ignoré.
    - Un contenu non pris en charge à l'intérieur d'un élément de liste s'affiche en texte brut dans cet élément.
-4. **Blocs simples à plat** : case à cocher (affichée, pas encore cliquable), citation, séparateur, bloc de code.
+4. **Blocs simples à plat** : case à cocher (affichée, pas encore cliquable), citation, séparateur, bloc de code. — *terminée*
+   - Une case à cocher s'écrit comme une puce commençant par « [ ] » ou « [x] ». Une case cochée est affichée barrée et grisée.
+   - Une case à cocher ne contient pas d'autres blocs : si le fichier en imbrique sous elle, ils s'affichent juste après elle.
+   - Une citation sur plusieurs paragraphes garde un paragraphe par ligne.
+   - Le langage indiqué sur un bloc de code est ignoré.
 5. **Callouts** au format Obsidian : type, couleur, icône, titre facultatif.
 6. **Mises en forme en ligne** : barré, code dans la ligne, liens externes.
 7. **Liens vers une page du workspace** ; un lien vers une page absente s'affiche comme cassé.
