@@ -215,7 +215,8 @@ export function notesEditor({ workspace, pageId, sheet, save, redraw }) {
 
 // Un bouton qui ouvre la saisie d'un nom (nouvelle personne, nouvelle entreprise) ; Entrée crée, Échap ferme.
 // create(nom) rend la fiche créée, qu'on ouvre.
-export function nameInput({ workspace, button, label, create, created }) {
+// navigate : false pour une fiche qui n'a pas de page à ouvrir (un projet) : onCreated relit alors l'écran.
+export function nameInput({ workspace, button, label, create, created, navigate = true, onCreated }) {
   const row = el("div", { class: "crm-adding" });
   const open = () => {
     const input = el("input", { class: "crm-input", type: "text", placeholder: label, "aria-label": label });
@@ -226,7 +227,8 @@ export function nameInput({ workspace, button, label, create, created }) {
       try {
         const page = await create(input.value);
         notify(created(page.title));
-        location.hash = pageHref(workspace, page.id);
+        if (navigate) location.hash = pageHref(workspace, page.id);
+        else (row.replaceChildren(), await onCreated?.());
       } catch (error) {
         notify(error.message, "error");
       }

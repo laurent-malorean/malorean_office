@@ -996,6 +996,16 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .crm-card-badge, .crm-action-badge { display: inline-block; padding: 1px 8px; border-radius: 999px; color: #ffffff; font-size: 12px; font-weight: 600; line-height: 1.5; }
 .crm-card-badge.late, .crm-action-badge.late { background: var(--late); }
 .crm-card-badge.today, .crm-action-badge.today { background: var(--due); color: #1c1202; }
+.crm-project-row { display: flex; align-items: center; gap: 10px; padding: 6px; }
+.crm-project-name { flex: 1; min-width: 0; }
+.crm-swatch { flex: none; width: 26px; height: 26px; padding: 0; border: 2px solid var(--border); border-radius: 50%; cursor: pointer; }
+.crm-project-open { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.crm-project-late { padding: 0 8px; border-radius: 999px; background: var(--late); color: #ffffff; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.crm-palette { display: grid; grid-template-columns: repeat(10, 28px); gap: 6px; padding: 4px 8px 10px 44px; }
+.crm-palette-color { width: 28px; height: 28px; padding: 0; border: 2px solid transparent; border-radius: 50%; cursor: pointer; }
+.crm-palette-color[aria-pressed="true"] { border-color: var(--fg); box-shadow: inset 0 0 0 2px var(--bg); }
+.crm-palette-color:disabled { opacity: 0.22; cursor: not-allowed; }
+@media (max-width: 640px) { .crm-palette { grid-template-columns: repeat(5, 28px); padding-left: 8px; } }
 .crm-late-count { min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--late); color: #ffffff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
 .crm-card-person { margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 /* Entreprises du CRM : l'onglet, la fiche d'une entreprise, le parcours et le changement d'entreprise d'une personne. */

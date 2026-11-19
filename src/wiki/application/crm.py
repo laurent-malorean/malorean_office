@@ -172,7 +172,7 @@ class OpenCrm:
             PersonLine(p.summary, *company_ref(crm_id, company_of(p), titles), property_of(p, "fonction"), open_by_person[name])
             for name, p in people.items()
         )
-        projects = tuple(ProjectLine(p.summary, project_color_of(p)) for p in project_pages(self._repository, workspace, crm_id))
+        projects = tuple(ProjectLine(p.summary, project_color_of(p), p.version) for p in project_pages(self._repository, workspace, crm_id))
         return CrmView(page.summary, tuple(c.summary for c in companies), lines, actions, titles, projects)
 
 

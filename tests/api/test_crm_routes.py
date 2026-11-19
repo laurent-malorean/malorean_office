@@ -13,6 +13,9 @@ from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceReposi
 PERSON = "/api/workspaces/doc/crm-person/accueil/clients/personnes/jean-dupont"
 ACTIONS = "/api/workspaces/doc/crm-actions/accueil/clients/personnes/jean-dupont"
 DEVIS = "/api/workspaces/doc/crm-action/accueil/clients/actions/2026-10-26-demande-de-devis"
+PROJECTS = "/api/workspaces/doc/crm-projects/accueil/clients"
+SITE = "/api/workspaces/doc/crm-project/accueil/clients/projets/refonte-du-site"
+MOBILE = "/api/workspaces/doc/crm-project/accueil/clients/projets/site-mobile"
 
 
 @pytest.fixture
@@ -146,7 +149,7 @@ def test_the_crm_lists_its_people_and_the_actions_for_its_board(client):
         "id": "accueil/clients/actions/2026-10-26-demande-de-devis", "version": action_version(client),
         "person": {"id": "accueil/clients/personnes/jean-dupont", "title": "Jean Dupont"},
         "direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "channel": "e-mail",
-        "description": "", "author": "laurent", "company": "NODATA",
+        "description": "", "author": "laurent", "company": "NODATA", "project_id": None,
     }]
     assert crm["statuses"] == ["TODO", "Progress", "WaitingFor", "Done", "Cancel"]
     assert "appel" in crm["channels"]
@@ -225,3 +228,75 @@ def test_a_bad_company_change_is_refused(client):
                          json={"version": client.get(PERSON).json()["version"], "company": "accueil/clients/entreprises/x", "date": "2026-01-01"})
 
     assert unknown.status_code == 422
+
+
+# --- Les projets du CRM ---
+
+
+def projects_of(client):
+    return client.get("/api/workspaces/doc/crm/accueil/clients").json()["projects"]
+
+
+def create_two_projects(client):
+    create_crm(client)
+    client.post(PROJECTS, json={"title": "Refonte du site"})
+    client.post(PROJECTS, json={"title": "Site mobile"})
+
+
+def test_create_a_project_with_the_first_free_color_then_list_it_with_the_palette(client):
+    create_crm(client)
+
+    created = client.post(PROJECTS, json={"title": "Refonte du site"})
+
+    assert created.status_code == 201
+    assert created.json()["id"] == "accueil/clients/projets/refonte-du-site"
+    crm = client.get("/api/workspaces/doc/crm/accueil/clients").json()
+    assert [(p["id"], p["title"], p["color"]) for p in crm["projects"]] == [
+        ("accueil/clients/projets/refonte-du-site", "Refonte du site", "rouge")
+    ]
+    assert crm["projects"][0]["version"]
+    assert len(crm["colors"]) == 20 and crm["colors"][:2] == ["rouge", "corail"]
+
+
+def test_a_project_is_renamed_and_recolored_in_one_request(client):
+    create_two_projects(client)
+    version = projects_of(client)[0]["version"]
+
+    saved = client.put(SITE, json={"version": version, "title": "Refonte 2027", "color": "bleu"})
+
+    assert saved.status_code == 200 and saved.json()["version"] != version
+    assert [(p["title"], p["color"]) for p in projects_of(client)] == [("Refonte 2027", "bleu"), ("Site mobile", "corail")]
+
+
+def test_a_taken_color_a_twenty_first_project_and_an_unknown_color_are_refused(client):
+    create_two_projects(client)
+    mobile_version = projects_of(client)[1]["version"]
+
+    taken = client.post(PROJECTS, json={"title": "Salon", "color": "rouge"})
+    assert taken.status_code == 409 and "déjà prise par « Refonte du site »" in taken.json()["detail"]
+    assert client.put(MOBILE, json={"version": mobile_version, "color": "rouge"}).status_code == 409
+    unknown = client.post(PROJECTS, json={"title": "Salon", "color": "fuchsiaa"})
+    assert unknown.status_code == 422 and "couleur" in unknown.json()["detail"]
+    for number in range(3, 21):
+        assert client.post(PROJECTS, json={"title": f"Projet {number}"}).status_code == 201
+    full = client.post(PROJECTS, json={"title": "Projet 21"})
+    assert full.status_code == 409 and "20 projets au plus" in full.json()["detail"]
+
+
+def test_a_project_changed_meanwhile_is_not_overwritten_and_a_person_is_not_a_project(client):
+    create_two_projects(client)
+    create_jean(client)
+
+    assert client.put(SITE, json={"version": "périmée", "title": "X"}).status_code == 409
+    person_version = client.get(PERSON).json()["version"]
+    refused = client.put("/api/workspaces/doc/crm-project/accueil/clients/personnes/jean-dupont", json={"version": person_version, "title": "X"})
+    assert refused.status_code == 422
+
+
+def test_delete_a_project_sends_it_to_the_trash(client):
+    create_two_projects(client)
+
+    assert client.delete(SITE).status_code == 204
+
+    assert [p["title"] for p in projects_of(client)] == ["Site mobile"]
+    assert [e["title"] for e in client.get("/api/workspaces/doc/trash").json()] == ["Refonte du site"]

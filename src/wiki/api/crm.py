@@ -31,8 +31,9 @@ from wiki.application.crm import (
     SaveNotes,
     UpdateAction,
 )
+from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
 from wiki.application.ports import WorkspaceRepository
-from wiki.domain.crm import CHANNELS, STATUSES, Action
+from wiki.domain.crm import CHANNELS, PROJECT_COLORS, PROJECTS_FOLDER, STATUSES, Action
 
 
 def _id(page_id) -> str | None:
@@ -61,6 +62,7 @@ class ActionOut(BaseModel):
     author: str
     company: str  # le titre de l'entreprise du moment (ou NODATA)
     person: PageSummaryOut | None = None
+    project_id: str | None = None  # la page de son projet ; None : sans projet
 
     @classmethod
     def of(cls, entry: ActionEntry, titles: Mapping[str, str]) -> ActionOut:
@@ -68,7 +70,15 @@ class ActionOut(BaseModel):
         person = getattr(entry, "person", None)
         return cls(id=str(entry.id), version=entry.version, direction=a.direction, status=a.status, date=a.date,
                    title=a.title, channel=a.channel, description=a.description, author=a.author,
-                   company=titles.get(a.company, a.company), person=PageSummaryOut.of(person) if person else None)
+                   company=titles.get(a.company, a.company), person=PageSummaryOut.of(person) if person else None,
+                   project_id=str(entry.id.parent.parent.child(PROJECTS_FOLDER[0]).child(a.project)) if a.project else None)
+
+
+class ProjectOut(BaseModel):
+    id: str
+    title: str
+    color: str  # vide si le fichier a été modifié à la main
+    version: str
 
 
 class CrmOut(BaseModel):
@@ -77,8 +87,10 @@ class CrmOut(BaseModel):
     companies: list[PageSummaryOut]
     people: list[PersonLineOut]
     actions: list[ActionOut]
+    projects: list[ProjectOut]
     statuses: list[str] = list(STATUSES)
     channels: list[str] = list(CHANNELS)
+    colors: list[str] = list(PROJECT_COLORS)  # la palette des projets, par leur nom
 
     @classmethod
     def of(cls, view: CrmView) -> CrmOut:
@@ -87,6 +99,7 @@ class CrmOut(BaseModel):
             people=[PersonLineOut(id=str(p.page.id), title=p.page.title, company=p.company, company_id=_id(p.company_id),
                                   function=p.function) for p in view.people],
             actions=[ActionOut.of(a, view.company_titles) for a in view.actions],
+            projects=[ProjectOut(id=str(p.page.id), title=p.page.title, color=p.color, version=p.version) for p in view.projects],
         )
 
 
@@ -199,6 +212,17 @@ class ActionIn(BaseModel):
     description: str = ""
 
 
+class ProjectIn(BaseModel):
+    title: str
+    color: str | None = None  # sans couleur : la première libre
+
+
+class ProjectChangeIn(BaseModel):
+    version: str
+    title: str | None = None
+    color: str | None = None
+
+
 class NotesIn(BaseModel):
     version: str
     notes: str
@@ -292,8 +316,33 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
     return router
 
 
+def _project_routes(repository: WorkspaceRepository) -> APIRouter:
+    """Les projets du CRM : créer (la couleur est la première libre sans autre choix), renommer et recolorer, supprimer."""
+    router = APIRouter()
+    create_project = CreateProject(repository)
+    change_project = ChangeProject(repository)
+    delete_project = DeleteProject(repository)
+
+    @router.post("/api/workspaces/{workspace}/crm-projects/{page_id:path}", status_code=201)
+    def new_project(workspace: str, page_id: str, body: ProjectIn) -> PageSummaryOut:
+        return PageSummaryOut.of(create_project(workspace, parse_page_id(page_id), body.title, body.color))
+
+    @router.put("/api/workspaces/{workspace}/crm-project/{page_id:path}")
+    def put_project(workspace: str, page_id: str, body: ProjectChangeIn) -> SavedOut:
+        return SavedOut(version=change_project(workspace, parse_page_id(page_id), body.version, title=body.title, color=body.color))
+
+    @router.delete("/api/workspaces/{workspace}/crm-project/{page_id:path}", status_code=204)
+    def remove_project(workspace: str, page_id: str) -> Response:
+        """Ses actions passent à « Sans projet » ; le projet va à la corbeille, d'où il se restaure comme une page."""
+        delete_project(workspace, parse_page_id(page_id))
+        return Response(status_code=204)
+
+    return router
+
+
 def crm_routes(repository: WorkspaceRepository) -> APIRouter:
     router = APIRouter()
     router.include_router(_fiche_routes(repository))
     router.include_router(_action_routes(repository))
+    router.include_router(_project_routes(repository))
     return router

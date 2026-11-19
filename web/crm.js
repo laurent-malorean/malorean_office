@@ -14,9 +14,11 @@ import {
 } from "./crm-model.js";
 import { actionBody, actionDialog, actionItems, actionOpener, nameInput, openActionDialog, send } from "./crm-parts.js";
 
+import { projectsPanel } from "./crm-projects.js";
+
 export { attachCrmCompany, attachCrmPerson } from "./crm-sheets.js";
 
-const TABS = [["kanban", "Kanban"], ["people", "Personnes"], ["companies", "Entreprises"]];
+const TABS = [["kanban", "Kanban"], ["people", "Personnes"], ["companies", "Entreprises"], ["projects", "Projets"]];
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
 export async function attachCrm({ container, workspace, pageId, api }) {
@@ -47,6 +49,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     create: (title) => api(pageUrl(workspace, "crm-companies", pageId), { method: "POST", body: { title, fields: {} } }),
     created: (title) => `« ${title} » ajoutée au CRM.`,
   });
+  const projects = projectsPanel({ api, workspace, pageId, reload });
   const people = el("div", { class: "crm-people" });
   const companies = el("div", { class: "crm-companies" });
   const tabs = Object.fromEntries(TABS.map(([key, label]) => [key, el("button", { type: "button", role: "tab", class: "crm-tab", onclick: () => show(key) }, [label])]));
@@ -55,6 +58,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     kanban: el("div", { role: "tabpanel", "aria-label": "Kanban" }, [board]),
     people: el("div", { role: "tabpanel", "aria-label": "Personnes" }, [el("div", { class: "crm-toolbar" }, [search, newPerson.button]), newPerson.row, people]),
     companies: el("div", { role: "tabpanel", "aria-label": "Entreprises" }, [el("div", { class: "crm-toolbar" }, [newCompany.button]), newCompany.row, companies]),
+    projects: el("div", { role: "tabpanel", "aria-label": "Projets" }, [el("div", { class: "crm-toolbar" }, [projects.toolbar]), projects.row, projects.rows]),
   };
   container.replaceChildren(el("div", { class: "crm-tabs", role: "tablist" }, [...Object.values(tabs), count]), ...Object.values(panels), dialog);
 
@@ -74,6 +78,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     renderBoard();
     renderPeople();
     renderCompanies();
+    projects.render(crm);
   }
 
   // --- Kanban : une colonne par statut ; une action lâchée dans une autre colonne en prend le statut ---
@@ -189,7 +194,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   return {
     // Changé ailleurs (une IA, un autre onglet, Obsidian) : relu, sauf pendant une saisie ou un glisser.
     refresh: async () => {
-      if (dialog.open || dragging || newPerson.open() || newCompany.open() || (search.matches(":focus") && query)) return;
+      if (dialog.open || dragging || newPerson.open() || newCompany.open() || projects.busy() || (search.matches(":focus") && query)) return;
       await reload();
     },
   };

@@ -48,10 +48,12 @@ class ActionEntry:
 
 @dataclass(frozen=True)
 class ProjectLine:
-    """Un projet du CRM dans sa liste : sa page et sa couleur (vide si le fichier a été modifié à la main)."""
+    """Un projet du CRM dans sa liste : sa page, sa couleur (vide si le fichier a été modifié à la main) et sa version,
+    pour le modifier."""
 
     page: PageSummary
     color: str
+    version: str = ""
 
 
 def crm_of(page_id: PageId) -> PageId:

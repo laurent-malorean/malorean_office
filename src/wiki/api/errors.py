@@ -19,7 +19,18 @@ from wiki.application.ports import (
     WorkspaceNotFound,
 )
 from wiki.application.imports import NotAPdf, NotAWebPage
-from wiki.domain.crm import InvalidAction, InvalidCompanyChange, NotACompany, NotACrm, NotAnAction, NotAPerson
+from wiki.domain.crm import (
+    ColorTaken,
+    InvalidAction,
+    InvalidCompanyChange,
+    InvalidProject,
+    NotACompany,
+    NotACrm,
+    NotAnAction,
+    NotAPerson,
+    NotAProject,
+    TooManyProjects,
+)
 from wiki.domain.kanban import InvalidBoard, NotABoard
 from wiki.domain.mindmap import InvalidMindMap, NodeNotFound, NotAMindMap
 from wiki.domain.editing import AmbiguousSection, InvalidBlockPosition, SectionNotFound
@@ -57,6 +68,10 @@ _ERRORS: list[tuple[type[Exception], int, str]] = [
     (NotAnAction, 422, "{error}"),
     (NotACompany, 422, "{error}"),
     (InvalidCompanyChange, 422, "changement d'entreprise refusé : {error}"),
+    (ColorTaken, 409, "{error}"),
+    (TooManyProjects, 409, "{error}"),
+    (InvalidProject, 422, "projet refusé : {error}"),
+    (NotAProject, 422, "{error}"),
     (SectionNotFound, 422, "Section introuvable : {error}."),
     (AmbiguousSection, 422, "Section ambiguë : {error}."),
     (InvalidWorkspace, 422, "workspace invalide : {error}"),
