@@ -88,7 +88,11 @@ Historique et plan des versions successives. Référence fonctionnelle complète
    - Le Markdown modifié est le corps de la page : l'en-tête du fichier (titre) est conservé tel quel.
    - Quitter la page avec des modifications non enregistrées demande confirmation.
    - L'écriture d'un fichier est atomique : jamais de fichier à moitié écrit.
-10. **Modifier le titre d'une page** (le nom du fichier ne change pas).
+10. **Modifier le titre d'une page** (le nom du fichier ne change pas). — *terminée*
+    - Comme dans Notion, le titre se modifie sur place : Entrée ou clic ailleurs enregistre, Échap annule.
+    - Un titre tient sur une ligne ; les espaces en trop sont retirés ; un titre vide est refusé.
+    - La page garde son nom de fichier, donc sa place et les liens vers elle restent valables.
+    - Seule la ligne du titre change dans l'en-tête du fichier ; le reste de l'en-tête est conservé.
 11. **Créer un workspace** avec sa page principale.
 12. **Édition par blocs**, comme dans Notion : modifier un bloc, insérer un bloc entre deux blocs, supprimer, monter, descendre. Coexiste avec la modification du Markdown entier. Le choix d'un front sans build y sera réexaminé.
 13. **Créer une page enfant depuis un endroit de la page** : le lien vers la nouvelle page apparaît à cet endroit ; nom de fichier dérivé du titre ; refus si le nom existe déjà sous la même page.

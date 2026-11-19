@@ -14,7 +14,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 ## Écriture
 
 - [x] 9. Modifier tout le Markdown d'une page (refus si le fichier a changé entre-temps)
-- [ ] 10. Modifier le titre d'une page
+- [x] 10. Modifier le titre d'une page
 - [ ] 11. Créer un workspace
 - [ ] 12. Édition par blocs : modifier, insérer entre deux blocs, supprimer, monter, descendre
 - [ ] 13. Créer une page enfant depuis un endroit de la page
