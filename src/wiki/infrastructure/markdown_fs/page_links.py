@@ -52,7 +52,7 @@ def _href(parts: list[str]) -> str:
 
 # « [texte](lien) » et définition « [1]: lien » ; le lien est le groupe « href ».
 _INLINE_HREF = re.compile(r"(?<=\]\()(?P<href>[^)\s]+)")
-_DEFINITION_HREF = re.compile(r"^(?P<lead> {0,3}\[[^\]]+\]:[ \t]*)(?P<href>\S+)")
+_DEFINITION_HREF = re.compile(r"^(?P<lead> {0,3}\[[^\]]+\]:[ \t]*)(?P<href>\S+)", re.MULTILINE)
 _BACKTICKS = re.compile(r"`+")
 _md = MarkdownIt("commonmark")
 _SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
@@ -82,17 +82,18 @@ def rebase_links(markdown: str, old: PageId, new: PageId, moved: tuple[PageId, P
             return _href(["", *wanted.segments]) + fragment
         return page_href(new, wanted) + fragment
 
-    def rebase_text(text: str) -> str:
-        return _INLINE_HREF.sub(lambda m: rebase(m["href"]), text)
-
-    def rebase_line(line: str) -> str:
-        """Hors du code dans la ligne (`…`)."""
-        parts, start = [], 0
-        for begin, end in _code_spans(line):
-            parts += [rebase_text(line[start:begin]), line[begin:end]]
-            start = end
-        parts.append(rebase_text(line[start:]))
-        return _DEFINITION_HREF.sub(lambda m: m["lead"] + rebase(m["href"]), "".join(parts))
+    def rebase_paragraph(text: str) -> str:
+        """Les lignes d'un même paragraphe : le code dans la ligne (`…`) peut y passer d'une ligne à l'autre."""
+        spans = _code_spans(text)
+        changes = [
+            (match.start("href"), match.end("href"), rebase(match["href"]))
+            for pattern in (_INLINE_HREF, _DEFINITION_HREF)
+            for match in pattern.finditer(text)
+            if not any(begin <= match.start() < end for begin, end in spans)
+        ]
+        for start, end, href in sorted(changes, reverse=True):
+            text = text[:start] + href + text[end:]
+        return text
 
     # Lignes des blocs de code (délimités ou indentés), repérées comme le fait l'affichage.
     code = {
@@ -101,8 +102,17 @@ def rebase_links(markdown: str, old: PageId, new: PageId, moved: tuple[PageId, P
         if token.type in ("fence", "code_block") and token.map
         for n in range(*token.map)
     }
-    lines = markdown.split("\n")
-    return "\n".join(line if n in code else rebase_line(line) for n, line in enumerate(lines))
+    lines: list[str] = []
+    paragraph: list[str] = []
+    for n, line in enumerate([*markdown.split("\n"), ""]):
+        if n in code or not line.strip():
+            if paragraph:
+                lines += rebase_paragraph("\n".join(paragraph)).split("\n")
+                paragraph = []
+            lines.append(line)
+        else:
+            paragraph.append(line)
+    return "\n".join(lines[:-1])
 
 
 def _code_spans(line: str) -> list[tuple[int, int]]:

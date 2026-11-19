@@ -79,3 +79,12 @@ def test_rebasing_recognises_code_in_a_line_like_the_display(line, expected):
     old, new = PageId.parse("accueil/a/b"), PageId.parse("accueil/b")
 
     assert rebase_links(line, old, new, (old, new)) == expected
+
+
+def test_rebasing_leaves_code_running_over_two_lines_untouched():
+    from wiki.infrastructure.markdown_fs.page_links import rebase_links
+
+    old, new = PageId.parse("accueil/a/b"), PageId.parse("accueil/b")
+    markdown = "exemple `voir\n[x](../a.md)` fin\n\n`seul\n\n[y](../a.md)`"
+
+    assert rebase_links(markdown, old, new, (old, new)) == "exemple `voir\n[x](../a.md)` fin\n\n`seul\n\n[y](a.md)`"
