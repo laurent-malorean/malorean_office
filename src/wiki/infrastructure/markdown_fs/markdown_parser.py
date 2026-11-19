@@ -105,11 +105,30 @@ class _Parser:
     def parse(self) -> list[tuple[Block, str]]:
         tokens = _md.parse(self._source)
         pairs: list[tuple[Block, str]] = []
+        covered = 0  # lignes déjà attribuées à un bloc
         i = 0
         while i < len(tokens):
             end = _skip_block(tokens, i)
+            start, stop = tokens[i].map or (covered, covered)
+            pairs.extend(self._uncovered(covered, start))
             pairs.extend(self._block(tokens[i:end]))
+            covered = max(covered, stop)
             i = end
+        pairs.extend(self._uncovered(covered, len(self._lines)))
+        return pairs
+
+    def _uncovered(self, start: int, end: int) -> list[tuple[Block, str]]:
+        """Lignes qui ne produisent aucun bloc (définitions de liens « [1]: https://… ») : gardées
+        telles quelles, un bloc par groupe de lignes, pour ne pas disparaître à la réécriture du fichier."""
+        pairs: list[tuple[Block, str]] = []
+        group: list[str] = []
+        for line in [*self._lines[start:end], ""]:
+            if line.strip():
+                group.append(line)
+            elif group:
+                raw = "\n".join(group).rstrip()
+                pairs.append((Paragraph((Span(raw),)), raw))
+                group = []
         return pairs
 
     def _block(self, tokens: list[Token]) -> list[tuple[Block, str]]:

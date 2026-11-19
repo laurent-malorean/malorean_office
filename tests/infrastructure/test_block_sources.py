@@ -69,3 +69,12 @@ def test_reassembling_a_page_gives_back_the_same_blocks(path):
     blocks, chunks = parse_document(body)
 
     assert parse_document(assemble(chunks))[0] == blocks
+
+
+def test_link_reference_definitions_are_kept_as_a_block():
+    markdown = "Voir [la doc][1].\n\n[1]: https://example.com\n[2]: https://example.org\n\nFin."
+    blocks, chunks = parse_document(markdown)
+
+    assert chunks == ("Voir [la doc][1].", "[1]: https://example.com\n[2]: https://example.org", "Fin.")
+    assert blocks[0].spans[1].link.url == "https://example.com"
+    assert assemble(chunks) == markdown + "\n"
