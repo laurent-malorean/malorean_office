@@ -32,8 +32,10 @@ from wiki.domain.model import (
     Workspace,
     clean_property,
     attachment_name,
+    check_move,
     clean_title,
     file_links,
+    is_page_block,
     order_children,
     page_links,
     page_name,
@@ -722,3 +724,37 @@ def _with_transcript(markdown: str, transcript: str) -> str:
     before = "\n".join(lines[:start])
     section = f"## Transcript\n\n{transcript}"
     return "\n\n".join(part for part in (before.strip("\n"), section, after.strip("\n")) if part)
+
+
+class MovePage:
+    """Range une page sous une autre page, comme dans Notion : son bloc quitte l'ancienne page parente et
+    apparaît à la fin de la nouvelle ; ses sous-pages, ses pièces jointes et les liens suivent."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, page_id: PageId, new_parent: PageId) -> PageSummary:
+        check_move(page_id, new_parent)
+        page = self._repository.get_page(workspace, page_id)
+        self._repository.get_page(workspace, new_parent)  # destination inconnue : PageNotFound
+        if page_id.parent == new_parent:
+            return page.summary
+        old_parent = self._repository.get_page(workspace, page_id.parent)
+        kept = tuple(
+            source for block, source in zip(old_parent.blocks, old_parent.block_sources, strict=True)
+            if not is_page_block(block, page_id)
+        )
+        if kept != old_parent.block_sources:
+            self._repository.write_blocks(workspace, page_id.parent, kept, old_parent.version)
+        try:
+            moved = self._repository.move_page(workspace, page_id, new_parent)
+        except Exception:
+            # Déplacement refusé (nom pris…) : le bloc revient dans l'ancienne page parente.
+            current = self._repository.get_page(workspace, page_id.parent)
+            if kept != old_parent.block_sources:
+                self._repository.write_blocks(workspace, page_id.parent, old_parent.block_sources, current.version)
+            raise
+        destination = self._repository.get_page(workspace, new_parent)
+        link = self._repository.link_markdown(new_parent, moved, page.title)
+        self._repository.write_blocks(workspace, new_parent, (*destination.block_sources, link), destination.version)
+        return PageSummary(moved, page.title)

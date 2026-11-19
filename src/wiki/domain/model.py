@@ -352,6 +352,23 @@ class CannotMovePage(ValueError):
     """La page principale ne se déplace pas, ni une page sous elle-même ou sous une de ses sous-pages."""
 
 
+def check_move(page_id: PageId, new_parent: PageId) -> None:
+    if page_id.parent is None:
+        raise CannotMovePage("la page principale ne se déplace pas")
+    if new_parent.segments[: len(page_id.segments)] == page_id.segments:
+        raise CannotMovePage("une page ne se range pas sous elle-même ni sous une de ses sous-pages")
+
+
+def is_page_block(block: Block, page_id: PageId) -> bool:
+    """Le bloc d'une page enfant : un paragraphe fait du seul lien vers elle."""
+    return (
+        isinstance(block, Paragraph)
+        and len(block.spans) == 1
+        and isinstance(block.spans[0].link, PageLink)
+        and block.spans[0].link.target == page_id
+    )
+
+
 @dataclass(frozen=True)
 class TrashEntry:
     """Une page supprimée, avec ses pages enfants, en attente d'une éventuelle restauration."""

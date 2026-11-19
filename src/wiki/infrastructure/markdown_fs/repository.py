@@ -34,7 +34,8 @@ from wiki.application.ports import (
     VersionConflict,
     WorkspaceNotFound,
 )
-from wiki.domain.model import CannotMovePage, Page, PageId, PageSource, PageSummary, TrashEntry, Workspace
+from wiki.domain.model import Page, PageId, PageSource, PageSummary, TrashEntry, Workspace
+from wiki.domain.model import check_move
 from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_property, with_title, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
@@ -351,10 +352,7 @@ class FileSystemWorkspaceRepository:
     def move_page(self, workspace: str, page_id: PageId, new_parent: PageId) -> PageId:
         """Range la page (avec ses sous-pages et ses pièces jointes) sous new_parent, et récrit les liens du
         workspace qui la concernent pour qu'ils mènent toujours aux mêmes pages et aux mêmes fichiers."""
-        if page_id.parent is None:
-            raise CannotMovePage("la page principale ne se déplace pas")
-        if new_parent.segments[: len(page_id.segments)] == page_id.segments:
-            raise CannotMovePage("une page ne se range pas sous elle-même ni sous une de ses sous-pages")
+        check_move(page_id, new_parent)
         with self._write_lock:
             source = self._page_file(workspace, page_id)
             parent_file = self._page_file(workspace, new_parent)

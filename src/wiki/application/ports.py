@@ -220,6 +220,11 @@ class WorkspaceRepository(Protocol):
 
     def discard_attachment(self, workspace: str, path: str) -> None: ...
 
+    def move_page(self, workspace: str, page_id: PageId, new_parent: PageId) -> PageId:
+        """Range la page (sous-pages et pièces jointes comprises) sous new_parent ; les liens du workspace qui la
+        concernent sont récrits. AlreadyExists si le nom est pris ; CannotMovePage si c'est impossible."""
+        ...
+
     def page_from_text(self, workspace: str, page_id: PageId, text: str) -> Page:
         """La page que donnerait ce contenu de fichier (en-tête compris) : pour afficher une ancienne version."""
         ...
