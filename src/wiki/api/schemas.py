@@ -50,6 +50,15 @@ class PageSummaryOut(BaseModel):
         return cls(id=str(summary.id), title=summary.title)
 
 
+class LoginIn(BaseModel):
+    login: str
+    password: str
+
+
+class SessionOut(BaseModel):
+    login: str
+
+
 class WorkspaceIn(BaseModel):
     name: str
 

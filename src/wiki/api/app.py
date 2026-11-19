@@ -2,20 +2,24 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from wiki.api.security import Clock, LoginThrottle, SessionSigner
 from wiki.api.schemas import (
     BlockEditIn,
     ChildPageIn,
     LinkMarkdownOut,
+    LoginIn,
     PageOut,
     PageSummaryOut,
     PageTreeOut,
     SearchResultOut,
+    SessionOut,
     SourceIn,
     SourceOut,
     TitleIn,
@@ -25,6 +29,7 @@ from wiki.api.schemas import (
     WorkspaceOut,
 )
 from wiki.application.ports import (
+    Accounts,
     AlreadyExists,
     InvalidWorkspace,
     PageNotFound,
@@ -55,8 +60,65 @@ from wiki.domain.editing import InvalidBlockPosition
 from wiki.domain.model import CannotDeleteMainPage, InvalidPageId, InvalidTitle, PageId
 
 
-def create_app(repository: WorkspaceRepository, web_dir: Path | None = None) -> FastAPI:
+SESSION_COOKIE = "wiki_session"
+SESSION_DURATION = 12 * 3600
+# Seules routes de l'API accessibles sans être connecté.
+PUBLIC_ROUTES = {"/api/connexion", "/api/deconnexion"}
+
+
+def create_app(
+    repository: WorkspaceRepository,
+    web_dir: Path | None = None,
+    *,
+    accounts: Accounts,
+    secret_key: str,
+    secure_cookies: bool = False,
+    clock: Clock = time.time,
+) -> FastAPI:
     app = FastAPI(title="Wiki")
+    sessions = SessionSigner(secret_key, SESSION_DURATION, clock)
+    throttle = LoginThrottle(clock)
+
+    # --- Connexion : toute l'API est réservée aux comptes connectés ---
+
+    @app.middleware("http")
+    async def require_login(request: Request, call_next):
+        if request.url.path.startswith("/api/") and request.url.path not in PUBLIC_ROUTES:
+            login = sessions.read(request.cookies.get(SESSION_COOKIE))
+            if login is None:
+                return JSONResponse(status_code=401, content={"detail": "Connexion requise."})
+            request.state.login = login
+        return await call_next(request)
+
+    @app.post("/api/connexion")
+    def log_in(body: LoginIn, request: Request, response: Response) -> SessionOut:
+        address = request.client.host if request.client else "inconnue"
+        if throttle.blocked(address):
+            raise HTTPException(status_code=429, detail="Trop d'essais : réessayez dans quelques minutes.")
+        if not accounts.check(body.login, body.password):
+            throttle.failure(address)
+            raise HTTPException(status_code=401, detail="Identifiant ou mot de passe incorrect.")
+        throttle.success(address)
+        response.set_cookie(
+            SESSION_COOKIE,
+            sessions.issue(body.login),
+            max_age=SESSION_DURATION,
+            httponly=True,
+            samesite="lax",
+            secure=secure_cookies,
+        )
+        return SessionOut(login=body.login)
+
+    @app.post("/api/deconnexion", status_code=204)
+    def log_out(response: Response) -> None:
+        response.delete_cookie(SESSION_COOKIE, httponly=True, samesite="lax", secure=secure_cookies)
+
+    @app.get("/api/session")
+    def session(request: Request) -> SessionOut:
+        return SessionOut(login=request.state.login)
+
+    # --- Cas d'usage ---
+
     list_workspaces = ListWorkspaces(repository)
     get_workspace = GetWorkspace(repository)
     open_page = OpenPage(repository)

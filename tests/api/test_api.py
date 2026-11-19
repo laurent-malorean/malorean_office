@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.fakes import InMemoryWorkspaceRepository
+from tests.fakes import InMemoryAccounts, InMemoryWorkspaceRepository
 from wiki.api.app import create_app
 from wiki.application.ports import InvalidWorkspace
 from wiki.domain.model import BulletItem, Callout, CodeBlock, ExternalLink, PageLink, Divider, Heading, Mark, NumberedItem, Page, PageId, Paragraph, Quote, Span, Todo
@@ -18,7 +18,9 @@ def repo() -> InMemoryWorkspaceRepository:
 
 @pytest.fixture
 def client(repo) -> TestClient:
-    return TestClient(create_app(repo))
+    client = TestClient(create_app(repo, accounts=InMemoryAccounts({"laurent": "x"}), secret_key="test"))
+    client.post("/api/connexion", json={"login": "laurent", "password": "x"})
+    return client
 
 
 def test_list_workspaces(client):

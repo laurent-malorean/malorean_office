@@ -1,0 +1,126 @@
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from tests.fakes import InMemoryAccounts, InMemoryWorkspaceRepository
+from wiki.api.app import create_app
+from wiki.api.security import SessionSigner
+
+TWELVE_HOURS = 12 * 3600
+
+
+class Clock:
+    def __init__(self) -> None:
+        self.now = 1_000_000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture
+def clock() -> Clock:
+    return Clock()
+
+
+@pytest.fixture
+def client(clock, tmp_path: Path) -> TestClient:
+    repo = InMemoryWorkspaceRepository()
+    repo.add_page("doc", "accueil", "Accueil")
+    (tmp_path / "index.html").write_text("<!doctype html>", encoding="utf-8")
+    app = create_app(
+        repo, web_dir=tmp_path, accounts=InMemoryAccounts({"laurent": "s3cret"}), secret_key="cle-de-test", clock=clock
+    )
+    return TestClient(app)
+
+
+def login(client, password="s3cret"):
+    return client.post("/api/connexion", json={"login": "laurent", "password": password})
+
+
+def test_every_api_route_requires_a_login(client):
+    for method, url in [("get", "/api/workspaces"), ("get", "/api/workspaces/doc/pages/accueil"), ("post", "/api/workspaces")]:
+        response = getattr(client, method)(url)
+        assert response.status_code == 401, url
+        assert response.json() == {"detail": "Connexion requise."}
+
+
+def test_the_front_itself_needs_no_login(client):
+    assert client.get("/").status_code == 200
+
+
+def test_wrong_password_is_refused(client):
+    response = login(client, "faux")
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Identifiant ou mot de passe incorrect."
+    assert client.get("/api/workspaces").status_code == 401
+
+
+def test_login_sets_a_protected_session_cookie_and_opens_the_api(client):
+    response = login(client)
+
+    assert response.status_code == 200
+    assert response.json() == {"login": "laurent"}
+    cookie = response.headers["set-cookie"]
+    assert "HttpOnly" in cookie and "SameSite=lax" in cookie and f"Max-Age={TWELVE_HOURS}" in cookie
+    assert "s3cret" not in cookie
+    assert client.get("/api/workspaces").status_code == 200
+    assert client.get("/api/session").json() == {"login": "laurent"}
+
+
+def test_logout_closes_the_session(client):
+    login(client)
+
+    assert client.post("/api/deconnexion").status_code == 204
+    assert client.get("/api/workspaces").status_code == 401
+
+
+def test_a_tampered_cookie_is_refused(client):
+    login(client)
+    token = client.cookies.get("wiki_session")
+    payload, signature = token.split(".")
+    client.cookies.clear()
+    client.cookies.set("wiki_session", f"{payload[:-1]}{'A' if payload[-1] != 'A' else 'B'}.{signature}")
+
+    assert client.get("/api/workspaces").status_code == 401
+
+
+def test_a_cookie_signed_with_another_key_is_refused(client, clock):
+    forged = SessionSigner("autre-cle", TWELVE_HOURS, clock).issue("laurent")
+    client.cookies.set("wiki_session", forged)
+
+    assert client.get("/api/workspaces").status_code == 401
+
+
+def test_the_session_expires_after_twelve_hours(client, clock):
+    login(client)
+
+    clock.now += TWELVE_HOURS - 1
+    assert client.get("/api/workspaces").status_code == 200
+    clock.now += 2
+    assert client.get("/api/workspaces").status_code == 401
+
+
+def test_repeated_failures_slow_down_further_attempts(client, clock):
+    for _ in range(5):
+        assert login(client, "faux").status_code == 401
+
+    blocked = login(client)
+    assert blocked.status_code == 429
+    assert "Trop d'essais" in blocked.json()["detail"]
+
+    clock.now += 5 * 60 + 1
+    assert login(client).status_code == 200
+
+
+def test_secure_cookies_when_served_over_https(clock):
+    app = create_app(
+        InMemoryWorkspaceRepository(),
+        accounts=InMemoryAccounts({"laurent": "s3cret"}),
+        secret_key="k",
+        secure_cookies=True,
+        clock=clock,
+    )
+
+    assert "Secure" in login(TestClient(app)).headers["set-cookie"]

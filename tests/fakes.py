@@ -137,3 +137,11 @@ class InMemoryWorkspaceRepository:
 
 def _version(markdown: str) -> str:
     return hashlib.sha256(markdown.encode()).hexdigest()[:16]
+
+
+class InMemoryAccounts:
+    def __init__(self, passwords: dict[str, str]) -> None:
+        self._passwords = passwords
+
+    def check(self, login: str, password: str) -> bool:
+        return self._passwords.get(login) == password

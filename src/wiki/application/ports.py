@@ -31,6 +31,12 @@ class VersionConflict(Exception):
     """La page a changé depuis la version sur laquelle la modification a été faite."""
 
 
+class Accounts(Protocol):
+    """Les comptes autorisés à se connecter."""
+
+    def check(self, login: str, password: str) -> bool: ...
+
+
 class WorkspaceRepository(Protocol):
     def list_workspaces(self) -> list[Workspace]:
         """Workspaces valides uniquement."""
