@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from wiki.application.use_cases import PageTree, PageView
 from wiki.domain.editing import BlockEdit, DeleteBlock, InsertBlock, MoveBlock, ReplaceBlock
 from wiki.domain.search import SearchMatch
+from wiki.domain.mindmap import is_mindmap
 from wiki.domain.model import (
     Block,
     BulletItem,
@@ -402,6 +403,7 @@ class PageOut(BaseModel):
     # Pages enfants sans lien dans le contenu : listées à part, sous les blocs.
     unlinked_children: list[PageSummaryOut]
     properties: list[PropertyOut]
+    mindmap: bool = False  # une carte mentale : elle s'ouvre dans l'éditeur de carte
 
     @classmethod
     def of(cls, view: PageView) -> PageOut:
@@ -415,4 +417,5 @@ class PageOut(BaseModel):
             children=[PageSummaryOut.of(s) for s in view.children],
             unlinked_children=[PageSummaryOut.of(s) for s in view.unlinked_children],
             properties=[PropertyOut.of(p) for p in view.page.properties],
+            mindmap=is_mindmap(view.page),
         )

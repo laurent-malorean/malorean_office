@@ -21,6 +21,7 @@ from wiki.api.gpt import create_gpt_app
 from wiki.api.mcp import MCP_PATH, create_mcp
 from wiki.api.errors import install_error_handlers, parse_page_id
 from wiki.api.events import ChangeHub, page_events
+from wiki.api.mindmaps import mindmap_routes
 from wiki.api.scope import key_workspace, key_workspaces, workspace_in_path_allowed
 from wiki.api.security import Clock, InMemoryRevokedSessions, LoginThrottle, SessionSigner
 from wiki.api.schemas import (
@@ -267,6 +268,7 @@ def create_app(
     link_to_page = LinkToPage(repository)
 
     install_error_handlers(app)
+    app.include_router(mindmap_routes(repository))
 
     @app.get("/api/workspaces")
     def workspaces(request: Request) -> list[WorkspaceOut]:
