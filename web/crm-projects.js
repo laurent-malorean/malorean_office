@@ -5,7 +5,7 @@
 import { pageUrl } from "./api-client.js";
 import { el } from "./dom.js";
 import { confirmDialog } from "./confirm.js";
-import { PROJECT_COLORS, colorLabel, projectStyle } from "./crm-colors.js";
+import { PROJECT_COLORS, projectColorLabel, projectStyle } from "./crm-colors.js";
 import { unfoldButton } from "./crm-cards.js";
 import { lateCount, openByUrgency, openCount } from "./crm-model.js";
 import { today } from "./dates.js";
@@ -27,8 +27,8 @@ function palette(project, crm, pick) {
   return el("div", { class: "crm-palette", role: "group", "aria-label": `Couleurs pour ${project.title}` },
     crm.colors.map((color) =>
       el("button", {
-        type: "button", class: "crm-palette-color", style: `background: ${PROJECT_COLORS[color]}`, "aria-label": colorLabel(color),
-        "aria-pressed": String(color === project.color), title: colorLabel(color),
+        type: "button", class: "crm-palette-color", style: `background: ${PROJECT_COLORS[color]}`, "aria-label": projectColorLabel(color),
+        "aria-pressed": String(color === project.color), title: projectColorLabel(color),
         onclick: () => pick(color),
       }),
     ),
@@ -62,7 +62,7 @@ export function projectsPanel({ api, workspace, pageId, reload, onShow, openActi
     const fold = () => (isUnfolded ? unfolded.delete(project.id) : unfolded.add(project.id), draw());
     const swatch = el("button", {
       type: "button", class: "crm-swatch", style: projectStyle(project.color),
-      "aria-label": `Couleur de ${project.title} : ${colorLabel(project.color)}`, "aria-expanded": String(paletteOf === project.id),
+      "aria-label": `Couleur de ${project.title} : ${projectColorLabel(project.color)}`, "aria-expanded": String(paletteOf === project.id),
       onclick: () => ((paletteOf = paletteOf === project.id ? null : project.id), draw()),
     });
     return el("div", { class: "crm-project" }, [

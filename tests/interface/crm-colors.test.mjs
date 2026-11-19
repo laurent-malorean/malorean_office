@@ -43,3 +43,16 @@ test("le texte est blanc sur une couleur sombre et foncé sur une couleur claire
   assert.equal(projectInk("#2563eb"), "#ffffff");
   assert.notEqual(projectInk("#e3c400"), "#ffffff");
 });
+
+test("la couleur d'un projet : celle de la palette, ou le gris des couleurs inconnues", async () => {
+  const { projectColor, DEFAULT_PROJECT_COLOR } = await import("../../web/crm-colors.js");
+  assert.equal(projectColor("rouge"), PROJECT_COLORS.rouge);
+  assert.equal(projectColor("inconnue"), DEFAULT_PROJECT_COLOR);
+  assert.equal(projectColor(undefined), DEFAULT_PROJECT_COLOR);
+});
+
+test("le nom affiché d'une couleur de projet : « emeraude » prend son accent", async () => {
+  const { projectColorLabel } = await import("../../web/crm-colors.js");
+  assert.equal(projectColorLabel("emeraude"), "émeraude");
+  assert.equal(projectColorLabel("rouge"), "rouge");
+});

@@ -3,7 +3,7 @@
 
 import { pageUrl, workspaceUrl } from "./api-client.js";
 import { el, pageHref } from "./dom.js";
-import { PROJECT_COLORS } from "./crm-colors.js";
+import { projectColor } from "./crm-colors.js";
 import { dictatable } from "./dictation-button.js";
 import { settleOnce } from "./inline-edit.js";
 import { notify } from "./notify.js";
@@ -42,7 +42,7 @@ export const actionBody = (a) => ({
 
 // L'étiquette du projet d'une action sur sa carte : un point à la couleur du projet, son nom, un fond léger de cette couleur.
 export function projectTag(project) {
-  const color = PROJECT_COLORS[project.color] ?? "#9ca3af";
+  const color = projectColor(project.color);
   return el("div", { class: "crm-card-project", style: `--project: ${color}` }, [el("span", { class: "crm-project-dot" }), project.title]);
 }
 

@@ -1,7 +1,7 @@
 // CRM : les filtres des actions, au-dessus du Kanban et de « Ma semaine » : « Tous les projets » et un bouton arrondi par
 // projet (cumulables), puis la recherche d'une action (mot, personne, entreprise). Ils s'additionnent.
 
-import { PROJECT_COLORS, projectInk } from "./crm-colors.js";
+import { projectColor, projectInk } from "./crm-colors.js";
 import { keptProjects, searchActions, toggleProject, visibleActions } from "./crm-model.js";
 import { el } from "./dom.js";
 import { searchBox } from "./search-box.js";
@@ -40,7 +40,7 @@ export function filterBar({ onChange }) {
     return [el("div", { class: "crm-project-filter", role: "group", "aria-label": "Filtrer les actions par projet" }, [
       pill("Tous les projets", selected.size === 0, ALL_PROJECTS_STYLE, () => choose(new Set())),
       ...crm.projects.map((p) => {
-        const color = PROJECT_COLORS[p.color] ?? "#9ca3af";
+        const color = projectColor(p.color);
         return pill(p.title, selected.has(p.id), `--project: ${color}; --ink: ${projectInk(color)}`, () => choose(toggleProject(selected, p.id)));
       }),
     ])];

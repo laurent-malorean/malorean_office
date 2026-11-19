@@ -17,7 +17,7 @@ export const PROJECT_COLORS = {
 
 // Le nom affiché d'une couleur (le serveur écrit « emeraude », sans accent).
 export const COLOR_LABELS = { emeraude: "émeraude" };
-export const colorLabel = (name) => COLOR_LABELS[name] ?? name;
+export const projectColorLabel = (name) => COLOR_LABELS[name] ?? name;
 
 const channel = (value) => ((value /= 255) <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
 
@@ -38,8 +38,12 @@ const DARK = "#111827";
 // Le texte lisible sur cette couleur : celui des deux qui a le meilleur contraste.
 export const projectInk = (color) => (contrast(color, WHITE) >= contrast(color, DARK) ? WHITE : DARK);
 
+// La couleur d'un projet d'après son nom : celle de la palette, ou ce gris si elle est inconnue.
+export const DEFAULT_PROJECT_COLOR = "#9ca3af";
+export const projectColor = (name) => PROJECT_COLORS[name] ?? DEFAULT_PROJECT_COLOR;
+
 // Le style d'une étiquette ou d'une pastille de cette couleur de projet (gris si elle est inconnue).
 export function projectStyle(name) {
-  const color = PROJECT_COLORS[name] ?? "#9ca3af";
+  const color = projectColor(name);
   return `background: ${color}; color: ${projectInk(color)}`;
 }
