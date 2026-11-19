@@ -4,11 +4,11 @@
 // ui : { columns, workspace, login, addingCardTo, addingColumn, opened, editing, card }.
 
 import { dictatable } from "./dictation-button.js";
+import { editableText } from "./editable-text.js";
 import { settleOnce } from "./inline-edit.js";
 import { lineInput } from "./line-input.js";
 import { el } from "./dom.js";
 import { colorLabel, config } from "./config.js";
-import { renderBlocks } from "./render.js";
 import { boardTags, cardDue, cardMatches, cardProgress, progress, tagColor } from "./kanban-board.js";
 import { boardColumn, cardBadges, cardTile, duePill, insertionIndex } from "./board-view.js";
 
@@ -177,33 +177,11 @@ function dueField(c, act) {
 const editingIs = (ui, kind, index) => Array.isArray(ui.editing) && ui.editing[0] === kind && (index === undefined || ui.editing[1] === index);
 
 // Description (en haut) : affichée mise en forme ; « Modifier » ouvre son Markdown.
-function descriptionSection(c, ui, act) {
-  const heading = el("h3", { class: "kanban-section-title" }, ["Description"]);
-  if (ui.editing === "description") {
-    const input = el("textarea", { class: "kanban-description-input kanban-focus", "aria-label": "Description", rows: 6 });
-    input.value = c.description;
-    return el("section", { class: "kanban-section" }, [
-      heading,
-      dictatable(input),
-      el("div", { class: "kanban-actions" }, [
-        el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer la description", onclick: () => act.setDescription(input.value) }, ["Enregistrer"]),
-        el("button", { type: "button", class: "button", onclick: () => act.edit(null) }, ["Annuler"]),
-      ]),
-    ]);
-  }
-  const shown = c.description_blocks?.length
-    ? renderBlocks(c.description_blocks, { workspace: ui.workspace })
-    : c.description
-      ? [el("p", {}, [c.description])]
-      : [el("p", { class: "empty" }, ["Aucune description."])];
-  return el("section", { class: "kanban-section" }, [
-    el("div", { class: "kanban-section-head" }, [
-      heading,
-      el("button", { type: "button", class: "button", "aria-label": "Modifier la description", onclick: () => act.edit("description") }, ["Modifier"]),
-    ]),
-    el("div", { class: "kanban-description" }, shown),
-  ]);
-}
+const descriptionSection = (c, ui, act) => editableText({
+  style: "kanban", title: "Description", noun: "la description", text: c.description, blocks: c.description_blocks, workspace: ui.workspace,
+  empty: "Aucune description.", editing: ui.editing === "description",
+  onEdit: () => act.edit("description"), onSave: act.setDescription, onCancel: () => act.edit(null),
+});
 
 // Checklists : une ou plusieurs, chacune avec son avancement.
 export function checklistsSection(c, ui, act) {

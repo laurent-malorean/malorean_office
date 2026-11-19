@@ -252,3 +252,17 @@ def test_a_change_made_while_the_same_column_changed_elsewhere_keeps_both(wiki):
 
     # Les deux cartes sont gardées ; ajoutées toutes deux après « Démo », la nôtre vient après celle d'ailleurs.
     saved(wiki, "## À faire\n\n### Démo\n\n### Écrit par une IA\n\n### Préparer la démo\n\n## Fait\n")
+
+
+def test_cancelling_the_edit_of_a_description_changes_nothing(wiki):
+    page = open_board(wiki, "## À faire\n\n### Préparer la démo\nTexte d'origine.\n")
+    page.locator(".kanban-card", has_text="Préparer la démo").click()
+    dialog = page.locator("dialog.kanban-dialog[open]")
+
+    dialog.get_by_role("button", name="Modifier la description").click()
+    dialog.locator(".kanban-description-input").fill("Brouillon jamais enregistré")
+    dialog.get_by_role("button", name="Annuler").click()
+
+    expect(dialog.locator(".kanban-description-input")).to_have_count(0)
+    expect(dialog.locator(".kanban-description")).to_have_text("Texte d'origine.")
+    assert "Brouillon" not in body(wiki)

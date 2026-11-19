@@ -807,3 +807,16 @@ def test_a_company_sheet_deleted_elsewhere_does_not_raise_a_javascript_error(wik
     page.wait_for_timeout(2500)  # le temps que le changement arrive à la page, qui relit la fiche
 
     assert errors == []
+
+
+def test_cancelling_the_edit_of_the_notes_changes_nothing_and_the_draft_survives_a_redraw(wiki):
+    page = open_jean(wiki)
+    page.get_by_role("button", name="Modifier les notes").click()
+    notes = page.get_by_role("textbox", name="Notes")
+
+    notes.fill("Brouillon jamais enregistré")
+    page.get_by_role("button", name="Annuler").click()
+
+    expect(page.get_by_role("textbox", name="Notes")).to_have_count(0)
+    expect(page.get_by_text("Pas de notes.")).to_be_visible()
+    assert "Brouillon" not in wiki.fichier(JEAN)

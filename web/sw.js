@@ -45,6 +45,7 @@ const SHELL = [
   "day-view.js",
   "crm.js",
   "dictation-button.js",
+  "editable-text.js",
   "dictation-engines.js",
   "dictation-model.js",
   "dom.js",

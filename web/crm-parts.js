@@ -9,8 +9,8 @@ import { settleOnce } from "./inline-edit.js";
 import { notify } from "./notify.js";
 import { closeModal, modalDialog, openModal } from "./modal.js";
 import { confirmDialog } from "./confirm.js";
-import { renderBlocks } from "./render.js";
 import { cardGestures } from "./card-gestures.js";
+import { editableText } from "./editable-text.js";
 import { lineInput } from "./line-input.js";
 import { checklistsSection, commentsSection } from "./kanban-view.js";
 import * as checklists from "./kanban-board.js";
@@ -251,34 +251,20 @@ export function notesEditor({ workspace, pageId, sheet, save, redraw }) {
   let editing = false;
   let draft = "";
   const section = (container) => {
-    const title = el("h2", {}, ["Notes"]);
-    if (editing) {
-      const focused = document.activeElement?.classList.contains("crm-notes-input");
-      const input = el("textarea", { class: "crm-textarea crm-notes-input", rows: 6, "aria-label": "Notes" });
-      input.value = draft;
-      input.addEventListener("input", () => (draft = input.value));
-      const submit = async () => {
-        editing = false;
-        if (!(await save(draft))) editing = true;
-      };
-      if (focused || !container.querySelector(".crm-notes-input")) setTimeout(() => input.focus(), 0);
-      return el("section", { class: "crm-section" }, [
-        title,
-        dictatable(input),
-        el("div", { class: "crm-buttons" }, [
-          el("button", { type: "button", class: "button primary", "aria-label": "Enregistrer les notes", onclick: submit }, ["Enregistrer"]),
-          el("button", { type: "button", class: "button", onclick: () => ((editing = false), redraw()) }, ["Annuler"]),
-        ]),
-      ]);
-    }
+    const focused = document.activeElement?.classList.contains("crm-notes-input");
     const { notes, notes_blocks: blocks } = sheet();
-    return el("section", { class: "crm-section" }, [
-      el("div", { class: "crm-section-head" }, [
-        title,
-        el("button", { type: "button", class: "kanban-link-button", "aria-label": "Modifier les notes", onclick: () => ((editing = true), (draft = notes), redraw()) }, ["Modifier"]),
-      ]),
-      notes ? el("div", { class: "crm-notes" }, renderBlocks(blocks, { workspace, page: { id: pageId } })) : el("p", { class: "crm-empty" }, ["Pas de notes."]),
-    ]);
+    const shown = editableText({
+      style: "crm", title: "Notes", noun: "les notes", text: notes, blocks, workspace, page: { id: pageId }, empty: "Pas de notes.",
+      editing, draft, onDraft: (text) => (draft = text),
+      onEdit: () => ((editing = true), (draft = notes), redraw()),
+      onSave: async (text) => {
+        editing = false;
+        if (!(await save(text))) editing = true;
+      },
+      onCancel: () => ((editing = false), redraw()),
+    });
+    if (editing && (focused || !container.querySelector(".crm-notes-input"))) setTimeout(() => shown.querySelector("textarea").focus(), 0);
+    return shown;
   };
   return { section, editing: () => editing };
 }
