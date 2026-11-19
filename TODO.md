@@ -86,7 +86,7 @@ Détail et décisions : `spec/crm.md`. Cinq livrables, chacun utilisable seul, d
   - [x] Carte : date, sens, titre, personne (entreprise) ; un clic ouvre la fenêtre de l'action
   - [x] Calculé à l'affichage, jamais écrit dans un fichier ; mise à jour en direct
 - [x] Rangement par dossiers : sous un CRM, un dossier Personnes et un dossier Actions (Entreprises avec le 48), une page par fiche ; une action est une page (champs en propriétés, description en texte, pièces jointes comme toute page), ouverte depuis sa fenêtre ; supprimée, elle va à la corbeille
-- [ ] CRM — commentaires sur une action (signés et datés par le wiki)
+- [x] CRM — commentaires sur une action (signés et datés par le wiki)
 - [x] 48. CRM — entreprises
   - [x] Type de page « entreprise » : nom obligatoire, autres champs facultatifs (site, secteur, adresse, téléphone, notes) ; deux entreprises d'un même CRM ne portent pas le même nom
   - [x] NODATA : toujours présente, ni renommée ni supprimée (pas une page : l'absence d'entreprise)
