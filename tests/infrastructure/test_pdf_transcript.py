@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 
 import pymupdf
@@ -42,6 +43,15 @@ def test_a_broken_file_is_an_error(tmp_path):
 
     with pytest.raises(Exception):
         PdfTranscriber().transcribe(broken)
+
+
+def test_the_heavy_library_stays_out_of_the_wiki_memory(tmp_path, monkeypatch):
+    """Chargée dans le wiki, elle y garde ~150 Mo jusqu'à son arrêt ; dans un programme à part, tout est rendu."""
+    monkeypatch.delitem(sys.modules, "pymupdf4llm", raising=False)
+    pdf = make_pdf(tmp_path / "doc.pdf", [[("Bonjour", 11)]])
+
+    assert "Bonjour" in PdfTranscriber().transcribe(pdf)
+    assert "pymupdf4llm" not in sys.modules
 
 
 def test_headings_move_under_the_transcript_section():
