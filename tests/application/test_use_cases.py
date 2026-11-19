@@ -18,6 +18,7 @@ from wiki.application.use_cases import (
     PurgeTrash,
     RestorePage,
     EditBlocks,
+    FindPages,
     GetPageSource,
     GetPageTree,
     ListWorkspaces,
@@ -183,6 +184,34 @@ def test_search_does_not_open_every_page(repo, monkeypatch):
     results = SearchPages(repo)("doc", "routes")
 
     assert [(r.page.title, r.snippet) for r in results] == [("Routes", "Les routes de l'API.")]
+
+
+def test_find_pages_by_title_or_path_titles_first(repo):
+    repo.add_page("doc", "accueil/architecture/api/routes", "Routes")
+    repo.add_page("doc", "accueil/apiculture", "Apiculture")
+
+    found = FindPages(repo)("doc", "api")
+
+    assert [(str(p.id), p.title, p.path) for p in found] == [
+        ("accueil/apiculture", "Apiculture", "Accueil"),
+        ("accueil/architecture/api", "API", "Accueil › Architecture"),
+        ("accueil/architecture/api/routes", "Routes", "Accueil › Architecture › API"),
+    ]
+
+
+def test_find_pages_in_titles_only(repo):
+    repo.add_page("doc", "accueil/architecture/api/routes", "Routes")
+
+    assert [p.title for p in FindPages(repo)("doc", "archi", in_path=False)] == ["Architecture"]
+
+
+def test_find_pages_without_words_gives_the_first_pages_and_is_limited(repo):
+    for i in range(30):
+        repo.add_page("doc", f"accueil/p{i:02}", f"Page {i}")
+
+    found = FindPages(repo)("doc", "", limit=5)
+
+    assert [p.title for p in found] == ["Accueil", "Architecture", "API", "Glossaire", "Page 0"]
 
 
 def test_search_with_empty_query_returns_nothing(repo):

@@ -28,6 +28,19 @@ def test_a_page_cannot_be_moved_under_itself_or_its_subpages(wiki):
         expect(options.filter(has_text=title)).to_have_count(0)
 
 
+def test_the_destinations_do_not_need_the_whole_tree(wiki):
+    """Sur un gros wiki, l'arborescence complète n'est plus chargée : les pages sont cherchées par titre."""
+    wiki.page.route("**/tree", lambda route: route.abort())
+    wiki.page.route("**/tree?*", lambda route: route.fulfill(json={"id": "accueil", "title": "Accueil", "has_children": False, "children": []}))
+    page = wiki.ouvrir("accueil/listes", "Listes")
+
+    page.click("#move-button")
+    page.fill(".move-picker input", "persist")
+
+    expect(page.locator(".move-picker .move-option")).to_have_count(1)
+    expect(page.locator(".move-picker .move-option")).to_contain_text("Persistance")
+
+
 def test_the_main_page_cannot_be_moved(wiki):
     page = wiki.ouvrir("accueil", "Accueil")
 

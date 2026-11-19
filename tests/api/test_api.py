@@ -162,6 +162,12 @@ def test_page_tree_with_only_the_open_branches(client):
     }
 
 
+def test_find_pages_by_title(client):
+    assert client.get("/api/workspaces/doc/find", params={"q": "api"}).json() == [
+        {"id": "accueil/architecture/api", "title": "API", "path": "Accueil › Architecture"},
+    ]
+
+
 def test_tree_of_unknown_workspace_is_404(client):
     assert client.get("/api/workspaces/inconnu/tree").status_code == 404
 

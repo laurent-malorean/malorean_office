@@ -32,6 +32,7 @@ from wiki.api.schemas import (
     PageOut,
     PageSummaryOut,
     PageTreeOut,
+    FoundPageOut,
     MoveIn,
     OldPageOut,
     RestoreIn,
@@ -66,6 +67,7 @@ from wiki.application.use_cases import (
     DeletePage,
     GetBacklinks,
     EditBlocks,
+    FindPages,
     GetPageSource,
     GetPageTree,
     GetWorkspace,
@@ -247,6 +249,7 @@ def create_app(
     open_page = OpenPage(repository)
     get_page_tree = GetPageTree(repository)
     search_pages = SearchPages(repository)
+    find_pages = FindPages(repository)
     get_page_source = GetPageSource(repository)
     save_page_source = SavePageSource(repository)
     rename_page = RenamePage(repository)
@@ -283,6 +286,13 @@ def create_app(
     @app.get("/api/workspaces/{workspace}/search")
     def search(workspace: str, q: str = "") -> list[SearchResultOut]:
         return [SearchResultOut.of(m) for m in search_pages(workspace, q)]
+
+    @app.get("/api/workspaces/{workspace}/find")
+    def find(workspace: str, q: str = "", limit: int = FindPages.LIMIT, in_path: bool = True) -> list[FoundPageOut]:
+        """Pages par titre (et par celui de leurs pages parentes, sauf in_path=false), pour en choisir une (lien,
+        déplacement) sans charger toute l'arborescence."""
+        found = find_pages(workspace, q, min(limit, 100), in_path)
+        return [FoundPageOut(id=str(p.id), title=p.title, path=p.path) for p in found]
 
     @app.get("/api/workspaces/{workspace}/tree")
     def tree(workspace: str, open: list[str] | None = Query(None)) -> PageTreeOut:

@@ -44,7 +44,7 @@ from wiki.domain.model import (
     page_links,
     page_name,
 )
-from wiki.domain.search import SearchMatch, match_outline, query_words
+from wiki.domain.search import SearchMatch, match_outline, normalize, query_words
 
 
 @dataclass(frozen=True)
@@ -174,6 +174,36 @@ class SearchPages:
         matches = [match for page in self._repository.outline(workspace) if (match := match_outline(page, words))]
         matches.sort(key=lambda m: (-m.score, m.page.title.casefold()))
         return matches[: self.LIMIT]
+
+
+@dataclass(frozen=True)
+class FoundPage:
+    id: PageId
+    title: str
+    path: str  # titres des pages parentes, « Accueil › Architecture »
+
+
+class FindPages:
+    """Pages dont le titre (ou celui d'une page parente) contient tous les mots, sans majuscules ni accents :
+    celles dont le titre les contient d'abord, puis dans l'ordre de leur chemin. Pour choisir une page."""
+
+    LIMIT = 20
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+
+    def __call__(self, workspace: str, query: str, limit: int = LIMIT, in_path: bool = True) -> list[FoundPage]:
+        words = query_words(query)
+        titles = {page.summary.id: page.summary.title for page in self._repository.outline(workspace)}
+        found = []
+        for page_id, title in titles.items():
+            path = " › ".join(titles[a] for a in page_id.lineage[:-1] if a in titles)
+            in_title, path_words = normalize(title), normalize(path) if in_path else ""
+            if all(word in in_title or word in path_words for word in words):
+                in_title_only = all(word in in_title for word in words)
+                found.append((not in_title_only, normalize(f"{path} › {title}"), FoundPage(page_id, title, path)))
+        found.sort(key=lambda item: item[:2])
+        return [page for *_, page in found[:limit]]
 
 
 class GetPageSource:

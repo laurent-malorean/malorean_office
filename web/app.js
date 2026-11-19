@@ -112,6 +112,21 @@ function toggleKey(workspace, pageId) {
   return `${workspace}:${pageId}`;
 }
 
+// L'arborescence n'est chargée que pour les pages dont on montre les sous-pages : la page affichée, ses parents
+// et les pages dépliées (si leurs parents le sont aussi) ; le reste du wiki n'est pas lu, quelle que soit sa taille.
+function fetchTree(workspace, pageId) {
+  const parts = pageId.split("/");
+  const open = new Set(parts.map((_, i) => parts.slice(0, i + 1).join("/")));
+  const prefix = `${workspace}:`;
+  const unfolded = new Set([...expanded].filter((key) => key.startsWith(prefix)).map((key) => key.slice(prefix.length)));
+  for (const id of unfolded) {
+    const ancestors = id.split("/").slice(0, -1).map((_, i, all) => all.slice(0, i + 1).join("/"));
+    if (ancestors.every((a) => open.has(a) || unfolded.has(a))) open.add(id);
+  }
+  const query = [...open].map((id) => `open=${encodeURIComponent(id)}`).join("&");
+  return api(`/workspaces/${encodeURIComponent(workspace)}/tree?${query}`);
+}
+
 // --- Barre latérale ---
 
 function renderTree(workspace, root, currentId) {
@@ -121,15 +136,15 @@ function renderTree(workspace, root, currentId) {
     expanded.add(toggleKey(workspace, root.id));
     save("visited", [...visited.add(workspace)]);
   }
-  // Les ancêtres de la page courante sont toujours dépliés.
+  // La page courante et ses ancêtres sont toujours dépliés.
   const parts = currentId.split("/");
-  for (let i = 1; i < parts.length; i++) expanded.add(toggleKey(workspace, parts.slice(0, i).join("/")));
+  for (let i = 1; i <= parts.length; i++) if (parts[0]) expanded.add(toggleKey(workspace, parts.slice(0, i).join("/")));
   save("expanded", [...expanded]);
 
   const renderNode = (node, depth) => {
     const key = toggleKey(workspace, node.id);
     const isOpen = expanded.has(key);
-    const hasChildren = node.children.length > 0;
+    const hasChildren = node.has_children;
     const row = el("div", { class: `tree-row${node.id === currentId ? " current" : ""}`, style: `padding-left:${depth * 14}px` }, [
       hasChildren
         ? el(
@@ -139,9 +154,20 @@ function renderTree(workspace, root, currentId) {
               type: "button",
               "aria-expanded": String(isOpen),
               "aria-label": `${isOpen ? "Replier" : "Déplier"} ${node.title}`,
-              onclick: () => {
+              onclick: async () => {
                 isOpen ? expanded.delete(key) : expanded.add(key);
                 save("expanded", [...expanded]);
+                if (!isOpen && node.children.length === 0) {
+                  // Sous-pages pas encore chargées : seule cette branche est demandée en plus.
+                  const shown = location.hash;
+                  try {
+                    root = await fetchTree(workspace, currentId || root.id);
+                  } catch (error) {
+                    return notify(error.message, "error");
+                  }
+                  trees.set(workspace, root);
+                  if (location.hash !== shown) return;
+                }
                 renderTree(workspace, root, currentId);
               },
             },
@@ -267,22 +293,6 @@ const historyList = $("history-list");
 const deleteButton = $("delete-button");
 const trashLink = $("trash-link");
 
-function countPages(node) {
-  return 1 + node.children.reduce((sum, child) => sum + countPages(child), 0);
-}
-
-function findNodeById(node, id) {
-  return node.id === id ? node : node.children.map((c) => findNodeById(c, id)).find(Boolean) ?? null;
-}
-
-// Toutes les pages du workspace, avec le chemin qui y mène (pour choisir une page à lier).
-function flattenPages(node, path = []) {
-  return [
-    { id: node.id, title: node.title, path: path.join(" › ") },
-    ...node.children.flatMap((child) => flattenPages(child, [...path, node.title])),
-  ];
-}
-
 // En bas de page : les pages qui contiennent un lien vers celle-ci.
 async function renderBacklinks(workspace, page, after) {
   try {
@@ -321,8 +331,7 @@ function renderPage(workspace, page, root) {
   // La page principale ne peut pas être supprimée.
   deleteButton.hidden = page.id === root.id;
   deleteButton.onclick = async () => {
-    const children = countPages(findNodeById(root, page.id) ?? { children: [] }) - 1;
-    const detail = children ? ` et ses ${children} page${children > 1 ? "s" : ""} enfant${children > 1 ? "s" : ""}` : "";
+    const detail = page.children.length ? " et ses pages enfants" : "";
     if (!confirm(`Envoyer « ${page.title} »${detail} dans la corbeille ?`)) return;
     try {
       await api(`/workspaces/${encodeURIComponent(workspace)}/pages/${page.id.split("/").map(encodeURIComponent).join("/")}`, { method: "DELETE" });
@@ -362,7 +371,7 @@ function renderPage(workspace, page, root) {
     page,
     workspace,
     api,
-    pages: flattenPages(root),
+    findPages: (query) => api(`/workspaces/${encodeURIComponent(workspace)}/find?q=${encodeURIComponent(query)}&in_path=false&limit=9`),
     onChange: (updated) => renderPage(workspace, updated, root),
   });
   renderBacklinks(workspace, page, children);
@@ -412,8 +421,8 @@ function openMovePicker(workspace, page, root) {
   const options = movePicker.querySelector(".move-options");
   const parentId = page.id.split("/").slice(0, -1).join("/");
   // Ni la page elle-même, ni ses sous-pages, ni sa page parente actuelle (rien ne changerait).
-  const candidates = flattenPages(root).filter((p) => p.id !== page.id && !p.id.startsWith(`${page.id}/`) && p.id !== parentId);
-  const simplify = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const allowed = (p) => p.id !== page.id && !p.id.startsWith(`${page.id}/`) && p.id !== parentId;
+  let asked = 0; // seule la réponse à la dernière saisie est affichée
   const move = async (destination) => {
     movePicker.hidden = true;
     try {
@@ -427,9 +436,16 @@ function openMovePicker(workspace, page, root) {
       notify(error.message, "error");
     }
   };
-  const show = () => {
-    const words = simplify(input.value).split(/\s+/).filter(Boolean);
-    const found = candidates.filter((p) => words.every((w) => simplify(`${p.title} ${p.path}`).includes(w)));
+  const show = async () => {
+    const ask = ++asked;
+    let found;
+    try {
+      found = await api(`/workspaces/${encodeURIComponent(workspace)}/find?q=${encodeURIComponent(input.value)}&limit=40`);
+    } catch (error) {
+      return notify(error.message, "error");
+    }
+    if (ask !== asked) return;
+    found = found.filter(allowed).slice(0, 30);
     options.replaceChildren(
       ...(found.length
         ? found.map((p) =>
@@ -791,7 +807,9 @@ async function route() {
     }
     trashLink.href = `#/${encodeURIComponent(workspace)}/${TRASH}`;
     if (rest.length === 1 && rest[0] === TRASH) {
-      const root = await api(`/workspaces/${encodeURIComponent(workspace)}/tree`);
+      const main = workspaces.find((w) => w.name === workspace)?.main_page ?? "";
+      const root = await fetchTree(workspace, main);
+      trees.set(workspace, root);
       setSearchWorkspace(workspace);
       renderSwitcher(workspaces, workspace);
       renderTree(workspace, root, "");
@@ -802,7 +820,7 @@ async function route() {
     // avec celle-ci, puis la barre latérale se met à jour quand la nouvelle arrive.
     const shown = currentHash;
     const known = trees.get(workspace);
-    const fresh = api(`/workspaces/${encodeURIComponent(workspace)}/tree`).then((root) => {
+    const fresh = fetchTree(workspace, pageId).then((root) => {
       const changed = JSON.stringify(root) !== JSON.stringify(trees.get(workspace));
       trees.set(workspace, root);
       if (known && changed && currentHash === shown) renderTree(workspace, root, pageId);

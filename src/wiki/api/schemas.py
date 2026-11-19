@@ -67,6 +67,12 @@ class WorkspaceIn(BaseModel):
     name: str
 
 
+class FoundPageOut(BaseModel):
+    id: str
+    title: str
+    path: str
+
+
 class PageTreeOut(BaseModel):
     id: str
     title: str

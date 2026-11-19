@@ -75,7 +75,7 @@ export function hasUnsavedBlock() {
  * Rend les blocs modifiables.
  * onChange(page) : appelé avec la page renvoyée par le serveur après chaque modification.
  */
-export function attachBlockEditor({ container, page, workspace, api, onChange, pages = [] }) {
+export function attachBlockEditor({ container, page, workspace, api, onChange, findPages = async () => [] }) {
   openEditor = null;
   const end = el("div", { class: "blocks-end", title: "Ajouter un bloc" }, [page.sources.length ? "" : "Cliquez ici pour écrire, ou tapez « / » pour insérer un bloc ou une page…"]);
   const path = `/workspaces/${encodeURIComponent(workspace)}/blocks/${page.id.split("/").map(encodeURIComponent).join("/")}`;
@@ -360,14 +360,27 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, p
     let chosen = 0;
     let trigger = null; // { start, end } : texte « [[requête » à remplacer
 
-    const updatePicker = () => {
+    let asked = 0; // seule la réponse à la dernière saisie est affichée
+    const updatePicker = async () => {
       const caret = textarea.selectionStart;
       const match = textarea.value.slice(0, caret).match(LINK_TRIGGER);
-      const words = match ? simplify(match[2]).split(/\s+/).filter(Boolean) : [];
-      found = match
-        ? pages.filter((p) => p.id !== page.id && words.every((w) => simplify(p.title).includes(w))).slice(0, 8)
-        : [];
-      trigger = match ? { start: caret - match[0].length, end: caret } : null;
+      const ask = ++asked;
+      if (match?.[0] !== trigger?.text) {
+        // Nouvelle saisie : l'ancienne liste disparaît, Entrée ne peut pas y choisir une page.
+        found = [];
+        picker.hidden = true;
+      }
+      let pages = [];
+      if (match) {
+        try {
+          pages = await findPages(match[2]);
+        } catch {
+          pages = []; // connexion perdue… : pas de liste, la saisie continue
+        }
+      }
+      if (ask !== asked) return;
+      found = pages.filter((p) => p.id !== page.id).slice(0, 8);
+      trigger = match ? { start: caret - match[0].length, end: caret, text: match[0] } : null;
       picker.hidden = found.length === 0;
       chosen = Math.min(chosen, Math.max(0, found.length - 1));
       picker.replaceChildren(

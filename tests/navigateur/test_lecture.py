@@ -60,6 +60,17 @@ def test_download_the_page_as_markdown(wiki):
         assert file.read() == wiki.fichier("accueil/glossaire-metier.md")
 
 
+def test_unfolding_a_page_loads_only_its_subpages(wiki):
+    page = wiki.ouvrir("accueil", "Accueil")
+    expect(page.locator(".tree-link", has_text="Guide utilisateur")).to_be_visible()
+    expect(page.locator(".tree-link", has_text="Manuel complet")).to_have_count(0)  # branche repliée : pas chargée
+
+    with page.expect_request("**/tree?*open=accueil%2Fguide-utilisateur*"):
+        page.get_by_role("button", name="Déplier Guide utilisateur").click()
+
+    expect(page.locator(".tree-link", has_text="Manuel complet")).to_be_visible()
+
+
 def test_workspace_switcher(wiki):
     page = wiki.ouvrir("accueil", "Accueil")
 

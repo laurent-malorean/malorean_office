@@ -108,6 +108,7 @@ def test_at_sign_lists_pages_without_accents_and_arrows_choose(wiki):
     expect(page.locator(".link-picker")).to_be_hidden()
     page.keyboard.press("ControlOrMeta+a")
     page.keyboard.type("@r")
+    expect(page.locator(".link-picker .picker-title", has_text="Routes")).to_be_visible()
     titles = page.locator(".link-picker .picker-title").all_text_contents()
     assert "Routes" in titles
     for _ in range(titles.index("Routes")):
@@ -115,6 +116,17 @@ def test_at_sign_lists_pages_without_accents_and_arrows_choose(wiki):
     page.keyboard.press("Tab")
 
     expect(page.locator(".block-textarea")).to_have_value("[Routes](architecture/api/routes.md)")
+
+
+def test_the_page_list_does_not_need_the_whole_tree(wiki):
+    """Sur un gros wiki, l'arborescence complète n'est plus chargée : les pages sont cherchées par titre."""
+    wiki.page.route("**/tree", lambda route: route.abort())
+    wiki.page.route("**/tree?*", lambda route: route.fulfill(json={"id": "accueil", "title": "Accueil", "has_children": False, "children": []}))
+    page = ouvrir_nouveau_bloc(wiki)
+
+    page.keyboard.type("Voir [[rout")
+
+    expect(page.locator(".link-picker .picker-title")).to_have_text(["Routes"])
 
 
 def test_an_email_address_does_not_open_the_page_list(wiki):
