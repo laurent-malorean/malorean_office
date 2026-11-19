@@ -15,6 +15,7 @@ Référence fonctionnelle : `spec/spec-fonctionnelles.md`. Périmètre et décis
 
 - Python 3.13, environnement géré par **uv** (venv + lockfile). Pas de Docker.
 - Lancement : `uv run wiki` → serveur uvicorn sur le port **8090**.
+- Cible de production : Raspberry Pi OS (Linux), service systemd `uv run --no-dev wiki`, publié par Tailscale Funnel (voir `docs/installation.md`).
 - Développement : `uv run uvicorn wiki.main:build_app --factory --reload --reload-dir src --port 8090`.
 - Variables d'environnement, ou fichier `.env` à la racine (exclu de git) : `WIKI_WORKSPACES` (racine des workspaces, défaut `workspaces/`), `WIKI_ACCOUNTS` (comptes, défaut `_SECRET/comptes.txt`), `WIKI_SECRET_KEY` (signature des sessions, créée dans `.env` au premier lancement), `WIKI_SECURE_COOKIES=1` (en HTTPS), `WIKI_API_KEYS` (clés d'API, défaut `_SECRET/cles-api.txt`), `WIKI_PUBLIC_URL` (adresse publique annoncée à ChatGPT), `WIKI_WEB` (front), `WIKI_HOST` (défaut 127.0.0.1).
 - Comptes : `uv run wiki-compte ajouter <login>` (voir `docs/connexion.md`). Clés d'API : `uv run wiki-cle creer <nom> --workspace <ws>` (voir `docs/chatgpt.md`).

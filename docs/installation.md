@@ -1,66 +1,109 @@
-# Installer et lancer le wiki
+# Installer et lancer le wiki (Linux / Raspberry Pi OS)
 
-Le projet est géré par **uv**, qui s'occupe de Python, de l'environnement virtuel (`.venv/`) et des dépendances.
+Le projet est géré par **uv**, qui s'occupe de Python, de l'environnement virtuel (`.venv/`) et des dépendances. Rien d'autre à installer : pas de Python système, ni Docker, ni base de données.
+
+Les commandes ci-dessous sont à taper sur le Raspberry Pi, en tant qu'utilisateur normal (pas root), sauf mention de `sudo`.
 
 ## 1. Installer uv (une seule fois)
 
 ```sh
-brew install uv
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-(Sans Homebrew : `curl -LsSf https://astral.sh/uv/install.sh | sh`.)
+Puis fermer et rouvrir le terminal (ou `source ~/.bashrc`) pour que la commande `uv` soit connue. Vérifier avec `uv --version`.
 
-## 2. Remplir l'environnement virtuel
+## 2. Copier le projet
 
-À la racine du projet :
+Le dossier `_SECRET/` et le fichier `.env` ne sont pas dans git : c'est voulu. Sur le Raspberry Pi, on recrée les comptes et les clés plutôt que de les copier.
+
+Depuis le Mac, par exemple, avec `pi` l'utilisateur et `raspberrypi` le nom de la machine :
 
 ```sh
-uv sync
+rsync -a --exclude .venv --exclude _SECRET --exclude .env ./ pi@raspberrypi:~/wiki/
 ```
 
-Cette commande crée `.venv/` si besoin, avec Python 3.13 (téléchargé par uv s'il n'est pas installé sur la machine). Elle y installe ensuite les dépendances du wiki et celles des tests, aux versions exactes fixées dans `uv.lock`.
+(Ou `git clone` si le dépôt est publié quelque part.)
 
-La relancer après chaque `git pull` qui modifie les dépendances. C'est sans risque : si tout est déjà à jour, elle ne fait rien. `uv run …` vérifie d'ailleurs l'environnement avant chaque commande et le complète si nécessaire.
+## 3. Remplir l'environnement virtuel
 
-Pour installer uniquement ce qu'il faut pour faire tourner le wiki, sans les outils de test :
+Dans le dossier du projet sur le Raspberry Pi (`cd ~/wiki`) :
 
 ```sh
 uv sync --no-dev
 ```
 
-## 3. Créer un compte
+Cette commande crée `.venv/` avec Python 3.13, téléchargé par uv : celui du système n'est pas utilisé. Elle y installe ensuite les dépendances du wiki, aux versions exactes fixées dans `uv.lock`. `--no-dev` laisse de côté les outils de test, inutiles sur le serveur.
+
+La relancer après chaque mise à jour du code. Si tout est déjà à jour, elle ne fait rien.
+
+## 4. Créer un compte
 
 ```sh
 uv run wiki-compte ajouter laurent
 ```
 
-Voir [connexion.md](connexion.md).
+Voir [connexion.md](connexion.md). Pour ChatGPT, créer aussi la clé : voir [chatgpt.md](chatgpt.md).
 
-## 4. Lancer le wiki
+## 5. Lancer le wiki
+
+À la main, pour essayer :
 
 ```sh
 uv run wiki
 ```
 
-Le wiki est ensuite sur http://127.0.0.1:8090.
+Le wiki écoute sur http://127.0.0.1:8090, c'est-à-dire seulement sur la machine elle-même. Tailscale Funnel le publie ensuite sur internet (voir [chatgpt.md](chatgpt.md)).
 
-Pour développer, avec un rechargement automatique à chaque modification du code :
+## 6. Le lancer au démarrage (service systemd)
 
-```sh
-uv run uvicorn wiki.main:build_app --factory --reload --reload-dir src --port 8090
-```
+Pour que le wiki tourne en permanence et redémarre tout seul (après une coupure de courant, un plantage…), créer le fichier `/etc/systemd/system/wiki.service`. Remplacer `pi` par le nom de l'utilisateur, et `/home/pi/wiki` par le dossier du projet :
 
-## Tests
+```ini
+[Unit]
+Description=Wiki
+After=network-online.target
+Wants=network-online.target
 
-Une seule fois, installer le navigateur utilisé par les tests :
+[Service]
+User=pi
+WorkingDirectory=/home/pi/wiki
+ExecStart=/home/pi/.local/bin/uv run --no-dev wiki
+Restart=on-failure
 
-```sh
-uv run playwright install chromium
+[Install]
+WantedBy=multi-user.target
 ```
 
 Puis :
 
 ```sh
-uv run pytest                      # tous les tests
-uv run pytest -m "not navigateur"  # sans les tests dans le navigateur (plus rapide)
+sudo systemctl daemon-reload
+sudo systemctl enable --now wiki     # démarre maintenant et à chaque démarrage
+```
+
+Ensuite :
+
+```sh
+systemctl status wiki                # est-il lancé ?
+journalctl -u wiki -f                # ses messages, en direct
+sudo systemctl restart wiki          # après une mise à jour du code ou du .env
+```
+
+## Mettre à jour
+
+Recopier le projet (étape 2), puis :
+
+```sh
+uv sync --no-dev
+sudo systemctl restart wiki
+```
+
+## Développer et tester (sur le Mac)
+
+```sh
+uv sync                                    # avec les outils de test
+uv run uvicorn wiki.main:build_app --factory --reload --reload-dir src --port 8090
+uv run playwright install chromium         # une seule fois, pour les tests dans le navigateur
+uv run pytest                              # tous les tests
+uv run pytest -m "not navigateur"          # sans les tests dans le navigateur
 ```

@@ -27,22 +27,31 @@ Une clé créée avant l'arrivée des workspaces par clé ne fonctionne plus : l
 
 Le wiki écoute sur `127.0.0.1:8090` ; Funnel le publie sur une adresse HTTPS publique de la forme `https://<machine>.<tailnet>.ts.net`.
 
+**Installer Tailscale sur le Raspberry Pi** (une seule fois) :
+
+```sh
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up          # affiche un lien pour relier la machine au tailnet
+```
+
+Sous Linux, les commandes `tailscale funnel` ci-dessous demandent `sudo`.
+
 **Une seule fois** : autoriser Funnel et les certificats HTTPS sur le tailnet. Le plus simple est de lancer la commande ci-dessous : si ce n'est pas encore autorisé, elle affiche un lien ; l'ouvrir en tant qu'administrateur active les certificats HTTPS et Funnel pour la machine. (À la main, dans la console d'administration : *DNS* → activer MagicDNS et *HTTPS Certificates* ; *Access controls* → ajouter l'attribut `funnel` à la machine dans `nodeAttrs`.)
 
 **Lancer le tunnel**, en arrière-plan (il reprend tout seul après un redémarrage) :
 
 ```sh
-tailscale funnel --bg 8090
+sudo tailscale funnel --bg 8090
 ```
 
 La commande affiche l'adresse publique. Pour la revoir ou arrêter le tunnel :
 
 ```sh
 tailscale funnel status
-tailscale funnel --https=443 off
+sudo tailscale funnel --https=443 off
 ```
 
-**Déclarer l'adresse publique au wiki** : ajouter dans le fichier `.env` à la racine du projet, puis relancer le wiki (`uv run wiki`) :
+**Déclarer l'adresse publique au wiki** : ajouter dans le fichier `.env` à la racine du projet, puis relancer le wiki (`sudo systemctl restart wiki`, voir [installation.md](installation.md)) :
 
 ```sh
 WIKI_PUBLIC_URL=https://<machine>.<tailnet>.ts.net
