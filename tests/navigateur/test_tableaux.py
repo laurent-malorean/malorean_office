@@ -156,3 +156,19 @@ def test_a_card_is_colored_renamed_and_deleted(wiki):
     page.locator("dialog.confirm[open]").get_by_role("button", name="Supprimer").click()
     saved(wiki, "## À faire\n")
     expect(page.locator(".kanban-card")).to_have_count(0)
+
+
+def test_after_a_network_cut_the_next_change_is_saved_with_the_lost_one(wiki):
+    page = open_board(wiki, "## À faire\n")
+    cut = "**/api/workspaces/*/kanban/**"
+    page.route(cut, lambda route: route.abort())
+    column(page, "À faire").get_by_role("button", name="Ajouter une carte").click()
+    page.keyboard.type("Préparer la démo")
+    page.keyboard.press("Enter")
+    expect(page.locator(".toast.error")).to_be_visible()
+
+    page.unroute(cut)
+    page.keyboard.type("Relire le contrat")
+    page.keyboard.press("Enter")
+
+    saved(wiki, "## À faire\n\n### Préparer la démo\n\n### Relire le contrat\n")

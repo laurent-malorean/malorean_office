@@ -6,6 +6,7 @@ import { el } from "./dom.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
+import { saveQueue } from "./save-queue.js";
 
 const COLORS = [
   ["rouge", "Rouge"],
@@ -33,10 +34,11 @@ export async function attachKanban({ container, workspace, pageId, api, login })
   // --- Enregistrement : un à la fois, dans l'ordre ; relu ensuite si l'affichage dépend du serveur ---
 
   const plain = () => JSON.parse(JSON.stringify(columns, (key, value) => (key.endsWith("_blocks") ? undefined : value)));
-  let saving = Promise.resolve();
+  // Une coupure : on le dit ; les changements restent à l'écran et partent avec le prochain enregistrement.
+  const queue = saveQueue((error) => notify(`${error.message} Le tableau sera enregistré au prochain changement.`, "error"));
   function save({ reload = false } = {}) {
     const snapshot = plain();
-    saving = saving.then(async () => {
+    queue(async () => {
       try {
         version = (await api(url, { method: "PUT", body: { version, columns: snapshot } })).version;
         if (reload) adopt(await api(url));
@@ -62,7 +64,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
       changedMeanwhile = true;
       return;
     }
-    saving = saving.then(async () => {
+    queue(async () => {
       const fresh = await api(url);
       if (fresh.version !== version) adopt(fresh);
     });

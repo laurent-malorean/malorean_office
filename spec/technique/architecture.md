@@ -47,7 +47,7 @@ web/               front statique, modules ES sans build
   render.js        rendu des blocs (un type = une fonction) et du texte (une marque = une balise)
   block-editor.js  édition bloc par bloc
   source-editor.js édition de tout le Markdown
-  search.js, notify.js, dom.js
+  search.js, notify.js, dom.js, save-queue.js
 workspaces/        données d'exemple
 ```
 
@@ -223,7 +223,7 @@ Codes d'erreur : 401 connexion requise ou identifiants incorrects, 429 trop d'es
 - Domaine `domain/mindmap.py` : `MindMap(roots)`, `Root(node, x, y)`, `Node(text, children, note, color)` (titre sur une ligne, non vide ; couleur parmi `MINDMAP_COLORS`, écrite `<!-- couleur: … -->` au bout de la puce ; note en Markdown, écrite en citation sous la puce ; à l'ouverture, `blocks_of` la donne en blocs, `note_blocks`) ; `is_mindmap(page)` (propriété `type: mindmapping`) ; `check_can_have_sub_pages` (utilisé par `CreateChildPage` et `MovePage`).
 - Format `markdown_fs/mindmap_format.py` : liste à puces ↔ arbres ; `racines: [{x: …, y: …}]` sur une ligne d'en-tête (`with_yaml_property`), le reste de l'en-tête gardé. Dépôt : `read_mindmap`, `write_mindmap` (version vérifiée).
 - Cas d'usage `application/mindmaps.py` : `CreateMindMap` (sous-page avec `type: mindmapping`), `OpenMindMap`, `SaveMindMap`. Routes `api/mindmaps.py` : `POST /api/workspaces/{ws}/mindmaps/{parent}`, `GET|PUT /api/workspaces/{ws}/mindmap/{page}` (carte entière en JSON). `PageOut.mindmap`, `read_page.mindmap`.
-- Front `web/mindmap.js` (module à part) : nœuds posés puis mesurés, enfants rangés à droite (hauteur des branches), liens en courbes SVG ; carte enregistrée entière après chaque changement, enregistrements en file.
+- Front `web/mindmap.js` (module à part) : nœuds posés puis mesurés, enfants rangés à droite (hauteur des branches), liens en courbes SVG ; carte enregistrée entière après chaque changement, enregistrements en file (`web/save-queue.js` : une tâche en échec est signalée, la suivante part quand même).
 - Pour une IA : opérations nœud par nœud dans le domaine (`add_node`, `update_node`, `move_node`, `delete_node`, chemins `0.1`), `ChangeMindMap` (version du moment), `api/ai_mindmaps.py` pour MCP (`read_mindmap`, `create_mindmap`, `*_mindmap_node`). `racines` refusée par `set_page_property` sur une carte.
 
 ## Kanban (type de page)
@@ -231,5 +231,5 @@ Codes d'erreur : 401 connexion requise ou identifiants incorrects, 429 trop d'es
 - Domaine `domain/kanban.py` : `Board(columns)`, `Column(title, cards)`, `Card(title, description, checklists, comments, color)`, `Checklist(name, items)`, `ChecklistItem(text, done)`, `Comment(author, date, text)` ; `is_kanban`, `new_board` (trois colonnes). Type de page et couleurs communs (`TYPE_PROPERTY`, `CANVAS_COLORS`) et `check_can_have_sub_pages` (toute page d'un type) dans `domain/model.py`.
 - Format `markdown_fs/kanban_format.py` : `##` colonne, `###` carte (couleur en commentaire), description, `#### Checklist : …`, `#### Commentaires` (`- **auteur** · date · texte`, suite en retrait). Dépôt : `read_board`, `write_board` (version vérifiée).
 - Cas d'usage `application/kanbans.py` : `CreateBoard`, `OpenBoard` (descriptions en blocs, pages absentes), `SaveBoard`. Routes `api/kanbans.py` : `POST /api/workspaces/{ws}/kanbans/{parent}`, `GET|PUT /api/workspaces/{ws}/kanban/{page}`. `PageOut.kanban`.
-- Front `web/kanban.js` (module à part) : glisser-déposer HTML (cartes, colonnes), fenêtre de la carte (`<dialog>`), tableau enregistré entier après chaque changement.
+- Front `web/kanban.js` (module à part) : glisser-déposer HTML (cartes, colonnes), fenêtre de la carte (`<dialog>`), tableau enregistré entier après chaque changement, par la même file que la carte.
 

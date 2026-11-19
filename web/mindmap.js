@@ -19,6 +19,7 @@ import { el } from "./dom.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
+import { saveQueue } from "./save-queue.js";
 
 // Écart entre deux colonnes : 30 % de la plus grande hauteur que parcourt un lien entre elles, de 48 à 200 px
 // (un lien qui descend loin a de la place pour le faire, au lieu d'être presque vertical).
@@ -104,13 +105,14 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   // Annuler : la carte telle qu'elle était avant chacun de nos derniers changements.
   const undoStack = [];
   let lastSaved = plain(roots);
-  let saving = Promise.resolve();
+  // Une coupure : on le dit ; les changements restent à l'écran et partent avec le prochain enregistrement.
+  const queue = saveQueue((error) => notify(`${error.message} La carte sera enregistrée au prochain changement.`, "error"));
   function save({ reload = false, replay = null, undoing = false } = {}) {
     const snapshot = plain(roots);
     if (!undoing) undoStack.push(lastSaved);
     if (undoStack.length > UNDO_LIMIT) undoStack.shift();
     lastSaved = snapshot;
-    saving = saving.then(async () => {
+    queue(async () => {
       try {
         version = (await api(url, { method: "PUT", body: { version, roots: snapshot } })).version;
         if (reload && !editing) await adopt(await api(url), { external: false });
@@ -147,7 +149,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
       changedMeanwhile = true;
       return;
     }
-    saving = saving.then(async () => {
+    queue(async () => {
       const fresh = await api(url);
       if (fresh.version !== version && !editing) await adopt(fresh);
     });

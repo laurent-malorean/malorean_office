@@ -542,3 +542,20 @@ def test_the_whole_mindmap_is_exported_as_a_png_image(wiki, tmp_path):
     }""", "data:image/png;base64," + base64.b64encode(data).decode())
     assert counts["different"] > 2000
     assert counts["green"] > 50
+
+
+def test_after_a_network_cut_it_says_so_and_the_next_change_is_saved_with_the_lost_one(wiki):
+    page = new_mindmap(wiki)
+    add_root(page, 150, 120, "Objectifs")
+    saved(wiki, "- Objectifs\n")
+    cut = "**/api/workspaces/*/mindmap/**"
+    page.route(cut, lambda route: route.abort())
+    page.keyboard.press("Tab")
+    page.locator(".mindmap-input").fill("Clients")
+    page.keyboard.press("Enter")
+    expect(page.locator(".toast.error")).to_be_visible()
+
+    page.unroute(cut)
+    add_root(page, 150, 420, "Risques")
+
+    saved(wiki, "- Objectifs\n  - Clients\n- Risques\n")
