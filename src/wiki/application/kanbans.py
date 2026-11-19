@@ -13,13 +13,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from wiki.application.card_pages import create_numbered_page, order_pages
+from wiki.application.card_pages import card_entries, checked_page, create_numbered_page, order_pages
 from wiki.application.clock import SYSTEM_CLOCK
 from wiki.application.intent_log import run_intent
-from wiki.application.ports import Clock, PageNotFound, TrashEntry, WorkspaceRepository
+from wiki.application.ports import Clock, TrashEntry, WorkspaceRepository
 from wiki.application.writing import CreateChildPage
 from wiki.domain.board_columns import ColumnChange, column_plan
-from wiki.domain.card_body import InvalidCard, sign_page_comments
+from wiki.domain.card_body import sign_page_comments
 from wiki.domain.kanban import (
     CARD_TYPE, COLUMNS_PROPERTY, KANBAN_TYPE, Board, Card, Column, InvalidBoard, NotABoard, NotACard, board_of, card_of,
     card_properties, card_text, changed_card, check_columns, is_card, is_kanban,
@@ -248,29 +248,12 @@ def _field(name: str, value: Any) -> Any:
 def cards_of(repository: WorkspaceRepository, workspace: str, board_id: PageId) -> list[CardEntry]:
     """Les cartes du tableau, dans l'ordre de leurs pages ; une carte rendue illisible à la main, ou supprimée pendant la lecture,
     est laissée de côté."""
-    entries = []
-    for child in repository.list_children(workspace, board_id):
-        try:
-            page = repository.get_page(workspace, child.id)
-        except PageNotFound:  # supprimée pendant la lecture
-            continue
-        if is_card(page):
-            try:
-                entries.append(CardEntry(page.id, page.version, card_of(page)))
-            except InvalidCard:
-                continue
-    return entries
+    return [CardEntry(page.id, page.version, card) for page, card in card_entries(repository, workspace, board_id, is_card, card_of)]
 
 
 def board_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
-    page = repository.get_page(workspace, page_id)
-    if not is_kanban(page):
-        raise NotABoard(f"« {page.title} » n'est pas un tableau Kanban")
-    return page
+    return checked_page(repository, workspace, page_id, is_kanban, NotABoard, "un tableau Kanban")
 
 
 def card_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
-    page = repository.get_page(workspace, page_id)
-    if not is_card(page):
-        raise NotACard(f"« {page.title} » n'est pas une carte d'un tableau Kanban")
-    return page
+    return checked_page(repository, workspace, page_id, is_card, NotACard, "une carte d'un tableau Kanban")

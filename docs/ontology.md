@@ -60,7 +60,7 @@ Code : `MindMap`, `Root`, `Node`.
 | **Commentaire** | Texte **signé et daté par le wiki**, jamais au nom d'un autre. Sur une carte de Kanban comme sur une action du CRM : le plus récent d'abord, l'auteur modifie et supprime les siens seulement. |
 | **Ancien tableau** | Un tableau d'avant, tout entier dans le texte de sa page (`## colonne`, `### carte`). Rangé en pages, une par carte, à sa première ouverture. | `legacy_board`, `arrange_board` |
 
-Code : `Board`, `Column`, `Card`, `CardEntry`, `Checklist`, `Comment` ; `sign_page_comments` signe ceux d'une carte ou d'une action ; `order_pages` range les cartes et les actions d'une colonne.
+Code : `Board`, `Column`, `Card`, `CardEntry`, `Checklist`, `Comment` ; `sign_page_comments` signe ceux d'une carte ou d'une action ; `order_pages` range les cartes et les actions d'une colonne. `checked_page` vérifie qu'une page est du type attendu (tableau, carte, CRM, fiche, projet) ; `card_entries` lit les cartes d'un tableau ou les actions d'un CRM, en laissant de côté celles rendues illisibles ou supprimées pendant la lecture.
 
 ### CRM
 | Concept | Définition |

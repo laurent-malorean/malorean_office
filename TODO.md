@@ -248,6 +248,14 @@ Le Kanban et le CRM partagent le plus de code possible, sans dégrader sa qualit
 - [x] IA : outils dédiés pour le Kanban (lire un tableau, ajouter, modifier, déplacer une carte) ; `docs/mcp.md`
 - [x] Mesurer de nouveau la part de code commun — règle fixée : un module qui n'existe que pour les cartes et les actions compte comme commun, le code général du wiki n'est compté nulle part. Avant : 676 lignes communes, CRM 17,6 % (3 846), Kanban 58,9 % (1 148). Après : 753 lignes communes, CRM 19,6 % (3 850), Kanban 46,6 % (1 617) ; le Kanban a grandi (une page par carte, routes par carte, outils IA, file d'enregistrement)
 
+## Kanban et CRM — mettre en commun ce qu'ils font pareil
+
+Ce que le Kanban et le CRM font de la même façon passe par le même code (sans changement de comportement visible, sauf indiqué).
+
+- [x] Une page vérifiée d'après son type (tableau, carte, CRM, personne, entreprise, action, projet) et les cartes ou les actions lues en laissant de côté celles rendues illisibles, par les mêmes fonctions ; une action supprimée pendant la lecture du CRM est laissée de côté, comme une carte
+- [ ] La fenêtre d'une action du CRM enregistre geste par geste par la même file que le Kanban : sans réponse du serveur, le geste repart avec le suivant ; refusé, l'écran est relu
+- [ ] Mesurer de nouveau la part de code commun (même règle que la mesure précédente)
+
 ## Planning mensuel (décidé avec toi, pas commencé)
 
 Une commande « /task_monthly » du menu « / » de l'éditeur, dans n'importe quelle page : elle crée une **nouvelle page** (sous la page courante) titrée « AAAA-MM. Task » (ex. « 2026-11. Task »), après avoir demandé le mois (par défaut le mois à venir). Si la page existe déjà, on ne l'écrase pas.

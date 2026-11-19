@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from wiki.application.card_pages import card_entries, checked_page
 from wiki.application.ports import AlreadyExists, WorkspaceRepository
 from wiki.domain.crm import (
     ACTIONS_FOLDER,
@@ -98,10 +99,7 @@ def project_lines(repository: WorkspaceRepository, workspace: str, crm_id: PageI
 
 
 def project_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
-    page = repository.get_page(workspace, page_id)
-    if not is_project(page):
-        raise NotAProject(f"« {page.title} » n'est pas un projet d'un CRM")
-    return page
+    return checked_page(repository, workspace, page_id, is_project, NotAProject, "un projet d'un CRM")
 
 
 def project_in(repository: WorkspaceRepository, workspace: str, crm_id: PageId, project_id: PageId) -> None:
@@ -132,14 +130,10 @@ def pages_of(repository: WorkspaceRepository, workspace: str, crm_id: PageId, fo
 
 
 def actions_of(repository: WorkspaceRepository, workspace: str, crm_id: PageId) -> list[ActionEntry]:
-    """Les actions du CRM ; une action rendue illisible à la main (statut inconnu…) est laissée de côté."""
-    entries = []
-    for page in pages_of(repository, workspace, crm_id, ACTIONS_FOLDER, is_action):
-        try:
-            entries.append(ActionEntry(page.id, page.version, action_of(page)))
-        except InvalidAction:
-            continue
-    return entries
+    """Les actions du CRM ; une action rendue illisible à la main (statut inconnu…), ou supprimée pendant la lecture, est laissée
+    de côté."""
+    entries = card_entries(repository, workspace, crm_id.child(ACTIONS_FOLDER[0]), is_action, action_of, (InvalidAction,))
+    return [ActionEntry(page.id, page.version, action) for page, action in entries]
 
 
 def property_of(page: Page, name: str) -> str:
@@ -147,10 +141,7 @@ def property_of(page: Page, name: str) -> str:
 
 
 def crm_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
-    page = repository.get_page(workspace, page_id)
-    if not is_crm(page):
-        raise NotACrm(f"« {page.title} » n'est pas un CRM")
-    return page
+    return checked_page(repository, workspace, page_id, is_crm, NotACrm, "un CRM")
 
 
 def owner_of(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> tuple[PageId, Page | None]:
@@ -162,10 +153,7 @@ def owner_of(repository: WorkspaceRepository, workspace: str, page_id: PageId) -
 
 
 def person_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
-    page = repository.get_page(workspace, page_id)
-    if not is_person(page):
-        raise NotAPerson(f"« {page.title} » n'est pas une personne d'un CRM")
-    return page
+    return checked_page(repository, workspace, page_id, is_person, NotAPerson, "une personne d'un CRM")
 
 
 def crm_steps(repository: WorkspaceRepository, workspace: str, crm_id: PageId) -> tuple[str, ...]:
@@ -191,14 +179,8 @@ def project_id_of(action_id: PageId, project: str) -> PageId:
 
 
 def action_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
-    page = repository.get_page(workspace, page_id)
-    if not is_action(page):
-        raise NotAnAction(f"« {page.title} » n'est pas une action d'un CRM")
-    return page
+    return checked_page(repository, workspace, page_id, is_action, NotAnAction, "une action d'un CRM")
 
 
 def company_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
-    page = repository.get_page(workspace, page_id)
-    if not is_company(page):
-        raise NotACompany(f"« {page.title} » n'est pas une entreprise d'un CRM")
-    return page
+    return checked_page(repository, workspace, page_id, is_company, NotACompany, "une entreprise d'un CRM")
