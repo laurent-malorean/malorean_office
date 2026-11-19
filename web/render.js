@@ -18,6 +18,14 @@ const blockRenderers = {
   heading: (block) => el(`h${block.level + 1}`, { class: `block-heading level-${block.level}` }, renderSpans(block.spans)),
   bullet: renderListItem,
   numbered: renderListItem,
+  todo: (block) =>
+    el("div", { class: `block-todo${block.checked ? " checked" : ""}` }, [
+      el("input", { type: "checkbox", checked: block.checked, disabled: true, "aria-label": block.checked ? "Fait" : "À faire" }),
+      el("span", { class: "todo-text" }, renderSpans(block.spans)),
+    ]),
+  quote: (block) => el("blockquote", { class: "block-quote" }, renderSpans(block.spans)),
+  code: (block) => el("pre", { class: "block-code" }, [el("code", {}, [block.text])]),
+  divider: () => el("hr", { class: "block-divider" }),
 };
 
 // Les éléments de liste consécutifs de même type sont regroupés dans une même liste.

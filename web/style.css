@@ -9,6 +9,7 @@
   --menu-bg: #ffffff;
   --shadow: 0 4px 16px rgba(15, 15, 15, 0.12), 0 0 0 1px rgba(15, 15, 15, 0.06);
   --link: #37352f;
+  --code-bg: #f7f6f3;
   --error: #c4473a;
   --sidebar-width: 260px;
   color-scheme: light;
@@ -26,6 +27,7 @@
     --menu-bg: #252525;
     --shadow: 0 4px 16px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
     --link: #e6e6e4;
+    --code-bg: #262626;
     --error: #e5786b;
     color-scheme: dark;
   }
@@ -260,6 +262,27 @@ ul.block-list ul.block-list ul.block-list { list-style: square; }
 ol.block-list { list-style: decimal; }
 ol.block-list ol.block-list { list-style: lower-alpha; }
 ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
+
+/* Blocs à plat */
+
+.block-todo { display: flex; align-items: flex-start; gap: 8px; margin: 2px 0 6px; }
+.block-todo input { margin: 0.35em 0 0; width: 16px; height: 16px; flex: 0 0 auto; accent-color: var(--fg); }
+.todo-text { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.block-todo.checked .todo-text { color: var(--muted); text-decoration: line-through; }
+
+.block-quote { margin: 4px 0 10px; padding: 2px 0 2px 14px; border-left: 3px solid var(--fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.block-code {
+  margin: 4px 0 12px;
+  padding: 14px 16px;
+  background: var(--code-bg);
+  border-radius: 4px;
+  overflow-x: auto;
+  font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  tab-size: 4;
+}
+
+.block-divider { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
 
 /* Table des matières à droite */
 
