@@ -11,7 +11,8 @@ from pydantic import BaseModel, Field
 
 from wiki.api.errors import install_error_handlers, parse_page_id
 from wiki.api.scope import check_workspace, key_workspace, key_workspaces
-from wiki.application.ports import LinkFix, WorkspaceRepository
+from wiki.application.ports import LinkFix, PageNotFound, WorkspaceRepository
+from wiki.domain.model import PageId
 from wiki.application.use_cases import (
     Written,
     DeletePage,
@@ -82,6 +83,7 @@ class TreeItem(BaseModel):
     page: str
     title: str
     depth: int = Field(description="0 pour la page principale, 1 pour ses enfants, etc.")
+    has_children: bool = Field(description="Vrai si la page a des sous-pages : get_page_tree avec cette page les donne.")
 
 
 class Tree(BaseModel):
@@ -266,14 +268,21 @@ class CreatedPage(PageRef, LinkReport):
     pass
 
 
-def tree_out(workspace: str, root: PageTree) -> Tree:
-    """L'arborescence mise à plat, dans l'ordre, avec la profondeur de chaque page (GPT et serveur MCP)."""
+def branch_out(workspace: str, page: PageId | None, get_tree: GetPageTree) -> Tree:
+    """Une page (la page principale par défaut) suivie de ses sous-pages directes, dans l'ordre (GPT et serveur MCP) :
+    l'IA descend d'un niveau à la fois, quelle que soit la taille du wiki."""
+    if page is None:
+        page = get_tree(workspace, open=()).page.id  # la page principale
+    node = get_tree(workspace, open=page.lineage)  # la page et ses parents dépliés : rien d'autre n'est lu
+    while node.page.id != page:
+        node = next((child for child in node.children if child.page.id in page.lineage), None)
+        if node is None:
+            raise PageNotFound(str(page))
 
-    def flatten(node: PageTree, depth: int) -> list[TreeItem]:
-        item = TreeItem(page=str(node.page.id), title=node.page.title, depth=depth)
-        return [item, *(i for child in node.children for i in flatten(child, depth + 1))]
+    def item(tree: PageTree) -> TreeItem:
+        return TreeItem(page=str(tree.page.id), title=tree.page.title, depth=len(tree.page.id.segments) - 1, has_children=tree.has_children)
 
-    return Tree(workspace=workspace, pages=flatten(root, 0))
+    return Tree(workspace=workspace, pages=[item(node), *(item(child) for child in node.children)])
 
 
 def page_content(workspace: str, page: str, reading: PageReading) -> PageContent:
@@ -369,11 +378,12 @@ def create_gpt_app(
     @app.get(
         "/tree",
         operation_id="getPageTree",
-        description="Toutes les pages d'un workspace, dans l'ordre, avec leur profondeur dans le rangement.",
+        description="Une page (la page principale si page est omis) puis ses sous-pages directes, dans l'ordre ; "
+        "has_children dit si une sous-page a elle-même des sous-pages : redemander avec page pour descendre.",
     )
-    def tree(request: Request, workspace: str | None = None) -> Tree:
+    def tree(request: Request, workspace: str | None = None, page: str | None = None) -> Tree:
         workspace = target(request, workspace)
-        return tree_out(workspace, get_tree(workspace))
+        return branch_out(workspace, parse_page_id(page) if page else None, get_tree)
 
     @app.get(
         "/page",

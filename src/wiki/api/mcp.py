@@ -34,7 +34,7 @@ from wiki.api.gpt import (
     WorkspaceItem,
     page_content,
     saved,
-    tree_out,
+    branch_out,
 )
 from wiki.api.scope import check_workspace, key_workspace, key_workspaces
 from wiki.application.ports import WorkspaceNotFound, WorkspaceRepository
@@ -136,11 +136,12 @@ def create_mcp(
             if allowed is None or w.name in allowed
         ]))
 
-    @server.tool(description="Toutes les pages du workspace, dans l'ordre, avec leur profondeur dans le rangement.",
-                 annotations=READ)
-    def get_page_tree(ctx: Context, workspace: str | None = None) -> Tree:
+    @server.tool(description="Une page (la page principale si page est omis) puis ses sous-pages directes, dans "
+                 "l'ordre ; has_children dit si une sous-page a elle-même des sous-pages : rappeler avec page pour "
+                 "descendre. Pour trouver une page, search_pages est plus direct.", annotations=READ)
+    def get_page_tree(ctx: Context, workspace: str | None = None, page: str | None = None) -> Tree:
         name = target(ctx, workspace)
-        return run(lambda: tree_out(name, get_tree(name)))
+        return run(lambda: branch_out(name, parse(page) if page else None, get_tree))
 
     @server.tool(description="Lit une page (chemin donné par search_pages ou get_page_tree) : titre, contenu "
                  "Markdown, version, chemin depuis la page principale, pages enfants, propriétés ; et ce qui est à "

@@ -74,6 +74,14 @@ def test_key_in_the_address_replaces_the_header(client):
     assert [p["page"] for p in result["structuredContent"]["pages"]] == ["accueil", "accueil/architecture"]
 
 
+def test_page_tree_goes_down_one_level_at_a_time(repo, client):
+    repo.add_page("doc", "accueil/architecture/api", "API")
+
+    result = call(client, "get_page_tree", page="accueil/architecture")["structuredContent"]["pages"]
+
+    assert [(p["page"], p["has_children"]) for p in result] == [("accueil/architecture", True), ("accueil/architecture/api", False)]
+
+
 def test_reads_and_searches_the_key_workspace(client):
     page = call(client, "read_page", page="accueil/architecture")["structuredContent"]
     assert page["title"] == "Architecture"

@@ -108,12 +108,22 @@ def test_a_logged_in_person_sees_every_workspace_but_must_name_it(client):
     assert client.get("/api/gpt/tree").status_code == 422
 
 
-def test_page_tree_is_a_flat_list_with_depth(client):
+def test_page_tree_gives_a_page_and_its_subpages_one_level_at_a_time(repo, client):
+    """Sur un gros wiki, l'arborescence entière serait énorme : l'IA descend d'un niveau à la fois."""
+    repo.add_page("doc", "accueil/architecture/api", "API")
+
     assert client.get("/api/gpt/tree", params={"workspace": "doc"}, headers=KEY).json() == {
         "workspace": "doc",
         "pages": [
-            {"page": "accueil", "title": "Accueil", "depth": 0},
-            {"page": "accueil/architecture", "title": "Architecture", "depth": 1},
+            {"page": "accueil", "title": "Accueil", "depth": 0, "has_children": True},
+            {"page": "accueil/architecture", "title": "Architecture", "depth": 1, "has_children": True},
+        ],
+    }
+    assert client.get("/api/gpt/tree", params={"workspace": "doc", "page": "accueil/architecture"}, headers=KEY).json() == {
+        "workspace": "doc",
+        "pages": [
+            {"page": "accueil/architecture", "title": "Architecture", "depth": 1, "has_children": True},
+            {"page": "accueil/architecture/api", "title": "API", "depth": 2, "has_children": False},
         ],
     }
 
