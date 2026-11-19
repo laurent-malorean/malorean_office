@@ -7,6 +7,33 @@ import { notify } from "./notify.js";
 const LIST_MARKER = /^(\s*)([-*+] \[[ xX]\] |[-*+] |\d+[.)] )/;
 const ONLY_MARKER = /^\s*([-*+] \[[ xX]\]|[-*+]|\d+[.)])\s*$/;
 const PAGE_COMMAND = /^\/page\s+(.+)$/s;
+const SLASH = /^\/([^\n]*)$/;
+
+// Menu « / » : ce qu'on peut insérer au début d'un bloc, comme dans Notion.
+// template : Markdown mis dans le bloc ; caret : position du curseur (fin par défaut).
+const SLASH_COMMANDS = [
+  { icon: "¶", label: "Texte", keys: "paragraphe", template: "" },
+  { icon: "📄", label: "Page", keys: "sous-page enfant nouvelle", page: true },
+  { icon: "H1", label: "Titre 1", keys: "heading h1", template: "# " },
+  { icon: "H2", label: "Titre 2", keys: "heading h2", template: "## " },
+  { icon: "H3", label: "Titre 3", keys: "heading h3", template: "### " },
+  { icon: "•", label: "Puce", keys: "liste bullet", template: "- " },
+  { icon: "1.", label: "Liste numérotée", keys: "numero ordonnee", template: "1. " },
+  { icon: "☑", label: "Case à cocher", keys: "tache todo", template: "- [ ] " },
+  { icon: "❝", label: "Citation", keys: "quote", template: "> " },
+  { icon: "✎", label: "Callout", keys: "encadre note astuce avertissement", template: "> [!note]\n> " },
+  { icon: "</>", label: "Bloc de code", keys: "code", template: "```\n\n```", caret: 4 },
+  { icon: "—", label: "Séparateur", keys: "ligne divider hr", template: "---", immediate: true },
+];
+
+function simplify(text) {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+function matchingCommands(query) {
+  const words = simplify(query).split(/\s+/).filter(Boolean);
+  return SLASH_COMMANDS.filter((c) => words.every((w) => simplify(`${c.label} ${c.keys}`).includes(w)));
+}
 
 let openEditor = null; // { dirty() }
 let currentInstance = null;
@@ -27,7 +54,7 @@ export function hasUnsavedBlock() {
  */
 export function attachBlockEditor({ container, page, workspace, api, onChange }) {
   openEditor = null;
-  const end = el("div", { class: "blocks-end", title: "Ajouter un bloc" }, [page.sources.length ? "" : "Cliquez ici pour écrire…"]);
+  const end = el("div", { class: "blocks-end", title: "Ajouter un bloc" }, [page.sources.length ? "" : "Cliquez ici pour écrire, ou tapez « / » pour insérer un bloc ou une page…"]);
   const path = `/workspaces/${encodeURIComponent(workspace)}/blocks/${page.id.split("/").map(encodeURIComponent).join("/")}`;
 
   async function send(action) {
@@ -92,7 +119,13 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
   function edit(position, { insert = false, initial = null } = {}) {
     const original = insert ? "" : page.sources[position];
     const target = insert ? null : blockElement(position);
-    const textarea = el("textarea", { class: "block-textarea", rows: "1", spellcheck: "true", "aria-label": "Markdown du bloc" });
+    const textarea = el("textarea", {
+      class: "block-textarea",
+      rows: "1",
+      spellcheck: "true",
+      placeholder: "Écrivez, ou tapez « / » pour insérer un bloc ou une page",
+      "aria-label": "Markdown du bloc",
+    });
     textarea.value = initial ?? original;
     const isListItem = target?.tagName === "LI" || (insert && LIST_MARKER.test(textarea.value));
     const wrapper = el(isListItem && target ? "li" : "div", { class: "block-editing" }, [textarea]);
@@ -112,9 +145,10 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
     const finish = async ({ save, thenNew = false }) => {
       if (finished) return;
       finished = true;
-      const value = textarea.value;
+      // Un « / » seul (menu ouvert puis abandonné) ne crée pas de bloc.
+      const value = textarea.value.trim() === "/" ? "" : textarea.value;
       let next = position + 1;
-      if (save && value !== original) {
+      if (save && value !== original && !(insert && !value.trim())) {
         const updated = insert
           ? value.trim()
             ? await send({ action: "insert", position, markdown: value })
@@ -141,8 +175,79 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
       onChange(page);
     };
 
-    textarea.addEventListener("input", resize);
+    // --- Menu « / » ---
+
+    const slashMenu = el("div", { class: "slash-menu", role: "listbox", "aria-label": "Insérer", hidden: true });
+    wrapper.append(slashMenu);
+    let choices = [];
+    let selected = 0;
+
+    const updateSlashMenu = () => {
+      const query = textarea.value.match(SLASH);
+      choices = query ? matchingCommands(query[1]) : [];
+      slashMenu.hidden = choices.length === 0;
+      selected = Math.min(selected, Math.max(0, choices.length - 1));
+      slashMenu.replaceChildren(
+        ...choices.map((command, i) =>
+          el(
+            "div",
+            {
+              class: `slash-item${i === selected ? " selected" : ""}`,
+              role: "option",
+              "aria-selected": String(i === selected),
+              onmousedown: (event) => (event.preventDefault(), applyCommand(command)),
+            },
+            [el("span", { class: "slash-icon", "aria-hidden": "true" }, [command.icon]), command.label],
+          ),
+        ),
+      );
+      slashMenu.children[selected]?.scrollIntoView({ block: "nearest" });
+    };
+
+    const applyCommand = async (command) => {
+      slashMenu.hidden = true;
+      if (command.page) {
+        // La page se crée à l'endroit de ce bloc ; un bloc existant (vide) est retiré.
+        finished = true;
+        openEditor = null;
+        if (insert) {
+          wrapper.remove();
+          askPageTitle(position);
+        } else if (await send({ action: "delete", position })) {
+          reattach().askPageTitle(position);
+        }
+        return;
+      }
+      textarea.value = command.template;
+      const caret = command.caret ?? command.template.length;
+      textarea.setSelectionRange(caret, caret);
+      resize();
+      if (command.immediate) finish({ save: true, thenNew: true });
+    };
+
+    textarea.addEventListener("input", () => {
+      resize();
+      updateSlashMenu();
+    });
     textarea.addEventListener("keydown", async (event) => {
+      if (!slashMenu.hidden) {
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          selected = (selected + (event.key === "ArrowDown" ? 1 : -1) + choices.length) % choices.length;
+          updateSlashMenu();
+          return;
+        }
+        if ((event.key === "Enter" && !event.shiftKey) || event.key === "Tab") {
+          event.preventDefault();
+          applyCommand(choices[selected]);
+          return;
+        }
+        if (event.key === "Escape") {
+          event.preventDefault();
+          slashMenu.hidden = true;
+          return;
+        }
+      }
       const code = textarea.value.startsWith("```") || textarea.value.startsWith("    ");
       if (event.key === "Escape") {
         event.preventDefault();
@@ -182,6 +287,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
     resize();
     textarea.focus();
     textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+    updateSlashMenu();
   }
 
   function blockElement(position) {
@@ -219,7 +325,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
   // --- Poignée au survol : ajouter, déplacer, supprimer ---
 
   const handle = el("div", { class: "block-handle", hidden: true }, [
-    el("button", { type: "button", class: "handle-button", title: "Ajouter un bloc en dessous", "aria-label": "Ajouter un bloc en dessous" }, ["+"]),
+    el("button", { type: "button", class: "handle-button", title: "Ajouter un bloc ou une page en dessous", "aria-label": "Ajouter un bloc ou une page en dessous" }, ["+"]),
     el("button", { type: "button", class: "handle-button", title: "Actions du bloc", "aria-label": "Actions du bloc" }, ["⋮⋮"]),
   ]);
   const [addButton, menuButton] = handle.children;
@@ -241,7 +347,8 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
 
   addButton.addEventListener("click", () => {
     handle.hidden = true;
-    edit(hovered + 1, { insert: true });
+    // Comme dans Notion : « + » ouvre le menu des blocs et pages à insérer.
+    edit(hovered + 1, { insert: true, initial: "/" });
   });
 
   menuButton.addEventListener("click", (event) => {
@@ -291,7 +398,10 @@ export function attachBlockEditor({ container, page, workspace, api, onChange })
 
   // Après une modification, la page est redessinée : l'éditeur suivant s'ouvre sur le nouvel affichage.
   function reattach() {
-    return { edit: (position, options) => window.requestAnimationFrame(() => currentInstance?.edit(position, options)) };
+    return {
+      edit: (position, options) => window.requestAnimationFrame(() => currentInstance?.edit(position, options)),
+      askPageTitle: (position) => window.requestAnimationFrame(() => currentInstance?.askPageTitle(position)),
+    };
   }
 
   const instance = { edit, askPageTitle };
