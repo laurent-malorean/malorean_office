@@ -1,9 +1,10 @@
 """Ce que le wiki sait de toutes les pages d'un workspace, découpé par intention, et propre à chaque workspace :
 
-- les titres (choisir une page par son titre, l'arborescence) : lus dans l'en-tête de chaque fichier à chaque fois,
-  sans mémoire ;
+- les titres (choisir une page par son titre, l'arborescence) : le titre de chaque page, lu dans l'en-tête de son
+  fichier seulement quand il a changé ;
 - l'index des liens (les pages qui pointent ici, le déplacement d'une page) : les liens de chaque page, et à l'envers ;
-- l'index du texte (la recherche) : le titre et le texte de chaque page, sans mise en forme.
+- l'index du texte (la recherche) : le titre et le texte de chaque page, sans mise en forme, et les mêmes déjà en
+  minuscules sans accents : une recherche ne replie que ses propres mots.
 
 Chaque index se tient à jour au parcours des fichiers : seules les pages modifiées depuis sont relues. Avec
 keep_indexes, il est gardé d'un lancement à l'autre dans le dossier du workspace (<workspace>/.index/), hors de son
@@ -17,13 +18,14 @@ import threading
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from wiki.application.ports import PageNotFound
+from wiki.domain.search import normalize
 from wiki.domain.model import InvalidPageId, Page, PageId, PageSummary, PageText, file_links, linked_pages, page_text
 from wiki.infrastructure.markdown_fs.files import WikiFiles, _EXTENSION, _read_page, _title, _write_atomically
 from wiki.infrastructure.markdown_fs.markdown_parser import split_front_matter
 from wiki.infrastructure.watched_file import file_stamp
 
 _INDEX_FOLDER = ".index"  # dans le dossier du workspace, à côté de son wiki
-_INDEX_VERSION = 1  # à changer si le contenu d'un index change : un fichier d'un autre format est ignoré
+_INDEX_VERSION = 2  # à changer si le contenu d'un index change : un fichier d'un autre format est ignoré
 _HEAD = 4096  # le début d'un fichier, où est son en-tête (titre)
 
 Stamp = tuple[int, int, int] | None
@@ -134,19 +136,36 @@ class LinkIndex(_Index):
         return sorted(sources, key=str)
 
 
-class TextIndex(_Index):
-    """Le titre et le texte (sans mise en forme) de chaque page, pour la recherche."""
+class TitleIndex(_Index):
+    """Le titre de chaque page, pour la choisir par son titre."""
 
     def _decode(self, payload: list) -> tuple:
-        title, text = payload
-        return (str(title), str(text))
+        (title,) = payload
+        return (str(title),)
+
+
+class TextIndex(_Index):
+    """Le titre et le texte (sans mise en forme) de chaque page, et les mêmes en minuscules sans accents."""
+
+    def _decode(self, payload: list) -> tuple:
+        title, text, folded_title, folded_text = payload
+        return (str(title), str(text), str(folded_title), str(folded_text))
 
 
 class IndexFiles(WikiFiles):
-    # --- Les titres : lus dans chaque fichier, sans mémoire ---
+    # --- Les titres ---
 
     def page_titles(self, workspace: str) -> list[PageSummary]:
-        return [PageSummary(page_id, _head_title(path)) for page_id, path, _ in self._scan(workspace)]
+        scanned = self._scan(workspace)
+        index = self._titles_index(workspace)
+        index.refresh(scanned, lambda path, page_id: (_head_title(path),))
+        return [PageSummary(page_id, index.entries[page_id][1][0]) for page_id, _, _ in scanned]
+
+    def _titles_index(self, workspace: str) -> TitleIndex:
+        memory = self._memory(workspace)
+        if memory.page_titles is None:
+            memory.page_titles = TitleIndex(self._index_file(workspace, "titres"))
+        return memory.page_titles
 
     # --- Les liens ---
 
@@ -173,7 +192,10 @@ class IndexFiles(WikiFiles):
 
     def page_texts(self, workspace: str) -> list[PageText]:
         index = self._texts(workspace)
-        return [PageText(PageSummary(page_id, title), text) for page_id, (_, (title, text)) in index.entries.items()]
+        return [
+            PageText(PageSummary(page_id, title), text, folded_title, folded_text)
+            for page_id, (_, (title, text, folded_title, folded_text)) in index.entries.items()
+        ]
 
     def _texts(self, workspace: str, scanned: Scanned | None = None) -> TextIndex:
         memory = self._memory(workspace)
@@ -204,13 +226,14 @@ class IndexFiles(WikiFiles):
                 payloads[page_id] = (_links_payload(page), _text_payload(page))
         memory.links.refresh(scanned, lambda path, page_id: payloads[page_id][0])
         memory.texts.refresh(scanned, lambda path, page_id: payloads[page_id][1])
+        self._titles_index(workspace).refresh(scanned, lambda path, page_id: (_head_title(path),))
 
     def save_indexes(self) -> None:
         """Enregistre les index de chaque workspace, chacun dans son dossier."""
         with self._memories_lock:
             memories = list(self._memories.values())
         for memory in memories:
-            for index in (memory.links, memory.texts):
+            for index in (memory.page_titles, memory.links, memory.texts):
                 if index is not None:
                     index.save()
 
@@ -257,7 +280,8 @@ def _links_payload(page: Page) -> tuple:
 
 
 def _text_payload(page: Page) -> tuple:
-    return (page.title, page_text(page.blocks))
+    text = page_text(page.blocks)
+    return (page.title, text, normalize(page.title), normalize(text))
 
 
 def _head_title(path: Path) -> str:

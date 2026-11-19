@@ -59,3 +59,14 @@ def test_link_addresses_written_apart_are_not_searched():
     defined = Page(PageId.parse("accueil/x"), "X", (Paragraph((Span("Voir la doc."),)), LinkDefinitions("[1]: https://example.com")))
 
     assert match_page(defined, ["example"]) is None
+
+
+def test_a_text_already_folded_is_not_folded_again():
+    from wiki.domain.model import PageId, PageSummary, PageText
+    from wiki.domain.search import match_text
+
+    page = PageText(PageSummary(PageId.parse("a"), "Été"), "Brûlant", folded_title="ete", folded_text="brulant")
+
+    match = match_text(page, ["brulant"])
+
+    assert match is not None and match.snippet == "Brûlant"

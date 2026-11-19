@@ -46,7 +46,8 @@ def match_text(page: PageText, words: list[str]) -> SearchMatch | None:
     if not words:
         return None
     text = page.text
-    title, body = normalize(page.page.title), normalize(text)
+    title = normalize(page.page.title) if page.folded_title is None else page.folded_title
+    body = normalize(text) if page.folded_text is None else page.folded_text
     if not all(word in title or word in body for word in words):
         return None
     score = sum(title.count(word) + body.count(word) for word in words)

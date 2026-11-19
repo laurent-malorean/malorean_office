@@ -78,6 +78,7 @@ class WorkspaceMemory:
     def __init__(self) -> None:
         self.pages = _FileMemory(_MAX_OPEN_PAGES)  # pages lues, pour les ouvrir
         self.titles = _FileMemory()  # titres seuls, pour les pages enfants
+        self.page_titles: Any = None  # les titres de toutes les pages, pour choisir une page (indexes.py)
         self.links: Any = None
         self.texts: Any = None
 

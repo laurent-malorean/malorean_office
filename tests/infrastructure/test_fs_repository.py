@@ -304,13 +304,14 @@ def age(root):
 def test_each_workspace_keeps_its_indexes_in_its_own_folder(root):
     repo = FileSystemWorkspaceRepository(root, keep_indexes=True)
     for workspace in ("exemple1", "exemple2"):
+        repo.page_titles(workspace)
         repo.links_of(workspace)
         repo.page_texts(workspace)
 
     repo.save_indexes()
 
     for workspace in ("exemple1", "exemple2"):
-        assert sorted(p.name for p in (root / workspace / ".index").iterdir()) == ["liens.json", "textes.json"]
+        assert sorted(p.name for p in (root / workspace / ".index").iterdir()) == ["liens.json", "textes.json", "titres.json"]
     assert sorted(p.name for p in root.iterdir()) == ["exemple1", "exemple2"]  # rien de commun aux workspaces
 
 
@@ -429,3 +430,30 @@ def test_a_page_has_branches_when_one_of_its_sub_pages_has_sub_pages(root, repo)
     assert repo.has_branches("exemple1", PageId.parse("accueil/architecture"))  # API a ses sous-pages
     assert not repo.has_branches("exemple1", PageId.parse("accueil/architecture/api"))  # Routes n'en a pas
     assert not repo.has_branches("exemple1", PageId.parse("accueil/glossaire-metier"))
+
+
+def test_a_title_is_read_again_only_when_its_file_changed(root, repo, monkeypatch):
+    """Sur un Raspberry Pi, relire le titre de chaque fichier à chaque frappe prend plusieurs secondes."""
+    from wiki.infrastructure.markdown_fs import indexes
+
+    age(root)
+    repo.page_titles("exemple1")
+    reads = []
+    head_title = indexes._head_title
+    monkeypatch.setattr(indexes, "_head_title", lambda path: reads.append(path.name) or head_title(path))
+
+    repo.page_titles("exemple1")
+    write(root, "exemple1/wiki/accueil/architecture.md", "---\ntitle: Archi\n---\n")
+    titles = [p.title for p in repo.page_titles("exemple1")]
+
+    assert reads == ["architecture.md"]
+    assert "Archi" in titles
+
+
+def test_the_text_index_keeps_the_texts_ready_for_the_search(root, repo):
+    """Minuscules et accents retirés une fois, à l'indexation : une recherche ne replie que ses propres mots."""
+    write(root, "exemple1/wiki/accueil/glossaire-metier.md", "---\ntitle: Glossaire Métier\n---\nÉté **Brûlant**.")
+
+    text = next(p for p in repo.page_texts("exemple1") if str(p.page.id) == "accueil/glossaire-metier")
+
+    assert (text.folded_title, text.folded_text) == ("glossaire metier", "ete brulant.")

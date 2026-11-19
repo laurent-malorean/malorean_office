@@ -368,10 +368,13 @@ class Page:
 
 @dataclass(frozen=True)
 class PageText:
-    """Ce que la recherche lit d'une page : son titre et son texte, sans mise en forme."""
+    """Ce que la recherche lit d'une page : son titre et son texte, sans mise en forme ; folded_title et folded_text :
+    les mêmes en minuscules sans accents (domain/search.py normalize), préparés d'avance par un index."""
 
     page: PageSummary
     text: str
+    folded_title: str | None = None
+    folded_text: str | None = None
 
 
 def page_text(blocks: Iterable[Block]) -> str:
