@@ -7,6 +7,9 @@ Configuration (variables d'environnement, ou fichier .env à la racine du projet
     WIKI_SECRET_KEY      clé de signature des sessions (créée dans .env au premier lancement)
     WIKI_SECURE_COOKIES  1 : cookie réservé au HTTPS même pour une requête reçue en HTTP (sans lui, seulement en HTTPS)
     WIKI_HOST            adresse d'écoute (défaut : 127.0.0.1)
+    WIKI_SSL_CERT, WIKI_SSL_KEY
+                         certificat et clé (fichiers .pem) : le wiki répond en HTTPS lui-même, pour l'essayer depuis un
+                         téléphone du même réseau (le micro, la dictée, exige du HTTPS) ; ensemble, ou pas du tout
     WIKI_MAX_ATTACHMENT_MB  taille maximale d'une pièce jointe, en Mo (défaut : 200)
     WIKI_PDF_LAYOUT      1 : transcription des PDF avec le modèle de mise en page (meilleurs titres, ~500 Mo
                          de mémoire au plus ; risqué sur un Raspberry Pi 3) ; défaut : mode léger (~200 Mo)
@@ -190,7 +193,13 @@ def server_config(app, host: str) -> uvicorn.Config:
     proxies = os.environ.get("FORWARDED_ALLOW_IPS", LOCAL_PROXIES)  # le réglage habituel d'uvicorn l'emporte
     # Un navigateur ouvert garde sa connexion de mise à jour en direct : à l'arrêt, elle est coupée au bout de
     # 3 s, puis le wiki s'arrête proprement (résumés des pages enregistrés) au lieu d'attendre indéfiniment.
-    return uvicorn.Config(app, host=host, port=PORT, forwarded_allow_ips=proxies, timeout_graceful_shutdown=3)
+    certificate, key = os.environ.get("WIKI_SSL_CERT"), os.environ.get("WIKI_SSL_KEY")
+    if bool(certificate) != bool(key):
+        raise SystemExit("WIKI_SSL_CERT et WIKI_SSL_KEY vont ensemble : donnez le certificat ET sa clé (fichiers .pem).")
+    return uvicorn.Config(
+        app, host=host, port=PORT, forwarded_allow_ips=proxies, timeout_graceful_shutdown=3,
+        ssl_certfile=certificate, ssl_keyfile=key,
+    )
 
 
 def run() -> None:

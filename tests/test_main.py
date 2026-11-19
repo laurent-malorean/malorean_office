@@ -160,6 +160,37 @@ def test_stopping_does_not_wait_forever_for_open_browsers():
     assert server_config(lambda *_: None, "::").timeout_graceful_shutdown == 3
 
 
+def test_the_wiki_serves_https_when_a_certificate_and_its_key_are_given(monkeypatch):
+    """Pour essayer le wiki depuis un téléphone du même réseau : le micro (dictée) exige du HTTPS."""
+    from wiki.main import server_config
+
+    monkeypatch.setenv("WIKI_SSL_CERT", "certificat.pem")
+    monkeypatch.setenv("WIKI_SSL_KEY", "cle.pem")
+
+    config = server_config(lambda *_: None, "0.0.0.0")
+
+    assert (config.ssl_certfile, config.ssl_keyfile) == ("certificat.pem", "cle.pem")
+
+
+def test_the_wiki_serves_plain_http_without_a_certificate(monkeypatch):
+    from wiki.main import server_config
+
+    monkeypatch.delenv("WIKI_SSL_CERT", raising=False)
+    monkeypatch.delenv("WIKI_SSL_KEY", raising=False)
+
+    assert server_config(lambda *_: None, "::").ssl_certfile is None
+
+
+def test_a_certificate_without_its_key_is_refused_with_a_clear_message(monkeypatch):
+    from wiki.main import server_config
+
+    monkeypatch.setenv("WIKI_SSL_CERT", "certificat.pem")
+    monkeypatch.delenv("WIKI_SSL_KEY", raising=False)
+
+    with pytest.raises(SystemExit, match="WIKI_SSL_KEY"):
+        server_config(lambda *_: None, "::")
+
+
 def test_the_attachment_size_limit_comes_from_the_settings(setup, monkeypatch):
     monkeypatch.setenv("WIKI_MAX_ATTACHMENT_MB", "1")
     client = app_for(setup)
