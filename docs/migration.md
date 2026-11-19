@@ -33,4 +33,6 @@
 
 - **Couleur d'une action du CRM** : rien à faire. Une action sans couleur n'a pas de propriété `couleur`. *Actualiser* le plugin ChatGPT (`color` dans `add_crm_action` et `update_crm_action`).
 
+- **Tags d'une action du CRM** : rien à faire. Une action sans tag n'a pas de propriété `tags`. *Actualiser* le plugin ChatGPT (`tags` dans `add_crm_action` et `update_crm_action`).
+
 En cas de problème : remettre la sauvegarde (`tar xzf ~/wiki-sauvegarde-….tgz -C ~/wiki`) et l'ancien code.

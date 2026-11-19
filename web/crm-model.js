@@ -2,6 +2,7 @@
 // d'affichage (en cours d'abord, puis terminées, chaque groupe du plus récent au plus ancien).
 
 import { daysPast } from "./due.js";
+import { tagsOf } from "./kanban-board.js";
 import { toggled } from "./selection.js";
 import { plain } from "./text-search.js";
 
@@ -155,14 +156,20 @@ export function countChips(actions, day, statuses) {
 export const visibleActions = (actions, selected) => (selected.size === 0 ? actions : actions.filter((a) => selected.has(a.project_id)));
 
 // La recherche d'actions : un mot du titre ou de la description (sans compter majuscules ni accents), une personne (sa page),
-// une entreprise (son titre, NODATA comprise) ; ce qui est donné s'additionne, ce qui ne l'est pas ne filtre pas.
-export function searchActions(actions, { query = "", person = "", company = "" }) {
+// une entreprise (son titre, NODATA comprise), des tags cochés (au moins un) ; ce qui est donné s'additionne, ce qui ne
+// l'est pas ne filtre pas.
+export function searchActions(actions, { query = "", person = "", company = "", tags = new Set() }) {
   const text = wanted(query);
+  const ticked = new Set([...tags].map(plain));
   return actions.filter((a) =>
     (!text || plain(`${a.title} ${a.description ?? ""}`).includes(text)) &&
     (!person || a.person?.id === person) &&
-    (!company || a.company === company));
+    (!company || a.company === company) &&
+    (ticked.size === 0 || (a.tags ?? []).some((tag) => ticked.has(plain(tag)))));
 }
+
+// Les tags du CRM : ceux de ses actions, chacun une fois, par ordre alphabétique.
+export const actionTags = tagsOf;
 
 // Les projets cochés après un clic sur un projet : coché s'il ne l'était pas, décoché sinon. L'ensemble d'origine ne change pas.
 export const toggleProject = toggled;

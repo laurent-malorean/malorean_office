@@ -10,7 +10,7 @@ import { pageUrl } from "./api-client.js";
 import { boardPanel } from "./crm-board.js";
 import { filterBar } from "./crm-filters.js";
 import { companiesPanel, peoplePanel } from "./crm-lists.js";
-import { countChips } from "./crm-model.js";
+import { actionTags, countChips } from "./crm-model.js";
 import { today } from "./dates.js";
 import { actionDialog, actionOpener } from "./crm-parts.js";
 import { projectsPanel } from "./crm-projects.js";
@@ -55,7 +55,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   let crm = await api(url);
   const reload = async () => ((crm = await api(url)), render());
   const dialog = actionDialog();
-  const openAction = actionOpener({ dialog, api, workspace, reload, lists: () => ({ statuses: crm.statuses, channels: crm.channels, projects: crm.projects, people: crm.people }) });
+  const openAction = actionOpener({ dialog, api, workspace, reload, lists: () => ({ statuses: crm.statuses, channels: crm.channels, projects: crm.projects, people: crm.people, tags: actionTags(crm.actions) }) });
   const shared = { workspace, api, pageId, openAction, crm: () => crm, unfolded: new Set() }; // unfolded : les personnes dépliées
 
   const filters = filterBar({ onChange: () => (board.render(), week.render(filters.shown(), today())) });

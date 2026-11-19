@@ -1061,3 +1061,15 @@ def test_an_action_gets_a_color_at_creation_changes_it_and_loses_it(repo, root):
     assert "couleur: bleu" in page.read_text(encoding="utf-8")
     ChangeAction(repo)("doc", summary.id, color="")
     assert "couleur:" not in page.read_text(encoding="utf-8")
+
+
+def test_an_action_gets_tags_at_creation_and_changes_them(repo, root):
+    jean(repo)
+    summary = add(repo, tags=("Urgent", "Démo"))
+    page = root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md"
+    assert "tags: Urgent, Démo" in page.read_text(encoding="utf-8")
+
+    ChangeAction(repo)("doc", summary.id, tags=["Démo"])
+    assert "tags: Démo" in page.read_text(encoding="utf-8")
+    ChangeAction(repo)("doc", summary.id, tags=[])
+    assert "tags:" not in page.read_text(encoding="utf-8")

@@ -179,7 +179,7 @@ Décidé le 4 novembre 2026 ; un commit par tâche.
 
 - [x] 1. Sens facultatif : une action peut n'avoir aucun sens (par défaut à la création, ajout rapide compris) ; elle naît alors au statut de sa colonne (TODO sinon) ; on donne ou retire le sens après coup (clic sur le sens choisi) ; carte sans repère de sens ; MCP
 - [x] 2. Couleur d'une action : une couleur facultative, celles des projets, choisie dans la fenêtre de l'action, visible sur la carte ; MCP
-- [ ] 3. Tags d'une action : plusieurs par action, en plus du projet, ajoutés depuis la fenêtre, montrés sur la carte ; sous la recherche, un bouton par tag du CRM filtre le Kanban et « Ma semaine » ; MCP
+- [x] 3. Tags d'une action : plusieurs par action, en plus du projet, ajoutés depuis la fenêtre, montrés sur la carte ; sous la recherche, un bouton par tag du CRM filtre le Kanban et « Ma semaine » ; MCP
 
 ## Nettoyage du code en double (revue du 2 novembre 2026)
 

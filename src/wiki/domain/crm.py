@@ -16,6 +16,7 @@ from wiki.domain.kanban import (
     Checklist,
     Comment,
     checklist_markdown,
+    clean_tags,
     comments_markdown,
     forbid_foreign_removals,
     sign_comment,
@@ -40,7 +41,7 @@ PERSON_PAGE_TYPE = PageType(PERSON_TYPE, "une personne du CRM", {
 })
 # Les champs d'une action se changent dans le CRM : à la main, une valeur invalide la rendrait illisible.
 ACTION_PAGE_TYPE = PageType(ACTION_TYPE, "une action du CRM", {
-    name: f"« {name} » se change dans le CRM" for name in ("personne", "sens", "statut", "date", "canal", "auteur", "entreprise", "projet", "couleur")
+    name: f"« {name} » se change dans le CRM" for name in ("personne", "sens", "statut", "date", "canal", "auteur", "entreprise", "projet", "couleur", "tags")
 })
 # Les dossiers d'un CRM : (nom de la page, titre).
 COMPANIES_FOLDER = ("entreprises", "Entreprises")
@@ -58,8 +59,9 @@ PROJECT_PROPERTY = "projet"
 RANK_PROPERTY = "rang"
 DIRECTION_PROPERTY = "sens"
 COLOR_PROPERTY = "couleur"  # celle d'un projet, et celle d'une action (de la même palette)
-# Les propriétés qu'une page d'action n'a que si l'action a la valeur (sans projet, sans rang, sans sens, sans couleur).
-OPTIONAL_ACTION_PROPERTIES = (PROJECT_PROPERTY, RANK_PROPERTY, DIRECTION_PROPERTY, COLOR_PROPERTY)
+TAGS_PROPERTY = "tags"  # ceux d'une action, séparés par des virgules
+# Les propriétés qu'une page d'action n'a que si l'action a la valeur (sans projet, rang, sens, couleur ni tag).
+OPTIONAL_ACTION_PROPERTIES = (PROJECT_PROPERTY, RANK_PROPERTY, DIRECTION_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY)
 STEPS_PROPERTY = "etapes"  # sur la page du CRM : ses étapes, dans l'ordre de ses colonnes
 # Les 10 couleurs des projets, par leur nom : les teintes sont dans l'interface. Bien distinctes ; plusieurs projets d'un
 # CRM peuvent avoir la même.
@@ -221,8 +223,10 @@ class Action:
     comments: tuple[Comment, ...] = ()  # écrits après les checklists, signés et datés par le wiki
     rank: int | None = None  # sa place choisie à la main dans la colonne de son statut ; None : classée par date
     color: str = ""  # une couleur de la palette des projets ; vide : sans couleur
+    tags: tuple[str, ...] = ()  # des mots courts, comme ceux d'une carte de Kanban ; sans doublon (la casse ne compte pas)
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "tags", clean_tags(tuple(self.tags), InvalidAction))
         if self.color and self.color not in PROJECT_COLORS:
             raise InvalidAction(f"couleur inconnue : {self.color} (au choix : {', '.join(PROJECT_COLORS)}, ou rien)")
         if self.direction and self.direction not in DIRECTIONS:
@@ -277,7 +281,8 @@ def action_properties(action: Action) -> dict[str, str]:
         values[PROJECT_PROPERTY] = f"[[{action.project}]]"
     else:
         del values[PROJECT_PROPERTY]
-    for name in (DIRECTION_PROPERTY, COLOR_PROPERTY):  # sans sens, sans couleur : la page n'a pas la propriété
+    values[TAGS_PROPERTY] = ", ".join(action.tags)
+    for name in (DIRECTION_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY):  # sans sens, couleur ni tag : la page n'a pas la propriété
         if not values[name]:
             del values[name]
     if action.rank is not None:  # sans rang, la page n'a pas la propriété
@@ -299,7 +304,8 @@ def body_of(action: Action) -> str:
 
 def action_from(properties: dict[str, str], title: str, description: str) -> Action:
     """L'action d'après les propriétés de sa page ; InvalidAction si elles ne forment pas une action."""
-    fields = {field: properties.get(name, "") for name, field in _FIELDS.items()}
+    fields: dict = {field: properties.get(name, "") for name, field in _FIELDS.items()}
+    fields["tags"] = tuple(tag for tag in properties.get(TAGS_PROPERTY, "").split(",") if tag.strip())
     fields["person"] = _unlinked(fields["person"])
     fields["project"] = _unlinked(fields["project"])
     fields["color"] = palette_color(fields["color"].strip())  # une couleur écrite à la main hors palette : sans couleur

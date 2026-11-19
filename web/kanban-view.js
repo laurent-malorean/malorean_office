@@ -137,7 +137,7 @@ export function renderCardDialog(dialog, ui, act) {
     ]),
     dueField(c, act),
     descriptionSection(c, ui, act),
-    tagsSection(c, ui, act),
+    tagsSection(c, { editing: ui.editing, known: boardTags(ui.columns) }, act),
     checklistsSection(c, ui, act),
     commentsSection(c, ui, act),
     el("div", { class: "kanban-dialog-foot" }, [
@@ -155,15 +155,16 @@ export function tagChip(name, { pressed, onclick, onRemove } = {}) {
   return el("span", { class: className }, remove ? [name, remove] : [name]);
 }
 
-// Les tags de la carte : ceux qu'elle porte (retirables) et un champ pour en ajouter, qui propose ceux du tableau.
-function tagsSection(c, ui, act) {
+// Les tags d'une carte ou d'une action : ceux qu'elle porte (retirables) et un champ pour en ajouter, qui propose les tags
+// connus (known : ceux du tableau, ou du CRM) ; editing : « tag » quand le champ est en saisie.
+export function tagsSection(c, ui, act) {
   const input = el("input", { class: `kanban-tag-input${ui.editing === "tag" ? " kanban-focus" : ""}`, "aria-label": "Ajouter un tag", placeholder: "Ajouter un tag…", list: "kanban-tag-options" });
   input.addEventListener("keydown", (event) => event.key === "Enter" && (event.preventDefault(), act.addTag(input.value)));
   return el("section", { class: "kanban-section" }, [
     el("h3", { class: "kanban-section-title" }, ["Tags"]),
     el("div", { class: "kanban-tags" }, (c.tags ?? []).map((name) => tagChip(name, { onRemove: () => act.removeTag(name) }))),
     input,
-    el("datalist", { id: "kanban-tag-options" }, boardTags(ui.columns).map((name) => el("option", { value: name }))),
+    el("datalist", { id: "kanban-tag-options" }, ui.known.map((name) => el("option", { value: name }))),
   ]);
 }
 

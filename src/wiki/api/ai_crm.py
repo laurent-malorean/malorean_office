@@ -46,6 +46,7 @@ class AiAction(BaseModel):
     channel: str
     description: str
     color: str = Field(description="Sa couleur, parmi celles des projets ; vide : sans couleur.")
+    tags: list[str] = Field(description="Ses tags : des mots courts, plusieurs par action.")
     author: str
     company: str = Field(description="L'entreprise de la personne au moment de l'action (NODATA : sans entreprise).")
     person: str | None = Field(None, description="Le nom de sa personne (dans read_crm).")
@@ -116,7 +117,7 @@ def _action(entry: ActionEntry, titles: Mapping[str, str], urgency: Urgency, per
     return AiAction(
         page=str(entry.id), title=a.title, direction=a.direction, status=a.status, date=a.date, late_days=urgency.late_days,
         due_today=urgency.due_today, channel=a.channel,
-        description=a.description, color=a.color, author=a.author, company=titles.get(a.company, a.company) or NODATA,
+        description=a.description, color=a.color, tags=list(a.tags), author=a.author, company=titles.get(a.company, a.company) or NODATA,
         person=person.title if person else None, person_page=str(person.id) if person else None,
     )
 
@@ -183,7 +184,7 @@ class AiCrmTools:
         return self._change_company(workspace, person, company, day)
 
     def add_action(self, workspace: str, person: PageId, author: str, **fields) -> PageSummary:
-        return self._add_action(workspace, person, NewAction(**fields), author)
+        return self._add_action(workspace, person, NewAction(**fields | {"tags": tuple(fields.get("tags", ()))}), author)
 
     def update_action(self, workspace: str, action: PageId, **changes) -> str:
         return self._change_action(workspace, action, **changes)

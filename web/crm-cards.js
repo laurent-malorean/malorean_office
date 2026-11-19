@@ -7,6 +7,7 @@ import { dueFlag } from "./due.js";
 import { projectTag } from "./crm-parts.js";
 import { el } from "./dom.js";
 import { projectColor } from "./crm-colors.js";
+import { tagChip } from "./kanban-view.js";
 
 export const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 
@@ -24,6 +25,7 @@ export function actionCard(a, day, { projects, open, onDragStart }) {
       el("div", { class: "kanban-card-title crm-card-title" }, [a.title]),
       el("div", { class: "crm-card-person" }, [`${a.person?.title ?? "Sans personne"} · ${a.company || "NODATA"}`]),
       ...(project ? [projectTag(project)] : []),
+      ...(a.tags?.length ? [el("div", { class: "kanban-tags" }, a.tags.map((name) => tagChip(name)))] : []),
       ...cardBadges(a, { what: "action" }),
     ],
     label: a.title,

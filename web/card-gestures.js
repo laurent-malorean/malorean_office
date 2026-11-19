@@ -1,4 +1,4 @@
-// Les gestes sur les checklists et les commentaires d'une carte de Kanban ou d'une action du CRM : chacun change la carte
+// Les gestes sur les tags, les checklists et les commentaires d'une carte de Kanban ou d'une action du CRM : chacun change la carte
 // (le modèle, kanban-board.js), puis la fait enregistrer ou redessiner. Les deux écrans ne diffèrent que par ce qui suit un
 // changement (`apply`) : le Kanban enregistre le tableau, la fenêtre d'une action se redessine.
 
@@ -10,6 +10,8 @@ import * as model from "./kanban-board.js";
 // saisit) ; login() : la personne connectée.
 export function cardGestures({ target, apply, setEditing, login }) {
   return {
+    addTag: (name) => apply(() => model.addTag(target(), name) && (setEditing("tag"), true)), // le champ reste ouvert : le tag suivant
+    removeTag: (name) => apply(() => model.removeTag(target(), name)),
     addChecklist: (name) => apply(() => (model.addChecklist(target(), name), setEditing(null))),
     renameChecklist: (k, name) => apply(() => (model.renameChecklist(target(), k, name), setEditing(null))),
     deleteChecklist: (k) => apply(() => model.deleteChecklist(target(), k)),

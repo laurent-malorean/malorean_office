@@ -5,7 +5,7 @@
 import { pageUrl } from "./api-client.js";
 import { boardColumn } from "./board-view.js";
 import { actionCard, lateInColumn, plural } from "./crm-cards.js";
-import { allOfStatus, boardColumns, FIRST_OPEN_STATUS, initialStatus, projectForNewAction } from "./crm-model.js";
+import { actionTags, allOfStatus, boardColumns, FIRST_OPEN_STATUS, initialStatus, projectForNewAction } from "./crm-model.js";
 import { today } from "./dates.js";
 import { actionBody, actionItems, openActionDialog, send } from "./crm-parts.js";
 import { el } from "./dom.js";
@@ -67,7 +67,7 @@ export function boardPanel({ workspace, api, reload, openAction, dialog, filters
   function newAction(status, date = today(), preset = {}) {
     const a = { id: null, person: null, personId: preset.personId, direction: "", status: initialStatus("", status), date, title: preset.title ?? "", channel: "", description: "", project_id: projectForNewAction(filters.selected()) };
     openActionDialog(dialog, a, {
-      statuses: crm().statuses, channels: crm().channels, workspace, people: crm().people, projects: crm().projects, columnStatus: status,
+      statuses: crm().statuses, channels: crm().channels, workspace, people: crm().people, projects: crm().projects, tags: actionTags(crm().actions), columnStatus: status,
       save: (body) => send(() => api(pageUrl(workspace, "crm-actions", a.personId || crm().id), { method: "POST", body }), "Action ajoutée.", reload),
     });
   }

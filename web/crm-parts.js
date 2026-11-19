@@ -13,7 +13,7 @@ import { confirmDialog } from "./confirm.js";
 import { cardGestures } from "./card-gestures.js";
 import { editableText } from "./editable-text.js";
 import { lineInput } from "./line-input.js";
-import { checklistsSection, commentsSection } from "./kanban-view.js";
+import { checklistsSection, commentsSection, tagsSection } from "./kanban-view.js";
 import * as checklists from "./kanban-board.js";
 import { actionLine, changeLabel, directionLabel, initialStatus, isOpen, personLabel } from "./crm-model.js";
 import { dueFlag } from "./due.js";
@@ -43,6 +43,7 @@ export const actionBody = (a) => ({
   ...(a.id && a.personId !== undefined ? { person: a.personId } : {}), // sa personne (« » : aucune), si la fenêtre la propose ; sinon elle ne change pas
   project: a.project_id ?? null, // la page de son projet ; null : sans projet (toujours envoyé : une action modifiée garde son projet)
   color: a.color ?? "", // sa couleur, de la palette des projets ; « » : sans couleur
+  tags: a.tags ?? [],
 });
 
 // L'étiquette du projet d'une action sur sa carte : un point à la couleur du projet, son nom, un fond léger de cette couleur.
@@ -214,10 +215,10 @@ function listen(c, onEnter, commit) {
 // et remove() l'envoient et rendent true si c'est fait. Une action existante a des liens vers sa page (pièces
 // jointes…) et, dans le Kanban, vers sa personne. people : pour une nouvelle action du Kanban, la personne à choisir
 // (a.personId) ; columnStatus : le statut de sa colonne.
-export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, history = null, email = null, people = null, columnStatus, projects = [] }) {
+export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, history = null, email = null, people = null, columnStatus, projects = [], tags = [] }) {
   const isNew = !a.id;
   let editing = null; // ce qu'on modifie dans les checklists et les commentaires (comme dans la carte d'un Kanban)
-  Object.assign(a, { checklists: structuredClone(a.checklists ?? []), comments: structuredClone(a.comments ?? []) }); // modifiés ici, puis envoyés
+  Object.assign(a, { tags: [...(a.tags ?? [])], checklists: structuredClone(a.checklists ?? []), comments: structuredClone(a.comments ?? []) }); // modifiés ici, puis envoyés
   let c = null; // les champs affichés
   let auto = { commit: () => {}, pause: () => {}, resume: () => {} }; // une nouvelle action ne s'enregistre pas d'elle-même
   const close = () => closeModal(dialog);
@@ -258,12 +259,14 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       el("div", { class: "crm-label" }, [el("span", {}, ["Couleur"]), color]),
       field("Titre", c.title),
       field("Description", dictatable(c.description)),
+      tagsSection(a, { editing, known: tags }, act),
       checklistsSection(a, { editing }, act),
       ...(isNew ? [] : [commentsSection(a, { editing, login: login() }, act)]),
       ...(isNew ? [] : [el("p", { class: "crm-meta" }, [`Saisie par ${a.author || "inconnu"} · entreprise : ${a.company || "NODATA"}`])]),
       dialogFoot({ isNew, confirmRemove, submit }),
       ...historyPart,
     );
+    if (editing === "tag") dialog.querySelector(".kanban-tag-input").focus(); // le champ reste ouvert : le tag suivant
   }
 
   draw();

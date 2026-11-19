@@ -76,6 +76,7 @@ class ActionOut(BaseModel):
     comments: list[CommentIO] = []
     rank: int | None = None  # sa place choisie à la main dans la colonne de son statut ; None : classée par date
     color: str = ""  # une couleur de la palette des projets ; vide : sans couleur
+    tags: list[str] = []
 
     @classmethod
     def of(cls, entry: ActionEntry, titles: Mapping[str, str]) -> ActionOut:
@@ -86,7 +87,7 @@ class ActionOut(BaseModel):
                    company=titles.get(a.company, a.company) or NODATA, person=PageSummaryOut.of(person) if person else None,
                    project_id=str(project_id_of(entry.id, a.project)) if a.project else None,
                    checklists=[ChecklistIO.of(c) for c in a.checklists], comments=[CommentIO.of(c) for c in a.comments], rank=a.rank,
-                   color=a.color)
+                   color=a.color, tags=list(a.tags))
 
 
 class ProjectOut(BaseModel):
@@ -226,6 +227,7 @@ class NewActionIn(BaseModel):
     project: str | None = None  # la page de son projet ; sans elle, sans projet
     checklists: list[ChecklistIO] = []
     color: str = ""  # une couleur de la palette des projets ; sans elle, sans couleur
+    tags: list[str] = []
 
 
 class ActionIn(BaseModel):
@@ -241,6 +243,7 @@ class ActionIn(BaseModel):
     comments: list[CommentIO] | None = None  # sans eux, ceux de l'action restent
     person: str | None = None  # la page de sa personne ; « » : sans personne ; sans elle (None), la personne ne change pas
     color: str = ""  # une couleur de la palette des projets ; sans elle, sans couleur
+    tags: list[str] = []  # sans eux, sans tag
 
 
 class StepIn(BaseModel):
@@ -340,7 +343,7 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
         return PageSummaryOut.of(add_action(
             workspace, parse_page_id(page_id),
             NewAction(body.direction, body.title, body.date, body.status, body.channel, body.description,
-                      parse_page_id(body.project) if body.project else None, _domain_checklists(body.checklists), body.color),
+                      parse_page_id(body.project) if body.project else None, _domain_checklists(body.checklists), body.color, tuple(body.tags)),
             request.state.login,
         ))
 
@@ -350,7 +353,7 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
         version = update_action(
             workspace, action_id, body.version,
             Action(body.direction, body.status, body.date, body.title, body.channel, body.description,
-                   project=parse_page_id(body.project).segments[-1] if body.project else "", color=body.color),
+                   project=parse_page_id(body.project).segments[-1] if body.project else "", color=body.color, tags=tuple(body.tags)),
             None if body.checklists is None else _domain_checklists(body.checklists),
             None if body.comments is None else tuple(c.to_domain() for c in body.comments),
             request.state.login,

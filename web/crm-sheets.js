@@ -5,7 +5,7 @@
 
 import { pageUrl } from "./api-client.js";
 import { el, pageHref } from "./dom.js";
-import { initialStatus, splitActions } from "./crm-model.js";
+import { actionTags, initialStatus, splitActions } from "./crm-model.js";
 import { today } from "./dates.js";
 import { actionDialog, actionItems, actionOpener, fieldList, nameInput, notesEditor, openActionDialog, send } from "./crm-parts.js";
 
@@ -30,7 +30,7 @@ function sheetOf({ container, workspace, pageId, api, route }) {
     workspace, pageId, sheet: () => state.data, redraw: () => state.render(),
     save: (text) => send(() => api(pageUrl(workspace, "crm-notes", pageId), { method: "PUT", body: { notes: text, version: state.data.version } }), "Notes enregistrées.", reload),
   });
-  const openAction = actionOpener({ dialog, api, workspace, reload, lists: () => ({ statuses: state.data.statuses, channels: state.data.channels, projects: state.data.projects }) });
+  const openAction = actionOpener({ dialog, api, workspace, reload, lists: () => ({ statuses: state.data.statuses, channels: state.data.channels, projects: state.data.projects, tags: actionTags(state.data.actions ?? []) }) });
   return { url, sheet, dialog, state, reload, fields, notes, openAction };
 }
 

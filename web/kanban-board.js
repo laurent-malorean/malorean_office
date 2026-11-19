@@ -85,12 +85,15 @@ export function removeTag(card, name) {
   card.tags = (card.tags ?? []).filter((t) => plain(t) !== plain(name));
 }
 
-// Les tags du tableau : chacun une fois (la première graphie rencontrée), par ordre alphabétique.
-export function boardTags(columns) {
+// Les tags de cartes (ou d'actions du CRM) : chacun une fois (la première graphie rencontrée), par ordre alphabétique.
+export function tagsOf(cards) {
   const names = new Map();
-  for (const column of columns) for (const card of column.cards) for (const tag of card.tags ?? []) if (!names.has(plain(tag))) names.set(plain(tag), tag);
+  for (const card of cards) for (const tag of card.tags ?? []) if (!names.has(plain(tag))) names.set(plain(tag), tag);
   return [...names.values()].sort((a, b) => a.localeCompare(b, "fr"));
 }
+
+// Les tags du tableau.
+export const boardTags = (columns) => tagsOf(columns.flatMap((column) => column.cards));
 
 // Un tag qui n'existe plus sur aucune carte n'est plus coché.
 export function keptTags(selected, columns) {

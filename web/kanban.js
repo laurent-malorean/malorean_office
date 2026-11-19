@@ -18,13 +18,11 @@ import { mergeBoard } from "./merge-board.js";
 import * as model from "./kanban-board.js";
 import { renderBoard, renderCardDialog } from "./kanban-view.js";
 
-// Les réglages de la carte ouverte (couleur, échéance, tags) : chacun change la carte, puis enregistre.
-function cardSettings(card, save, edit) {
+// Les réglages de la carte ouverte (couleur, échéance) : chacun change la carte, puis enregistre. Les tags : card-gestures.js.
+function cardSettings(card, save) {
   return {
     setColor: (color) => (model.setColor(card(), color), save()),
     setDue: (day) => model.setDue(card(), day) && save(),
-    addTag: (name) => model.addTag(card(), name) && (edit("tag"), save()), // le champ reste ouvert : le tag suivant
-    removeTag: (name) => (model.removeTag(card(), name), save()),
   };
 }
 
@@ -138,7 +136,7 @@ export async function attachKanban({ container, workspace, pageId, api, login })
     // La carte ouverte
     edit: (what) => ((editing = what), renderCard()),
     renameCard: (title) => model.renameCard(card(), title) && save(),
-    ...cardSettings(card, save, (what) => (editing = what)),
+    ...cardSettings(card, save),
     deleteCard: async () => {
       const ok = await confirmDialog({ title: "Supprimer cette carte ?", message: `« ${card().title} » sera supprimée.`, confirm: "Supprimer" });
       if (!ok) return;

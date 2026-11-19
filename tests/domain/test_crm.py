@@ -104,6 +104,19 @@ def test_an_action_written_with_an_unknown_color_by_hand_is_read_without_color()
     assert action_of(page).color == ""
 
 
+def test_an_action_has_tags_kept_in_one_property_without_duplicates():
+    a = action(tags=("Urgent", " Site  mobile ", "urgent"))
+
+    assert a.tags == ("Urgent", "Site mobile")
+    assert action_properties(a)["tags"] == "Urgent, Site mobile"
+    assert "tags" not in action_properties(action())
+    page = Page(PageId.parse("accueil/clients/actions/x"), a.title, (),
+                properties=tuple(Property(k, v) for k, v in action_properties(a).items()))
+    assert action_of(page) == a
+    with pytest.raises(InvalidAction):
+        action(tags=("a, b",))
+
+
 def test_everything_but_done_and_cancel_is_open():
     assert [is_open(s) for s in ("TODO", "Progress", "WaitingFor", "Devis envoyé", "Done", "Cancel")] == [True, True, True, True, False, False]
 

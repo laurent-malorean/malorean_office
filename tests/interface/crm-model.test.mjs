@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   actionLine, personLabel, actionsOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, openCount, countChips, orderedWith, stepsOf, addStep, renameStep, removeStep, moveStep,
-  keptProjects, projectForNewAction, splitActions, toggleProject, visibleActions,
+  keptProjects, projectForNewAction, splitActions, toggleProject, visibleActions, actionTags,
 } from "../../web/crm-model.js";
 
 test("une action IN naît en TODO ; une action OUT au statut choisi, Done par défaut", () => {
@@ -255,6 +255,19 @@ test("recherche d'actions : un mot du titre ou de la description, une personne, 
   assert.deepEqual(titles(searchActions(actions, { person: "p/jean" })), ["Devis Élan", "Relance"]);
   assert.deepEqual(titles(searchActions(actions, { company: "NODATA" })), ["Appel"]);
   assert.deepEqual(titles(searchActions(actions, { query: "devis", person: "p/jean" })), ["Devis Élan"]);
+});
+
+test("les tags du CRM : ceux de ses actions, chacun une fois, par ordre alphabétique", () => {
+  const actions = [{ tags: ["Urgent", "Salon"] }, { tags: ["urgent"] }, {}];
+  assert.deepEqual(actionTags(actions), ["Salon", "Urgent"]);
+});
+
+test("filtrer par tags : une action reste si elle porte au moins un des tags cochés, sans compter la casse", () => {
+  const actions = [{ title: "A", tags: ["Urgent"] }, { title: "B", tags: ["Salon"] }, { title: "C" }];
+  const titles = (list) => list.map((a) => a.title);
+  assert.deepEqual(titles(searchActions(actions, { tags: new Set() })), ["A", "B", "C"]);
+  assert.deepEqual(titles(searchActions(actions, { tags: new Set(["urgent"]) })), ["A"]);
+  assert.deepEqual(titles(searchActions(actions, { tags: new Set(["Urgent", "Salon"]) })), ["A", "B"]);
 });
 
 test("le lundi de la semaine d'un jour, et les jours qui suivent", () => {
