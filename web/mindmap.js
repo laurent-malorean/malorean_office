@@ -6,6 +6,7 @@
 //   double-clic sur le vide : nouvelle racine ; double-clic sur un nœud (ou F2) : modifier son texte
 //   nœud choisi : Tab = un enfant, Entrée = un frère, Suppr = le supprimer avec sa branche
 //   pendant la saisie : Maj+Entrée = une ligne de plus ; les lignes sous le titre sont la note du nœud (Markdown)
+//   Ctrl+Z (Cmd+Z) : annuler les derniers changements, un à un
 //   clic droit (ou appui long sur écran tactile) sur un nœud : sa couleur (celles des canevas Obsidian ; elle ne
 //   vaut que pour lui), et les actions
 //   glisser un nœud au milieu d'un autre : il en devient l'enfant ; sur son bord haut ou bas : il se place
@@ -29,6 +30,7 @@ const MAX_WIDTH = 800;
 const V_GAP = 12; // entre deux frères
 const V_GAP_NOTE = 20; // entre deux frères dont l'un a une note
 const ROOT_GAP = 40; // sous une racine, pour la racine suivante créée avec Entrée
+const UNDO_LIMIT = 50;
 const ZOOM_STEP = 1.2;
 const ZOOM_MIN = 0.2;
 const ZOOM_MAX = 3;
@@ -79,13 +81,19 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   // les deux changements sont gardés. Sans replay (ou s'il ne s'applique plus), la carte est rechargée.
 
   const plain = (tree) => JSON.parse(JSON.stringify(tree, (key, value) => (key.endsWith("_blocks") ? undefined : value)));
+  // Annuler : la carte telle qu'elle était avant chacun de nos derniers changements.
+  const undoStack = [];
+  let lastSaved = plain(roots);
   let saving = Promise.resolve();
-  function save({ reload = false, replay = null } = {}) {
+  function save({ reload = false, replay = null, undoing = false } = {}) {
     const snapshot = plain(roots);
+    if (!undoing) undoStack.push(lastSaved);
+    if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+    lastSaved = snapshot;
     saving = saving.then(async () => {
       try {
         version = (await api(url, { method: "PUT", body: { version, roots: snapshot } })).version;
-        if (reload && !editing) await adopt(await api(url));
+        if (reload && !editing) await adopt(await api(url), { external: false });
       } catch (error) {
         const fresh = await api(url);
         if (error.status === 409 && replay && replay(fresh.roots) !== false) {
@@ -101,9 +109,12 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   }
 
   // Une version de la carte venue du serveur : elle remplace la nôtre (le nœud choisi reste choisi s'il existe).
-  async function adopt(fresh) {
+  // Changée par quelqu'un d'autre (external) : on n'annule plus nos changements d'avant, qui défairaient les siens.
+  async function adopt(fresh, { external = true } = {}) {
     roots = fresh.roots;
     version = fresh.version;
+    lastSaved = plain(roots);
+    if (external) undoStack.length = 0;
     if (selected && !inTree(roots, selected)) selected = null;
     render();
   }
@@ -431,7 +442,7 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
   function openMenu(path, clientX, clientY) {
     closeMenu();
     const action = (label, run, extra = {}) =>
-      el("button", { type: "button", role: "menuitem", class: "mindmap-menu-item", ...extra, onclick: () => (closeMenu(), run()) }, label);
+      el("button", { type: "button", role: "menuitem", class: "mindmap-menu-item", ...extra, onclick: () => (closeMenu(), surface.focus(), run()) }, label);
     const current = nodeAt(path).color ?? "";
     menu = el("div", { class: "mindmap-menu", role: "menu", "aria-label": "Nœud" }, [
       el("div", { class: "mindmap-colors" }, [
@@ -639,8 +650,22 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
 
   // --- Clavier ---
 
+  function undo() {
+    const previous = undoStack.pop();
+    if (!previous) return;
+    roots = previous;
+    selected = null;
+    save({ reload: true, undoing: true }); // relue ensuite : titres et notes mis en forme
+    render();
+  }
+
   surface.addEventListener("keydown", (event) => {
-    if (editing || !selected) return;
+    if (editing) return;
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z") {
+      event.preventDefault();
+      return undo();
+    }
+    if (!selected) return;
     if (event.key === "Tab") (event.preventDefault(), addChild(selected));
     else if (event.key === "Enter") (event.preventDefault(), addSibling(selected));
     else if (event.key === "Delete" || event.key === "Backspace") (event.preventDefault(), remove(selected));

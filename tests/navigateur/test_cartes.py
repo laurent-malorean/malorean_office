@@ -457,3 +457,30 @@ def test_a_change_elsewhere_does_not_interrupt_typing(wiki):
     page.keyboard.press("Enter")
     expect(page.locator(".mindmap-node", has_text="Ajouté par une IA")).to_be_visible(timeout=8000)
     saved(wiki, "- Objectifs en cours\n  - Ajouté par une IA\n")  # les deux changements sont gardés
+
+
+def test_ctrl_z_undoes_the_last_changes_one_after_the_other(wiki):
+    page, _ = open_map(wiki, "- Objectifs\n  - Clients\n")
+    page.locator(".mindmap-node", has_text="Clients").click()
+    page.keyboard.press("Delete")
+    saved(wiki, "- Objectifs\n")
+    page.locator(".mindmap-node", has_text="Objectifs").click(button="right")
+    page.get_by_role("menuitem", name="Rouge").click()
+    saved(wiki, "- Objectifs <!-- couleur: rouge -->\n")
+
+    page.keyboard.press("ControlOrMeta+z")
+    saved(wiki, "- Objectifs\n")
+    page.keyboard.press("ControlOrMeta+z")
+    saved(wiki, "- Objectifs\n  - Clients\n")
+    expect(page.locator(".mindmap-node", has_text="Clients")).to_be_visible()
+
+
+def test_ctrl_z_while_typing_only_undoes_the_typing(wiki):
+    page, _ = open_map(wiki, "- Objectifs\n")
+    page.locator(".mindmap-node", has_text="Objectifs").dblclick()
+    page.keyboard.type(" en cours")
+
+    page.keyboard.press("ControlOrMeta+z")
+
+    expect(page.locator(".mindmap-input")).to_be_visible()  # le champ reste ouvert : l'annulation est celle du texte
+    saved(wiki, "- Objectifs\n")
