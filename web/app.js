@@ -293,20 +293,28 @@ const historyList = $("history-list");
 const deleteButton = $("delete-button");
 const trashLink = $("trash-link");
 
-// En bas de page : les pages qui contiennent un lien vers celle-ci.
-async function renderBacklinks(workspace, page, after) {
-  try {
-    const sources = await api(`/workspaces/${encodeURIComponent(workspace)}/backlinks/${page.id.split("/").map(encodeURIComponent).join("/")}`);
-    if (!sources.length || !after.isConnected) return;
-    after.after(
-      el("section", { class: "backlinks" }, [
+// En bas de page : les pages qui contiennent un lien vers celle-ci. Les trouver parcourt tout le wiki :
+// seulement quand on les demande.
+function renderBacklinks(workspace, page, after) {
+  const section = el("section", { class: "backlinks" });
+  const button = el("button", { type: "button", class: "backlinks-button" }, ["Pages qui pointent ici"]);
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      const sources = await api(`/workspaces/${encodeURIComponent(workspace)}/backlinks/${page.id.split("/").map(encodeURIComponent).join("/")}`);
+      section.replaceChildren(
         el("h2", {}, ["Pages qui pointent ici"]),
-        el("ul", { class: "page-list" }, sources.map((p) => el("li", {}, [el("a", { href: pageHref(workspace, p.id) }, [p.title])]))),
-      ]),
-    );
-  } catch {
-    /* information secondaire : la page reste utilisable sans elle */
-  }
+        sources.length
+          ? el("ul", { class: "page-list" }, sources.map((p) => el("li", {}, [el("a", { href: pageHref(workspace, p.id) }, [p.title])])))
+          : el("p", { class: "backlinks-empty" }, ["Aucune page ne pointe ici."]),
+      );
+    } catch (error) {
+      button.disabled = false;
+      notify(error.message, "error");
+    }
+  };
+  section.append(button);
+  after.after(section);
 }
 
 function renderPage(workspace, page, root) {

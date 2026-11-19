@@ -161,16 +161,25 @@ def test_slash_menu_offers_every_callout_type(wiki):
 # --- Pages qui pointent ici ---
 
 
-def test_backlinks_are_listed_at_the_bottom_of_the_page(wiki):
+def test_backlinks_are_listed_on_demand_at_the_bottom_of_the_page(wiki):
+    """Les trouver parcourt tout le wiki : seulement quand on les demande."""
+    asked = []
+    wiki.page.on("request", lambda request: "/backlinks/" in request.url and asked.append(request.url))
     page = wiki.ouvrir("accueil/architecture/api", "API")
+    expect(page.locator(".blocks [data-block]").first).to_be_visible()
+    page.wait_for_timeout(300)
+    assert asked == []
+
+    page.get_by_role("button", name="Pages qui pointent ici").click()
 
     expect(page.locator(".backlinks a")).to_have_text(["Architecture", "Mise en forme"])
     page.locator(".backlinks a", has_text="Mise en forme").click()
     expect(page.locator("h1")).to_have_text("Mise en forme")
 
 
-def test_no_backlinks_section_when_no_page_links_here(wiki):
+def test_no_page_links_here_is_said(wiki):
     page = wiki.ouvrir("accueil/callouts", "Callouts")
 
-    expect(page.locator(".blocks [data-block]").first).to_be_visible()
-    expect(page.locator(".backlinks")).to_have_count(0)
+    page.get_by_role("button", name="Pages qui pointent ici").click()
+
+    expect(page.locator(".backlinks")).to_contain_text("Aucune page ne pointe ici.")
