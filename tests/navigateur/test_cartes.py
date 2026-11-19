@@ -299,3 +299,51 @@ def test_a_short_touch_does_not_open_the_menu(wiki):
     page.wait_for_timeout(700)
 
     expect(page.get_by_role("menu", name="Nœud")).to_be_hidden()
+
+
+def open_map(wiki, body):
+    wiki.ecrire(FILE, "---\ntitle: Lancement\ntype: mindmapping\nracines: [{x: 40, y: 40}]\n---\n" + body)
+    wiki.ecrire("accueil/glossaire-metier.md", wiki.fichier("accueil/glossaire-metier.md") + "\n[Lancement](glossaire-metier/lancement.md)\n")
+    page = wiki.ouvrir("accueil/glossaire-metier/lancement", "Lancement")
+    scale = float(re.search(r"scale\(([\d.]+)\)", page.locator(".mindmap-world").evaluate("w => w.style.transform"))[1])
+    return page, scale
+
+
+def box(page, text):
+    return page.locator(".mindmap-node").filter(has=page.get_by_text(text, exact=True)).bounding_box()
+
+
+def center(b):
+    return b["y"] + b["height"] / 2
+
+
+def test_the_gap_between_two_columns_grows_with_the_height_the_links_cover(wiki):
+    note = "\n".join(f"      > Ligne {i} de la note." for i in range(4))
+    children = "".join(f"  - Enfant {i}\n{note}\n" for i in range(5))
+    page, scale = open_map(wiki, "- Racine\n" + children)
+
+    parent = box(page, "Racine")
+    kids = [box(page, f"Enfant {i}") for i in range(5)]
+    gap = (kids[0]["x"] - (parent["x"] + parent["width"])) / scale
+    farthest = max(abs(center(k) - center(parent)) for k in kids) / scale
+
+    assert 48 < gap < 200
+    assert abs(gap - 0.3 * farthest) < 2
+
+
+def test_a_small_map_keeps_the_usual_gap_between_columns(wiki):
+    page, scale = open_map(wiki, "- Racine\n  - A\n  - B\n")
+
+    parent, child = box(page, "Racine"), box(page, "A")
+
+    assert abs((child["x"] - (parent["x"] + parent["width"])) / scale - 48) < 1
+
+
+def test_siblings_with_a_note_are_set_further_apart(wiki):
+    page, scale = open_map(wiki, "- Racine\n  - A\n  - B\n  - C\n    > Une note.\n  - D\n")
+
+    a, b, c, d = (box(page, t) for t in "ABCD")
+
+    assert abs((b["y"] - (a["y"] + a["height"])) / scale - 12) < 1  # sans note
+    assert abs((c["y"] - (b["y"] + b["height"])) / scale - 20) < 1  # C a une note
+    assert abs((d["y"] - (c["y"] + c["height"])) / scale - 20) < 1

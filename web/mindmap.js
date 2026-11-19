@@ -16,8 +16,13 @@ import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { renderBlocks } from "./render.js";
 
-const H_GAP = 48; // entre un parent et ses enfants
+// Écart entre deux colonnes : 30 % de la plus grande hauteur que parcourt un lien entre elles, de 48 à 200 px
+// (un lien qui descend loin a de la place pour le faire, au lieu d'être presque vertical).
+const H_GAP = 48;
+const H_GAP_MAX = 200;
+const H_GAP_RATIO = 0.3;
 const V_GAP = 12; // entre deux frères
+const V_GAP_NOTE = 20; // entre deux frères dont l'un a une note
 const ROOT_GAP = 40; // sous une racine, pour la racine suivante créée avec Entrée
 const ZOOM_STEP = 1.2;
 const ZOOM_MIN = 0.2;
@@ -128,24 +133,45 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
       element.style.width = `${levels[path[0]][path.length - 1]}px`;
     }
     const size = (key) => ({ w: elements.get(key).offsetWidth, h: elements.get(key).offsetHeight });
+    const gapAfter = (children, i) => (children[i].note || children[i + 1].note ? V_GAP_NOTE : V_GAP);
+    const stacked = (children, heights) =>
+      heights.reduce((a, b) => a + b, 0) + heights.slice(1).reduce((sum, _, i) => sum + gapAfter(children, i), 0);
     const height = (node, path) => {
       const own = size(path.join(".")).h;
-      const children = node.children.map((child, i) => height(child, [...path, i]));
-      const stacked = children.reduce((a, b) => a + b, 0) + V_GAP * Math.max(0, children.length - 1);
-      return Math.max(own, stacked);
+      return Math.max(own, stacked(node.children, node.children.map((child, i) => height(child, [...path, i]))));
     };
-    const place = (node, path, x, centerY) => {
-      const key = path.join(".");
-      const { w, h } = size(key);
-      boxes.set(key, { x, y: centerY - h / 2, w, h, path });
+
+    // 1. Hauteurs : chaque branche est centrée sur son parent.
+    const centers = new Map();
+    const placeY = (node, path, centerY) => {
+      centers.set(path.join("."), centerY);
       const heights = node.children.map((child, i) => height(child, [...path, i]));
-      let top = centerY - (heights.reduce((a, b) => a + b, 0) + V_GAP * Math.max(0, heights.length - 1)) / 2;
+      let top = centerY - stacked(node.children, heights) / 2;
       node.children.forEach((child, i) => {
-        place(child, [...path, i], x + w + H_GAP, top + heights[i] / 2);
-        top += heights[i] + V_GAP;
+        placeY(child, [...path, i], top + heights[i] / 2);
+        top += heights[i] + (i < node.children.length - 1 ? gapAfter(node.children, i) : 0);
       });
     };
-    roots.forEach((root, i) => place(root, [i], root.x, root.y + size(String(i)).h / 2));
+    roots.forEach((root, i) => placeY(root, [i], root.y + size(String(i)).h / 2));
+
+    // 2. Colonnes : l'écart après chaque niveau, d'après le lien le plus haut qui le traverse (même écart pour
+    // tout le niveau, pour que les colonnes restent alignées).
+    const gaps = roots.map(() => []);
+    for (const [key, centerY] of centers) {
+      const path = key.split(".");
+      if (path.length < 2) continue;
+      const parentLevel = path.length - 2;
+      const rise = Math.abs(centerY - centers.get(path.slice(0, -1).join(".")));
+      gaps[path[0]][parentLevel] = Math.max(gaps[path[0]][parentLevel] ?? 0, rise);
+    }
+    const gap = (root, level) => Math.min(H_GAP_MAX, Math.max(H_GAP, H_GAP_RATIO * (gaps[root][level] ?? 0)));
+    for (const [key, centerY] of centers) {
+      const path = key.split(".").map(Number);
+      const { w, h } = size(key);
+      let x = roots[path[0]].x;
+      for (let level = 0; level < path.length - 1; level++) x += levels[path[0]][level] + gap(path[0], level);
+      boxes.set(key, { x, y: centerY - h / 2, w, h, path });
+    }
 
     for (const [key, box] of boxes) {
       Object.assign(elements.get(key).style, { left: `${box.x}px`, top: `${box.y}px` });
@@ -157,8 +183,10 @@ export async function attachMindMap({ container, workspace, pageId, api }) {
           const parent = boxes.get(box.path.slice(0, -1).join("."));
           const [x1, y1] = [parent.x + parent.w, parent.y + parent.h / 2];
           const [x2, y2] = [box.x, box.y + box.h / 2];
+          // Courbe qui part et arrive à l'horizontale, sur la moitié de l'écart de chaque côté.
+          const bend = (x2 - x1) / 2;
           const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-          path.setAttribute("d", `M ${x1} ${y1} C ${x1 + H_GAP / 2} ${y1}, ${x2 - H_GAP / 2} ${y2}, ${x2} ${y2}`);
+          path.setAttribute("d", `M ${x1} ${y1} C ${x1 + bend} ${y1}, ${x2 - bend} ${y2}, ${x2} ${y2}`);
           return path;
         }),
     );

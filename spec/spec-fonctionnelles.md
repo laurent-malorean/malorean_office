@@ -180,6 +180,8 @@ Pas de soulignement.
 - Une carte a **plusieurs racines**, placées librement ; chaque nœud peut avoir des enfants, à toute profondeur. Les enfants se rangent d'eux-mêmes à droite de leur parent.
 - Dans l'arbre d'une racine, les nœuds d'un **même niveau** ont la même largeur (celle du plus large) et forment une **colonne**.
 - Un nœud a au moins la **largeur de 10 caractères** (à sa taille de texte).
+- **Écart entre deux colonnes** : 30 % de la plus grande hauteur que parcourt un lien entre elles, entre 48 et 200 px (les liens qui descendent loin ont la place de le faire) ; courbes qui partent et arrivent à l'horizontale.
+- **Écart entre deux frères** : 12 px, 20 px si l'un d'eux a une note.
 - Une racine a une **bordure 3 fois plus épaisse** que les autres nœuds.
 - **Taille selon le niveau** : racine (niveau 1) 20 % plus grande que le niveau 2 ; niveau 3 20 % plus petit que le niveau 2 ; niveau 4 et au-delà 20 % plus petits que le niveau 3.
 - **Double-clic sur le vide** : nouvelle racine à cet endroit. **Double-clic sur un nœud** (ou F2) : modifier son texte.
