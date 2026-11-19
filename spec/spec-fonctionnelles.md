@@ -180,6 +180,7 @@ Pas de soulignement.
 - Une carte a **plusieurs racines**, placées librement ; chaque nœud peut avoir des enfants, à toute profondeur. Les enfants se rangent d'eux-mêmes à droite de leur parent.
 - Dans l'arbre d'une racine, les nœuds d'un **même niveau** ont la même largeur (celle du plus large) et forment une **colonne**.
 - Un nœud a au moins la **largeur de 10 caractères** (à sa taille de texte).
+- Une racine a une **bordure 3 fois plus épaisse** que les autres nœuds.
 - **Taille selon le niveau** : racine (niveau 1) 20 % plus grande que le niveau 2 ; niveau 3 20 % plus petit que le niveau 2 ; niveau 4 et au-delà 20 % plus petits que le niveau 3.
 - **Double-clic sur le vide** : nouvelle racine à cet endroit. **Double-clic sur un nœud** (ou F2) : modifier son texte.
 - Nœud choisi : **Tab** ajoute un enfant, **Entrée** un frère, **Suppr** le supprime avec sa branche (confirmation si elle a des nœuds en dessous).

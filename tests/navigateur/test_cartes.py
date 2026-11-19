@@ -202,3 +202,14 @@ def test_a_node_is_at_least_ten_characters_wide(wiki):
     ten = page.locator(".mindmap-node", has_text="0000000000").bounding_box()["width"]
 
     assert abs(short - ten) <= 1
+
+
+def test_the_border_of_a_root_is_three_times_thicker(wiki):
+    wiki.ecrire(FILE, "---\ntitle: Lancement\ntype: mindmapping\nracines: [{x: 40, y: 40}]\n---\n- Racine\n  - Enfant\n")
+    wiki.ecrire("accueil/glossaire-metier.md", wiki.fichier("accueil/glossaire-metier.md") + "\n[Lancement](glossaire-metier/lancement.md)\n")
+    page = wiki.ouvrir("accueil/glossaire-metier/lancement", "Lancement")
+
+    def border(text):
+        return page.locator(".mindmap-node", has_text=text).evaluate("node => parseFloat(getComputedStyle(node).borderTopWidth)")
+
+    assert border("Racine") == 3 * border("Enfant")
