@@ -11,7 +11,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
 
 from wiki.api.errors import parse_page_id
-from wiki.api.schemas import BlockOut, ChildPageIn, PageSummaryOut, block_out
+from wiki.api.schemas import BlockOut, ChildPageIn, PageSummaryOut, SavedOut, block_out
 from wiki.application.crm import (
     ActionEntry,
     AddAction,
@@ -285,10 +285,6 @@ class ProjectChangeIn(BaseModel):
 class NotesIn(BaseModel):
     version: str
     notes: str
-
-
-class SavedOut(BaseModel):
-    version: str
 
 
 def _fiche_routes(repository: WorkspaceRepository) -> APIRouter:

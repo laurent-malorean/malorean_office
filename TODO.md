@@ -165,7 +165,7 @@ Chaque tâche est un commit, tests d'abord, sans changer ce que voit l'utilisate
 - [x] 1. Une checklist écrite après les commentaires d'une action du CRM était perdue : le texte d'une carte et d'une action se lit pareil, dans n'importe quel ordre de ses parties
 - [x] 2. Toucher au commentaire de quelqu'un d'autre répondait « tableau refusé » : le message dit « commentaire refusé »
 - [x] 3. Deux fonctions `colorLabel` de même nom (`config.js`, `crm-colors.js`) pour deux comportements : en renommer une ; la couleur grise par défaut d'un projet, écrite 3 fois, est rangée avec la palette
-- [ ] 4. La réponse « enregistré » du serveur est décrite 3 fois (Kanban, CRM, cartes mentales) : une seule description
+- [x] 4. La réponse « enregistré » du serveur est décrite 3 fois (Kanban, CRM, cartes mentales) : une seule description
 - [ ] 5. Signer et dater les commentaires : une seule fonction pour la carte et pour l'action
 - [ ] 6. Saisie d'un texte sur une ligne (Entrée valide, Échap annule) : un seul composant (`inlineInput`, `nameInput`, ligne d'ajout rapide)
 - [ ] 7. Texte mis en forme qu'on modifie, avec la dictée : un seul composant (description d'une carte, notes d'une fiche)

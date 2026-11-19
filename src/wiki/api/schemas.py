@@ -61,6 +61,12 @@ class PageSummaryOut(BaseModel):
         return cls(id=str(summary.id), title=summary.title)
 
 
+class SavedOut(BaseModel):
+    """La réponse d'un enregistrement : la nouvelle version de la page."""
+
+    version: str
+
+
 class LoginIn(BaseModel):
     login: str = Field(max_length=64)
     password: str = Field(max_length=1024)

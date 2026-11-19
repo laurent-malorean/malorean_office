@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from wiki.api.errors import parse_page_id
-from wiki.api.schemas import BlockOut, ChildPageIn, PageSummaryOut, block_out
+from wiki.api.schemas import BlockOut, ChildPageIn, PageSummaryOut, SavedOut, block_out
 from wiki.application.mindmaps import CreateMindMap, MindMapView, OpenMindMap, SaveMindMap
 from wiki.application.ports import WorkspaceRepository
 from wiki.domain.mindmap import MindMap, Node, Root
@@ -69,10 +69,6 @@ class MindMapIn(BaseModel):
 
     def mindmap(self) -> MindMap:
         return MindMap(tuple(Root(r.node(), r.x, r.y) for r in self.roots))
-
-
-class SavedOut(BaseModel):
-    version: str
 
 
 def mindmap_routes(repository: WorkspaceRepository) -> APIRouter:

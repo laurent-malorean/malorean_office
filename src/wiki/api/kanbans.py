@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from wiki.api.errors import parse_page_id
-from wiki.api.schemas import BlockOut, ChildPageIn, PageSummaryOut, block_out
+from wiki.api.schemas import BlockOut, ChildPageIn, PageSummaryOut, SavedOut, block_out
 from wiki.application.kanbans import BoardView, CreateBoard, OpenBoard, SaveBoard
 from wiki.application.ports import WorkspaceRepository
 from wiki.domain.kanban import Board, Card, Checklist, ChecklistItem, Column, Comment
@@ -86,10 +86,6 @@ class BoardIn(BaseModel):
 
     def board(self) -> Board:
         return Board(tuple(Column(col.title, tuple(c.card() for c in col.cards)) for col in self.columns))
-
-
-class SavedOut(BaseModel):
-    version: str
 
 
 def kanban_routes(repository: WorkspaceRepository) -> APIRouter:
