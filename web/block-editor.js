@@ -7,6 +7,7 @@
 // la saisie d'un bloc (zone de texte, menu « / », choix d'une page à lier, raccourcis).
 
 import { pageUrl } from "./api-client.js";
+import { dictatable, micPressed } from "./dictation-button.js";
 import { el } from "./dom.js";
 import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
@@ -58,7 +59,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
     });
     textarea.value = initial ?? shown;
     const isListItem = target?.tagName === "LI" || (insert && rules.isListStart(textarea.value));
-    const wrapper = el(isListItem && target ? "li" : "div", { class: "block-editing" }, [textarea]);
+    const wrapper = el(isListItem && target ? "li" : "div", { class: "block-editing" }, [dictatable(textarea)]);
 
     if (target) target.replaceWith(wrapper);
     else insertEditorAt(position, wrapper);
@@ -340,7 +341,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
         else send({ action: "delete", position });
       }
     });
-    textarea.addEventListener("blur", () => setTimeout(() => finish({ save: true }), 0));
+    textarea.addEventListener("blur", () => setTimeout(() => !micPressed(textarea) && finish({ save: true }), 0));
     textarea.addEventListener("click", updatePicker);
 
     resize();

@@ -78,7 +78,7 @@ web/               front statique, modules ES sans build
                    (reconnaissance du navigateur, relance si le navigateur coupe, messages de refus ; interchangeable) ; le
                    bouton micro (`dictatable(textarea)` rend le champ avec son bouton, qui ne prend pas le focus, et son
                    texte provisoire). Accroché à la description d'une action CRM, aux notes, à la description et aux
-                   commentaires d'une carte Kanban, au Markdown d'une page. Tests navigateur : fausse reconnaissance vocale.
+                   commentaires d'une carte Kanban, au Markdown d'une page, au bloc de page en saisie (`block-editor.js` : un bloc qui perd le focus s'enregistre et se ferme, sauf quand le focus est parti parce que le bouton micro est pressé, `micPressed` ; le focus revient au champ au relâchement). Tests navigateur : fausse reconnaissance vocale.
   api-client.js    le client du serveur, pour toute l'interface : adresses (workspaceUrl, pageUrl), envoi (JSON ou
                    fichier), erreurs lues même sans JSON, session expirée → écran de connexion
   config.js        les listes du serveur (/api/config)

@@ -234,7 +234,7 @@ Pas de soulignement.
 
 ## 5. Dictée vocale
 
-- Un **bouton micro** en haut à droite des champs où l'on écrit un paragraphe : description d'une action du CRM, notes d'une fiche, description et commentaires d'une carte Kanban, Markdown d'une page. (Le bloc de page vient ensuite.)
+- Un **bouton micro** en haut à droite des champs où l'on écrit un paragraphe : description d'une action du CRM, notes d'une fiche, description et commentaires d'une carte Kanban, Markdown d'une page, et le bloc de page qu'on est en train d'écrire. Appuyer sur le micro ne ferme jamais le bloc ni ne l'enregistre : il reste ouvert, comme pendant la frappe.
 - Appuyer **commence la dictée** : le bouton devient rouge et dit « Arrêter la dictée » ; appuyer de nouveau l'arrête. Une seule dictée à la fois.
 - Le texte apparaît **en direct sous le champ** (en gris, penché : c'est le provisoire), puis entre dans le champ quand il est définitif, **à la position du curseur** ou à la place du texte sélectionné, avec les espaces et la majuscule qu'il faut (majuscule dans un champ vide, après une fin de phrase ou un retour à la ligne).
 - Le navigateur coupe parfois la dictée : elle **repart toute seule**. Un silence l'arrête.

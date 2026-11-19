@@ -2,6 +2,8 @@
 Kanban, Markdown d'une page…). Le texte s'insère à la position du curseur. Le micro n'existe pas ici : une fausse
 reconnaissance vocale, que le test pilote, remplace celle du navigateur."""
 
+import re
+
 from playwright.sync_api import expect
 
 CRM = "accueil/glossaire-metier/clients.md"
@@ -136,3 +138,44 @@ def test_without_speech_recognition_in_the_browser_there_is_no_microphone_button
 
     expect(page.get_by_label("Description")).to_be_visible()
     expect(page.get_by_role("button", name="Dicter")).to_have_count(0)
+
+
+def test_a_page_block_is_dictated_and_kept_when_the_dictation_stops(wiki):
+    wiki.page.add_init_script(FAUSSE_VOIX)
+    page = wiki.ouvrir("accueil/listes", "Listes")
+    wiki.bloc(0).click()
+    textarea = page.locator(".block-textarea")
+    textarea.press("End")
+
+    page.get_by_role("button", name="Dicter").click()
+    dire(page, "ajouté à la voix")
+    expect(textarea).to_have_value(re.compile(r"Ajouté à la voix$"))
+    page.get_by_role("button", name="Arrêter la dictée").click()
+    expect(page.locator(".block-editing")).to_have_count(1)  # arrêter la dictée ne ferme pas le bloc
+
+    textarea.press("Enter")  # enregistre le bloc et ouvre le suivant
+    page.keyboard.press("Escape")
+    expect(page.locator(".block-editing")).to_have_count(0)
+    saved(wiki, "accueil/listes.md", "Ajouté à la voix")
+
+
+def test_pressing_the_microphone_does_not_close_the_block_when_the_press_takes_the_focus_away(wiki):
+    """Sur un écran tactile, appuyer sur le bouton peut sortir le focus du champ : un bloc qui perd le focus s'enregistre
+    et se ferme, mais pas ici."""
+    wiki.page.add_init_script(FAUSSE_VOIX)
+    page = wiki.ouvrir("accueil/listes", "Listes")
+    wiki.bloc(0).click()
+    textarea = page.locator(".block-textarea")
+    textarea.press("End")
+    micro = page.get_by_role("button", name="Dicter")
+
+    micro.dispatch_event("pointerdown")
+    textarea.evaluate("(t) => t.blur()")
+    page.wait_for_timeout(200)
+    expect(page.locator(".block-editing")).to_have_count(1)  # toujours en saisie, rien n'est enregistré
+
+    micro.dispatch_event("pointerup")
+    expect(textarea).to_be_focused()  # le focus revient au champ
+    micro.click()
+    dire(page, "suite")
+    expect(textarea).to_have_value(re.compile(r"Suite$"))

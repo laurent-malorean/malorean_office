@@ -137,7 +137,7 @@ Saisir à la voix dans les champs de texte (description d'une action CRM, notes,
 
 - [x] 11. Dictée — règles d'insertion, sans écran (`dictation-model.js`, testées avec `node --test`) : position du curseur, sélection remplacée, espaces, majuscule après une fin de phrase
 - [x] 12. Dictée — moteur du navigateur et bouton micro, accrochés aux champs : description d'une action CRM, notes d'une fiche, description et commentaires d'une carte Kanban, Markdown d'une page ; relance si le navigateur coupe ; message clair quand il refuse (écran d'accueil de l'iPhone) ; faux moteur dans les tests navigateur
-- [ ] 13. Dictée — dans un bloc de page : le bouton ne doit pas faire perdre le focus au champ, sinon le bloc s'enregistre et se ferme en pleine dictée
+- [x] 13. Dictée — dans un bloc de page : le bouton ne doit pas faire perdre le focus au champ, sinon le bloc s'enregistre et se ferme en pleine dictée
 - [ ] 14. Si le moteur du navigateur ne suffit pas sur l'écran d'accueil de l'iPhone : moteur serveur (Whisper sur le Pi), à mesurer d'abord sur le Pi (`poc/serveur_dictee.py`)
 
 ## Plus tard
