@@ -1,0 +1,125 @@
+# Ontologie du wiki
+
+Le vocabulaire du projet : **ce que chaque mot désigne**, et lui seul. Un mot = une chose, le même dans les spécifications, l'interface, l'API, les outils MCP et le code.
+
+> **Ce document passe avant le code.** Un concept nouveau, renommé ou précisé est écrit ici **avant** le premier test et la première ligne de code (voir `CLAUDE.md`). Le code reprend les mots d'ici ; s'il faut un autre mot, on change d'abord ce document.
+
+Les noms de la colonne « Dans le code » sont ceux des classes et des types ; les mots du métier restent en français partout où la personne les voit.
+
+---
+
+## 1. Rangement
+
+| Concept | Définition | Dans le code |
+|---|---|---|
+| **Projet** | Ce qui réunit un ou plusieurs workspaces. | — |
+| **Workspace** | Un wiki complet, **indépendant** des autres : ni pages, ni mémoire, ni limites, ni fichiers partagés. A une seule page principale. Se crée, ne se supprime pas. | `Workspace` |
+| **Page** | L'unité du wiki : un titre, une suite de blocs, des propriétés. Un fichier Markdown. Ne contient pas d'autres pages : elle y renvoie par des liens. | `Page` |
+| **Page principale** | La page racine d'un workspace. Une seule ; ne se supprime pas. | — |
+| **Identifiant de page** | La position d'une page dans le rangement, de la page principale à elle-même (`accueil/livre/texte`). Ce n'est **pas** un lien Markdown. | `PageId` |
+| **Sous-page** (page enfant) | Page rangée sous une autre. Deux sous-pages d'une même page ne portent pas le même nom. | `PageSummary`, enfants |
+| **Branche** | Une page de l'arborescence de la barre latérale avec ses sous-pages directes ; sert à déplier un niveau à la fois. | `Branch` |
+| **Lien** | Renvoi d'une page vers une autre page du même workspace, vers une pièce jointe ou vers une adresse internet. | `PageLink`, `FileLink`, `ExternalLink` |
+| **Déplacement** | Ranger une page (avec ses sous-pages et pièces jointes) sous une autre ; les liens du workspace suivent. | `Moves` |
+
+## 2. Contenu d'une page
+
+| Concept | Définition | Dans le code |
+|---|---|---|
+| **Bloc** | Un élément de premier niveau du contenu : paragraphe, titre, puce, liste numérotée, case à cocher, citation, callout, code, séparateur. Garde son Markdown d'origine. | `Block` (`Paragraph`, `Heading`, …) |
+| **Propriété** | Un couple nom / valeur dans l'en-tête de la page, comme Obsidian. Le titre n'en est pas une. | `Property` |
+| **Type de page** | Ce qui fait d'une page autre chose qu'une page ordinaire : sa propriété `type`. Une page d'un type n'a pas de sous-pages ; tout son contenu est dans son fichier, dans un format à lui. | `PageType` |
+| **Pièce jointe** | Un fichier déposé sur une page, rangé avec elle. | `Attachments` |
+| **Transcription** | Le texte d'un PDF, ou d'une page web, écrit dans une page à l'import. | `Transcriber` |
+
+## 3. Types de page
+
+### Carte mentale
+| Concept | Définition |
+|---|---|
+| **Carte mentale** | Type de page. Des racines placées librement sur une surface, chacune portant un arbre de nœuds. |
+| **Racine** | Un nœud de départ, avec sa place sur la surface (seule chose gardée en position). |
+| **Nœud** | Un titre d'une ligne, des enfants, une note et une couleur facultatives. Se désigne par son chemin. |
+
+Code : `MindMap`, `Root`, `Node`.
+
+### Kanban
+| Concept | Définition |
+|---|---|
+| **Kanban** (tableau) | Type de page. Des colonnes de cartes. |
+| **Colonne** | Un titre et des cartes, dans l'ordre. |
+| **Carte** | Un titre, une description, des checklists, des commentaires, une couleur facultative. |
+| **Checklist** | Des éléments à cocher, sur une carte. |
+| **Commentaire** | Texte **signé et daté par le wiki**, jamais au nom d'un autre. |
+
+Code : `Board`, `Column`, `Card`, `Checklist`, `Comment`.
+
+### CRM
+| Concept | Définition |
+|---|---|
+| **CRM** | Type de page. Le suivi des entreprises, des personnes et des actions échangées avec elles. Un workspace peut en avoir plusieurs, indépendants. |
+| **Fiche** | Une page d'un CRM : entreprise, personne ou action. Une page par fiche, rangée dans le dossier de sa sorte. |
+| **Dossier** (de fiches) | Page d'un CRM qui range les fiches d'une sorte : Entreprises, Personnes, Actions. |
+| **Entreprise** | Une organisation. Son nom est unique dans le CRM. |
+| **NODATA** | L'absence d'entreprise. Ce n'est **pas** une fiche : toujours présente, ni renommée ni supprimée. |
+| **Personne** | Quelqu'un, rattaché à **une** entreprise à la fois (NODATA sinon). Son nom est unique dans le CRM. |
+| **Parcours** | Les entreprises par lesquelles une personne est passée, avec leurs dates. |
+| **Passage** | Un élément du parcours : une entreprise, du … au … (fin vide : elle y est encore). |
+| **Action** | Un échange entre nous et **une personne précise** : sens, statut, date, titre, canal, description. Auteur et entreprise sont fixés par le wiki. |
+| **Sens** | **IN** : de la personne vers nous. **OUT** : de nous vers la personne. |
+| **Statut** | TODO, Progress, WaitingFor, Done, Cancel. On passe librement de l'un à l'autre. |
+| **En cours** / **terminée** | En cours : TODO, Progress, WaitingFor. Terminée : Done, Cancel. |
+
+Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company` du domaine.
+
+## 4. Vie d'une page
+
+| Concept | Définition | Dans le code |
+|---|---|---|
+| **Version** (d'une page) | L'empreinte de l'état enregistré. Toute écriture porte la version lue ; si elle a changé, l'écriture est refusée. | `Page.version` |
+| **Conflit de version** | Le refus d'une écriture faite sur un état périmé. Rien de ce qui a été saisi n'est perdu. | `VersionConflict` |
+| **Historique** | La suite des enregistrements d'un workspace, avec date, auteur et raison. | `History` |
+| **Version enregistrée** | Un enregistrement de l'historique, restaurable. | `Version` |
+| **Corbeille** | Là où va une page supprimée, avec ses sous-pages ; on la restaure, sous sa page d'origine si elle existe. Une IA ne supprime jamais définitivement. | `Trash` |
+| **Mise à jour en direct** | Une page ouverte se met à jour quand elle change ailleurs, sauf pendant une saisie. | `ChangeHub`, `PageChanges` |
+| **Intention** (geste) | Une action de la personne ou de l'IA qui peut toucher plusieurs fichiers. **Une intention = une version** : tout est enregistré ensemble, ou terminé au lancement suivant. | `Intents` |
+| **Cas d'usage** | Le code d'une intention : une classe, un verbe. | `application/` |
+
+## 5. Qui agit
+
+| Concept | Définition | Dans le code |
+|---|---|---|
+| **Compte** | Une personne qui se connecte au wiki ; voit tous les workspaces. | `Accounts` |
+| **Session** | La connexion d'un compte ; révocable. | `RevokedSessions` |
+| **Clé d'API** | L'accès d'une IA, limité à ses workspaces. Son nom signe ses écritures (« clé chatgpt »). | `ApiKey` |
+| **Auteur** | Le compte ou la clé qui a fait un enregistrement. | — |
+| **Serveur MCP** | La porte des IA : les mêmes intentions que l'interface, par la clé d'API. Pas une deuxième application. | `api/mcp.py` |
+
+## 6. Vocabulaire du code
+
+| Mot | Sens |
+|---|---|
+| **Domaine** | Les règles du wiki, sans fichier ni réseau ni horloge. |
+| **Application** | Les cas d'usage : une intention par classe. |
+| **Port** | Ce dont un cas d'usage a besoin du dehors (stockage, historique, accès réseau), décrit sans dire comment. |
+| **Adaptateur** | Ce qui parle au dehors : l'API, le MCP (vers les clients) ; le stockage Markdown, git, le réseau (vers les ports). |
+| **Dépôt** (repository) | Le stockage d'un workspace, vu par les cas d'usage par ses ports. |
+
+---
+
+## 7. Mots à ne pas confondre
+
+- **Version** : l'empreinte d'une page (conflits) **≠** un enregistrement de l'historique. Dans le texte, dire « version de la page » pour l'une, « version enregistrée » pour l'autre.
+- **Branche** : un niveau de l'arborescence **≠** une branche git. Le wiki n'utilise pas les branches git.
+- **Action** : une action du CRM (IN / OUT) **≠** un geste de la personne ou de l'IA, qui s'appelle **intention**.
+- **Carte** : une carte de Kanban **≠** une carte mentale. Dire « carte mentale » en entier ; « carte » seule = Kanban.
+- **Fiche** : une page d'un CRM **≠** une page ordinaire.
+- **Entreprise / NODATA** : NODATA n'est pas une entreprise, c'est l'absence d'entreprise.
+- **Clé** : la clé d'API d'une IA **≠** la clé secrète de signature des sessions.
+
+## 8. Tenir ce document à jour
+
+1. Avant de coder un concept nouveau : l'ajouter ici (définition, nom dans le code).
+2. Avant de renommer : changer ici d'abord, puis le code, les specs, l'interface et `docs/mcp.md` ensemble.
+3. Deux mots pour la même chose, ou un mot pour deux choses : le noter en section 7 et le résoudre.
+4. Les définitions disent **ce que c'est**, pas comment c'est enregistré (cela va dans `spec/technique/`).

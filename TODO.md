@@ -115,6 +115,20 @@ Détail et décisions : `spec/crm.md`. Cinq livrables, chacun utilisable seul, d
 - [x] Mettre à jour la liste simple des API
 - [x] Mettre à jour les specs techniques
 
+## Qualité du code
+
+Audit du 28 octobre 2026 ; règles dans `spec/code.md`, vocabulaire dans `docs/ontology.md`. Chaque écart se traite en TDD.
+
+- [x] 1. Test d'architecture : le sens des dépendances entre couches est vérifié automatiquement (au pré-commit)
+- [ ] 2. `api/ai_crm.py` : descendre la logique dans l'application (actions ouvertes par personne, « ne changer que ce qui est donné », date du jour par défaut) ; plus d'accès direct au dépôt
+- [ ] 3. Horloge injectée (port) : fin de `today()` / `now()` en dur dans l'application et l'API (`application/crm.py`, `application/kanban_comments.py`, `api/ai_crm.py`)
+- [ ] 4. `AddAction` et `UpdateAction` : 10 paramètres, à regrouper ; 19 fonctions dépassent 6 paramètres
+- [ ] 5. 10 `except Exception` / `BaseException` : garder ceux qui sont à une frontière et le dire, supprimer les autres
+- [ ] 6. Découper les assemblages géants : `create_mcp` (371 lignes), `create_app` (195 lignes, 14 paramètres), `page_routes` (156 lignes)
+- [ ] 7. Complexité : 29 alertes `ruff` (seuil 10), surtout `restore_page`, `read_board`, `fetch` ; ajouter C901 / PLR0912 / PLR0913 au pré-commit sans nouvelle alerte
+- [ ] 8. `web/app.js` (1 083 lignes) : découper par sujet
+- [ ] 9. Refaire `docs/rapport_archi.md` : il parle de `use_cases.py` et des routes GPT, qui n'existent plus
+
 ## Plus tard
 
 - [ ] Mise en ligne : Tailscale Funnel + `.env` (WIKI_PUBLIC_URL, WIKI_SECURE_COOKIES) — voir docs/chatgpt.md

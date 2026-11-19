@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 20 1100 840" font-family="-apple-system, Helvetica, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0L10 5L0 10z" fill="#475569"/>
+    </marker>
+    <style>
+      .t{font-size:18px;font-weight:700;fill:#0f172a}
+      .h{font-weight:700;fill:#0f172a}
+      .s{fill:#334155;font-size:12px}
+      .lbl{fill:#475569;font-size:11px;font-style:italic}
+      .ar{stroke:#475569;stroke-width:1.6;fill:none;marker-end:url(#a)}
+      .ard{stroke:#475569;stroke-width:1.6;fill:none;stroke-dasharray:5 4;marker-end:url(#a)}
+    </style>
+  </defs>
+  <rect width="1100" height="860" fill="#ffffff"/>
+  <text x="30" y="36" class="t">MALOREAN Visual Wiki — architecture</text>
+
+  <!-- Clients -->
+  <rect x="30" y="60" width="1040" height="120" rx="10" fill="#eff6ff" stroke="#3b82f6"/>
+  <text x="46" y="82" class="h">Clients</text>
+  <rect x="50" y="95" width="340" height="70" rx="8" fill="#fff" stroke="#3b82f6"/>
+  <text x="62" y="116" class="h">Interface web (web/)</text>
+  <text x="62" y="134" class="s">JS sans framework : app, render, block-editor,</text>
+  <text x="62" y="150" class="s">kanban, mindmap, crm, search, live (SSE)</text>
+  <rect x="410" y="95" width="320" height="70" rx="8" fill="#fff" stroke="#3b82f6"/>
+  <text x="422" y="116" class="h">Hors ligne (PWA)</text>
+  <text x="422" y="134" class="s">sw.js, offline-db (IndexedDB),</text>
+  <text x="422" y="150" class="s">save-queue, rebase-edit</text>
+  <rect x="750" y="95" width="300" height="70" rx="8" fill="#fff" stroke="#3b82f6"/>
+  <text x="762" y="116" class="h">IA via MCP</text>
+  <text x="762" y="134" class="s">ChatGPT, Claude… ; une clé d'API</text>
+  <text x="762" y="150" class="s">par IA, limitée à ses workspaces</text>
+
+  <!-- Réseau -->
+  <rect x="30" y="187" width="1040" height="22" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="6 4"/>
+  <text x="395" y="202" text-anchor="middle" class="lbl">Réseau : au choix du déploiement</text>
+  <text x="735" y="202" text-anchor="middle" class="lbl">ex. Tailscale Funnel (HTTPS) → port 8090</text>
+
+  <!-- API -->
+  <rect x="30" y="215" width="1040" height="165" rx="10" fill="#f0fdf4" stroke="#22c55e"/>
+  <text x="46" y="237" class="h">API — src/wiki/api (FastAPI, uvicorn, port 8090)</text>
+  <text x="46" y="254" class="s">Connexion (sessions, clés d'API), limites de taille et de débit, en-têtes de sécurité, erreurs, mise à jour en direct (ChangeHub → SSE)</text>
+  <rect x="50" y="268" width="140" height="95" rx="6" fill="#fff" stroke="#22c55e"/>
+  <text x="60" y="288" class="h">Routes</text>
+  <text x="60" y="305" class="s">pages, corbeille,</text>
+  <text x="60" y="319" class="s">historique, pièces</text>
+  <text x="60" y="333" class="s">jointes, cartes,</text>
+  <text x="60" y="347" class="s">Kanban, CRM</text>
+  <rect x="205" y="268" width="150" height="95" rx="6" fill="#fff" stroke="#22c55e"/>
+  <text x="215" y="288" class="h">Serveur MCP</text>
+  <text x="215" y="305" class="s">mcp.py, ai_crm,</text>
+  <text x="215" y="319" class="s">ai_mindmaps,</text>
+  <text x="215" y="333" class="s">ai_models</text>
+  <rect x="370" y="268" width="150" height="95" rx="6" fill="#fff" stroke="#22c55e"/>
+  <text x="380" y="288" class="h">Sécurité</text>
+  <text x="380" y="305" class="s">security, scope,</text>
+  <text x="380" y="319" class="s">limits (accès par</text>
+  <text x="380" y="333" class="s">workspace)</text>
+  <rect x="535" y="268" width="150" height="95" rx="6" fill="#fff" stroke="#22c55e"/>
+  <text x="545" y="288" class="h">Temps réel</text>
+  <text x="545" y="305" class="s">ChangeHub : pousse</text>
+  <text x="545" y="319" class="s">les changements aux</text>
+  <text x="545" y="333" class="s">écrans ouverts</text>
+  <text x="705" y="288" class="s">Ne contient aucune règle métier :</text>
+  <text x="705" y="305" class="s">chaque route appelle un cas d'usage.</text>
+
+  <!-- Application -->
+  <rect x="30" y="415" width="1040" height="125" rx="10" fill="#fefce8" stroke="#eab308"/>
+  <text x="46" y="437" class="h">Application — src/wiki/application (cas d'usage)</text>
+  <text x="46" y="454" class="s">Chaque action de l'utilisateur ou de l'IA = une classe. Ne parle au stockage que par les ports (ports.py).</text>
+  <rect x="50" y="466" width="150" height="56" rx="6" fill="#fff" stroke="#eab308"/>
+  <text x="60" y="486" class="h">writing, reading</text>
+  <text x="60" y="502" class="s">pages, blocs, liens</text>
+  <rect x="215" y="466" width="150" height="56" rx="6" fill="#fff" stroke="#eab308"/>
+  <text x="225" y="486" class="h">kanbans, cartes</text>
+  <text x="225" y="502" class="s">crm, commentaires</text>
+  <rect x="380" y="466" width="150" height="56" rx="6" fill="#fff" stroke="#eab308"/>
+  <text x="390" y="486" class="h">history, trash</text>
+  <text x="390" y="502" class="s">versions, corbeille</text>
+  <rect x="545" y="466" width="150" height="56" rx="6" fill="#fff" stroke="#eab308"/>
+  <text x="555" y="486" class="h">imports</text>
+  <text x="555" y="502" class="s">page web, PDF</text>
+  <rect x="710" y="466" width="150" height="56" rx="6" fill="#fff" stroke="#eab308"/>
+  <text x="720" y="486" class="h">ai_writing</text>
+  <text x="720" y="502" class="s">écriture signée IA</text>
+  <rect x="875" y="466" width="180" height="56" rx="6" fill="#fff" stroke="#eab308" stroke-width="2"/>
+  <text x="885" y="486" class="h">ports.py</text>
+  <text x="885" y="502" class="s">WorkspaceRepository</text>
+
+  <!-- Domain -->
+  <rect x="30" y="575" width="500" height="110" rx="10" fill="#faf5ff" stroke="#a855f7"/>
+  <text x="46" y="597" class="h">Domaine — src/wiki/domain (règles pures)</text>
+  <text x="46" y="617" class="s">model : PageId, Page, blocs · editing : édition de blocs</text>
+  <text x="46" y="635" class="s">page_types : types de page (cartes, Kanban, CRM, personne,</text>
+  <text x="46" y="653" class="s">entreprise, action) · kanban, mindmap, crm · search</text>
+  <text x="46" y="673" class="s">N'importe rien d'autre : ni fichiers, ni web.</text>
+
+  <!-- Infrastructure -->
+  <rect x="560" y="575" width="510" height="165" rx="10" fill="#fff7ed" stroke="#f97316"/>
+  <text x="576" y="597" class="h">Infrastructure — src/wiki/infrastructure</text>
+  <rect x="576" y="608" width="230" height="118" rx="6" fill="#fff" stroke="#f97316"/>
+  <text x="586" y="627" class="h">markdown_fs (stockage)</text>
+  <text x="586" y="645" class="s">repository, parser/writer</text>
+  <text x="586" y="659" class="s">Repository), Markdown, front matter,</text>
+  <text x="586" y="673" class="s">formats cartes/Kanban/CRM,</text>
+  <text x="586" y="687" class="s">liens, index, corbeille,</text>
+  <text x="586" y="701" class="s">déplacements, journal des gestes</text>
+  <rect x="820" y="608" width="238" height="118" rx="6" fill="#fff" stroke="#f97316"/>
+  <text x="830" y="627" class="h">Services</text>
+  <text x="830" y="645" class="s">git_history (git par workspace)</text>
+  <text x="830" y="659" class="s">page_changes (watchfiles → direct)</text>
+  <text x="830" y="673" class="s">accounts, api_keys, sessions</text>
+  <text x="830" y="687" class="s">web_fetch/extract, pdf_transcript</text>
+  <text x="830" y="701" class="s">background (tâches en fond)</text>
+
+  <!-- Data -->
+  <rect x="560" y="765" width="510" height="75" rx="10" fill="#f1f5f9" stroke="#64748b"/>
+  <text x="576" y="787" class="h">Disque</text>
+  <text x="576" y="806" class="s">workspaces/&lt;nom&gt;/wiki/ : pages .md + pièces jointes + .git (historique) + .index</text>
+  <text x="576" y="824" class="s">_SECRET/ : comptes.txt, cles-api.txt · .env : clé de signature des sessions</text>
+
+  <!-- Assembly -->
+  <rect x="30" y="715" width="500" height="125" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="6 4"/>
+  <text x="46" y="737" class="h">Assemblage — main.py</text>
+  <text x="46" y="757" class="s">Lit la configuration (.env, variables WIKI_*), crée les services,</text>
+  <text x="46" y="773" class="s">les injecte dans create_app, lance uvicorn.</text>
+  <text x="46" y="789" class="s">(Gestes CRM interrompus : terminés au démarrage de l'API.)</text>
+  <text x="46" y="811" class="s">CLI : accounts_cli, keys_cli (comptes et clés d'API)</text>
+
+  <!-- Arrows -->
+  <path class="ar" d="M220 165V215"/>
+  <path class="ar" d="M570 165V215"/>
+  
+  <path class="ar" d="M900 165V215"/>
+  <text x="908" y="182" class="lbl">/api/mcp</text>
+  <path class="ar" d="M540 380V415"/>
+  <path class="ar" d="M280 540V575"/>
+  <text x="290" y="563" class="lbl">utilise</text>
+  <path class="ard" d="M960 522V575"/>
+  <text x="968" y="552" class="lbl">implémenté par</text>
+  <path class="ar" d="M815 740V765"/>
+  <path class="ard" d="M560 640H530"/>
+  <text x="500" y="632" class="lbl" text-anchor="end"></text>
+</svg>
