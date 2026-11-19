@@ -2,6 +2,7 @@
 // La date est celle du jour, le sens OUT, le statut celui de la colonne ; la personne se choisit dans la liste (la dernière
 // choisie reste proposée). « Plus de détails » ouvre la fenêtre complète. Sans personne dans le CRM, le bouton ouvre la fenêtre.
 
+import { personLabel } from "./crm-model.js";
 import { el } from "./dom.js";
 import { lineInput } from "./line-input.js";
 
@@ -15,7 +16,7 @@ export function quickAdd({ people, create, details, redraw }) {
   function row(status) {
     const who = el("select", { class: "crm-input", "aria-label": "Personne" }, [
       el("option", { value: "", selected: person === "" }, ["— Sans personne —"]),
-      ...people().map((p) => el("option", { value: p.id, selected: p.id === person }, [p.title])),
+      ...people().map((p) => el("option", { value: p.id, selected: p.id === person }, [personLabel(p)])),
     ]);
     const close = () => ((open = null), (draft = ""), redraw());
     const title = lineInput({

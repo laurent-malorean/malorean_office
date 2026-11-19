@@ -15,6 +15,9 @@ export const initialStatus = (direction, chosen) => (direction === "IN" ? "TODO"
 
 export const actionLine = (a) => `${a.date} · ${a.direction} · ${a.status} · ${a.title}`;
 
+// Une personne dans une liste à choisir : son nom et son entreprise (NODATA si elle n'en a pas).
+export const personLabel = (p) => `${p.title} · ${p.company || "NODATA"}`;
+
 // Les actions en cours et les terminées, dans l'ordre du serveur.
 export const splitActions = (actions) => ({ open: actions.filter((a) => isOpen(a.status)), closed: actions.filter((a) => !isOpen(a.status)) });
 

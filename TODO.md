@@ -171,6 +171,7 @@ Décidé le 2 novembre 2026 ; un commit par tâche.
 Décidé le 3 novembre 2026.
 
 - [x] 1. Le panneau d'une action existante s'enregistre à chaque geste, comme une carte de Kanban (statut, date, canal, personne, projet, sens au changement ; titre à Entrée ou en sortant du champ ; description en sortant du champ ; checklists et commentaires tout de suite) ; plus de bouton « Enregistrer » sur une action existante (il reste pour créer une action) ; un commentaire écrit mais pas ajouté l'est à la fermeture
+- [x] 2. Dans la liste des personnes à choisir (ajout rapide, fenêtre d'une action), chaque personne avec son entreprise (NODATA si elle n'en a pas)
 
 ## Nettoyage du code en double (revue du 2 novembre 2026)
 

@@ -14,7 +14,7 @@ import { editableText } from "./editable-text.js";
 import { lineInput } from "./line-input.js";
 import { checklistsSection, commentsSection } from "./kanban-view.js";
 import * as checklists from "./kanban-board.js";
-import { actionLine, changeLabel, initialStatus, isOpen } from "./crm-model.js";
+import { actionLine, changeLabel, initialStatus, isOpen, personLabel } from "./crm-model.js";
 import { dueFlag } from "./due.js";
 import { duePill } from "./board-view.js";
 import { dateTime, today } from "./dates.js";
@@ -112,7 +112,7 @@ function actionControls(a, { isNew, statuses, channels, people, projects }) {
   description.value = a.description;
   const person = people?.length && el("select", { class: "crm-input", "aria-label": "Personne" }, [ // la personne est facultative
     el("option", { value: "" }, ["— Sans personne —"]),
-    ...people.map((p) => el("option", { value: p.id, selected: p.id === (a.personId ?? a.person?.id) }, [p.title])),
+    ...people.map((p) => el("option", { value: p.id, selected: p.id === (a.personId ?? a.person?.id) }, [personLabel(p)])),
   ]);
   // Le projet : un seul, ou « Sans projet ».
   const project = projects.length && el("select", { class: "crm-input", "aria-label": "Projet" }, [

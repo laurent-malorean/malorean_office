@@ -249,7 +249,7 @@ def test_an_action_is_created_from_a_column_of_the_kanban_with_its_status(wiki):
     board_column(page, "WaitingFor").get_by_role("button", name="Ajouter une action").click()
     page.get_by_role("button", name="Plus de détails").click()
     expect(page.get_by_label("Statut")).to_have_value("WaitingFor")
-    page.get_by_label("Personne", exact=True).select_option(label="Jean Dupont")
+    page.get_by_label("Personne", exact=True).select_option(label="Jean Dupont · NODATA")
     page.get_by_label("Titre de l'action").fill("Relance par e-mail")
     page.get_by_label("Titre de l'action").press("Enter")
 
@@ -264,7 +264,7 @@ def test_an_in_action_created_from_a_column_is_born_todo(wiki):
     page.get_by_role("button", name="Plus de détails").click()
     page.get_by_role("button", name="← IN").click()
     expect(page.get_by_label("Statut")).to_have_value("TODO")
-    page.get_by_label("Personne", exact=True).select_option(label="Jean Dupont")
+    page.get_by_label("Personne", exact=True).select_option(label="Jean Dupont · NODATA")
     page.get_by_label("Titre de l'action").fill("Appel entrant")
     page.get_by_role("button", name="Enregistrer l'action").click()
 

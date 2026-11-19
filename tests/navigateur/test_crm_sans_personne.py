@@ -52,7 +52,7 @@ def test_an_existing_action_gets_a_person_or_loses_it_from_its_window(wiki):
     page = open_board(wiki)
     board_column(page, "TODO").locator(".kanban-card", has_text="Demande de devis").click()
     window = page.locator("dialog.crm-dialog[open]")
-    expect(window.get_by_label("Personne", exact=True).locator("option:checked")).to_have_text("Jean Dupont")
+    expect(window.get_by_label("Personne", exact=True).locator("option:checked")).to_have_text("Jean Dupont · NODATA")
 
     window.get_by_label("Personne", exact=True).select_option(label=NONE)
     for _ in range(50):
@@ -64,5 +64,5 @@ def test_an_existing_action_gets_a_person_or_loses_it_from_its_window(wiki):
 
     page.keyboard.press("Escape")  # la fenêtre reste ouverte après un enregistrement : on la ferme
     board_column(page, "TODO").locator(".kanban-card", has_text="Demande de devis").click()
-    window.get_by_label("Personne", exact=True).select_option(label="Jean Dupont")
+    window.get_by_label("Personne", exact=True).select_option(label="Jean Dupont · NODATA")
     saved(wiki, f"{ACTIONS}/{DEVIS[0]}.md", "personne: '[[jean-dupont]]'")

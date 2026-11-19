@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionLine, actionsOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, openCount, countChips, orderedWith, stepsOf, addStep, renameStep, removeStep, moveStep,
+  actionLine, personLabel, actionsOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, openCount, countChips, orderedWith, stepsOf, addStep, renameStep, removeStep, moveStep,
   keptProjects, projectForNewAction, splitActions, toggleProject, visibleActions,
 } from "../../web/crm-model.js";
 
@@ -16,6 +16,12 @@ test("une action IN naît en TODO ; une action OUT au statut choisi, Done par d�
 
 test("une ligne d'action : date · sens · statut · titre", () => {
   assert.equal(actionLine({ date: "2026-10-26", direction: "IN", status: "TODO", title: "Devis" }), "2026-10-26 · IN · TODO · Devis");
+});
+
+test("une personne à choisir se lit avec son entreprise, NODATA comprise", () => {
+  assert.equal(personLabel({ title: "Marie Durand", company: "Acme" }), "Marie Durand · Acme");
+  assert.equal(personLabel({ title: "Paul Martin", company: "NODATA" }), "Paul Martin · NODATA");
+  assert.equal(personLabel({ title: "Léa Roux" }), "Léa Roux · NODATA");
 });
 
 test("les actions en cours d'un côté, les terminées de l'autre", () => {
