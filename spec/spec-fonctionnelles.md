@@ -68,6 +68,11 @@ Projet
 - Au-dessus de chaque page s'affiche un fil d'Ariane : le chemin de la page principale jusqu'à la page courante, en suivant le rangement.
 - Un clic sur un élément du fil d'Ariane mène **directement** à cette page.
 
+### 1.8 Menu de gauche
+
+- Sur grand écran, le menu de gauche se **replie** (bouton « « » en haut du menu) et se rouvre avec ☰. Le choix est retenu d'une visite à l'autre.
+- Sur petit écran, il reste un panneau qui s'ouvre avec ☰.
+
 ---
 
 ## 2. Le contenu d'une page

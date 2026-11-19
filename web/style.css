@@ -65,6 +65,12 @@ button { font: inherit; color: inherit; }
   font-size: 14px;
 }
 
+.sidebar-head { display: flex; align-items: center; justify-content: space-between; }
+.collapse-button { margin: 8px 8px 0 0; padding: 0 6px; border: 0; border-radius: 4px; background: none; color: var(--muted); font-size: 16px; cursor: pointer; }
+.collapse-button:hover { background: var(--hover); color: var(--fg); }
+.layout.sidebar-collapsed .sidebar { display: none; }
+.layout.sidebar-collapsed .menu-button { display: block; }
+
 .sidebar-title {
   padding: 14px 14px 6px;
   font-size: 12px;
@@ -657,6 +663,8 @@ dialog.confirm p { margin: 0 0 20px; color: var(--muted); }
   .sidebar.open { transform: none; box-shadow: var(--shadow); }
   .backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.3); z-index: 15; }
   .menu-button { display: block; }
+  .collapse-button { display: none; }
+  .layout.sidebar-collapsed .sidebar { display: flex; }
   h1 { font-size: 32px; }
 }
 

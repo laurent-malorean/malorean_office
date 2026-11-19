@@ -268,3 +268,25 @@ def test_on_a_phone_the_workspace_switcher_is_visible_in_the_open_panel(wiki):
     page.click(".menu-button")
 
     expect(page.locator("#workspace-button")).to_be_in_viewport(ratio=1)
+
+
+def test_the_sidebar_folds_away_and_stays_folded(wiki):
+    page = wiki.page
+    page.set_viewport_size({"width": 1200, "height": 700})
+    wiki.ouvrir("accueil", "Accueil")
+    show = page.get_by_role("button", name="Afficher la navigation")
+    expect(show).to_be_hidden()
+
+    page.get_by_role("button", name="Replier le menu").click()
+
+    expect(page.locator("#sidebar")).to_be_hidden()
+    expect(show).to_be_visible()
+    wiki.ouvrir("accueil/listes", "Listes")
+    expect(page.locator("#sidebar")).to_be_hidden()  # retenu d'une page à l'autre
+    page.reload()
+    expect(page.locator("#sidebar")).to_be_hidden()  # et d'une visite à l'autre
+
+    show.click()
+
+    expect(page.locator("#sidebar")).to_be_visible()
+    expect(show).to_be_hidden()

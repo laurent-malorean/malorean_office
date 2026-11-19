@@ -247,6 +247,26 @@ function setSidebarOpen(open) {
   backdrop.hidden = !open;
 }
 
+// Grand écran : le menu de gauche se replie (☰ pour le rouvrir) ; le choix est retenu d'une visite à l'autre.
+const COLLAPSED_KEY = "wiki.menu.replie";
+const smallScreen = window.matchMedia("(max-width: 760px)");
+
+function setSidebarCollapsed(collapsed) {
+  document.querySelector(".layout").classList.toggle("sidebar-collapsed", collapsed);
+  try {
+    localStorage.setItem(COLLAPSED_KEY, collapsed ? "oui" : "non");
+  } catch {
+    /* préférence de confort : sans stockage, elle vaut le temps de la visite */
+  }
+}
+
+try {
+  if (localStorage.getItem(COLLAPSED_KEY) === "oui") setSidebarCollapsed(true);
+} catch {
+  /* menu déplié par défaut */
+}
+$("collapse-button").addEventListener("click", () => setSidebarCollapsed(true));
+
 workspaceButton.addEventListener("click", (event) => {
   event.stopPropagation();
   setMenuOpen(workspaceMenu.hidden);
@@ -260,7 +280,7 @@ document.addEventListener("keydown", (event) => {
     setSidebarOpen(false);
   }
 });
-$("menu-button").addEventListener("click", () => setSidebarOpen(true));
+$("menu-button").addEventListener("click", () => (smallScreen.matches ? setSidebarOpen(true) : setSidebarCollapsed(false)));
 backdrop.addEventListener("click", () => setSidebarOpen(false));
 
 // --- Contenu ---
