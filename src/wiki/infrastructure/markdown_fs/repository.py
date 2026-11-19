@@ -4,7 +4,8 @@
     <racine>/<workspace>/<principale>/<x>.md    enfants : les enfants de x.md sont dans x/
     <racine>/<workspace>/.corbeille/<entrée>/   pages supprimées : x.md, x/ et entry.json
 
-Aucun cache : chaque appel relit le disque.
+Une page lue est gardée en mémoire tant que son fichier ne change pas (même date, taille et inode) :
+une modification faite hors du wiki est vue à l'appel suivant.
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ class FileSystemWorkspaceRepository:
         self._root = root.resolve()
         # Vérifier la version puis écrire doit être indivisible entre deux requêtes simultanées.
         self._write_lock = threading.Lock()
+        self._pages: dict[tuple[Path, PageId], tuple[tuple[int, int, int], Page]] = {}
 
     def list_workspaces(self) -> list[Workspace]:
         workspaces = []
@@ -59,11 +61,20 @@ class FileSystemWorkspaceRepository:
         return self._load_workspace(self._workspace_dir(name))
 
     def get_page(self, workspace: str, page_id: PageId) -> Page:
-        path = self._page_file(workspace, page_id)
+        return self._load(self._page_file(workspace, page_id), page_id)
+
+    def _load(self, path: Path, page_id: PageId) -> Page:
+        stat = path.stat()
+        stamp = (stat.st_mtime_ns, stat.st_size, stat.st_ino)
+        cached = self._pages.get((path, page_id))
+        if cached is not None and cached[0] == stamp:
+            return cached[1]
         raw = path.read_bytes()
         meta, body = split_front_matter(raw.decode("utf-8"))
         blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_page_href(page_id, href))
-        return Page(page_id, _title(meta, path), blocks, _version(raw), chunks)
+        page = Page(page_id, _title(meta, path), blocks, _version(raw), chunks)
+        self._pages[(path, page_id)] = (stamp, page)
+        return page
 
     def read_source(self, workspace: str, page_id: PageId) -> PageSource:
         raw = self._page_file(workspace, page_id).read_bytes()
@@ -224,7 +235,7 @@ class FileSystemWorkspaceRepository:
         if not folder.is_dir():
             return []
         children = [
-            PageSummary(page_id.child(file.stem), _title(_read_meta(file), file))
+            self._load(file, page_id.child(file.stem)).summary
             for file in folder.iterdir()
             if _is_page_file(file) and self._is_inside_root(file)
         ]

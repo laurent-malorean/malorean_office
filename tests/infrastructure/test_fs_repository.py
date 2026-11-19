@@ -148,3 +148,19 @@ def test_page_exists(repo):
     assert repo.page_exists("exemple1", PageId.parse("accueil/architecture/api"))
     assert not repo.page_exists("exemple1", PageId.parse("accueil/absente"))
     assert not repo.page_exists("inconnu", PageId.parse("accueil"))
+
+
+def test_a_page_is_read_again_only_once_its_file_has_changed(root, repo, monkeypatch):
+    reads = []
+    read_bytes, read_text = Path.read_bytes, Path.read_text
+    monkeypatch.setattr(Path, "read_bytes", lambda self: reads.append(self.name) or read_bytes(self))
+    monkeypatch.setattr(Path, "read_text", lambda self, *a, **k: reads.append(self.name) or read_text(self, *a, **k))
+    accueil = PageId.parse("accueil")
+
+    for _ in range(3):
+        repo.get_page("exemple1", accueil)
+        repo.list_children("exemple1", accueil)
+    assert sorted(reads) == ["accueil.md", "architecture.md", "glossaire-metier.md"]
+
+    write(root, "exemple1/accueil.md", "---\ntitle: Accueil\n---\nModifiée.")
+    assert repo.get_page("exemple1", accueil).blocks == (Paragraph((Span("Modifiée."),)),)
