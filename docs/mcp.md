@@ -36,10 +36,29 @@ Sans clé valable : refus (« Connexion requise »).
 | `append_to_page` | Ajoute du Markdown à la fin d'une page, sans toucher au reste. | `page`, `markdown` |
 | `replace_page` | Remplace tout le contenu d'une page (sans le titre ni les propriétés). Refusé si la page a changé depuis sa lecture. | `page`, `markdown`, `version` (donnée par `read_page`) |
 | `set_page_property` | Ajoute ou change une propriété texte d'une page (ex. `source`), ou la retire avec `value` à `null`. | `page`, `name`, `value` |
+| `import_pdf` | Crée une page à partir de l'adresse d'un PDF : la source en propriété, le PDF joint sous « Raw », sa transcription en Markdown sous « Transcript ». La page est créée tout de suite ; la transcription arrive quelques instants plus tard (en arrière-plan) : relire la page pour l'obtenir. Seulement les PDF ; refusé si une page voisine porte déjà ce titre, ou si l'adresse mène au réseau local. | `url`, `title`, `parent` (facultatif : la page principale par défaut) |
 
 Tous les outils acceptent aussi `workspace`, facultatif avec une clé d'API. Les outils de lecture sont marqués « lecture seule » ; `replace_page` est marqué « destructif ».
 
 **Pages** : une page se désigne par son chemin dans le workspace, par exemple `accueil/architecture` (donné par `search_pages`, `get_page_tree` ou `read_page`).
+
+**Import de PDF** : la page créée a cette forme :
+
+```markdown
+---
+title: <titre>
+source: <adresse du PDF>
+---
+## Raw
+
+[document.pdf](<page>/document.pdf)
+
+## Transcript
+
+<texte du PDF en Markdown ; « Transcription en cours… » tant qu'il n'est pas prêt>
+```
+
+Un PDF scanné (des images sans texte) donne « Aucun texte trouvé » : pas de reconnaissance de caractères.
 
 **Propriétés** : comme dans Obsidian, un nom et une valeur texte sur une ligne, enregistrés dans l'en-tête de la page. Les propriétés d'un autre genre (listes, dates…) sont lues mais ne se modifient pas.
 
