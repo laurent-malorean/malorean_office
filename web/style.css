@@ -1014,6 +1014,8 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 .dictation-button { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--bg); cursor: pointer; font-size: 15px; line-height: 1; }
 .dictation-button.listening { background: #dc2626; border-color: #dc2626; animation: dictation-pulse 1.2s ease-in-out infinite; }
 .dictation-interim { min-height: 0; margin: 4px 0 0; font-size: 13px; font-style: italic; color: var(--muted, #6b7280); }
-.dictation-interim:empty { display: none; }
+.dictation-interim:empty, .dictation-status:empty { display: none; }
+.dictation-status { margin: 4px 0 0; font-size: 13px; color: var(--muted, #6b7280); }
+.dictation-status.error { color: #dc2626; }
 @keyframes dictation-pulse { 50% { box-shadow: 0 0 0 6px rgba(220, 38, 38, 0.25); } }
 @media (prefers-reduced-motion: reduce) { .dictation-button.listening { animation: none; } }

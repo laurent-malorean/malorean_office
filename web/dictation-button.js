@@ -7,6 +7,9 @@ import { insertDictated } from "./dictation-model.js";
 import { notify } from "./notify.js";
 
 let active = null; // la dictée en cours : { stop() }
+const NO_MIC_AFTER = 6000; // ms sans micro ouvert ni texte : on dit quoi vérifier
+const NO_MIC =
+  "Le micro ne s'est pas ouvert : vérifiez que la dictée est activée (Réglages › Général › Clavier) et que le navigateur a le droit d'utiliser le micro.";
 const pressed = new WeakSet(); // les champs dont le bouton micro est en train d'être pressé
 
 // Le bouton micro d'un champ est-il en train d'être pressé ? Sur un écran tactile, appuyer peut sortir le focus du champ : un
@@ -18,8 +21,16 @@ export const micPressed = (textarea) => pressed.has(textarea);
 export function dictatable(textarea, { engine = webSpeechEngine(), lang = "fr-FR" } = {}) {
   if (!engine) return textarea;
   const button = el("button", { type: "button", class: "dictation-button", "aria-pressed": "false", "aria-label": "Dicter", title: "Dicter" }, ["🎤"]);
+  // L'état est sous le champ, pas dans un message en bas de l'écran : le clavier d'un téléphone le cacherait.
+  const status = el("div", { class: "dictation-status", "aria-live": "polite" });
   const interim = el("div", { class: "dictation-interim", "aria-live": "polite" });
   const me = { stop: () => engine.stop() };
+  let noMicTimer = null;
+  let failed = false;
+  const say = (text, error = false) => {
+    status.textContent = text;
+    status.classList.toggle("error", error);
+  };
 
   // Le bouton ne prend pas le focus : le champ garde son curseur, sa sélection, et ses propres réactions au blur. Si le
   // focus part quand même (écran tactile), il revient au champ au relâchement.
@@ -29,16 +40,10 @@ export function dictatable(textarea, { engine = webSpeechEngine(), lang = "fr-FR
     if (hadFocus && document.activeElement !== textarea) textarea.focus({ preventScroll: true });
     hadFocus = false;
   };
-  button.addEventListener("pointerdown", (event) => {
-    event.preventDefault();
+  button.addEventListener("pointerdown", () => {
     hadFocus = document.activeElement === textarea;
     pressed.add(textarea);
-    try {
-      button.setPointerCapture(event.pointerId); // le relâchement arrive ici, même si le doigt a glissé
-    } catch {
-      /* pas de capture possible : le délai ci-dessous suffit */
-    }
-    setTimeout(() => pressed.delete(textarea), 1000);
+    setTimeout(() => pressed.delete(textarea), 1000); // le relâchement peut ne jamais arriver ici : on ne reste pas « pressé »
   });
   button.addEventListener("mousedown", (event) => event.preventDefault());
   button.addEventListener("pointerup", release);
@@ -65,18 +70,38 @@ export function dictatable(textarea, { engine = webSpeechEngine(), lang = "fr-FR
     active?.stop();
     listening(true);
     active = me;
+    failed = false;
+    say("Démarrage de la dictée…");
+    clearTimeout(noMicTimer);
+    noMicTimer = setTimeout(() => say(NO_MIC), NO_MIC_AFTER);
     engine.start({
       lang,
-      onInterim: (text) => (interim.textContent = text),
-      onFinal: insert,
+      onState: (state) => {
+        clearTimeout(noMicTimer);
+        say(state === "audio" ? "Micro ouvert : parlez." : "Je vous entends…");
+      },
+      onInterim: (text) => {
+        if (text) clearTimeout(noMicTimer);
+        interim.textContent = text;
+      },
+      onFinal: (text) => {
+        clearTimeout(noMicTimer);
+        insert(text);
+      },
       onEnd: () => {
+        clearTimeout(noMicTimer);
         listening(false);
         interim.textContent = "";
+        if (!failed) say("");
         if (active === me) active = null;
       },
-      onError: (message) => notify(message, "error"),
+      onError: (message) => {
+        failed = true;
+        say(message, true);
+        notify(message, "error");
+      },
     });
   });
 
-  return el("div", { class: "dictation-field" }, [textarea, button, interim]);
+  return el("div", { class: "dictation-field" }, [textarea, button, status, interim]);
 }

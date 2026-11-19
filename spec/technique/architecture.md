@@ -77,7 +77,7 @@ web/               front statique, modules ES sans build
                    dictée vocale : où et comment le texte dicté s'insère (sans écran, testé par node --test) ; le moteur
                    (reconnaissance du navigateur, relance si le navigateur coupe, messages de refus ; interchangeable) ; le
                    bouton micro (`dictatable(textarea)` rend le champ avec son bouton, qui ne prend pas le focus, et son
-                   texte provisoire). Accroché à la description d'une action CRM, aux notes, à la description et aux
+                   texte provisoire et une ligne d'état sous le champ, qui reste visible quand un clavier cache les messages du bas de l'écran ; le moteur peut donner `onState("audio" | "speech")`, et une erreur inconnue est écrite avec le texte du navigateur). Accroché à la description d'une action CRM, aux notes, à la description et aux
                    commentaires d'une carte Kanban, au Markdown d'une page, au bloc de page en saisie (`block-editor.js` : un bloc qui perd le focus s'enregistre et se ferme, sauf quand le focus est parti parce que le bouton micro est pressé, `micPressed` ; le focus revient au champ au relâchement). Tests navigateur : fausse reconnaissance vocale.
   api-client.js    le client du serveur, pour toute l'interface : adresses (workspaceUrl, pageUrl), envoi (JSON ou
                    fichier), erreurs lues même sans JSON, session expirée → écran de connexion

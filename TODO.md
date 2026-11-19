@@ -139,7 +139,9 @@ Saisir à la voix dans les champs de texte (description d'une action CRM, notes,
 - [x] 12. Dictée — moteur du navigateur et bouton micro, accrochés aux champs : description d'une action CRM, notes d'une fiche, description et commentaires d'une carte Kanban, Markdown d'une page ; relance si le navigateur coupe ; message clair quand il refuse (écran d'accueil de l'iPhone) ; faux moteur dans les tests navigateur
 - [x] 13. Dictée — dans un bloc de page : le bouton ne doit pas faire perdre le focus au champ, sinon le bloc s'enregistre et se ferme en pleine dictée
 - [ ] Essai réel avant toute mise en production : la dictée sur iPhone et iPad (Safari, puis depuis l'écran d'accueil), sur le Mac en HTTPS local (`docs/lancer.md`, « Essayer le wiki depuis un téléphone »)
-- [ ] 14. Si le moteur du navigateur ne suffit pas sur l'écran d'accueil de l'iPhone : moteur serveur (Whisper sur le Pi), à mesurer d'abord sur le Pi (`poc/serveur_dictee.py`)
+- [x] 15. Dictée — l'état sous le champ (micro ouvert, voix entendue, erreur qui reste écrite, indication quand le micro ne s'ouvre pas), le texte d'une erreur inconnue du navigateur affiché ; le bouton ne bloque plus le tap sur iOS (plus de `preventDefault` sur `pointerdown`, plus de capture du pointeur)
+- [ ] Essai réel : sur iPhone (Safari), « rien, aucun texte » ; sur Mac Safari, « La dictée s'est arrêtée (aborted) » ; Firefox : pas de bouton (pas de reconnaissance vocale). Déployer `web/` sur le Pi, réessayer, et lire la ligne d'état et le texte de l'erreur
+- [ ] 14. Whisper sur le Pi (moteur serveur), pour les navigateurs où la reconnaissance du navigateur manque (Firefox) ou échoue (Safari) ; à mesurer d'abord sur le Pi, avec une dictée réelle en français (le script d'essai a été supprimé du dépôt : à refaire)
 
 ## Plus tard
 

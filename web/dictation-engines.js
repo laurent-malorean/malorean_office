@@ -1,6 +1,7 @@
 // Dictée : les moteurs, ce qui transforme la voix en texte. Un moteur se démarre avec
 //   start({ lang, onInterim(texte), onFinal(texte), onEnd(), onError(message) })
-// et s'arrête avec stop(). Le premier moteur est la reconnaissance du navigateur ; un autre (Whisper sur le serveur)
+// (onState("audio" | "speech") est facultatif : le micro s'est ouvert, une voix est entendue) et s'arrête avec stop().
+// Le premier moteur est la reconnaissance du navigateur ; un autre (Whisper sur le serveur)
 // pourra s'ajouter sans toucher aux écrans.
 
 const MESSAGES = {
@@ -25,10 +26,11 @@ export function webSpeechEngine(Recognition = globalThis.SpeechRecognition ?? gl
   let quickEnds = 0;
   let options = null;
 
-  function finish(error) {
+  // detail : le texte de l'erreur donné par le navigateur (Safari y met la vraie cause d'un « aborted »)
+  function finish(error, detail = "") {
     wanted = false;
     current = null;
-    if (error) options.onError(MESSAGES[error] ?? `La dictée s'est arrêtée (${error}).`);
+    if (error) options.onError(MESSAGES[error] ?? `La dictée s'est arrêtée (${error}${detail ? ` : ${detail}` : ""}).`);
     options.onEnd();
   }
 
@@ -38,6 +40,7 @@ export function webSpeechEngine(Recognition = globalThis.SpeechRecognition ?? gl
     const startedAt = now();
     let heard = false;
     let error = null;
+    let detail = "";
     session.lang = options.lang;
     session.continuous = true;
     session.interimResults = true;
@@ -51,14 +54,17 @@ export function webSpeechEngine(Recognition = globalThis.SpeechRecognition ?? gl
       }
       options.onInterim(interim);
     };
+    session.onaudiostart = () => options.onState?.("audio");
+    session.onspeechstart = () => options.onState?.("speech");
     session.onerror = (event) => {
       error = event.error;
+      detail = event.message ?? "";
     };
     session.onend = () => {
       if (current !== session) return; // une session déjà remplacée
       options.onInterim("");
       if (!wanted || error === "no-speech") return finish();
-      if (error) return finish(error);
+      if (error) return finish(error, detail);
       quickEnds = !heard && now() - startedAt < QUICK_END ? quickEnds + 1 : 0;
       if (quickEnds >= MAX_QUICK_ENDS) return finish("stalled");
       begin();

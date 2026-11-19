@@ -17,6 +17,8 @@ window.__voix = {
   dire(texte, definitif = true) {
     this.sessions.at(-1).onresult({ resultIndex: 0, results: [Object.assign([{ transcript: texte }], { isFinal: definitif })] });
   },
+  ouvrirMicro() { this.sessions.at(-1).onaudiostart(); },
+  entendre() { this.sessions.at(-1).onspeechstart(); },
   refuser(code) {
     const session = this.sessions.at(-1);
     session.onerror({ error: code });
@@ -117,6 +119,49 @@ def test_the_description_of_a_kanban_card_is_dictated(wiki):
     expect(dialog.locator(".kanban-description-input")).to_have_value("Prévoir les slides")
     dialog.get_by_role("button", name="Enregistrer la description").click()
     saved(wiki, BOARD, "Prévoir les slides")
+
+
+def test_the_state_of_the_dictation_is_shown_under_the_field(wiki):
+    """Un message en bas de l'écran peut être caché par le clavier d'un téléphone : l'état est sous le champ."""
+    wiki.page.add_init_script(FAUSSE_VOIX)
+    page = open_jean(wiki)
+    page.get_by_role("button", name="Nouvelle action OUT").click()
+    status = page.locator(".dictation-status")
+
+    page.get_by_role("button", name="Dicter").click()
+    expect(status).to_have_text("Démarrage de la dictée…")
+    page.evaluate("() => window.__voix.ouvrirMicro()")
+    expect(status).to_have_text("Micro ouvert : parlez.")
+    page.evaluate("() => window.__voix.entendre()")
+    expect(status).to_have_text("Je vous entends…")
+
+    page.get_by_role("button", name="Arrêter la dictée").click()
+    expect(status).to_have_text("")
+
+
+def test_a_microphone_that_never_opens_says_what_to_check(wiki):
+    wiki.page.clock.install()
+    wiki.page.add_init_script(FAUSSE_VOIX)
+    page = open_jean(wiki)
+    page.get_by_role("button", name="Nouvelle action OUT").click()
+
+    page.get_by_role("button", name="Dicter").click()
+    page.clock.fast_forward(7000)
+
+    expect(page.locator(".dictation-status")).to_contain_text("Le micro ne s'est pas ouvert")
+    expect(page.locator(".dictation-status")).to_contain_text("Clavier")
+
+
+def test_a_refused_dictation_stays_written_under_the_field(wiki):
+    wiki.page.add_init_script(FAUSSE_VOIX)
+    page = open_jean(wiki)
+    page.get_by_role("button", name="Nouvelle action OUT").click()
+
+    page.get_by_role("button", name="Dicter").click()
+    page.evaluate("() => window.__voix.refuser('service-not-allowed')")
+
+    expect(page.locator(".dictation-status")).to_contain_text("écran d'accueil")
+    expect(page.locator(".dictation-status")).to_have_class(re.compile(r"\berror\b"))
 
 
 def test_a_refused_dictation_says_what_to_do_and_the_button_comes_back(wiki):

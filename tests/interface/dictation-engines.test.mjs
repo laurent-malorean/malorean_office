@@ -22,8 +22,8 @@ function fakeRecognition() {
     cut() {
       this.onend();
     }
-    fail(code) {
-      this.onerror({ error: code });
+    fail(code, message) {
+      this.onerror({ error: code, message });
       this.onend();
     }
   }
@@ -129,4 +129,35 @@ test("une session qui a été entendue remet le compte des coupures à zéro", (
   sessions[3].cut();
   assert.equal(sessions.length, 5);
   assert.equal(events.some(([kind]) => kind === "error"), false);
+});
+
+test("le moteur dit quand le micro s'ouvre et quand une voix est entendue", () => {
+  const { Fake, sessions } = fakeRecognition();
+  const states = [];
+  webSpeechEngine(Fake).start({ lang: "fr-FR", onInterim() {}, onFinal() {}, onEnd() {}, onError() {}, onState: (state) => states.push(state) });
+  sessions[0].onaudiostart();
+  sessions[0].onspeechstart();
+  assert.deepEqual(states, ["audio", "speech"]);
+});
+
+test("sans écouteur d'état, le moteur marche comme avant", () => {
+  const { Fake, sessions } = fakeRecognition();
+  listen(webSpeechEngine(Fake));
+  assert.doesNotThrow(() => (sessions[0].onaudiostart(), sessions[0].onspeechstart()));
+});
+
+test("une erreur inconnue du navigateur est écrite avec son code et son texte, pour savoir d'où elle vient", () => {
+  const { Fake, sessions } = fakeRecognition();
+  const events = listen(webSpeechEngine(Fake));
+  sessions[0].fail("aborted", "Another request is started");
+  const [, message] = events.find(([kind]) => kind === "error");
+  assert.match(message, /aborted/);
+  assert.match(message, /Another request is started/);
+});
+
+test("une erreur inconnue sans texte est écrite avec son code seul", () => {
+  const { Fake, sessions } = fakeRecognition();
+  const events = listen(webSpeechEngine(Fake));
+  sessions[0].fail("aborted");
+  assert.match(events.find(([kind]) => kind === "error")[1], /\(aborted\)/);
 });
