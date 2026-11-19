@@ -166,3 +166,10 @@ def test_an_action_with_comments_and_no_checklist_round_trips():
 
     action = replace(ACTION, comments=COMMENTS)
     assert read_action(action_file("", action)) == action
+
+
+def test_a_comment_with_a_blank_line_round_trips_like_on_a_kanban_card():
+    from dataclasses import replace
+
+    action = replace(ACTION, comments=(Comment("laurent", "2026-11-02 10:12", "Premier paragraphe\n\nSecond paragraphe"),))
+    assert read_action(action_file("", action)) == action

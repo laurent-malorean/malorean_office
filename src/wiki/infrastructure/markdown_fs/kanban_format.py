@@ -15,18 +15,24 @@ from __future__ import annotations
 
 import re
 
-from wiki.domain.kanban import Board, Card, Checklist, ChecklistItem, Column, Comment
+from wiki.domain.kanban import (
+    Board,
+    Card,
+    Checklist,
+    Column,
+    checklist_item,
+    checklist_markdown,
+    checklist_name,
+    comments_from,
+    comments_markdown,
+    is_comments_head,
+)
 from wiki.domain.model import CANVAS_COLORS
 from wiki.infrastructure.markdown_fs.markdown_parser import split_header
 
 _COLUMN = re.compile(r"^##[ \t]+(.+?)[ \t]*$")
 _CARD = re.compile(r"^###[ \t]+(.+?)[ \t]*$")
-_CHECKLIST = re.compile(r"^####[ \t]+Checklist[ \t]*:[ \t]*(.+?)[ \t]*$", re.IGNORECASE)
-_COMMENTS = re.compile(r"^####[ \t]+Commentaires[ \t]*$", re.IGNORECASE)
-_ITEM = re.compile(r"^[ \t]*[-*+][ \t]+\[([ xX])\][ \t]+(.+?)[ \t]*$")
-_COMMENT = re.compile(r"^[-*+][ \t]+\*\*(.+?)\*\*[ \t]*·[ \t]*([^·]+?)[ \t]*·[ \t]?(.*)$")
 _COLOR = re.compile(r"\s*<!--\s*couleur\s*:\s*([^\s>]*)\s*-->\s*$")
-_INDENT = "  "
 
 
 def read_board(file: str) -> Board:
@@ -63,24 +69,17 @@ class _BoardReader:
         self._section = "description"
 
     def _read_in_card(self, card: dict, line: str) -> None:
-        if match := _CHECKLIST.match(line):
-            self._section = {"name": match[1], "items": []}
+        if name := checklist_name(line):
+            self._section = {"name": name, "items": []}
             card["checklists"].append(self._section)
-        elif _COMMENTS.match(line):
+        elif is_comments_head(line):
             self._section = "comments"
         elif self._section == "description":
             card["description"].append(line)
-        elif isinstance(self._section, dict) and (match := _ITEM.match(line)):
-            self._section["items"].append(ChecklistItem(match[2], match[1] != " "))
+        elif isinstance(self._section, dict) and (item := checklist_item(line)):
+            self._section["items"].append(item)
         elif self._section == "comments":
-            self._read_comment(card, line)
-
-    @staticmethod
-    def _read_comment(card: dict, line: str) -> None:
-        if match := _COMMENT.match(line):
-            card["comments"].append([match[1], match[2], [match[3]]])
-        elif line.startswith(_INDENT) and card["comments"]:
-            card["comments"][-1][2].append(line[len(_INDENT):])
+            card["comments"].append(line)  # lues ensemble, à la fin (comments_from)
 
     def board(self) -> Board:
         return Board(tuple(
@@ -89,7 +88,7 @@ class _BoardReader:
                     c["title"],
                     "\n".join(c["description"]),
                     tuple(Checklist(k["name"], tuple(k["items"])) for k in c["checklists"]),
-                    tuple(Comment(author, date, "\n".join(text)) for author, date, text in c["comments"]),
+                    comments_from(c["comments"]),
                     c["color"],
                 )
                 for c in column["cards"]
@@ -108,14 +107,7 @@ def board_file(file: str, board: Board) -> str:
 def _card(card: Card) -> str:
     head = f"### {card.title}" + (f" <!-- couleur: {card.color} -->" if card.color else "")
     parts = [head + (f"\n{card.description}" if card.description else "")]
-    for checklist in card.checklists:
-        items = "".join(f"\n- [{'x' if item.done else ' '}] {item.text}" for item in checklist.items)
-        parts.append(f"#### Checklist : {checklist.name}{items}")
+    parts += [checklist_markdown(checklist) for checklist in card.checklists]
     if card.comments:
-        lines = []
-        for comment in card.comments:
-            first, *rest = comment.text.split("\n")
-            lines.append(f"- **{comment.author}** · {comment.date} · {first}")
-            lines += [f"{_INDENT}{line}" for line in rest]
-        parts.append("#### Commentaires\n" + "\n".join(lines))
+        parts.append(comments_markdown(card.comments))
     return "\n\n".join(parts)

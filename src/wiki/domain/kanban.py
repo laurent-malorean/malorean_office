@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from wiki.domain.model import CANVAS_COLORS, TYPE_PROPERTY, Page, PageType
@@ -149,3 +150,55 @@ def sign_comments(before: Board, after: Board, author: str, now: str) -> Board:
         if comment.author != author and title in titles:
             raise ForeignComment(f"le commentaire de {comment.author} ne se supprime pas")
     return board
+
+
+# --- Le Markdown des checklists et des commentaires (une carte de Kanban, une action du CRM) ---
+
+_CHECKLIST_HEAD = re.compile(r"^####[ \t]+Checklist[ \t]*:[ \t]*(.+?)[ \t]*$", re.IGNORECASE)
+_CHECKLIST_ITEM = re.compile(r"^[ \t]*[-*+][ \t]+\[([ xX])\][ \t]+(.+?)[ \t]*$")
+_COMMENTS_HEAD = re.compile(r"^####[ \t]+Commentaires[ \t]*$", re.IGNORECASE)
+_COMMENT_START = re.compile(r"^[-*+][ \t]+\*\*(.+?)\*\*[ \t]*·[ \t]*([^·]+?)[ \t]*·[ \t]?(.*)$")
+_INDENT = "  "
+
+
+def checklist_name(line: str) -> str | None:
+    """Le nom d'une checklist si la ligne est son titre (« #### Checklist : nom »)."""
+    match = _CHECKLIST_HEAD.match(line)
+    return match[1] if match else None
+
+
+def checklist_item(line: str) -> ChecklistItem | None:
+    """L'élément à cocher d'une ligne (« - [x] texte »), None si ce n'en est pas un."""
+    match = _CHECKLIST_ITEM.match(line)
+    return ChecklistItem(match[2], match[1] != " ") if match else None
+
+
+def is_comments_head(line: str) -> bool:
+    return bool(_COMMENTS_HEAD.match(line))
+
+
+def comments_from(lines: list[str]) -> tuple[Comment, ...]:
+    """Les commentaires sous « #### Commentaires » : « - **auteur** · date · texte », les lignes suivantes d'un
+    commentaire en retrait. Un commentaire sans texte est ignoré."""
+    found: list[list] = []
+    for line in lines:
+        if match := _COMMENT_START.match(line):
+            found.append([match[1], match[2], [match[3]]])
+        elif line.startswith(_INDENT) and found:
+            found[-1][2].append(line[len(_INDENT):])
+    return tuple(Comment(author, date, "\n".join(text)) for author, date, text in found if "".join(text).strip())
+
+
+def checklist_markdown(checklist: Checklist) -> str:
+    items = "".join(f"\n- [{'x' if item.done else ' '}] {item.text}" for item in checklist.items)
+    return f"#### Checklist : {checklist.name}{items}"
+
+
+def comments_markdown(comments: tuple[Comment, ...]) -> str:
+    """Le bloc « #### Commentaires » ; vide sans commentaire."""
+    lines = []
+    for comment in comments:
+        first, *rest = comment.text.split("\n")
+        lines.append(f"- **{comment.author}** · {comment.date} · {first}")
+        lines += [f"{_INDENT}{line}" for line in rest]
+    return "#### Commentaires\n" + "\n".join(lines) if comments else ""

@@ -11,7 +11,17 @@ from collections import Counter
 from dataclasses import dataclass, replace
 from datetime import date as calendar
 
-from wiki.domain.kanban import Checklist, ChecklistItem, Comment, ForeignComment
+from wiki.domain.kanban import (
+    Checklist,
+    Comment,
+    ForeignComment,
+    checklist_item,
+    checklist_markdown,
+    checklist_name,
+    comments_from,
+    comments_markdown,
+    is_comments_head,
+)
 from wiki.domain.model import TYPE_PROPERTY, Page, PageType
 
 CRM_TYPE = "crm"
@@ -238,54 +248,27 @@ def action_properties(action: Action) -> dict[str, str]:
     return {TYPE_PROPERTY: ACTION_TYPE, **values}
 
 
-_CHECKLIST_HEAD = re.compile(r"^####[ \t]+Checklist[ \t]*:[ \t]*(.+?)[ \t]*$", re.IGNORECASE)
-_CHECKLIST_ITEM = re.compile(r"^[-*][ \t]+\[([ xX])\][ \t]+(.+?)[ \t]*$")
-_COMMENTS_HEAD = re.compile(r"^####[ \t]+Commentaires[ \t]*$", re.IGNORECASE)
-_COMMENT = re.compile(r"^[-*+][ \t]+\*\*(.+?)\*\*[ \t]*·[ \t]*([^·]+?)[ \t]*·[ \t]?(.*)$")
-_INDENT = "  "
-
-
-def _comments(lines: list[str]) -> tuple[Comment, ...]:
-    """Les commentaires : « - **auteur** · date · texte », les lignes suivantes d'un commentaire en retrait."""
-    found: list[list] = []
-    for line in lines:
-        if match := _COMMENT.match(line):
-            found.append([match[1], match[2], [match[3]]])
-        elif line.startswith(_INDENT) and found:
-            found[-1][2].append(line[len(_INDENT):])
-    return tuple(Comment(author, date, "\n".join(text)) for author, date, text in found if "".join(text).strip())
-
-
 def split_body(body: str) -> tuple[str, tuple[Checklist, ...], tuple[Comment, ...]]:
     """Le texte d'une action : sa description, puis ses checklists (« #### Checklist : nom » et ses cases), puis ses
     commentaires (« #### Commentaires »)."""
     lines = body.split("\n")
-    comments_at = next((i for i, line in enumerate(lines) if _COMMENTS_HEAD.match(line)), len(lines))
-    comments = _comments(lines[comments_at + 1:])
+    comments_at = next((i for i, line in enumerate(lines) if is_comments_head(line)), len(lines))
+    comments = comments_from(lines[comments_at + 1:])
     lines = lines[:comments_at]
-    heads = [i for i, line in enumerate(lines) if _CHECKLIST_HEAD.match(line)]
+    heads = [i for i, line in enumerate(lines) if checklist_name(line)]
     if not heads:
         return "\n".join(lines).rstrip(), (), comments
     checklists = []
     for start, end in zip(heads, [*heads[1:], len(lines)], strict=True):
-        items = [ChecklistItem(m[2], m[1] != " ") for m in map(_CHECKLIST_ITEM.match, lines[start + 1:end]) if m]
-        checklists.append(Checklist(_CHECKLIST_HEAD.match(lines[start])[1], tuple(items)))
+        items = [item for item in map(checklist_item, lines[start + 1:end]) if item]
+        checklists.append(Checklist(checklist_name(lines[start]), tuple(items)))
     return "\n".join(lines[:heads[0]]).rstrip(), tuple(checklists), comments
-
-
-def _comments_text(comments: tuple[Comment, ...]) -> str:
-    lines = []
-    for comment in comments:
-        first, *rest = comment.text.split("\n")
-        lines.append(f"- **{comment.author}** · {comment.date} · {first}")
-        lines.extend(f"{_INDENT}{line}" if line else _INDENT.rstrip() for line in rest)
-    return "#### Commentaires\n" + "\n".join(lines) if comments else ""
 
 
 def body_of(action: Action) -> str:
     """Le texte de la page d'une action : sa description, puis ses checklists, puis ses commentaires."""
-    lists = [f"#### Checklist : {c.name}" + "".join(f"\n- [{'x' if i.done else ' '}] {i.text}" for i in c.items) for c in action.checklists]
-    return "\n\n".join(part for part in (action.description, *lists, _comments_text(action.comments)) if part)
+    lists = [checklist_markdown(c) for c in action.checklists]
+    return "\n\n".join(part for part in (action.description, *lists, comments_markdown(action.comments)) if part)
 
 
 def action_from(properties: dict[str, str], title: str, description: str) -> Action:
