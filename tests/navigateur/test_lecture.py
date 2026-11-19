@@ -90,6 +90,23 @@ def test_search_without_result_and_escape(wiki):
     expect(page.locator("#tree")).to_be_visible()
 
 
+def test_clearing_the_search_before_the_answer_arrives_keeps_the_tree(wiki):
+    page = wiki.ouvrir("accueil", "Accueil")
+    waiting = []
+    page.route("**/search?**", lambda route: waiting.append(route))  # réponse retenue jusqu'à ce que le champ soit vidé
+
+    page.fill("#search", "glossaire")
+    while not waiting:
+        page.wait_for_timeout(20)
+    page.fill("#search", "")
+    page.wait_for_timeout(300)
+    waiting[0].continue_()
+    page.wait_for_timeout(300)
+
+    expect(page.locator("#tree")).to_be_visible()
+    expect(page.locator("#search-results")).to_be_hidden()
+
+
 def test_table_of_contents_is_closed_by_default_and_lists_every_heading(wiki):
     page = wiki.ouvrir("accueil/guide-utilisateur/manuel-complet", "Manuel complet")
     expect(page.locator("#outline")).to_be_hidden()

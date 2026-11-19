@@ -47,8 +47,8 @@ export function clearSearch() {
 
 async function run(query) {
   const words = normalize(query).split(/\s+/).filter(Boolean);
+  const current = ++sequence; // une réponse encore attendue ne s'affichera pas
   if (!words.length || !workspace) return show(false);
-  const current = ++sequence;
   const found = await api(`/workspaces/${encodeURIComponent(workspace)}/search?q=${encodeURIComponent(query)}`);
   if (current !== sequence) return; // une frappe plus récente a pris le relais
   results.replaceChildren(
