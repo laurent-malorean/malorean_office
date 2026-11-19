@@ -4,10 +4,10 @@ l'inscrire ici, et inscrire son format dans infrastructure/markdown_fs/page_form
 
 from __future__ import annotations
 
-from wiki.domain import crm, kanban, mindmap
+from wiki.domain import crm, mindmap
 from wiki.domain.model import InvalidProperty, Page, PageHasNoSubPages, PageType, page_type
 
-PAGE_TYPES: dict[str, PageType] = {t.name: t for t in (mindmap.PAGE_TYPE, kanban.PAGE_TYPE, kanban.CARD_PAGE_TYPE, crm.PAGE_TYPE, crm.FOLDER_PAGE_TYPE, crm.COMPANY_PAGE_TYPE, crm.PERSON_PAGE_TYPE,
+PAGE_TYPES: dict[str, PageType] = {t.name: t for t in (mindmap.PAGE_TYPE, crm.PAGE_TYPE, crm.FOLDER_PAGE_TYPE, crm.COMPANY_PAGE_TYPE, crm.PERSON_PAGE_TYPE,
                                                 crm.ACTION_PAGE_TYPE, crm.PROJECT_PAGE_TYPE)}
 
 
@@ -17,7 +17,7 @@ def page_type_of(page: Page) -> PageType | None:
 
 
 def check_can_have_sub_pages(page: Page) -> None:
-    """Une page d'un type (carte mentale, Kanban…) n'a pas de sous-pages : tout son contenu est dans son fichier."""
+    """Une page d'un type (carte mentale, CRM…) n'a pas de sous-pages : tout son contenu est dans son fichier."""
     kind = page_type(page)
     if kind:
         label = known.label if (known := PAGE_TYPES.get(kind)) else f"une page « {kind} »"

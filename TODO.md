@@ -56,7 +56,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] 44. Cartes mentales (première version)
 - [x] Cartes mentales : réordonner les frères, titres mis en forme et liens, mise à jour en direct, Ctrl+Z, replier une branche, couleurs, export PNG
 - [x] 45. Kanban (interface)
-- [ ] Kanban : outils pour ChatGPT (lire, ajouter et déplacer des cartes, cocher, commenter)
+- [x] ~~Kanban : outils pour ChatGPT~~ — sans objet : le type de page Kanban est retiré (le CRM le remplace)
 - [ ] Cartes mentales : branches des deux côtés de la racine, recherche dans la carte, flèches du clavier, boutons + enfant / + frère sur écran tactile, liste ↔ carte
 - [ ] Sauvegarde hors du Pi (envoi du dépôt git ailleurs)
 
@@ -282,6 +282,10 @@ Saisir à la voix dans les champs de texte (description d'une action CRM, notes,
 ## Corbeille — liens
 
 - [x] Une page supprimée définitivement : ses liens (et ceux vers ses pages enfants) sont retirés des autres pages ; une ligne qui n'était que le lien disparaît, un lien dans un texte devient du texte
+
+## Kanban — retiré, le CRM le remplace
+
+- [x] Retirer le type de page Kanban : plus de « /kanban », d'écran du tableau, de routes ni d'outils pour les IA ; une ancienne page Kanban et ses cartes s'ouvrent comme des pages ordinaires ; le code partagé avec le CRM reste ; ontologie (et la raison du choix), spec, architecture, `docs/mcp.md`, `docs/migration.md`, tests
 
 ## Plus tard
 

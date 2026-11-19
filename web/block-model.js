@@ -21,7 +21,6 @@ const BLOCK_COMMANDS = [
   { icon: "¶", label: "Texte", keys: "paragraphe", template: "" },
   { icon: "📄", label: "Page", keys: "sous-page enfant nouvelle", page: "page" },
   { icon: "🧠", label: "MindMapping", keys: "carte mentale mind map mindmap", page: "mindmap" },
-  { icon: "▦", label: "Kanban", keys: "tableau trello taches colonnes cartes", page: "kanban" },
   { icon: "🗓", label: "Planning mensuel", keys: "task_monthly task mois semaines planning", page: "monthly" },
   { icon: "👥", label: "CRM", keys: "crm clients contacts personnes prospects actions", page: "crm" },
   { icon: "📎", label: "Pièce jointe", keys: "fichier image document attachment upload", attach: true },

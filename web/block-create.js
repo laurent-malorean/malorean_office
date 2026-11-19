@@ -1,4 +1,4 @@
-// Éditeur de blocs : ce qui se crée à l'endroit d'un bloc. Une page enfant (page, carte mentale, tableau Kanban, CRM),
+// Éditeur de blocs : ce qui se crée à l'endroit d'un bloc. Une page enfant (page, carte mentale, CRM),
 // dont le lien apparaît à cet endroit, puis qu'on ouvre ; une pièce jointe ; une page faite d'un PDF (« /pdf »).
 //
 // ctx : { api, workspace, page() (la page affichée), insertEditorAt(position, élément), setEditor(éditeur ou null),
@@ -12,7 +12,6 @@ import { notify } from "./notify.js";
 const NEW_PAGE = {
   page: { route: "children", icon: "📄", label: "Titre de la nouvelle page", created: "Page" },
   mindmap: { route: "mindmaps", icon: "🧠", label: "Nom de la carte mentale", created: "Carte mentale" },
-  kanban: { route: "kanbans", icon: "▦", label: "Nom du tableau", created: "Tableau" },
   crm: { route: "crms", icon: "👥", label: "Nom du CRM", created: "CRM" },
   // Le planning d'un mois : on choisit le mois (« AAAA-MM »), le titre de la page en découle.
   monthly: { route: "monthly-plans", icon: "🗓", label: "Mois du planning", created: "Planning", field: "month", input: () => ({ type: "month", value: nextMonth() }) },

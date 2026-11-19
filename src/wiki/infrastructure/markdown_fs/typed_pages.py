@@ -1,4 +1,4 @@
-"""Les pages d'un type (Kanban, carte mentale…) : tout leur contenu dans leur fichier, lu et écrit dans le format
+"""Les pages d'un type (carte mentale, CRM…) : tout leur contenu dans leur fichier, lu et écrit dans le format
 inscrit pour leur type (page_formats.py)."""
 
 from __future__ import annotations

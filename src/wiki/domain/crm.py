@@ -204,11 +204,11 @@ class Action:
     company: str = ""  # l'entreprise de la personne au moment de l'action : fixée par le wiki
     person: str = ""  # le nom de la page de sa personne, dans le dossier des personnes
     project: str = ""  # le nom de la page de son projet, dans le dossier des projets ; vide : sans projet
-    checklists: tuple[Checklist, ...] = ()  # écrites après la description, comme celles d'une carte de Kanban
+    checklists: tuple[Checklist, ...] = ()  # écrites après la description
     comments: tuple[Comment, ...] = ()  # écrits après les checklists, signés et datés par le wiki
     rank: int | None = None  # sa place choisie à la main dans la colonne de son statut ; None : classée par date
     color: str = ""  # une couleur de la palette des projets ; vide : sans couleur
-    tags: tuple[str, ...] = ()  # des mots courts, comme ceux d'une carte de Kanban ; sans doublon (la casse ne compte pas)
+    tags: tuple[str, ...] = ()  # des mots courts ; sans doublon (la casse ne compte pas)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "tags", clean_tags(tuple(self.tags), InvalidAction))

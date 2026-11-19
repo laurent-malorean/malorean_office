@@ -1,4 +1,4 @@
-"""La page d'une carte de Kanban ou d'une action du CRM : ses champs en propriétés de l'en-tête, son corps (card_body.py) en
+"""La page d'une action du CRM : ses champs en propriétés de l'en-tête, son corps (card_body.py) en
 texte. Écrire une carte ou une action ne remplace que ses lignes dans l'en-tête : les propriétés ajoutées à la main restent."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Les colonnes d'un tableau : celles d'un Kanban, et les étapes d'un CRM (les colonnes de son Kanban entre TODO et Done). On
+"""Les colonnes d'un tableau : les étapes d'un CRM (les colonnes de son Kanban entre TODO et Done). On
 les ajoute, les renomme, les retire, les réordonne en donnant la liste voulue ; une colonne renommée garde ses cartes."""
 
 from __future__ import annotations

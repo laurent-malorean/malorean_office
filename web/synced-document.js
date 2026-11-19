@@ -1,4 +1,4 @@
-// Un document de l'interface (carte mentale, tableau Kanban) enregistré entier sur le serveur, avec sa version.
+// Un document de l'interface (carte mentale) enregistré entier sur le serveur, avec sa version.
 // Un enregistrement à la fois, dans l'ordre. Règles communes, pour ne rien perdre de ce qui est fait à l'écran :
 // - une relecture (après un enregistrement, ou parce que le document a changé ailleurs) n'est prise que si rien n'a
 //   changé à l'écran depuis qu'elle a été demandée ;

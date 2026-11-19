@@ -413,8 +413,8 @@ class Intents(Protocol):
 
 
 class TypedPages(Protocol):
-    """Les pages d'un type (Kanban, carte mentale…), lues et écrites dans le format de leur type (page_type : la valeur
-    de leur propriété « type », par exemple KANBAN_TYPE)."""
+    """Les pages d'un type (carte mentale, CRM…), lues et écrites dans le format de leur type (page_type : la valeur
+    de leur propriété « type », par exemple MINDMAP_TYPE)."""
 
     def read_typed(self, workspace: str, page_id: PageId, page_type: str) -> tuple[Any, str]:
         """Le contenu de la page dans le format de son type, et sa version."""

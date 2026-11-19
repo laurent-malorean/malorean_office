@@ -1,80 +1,16 @@
-// Kanban : l'affichage. Construit le tableau et la carte ouverte à partir de l'état (ui), sans rien modifier : chaque
-// geste appelle une action (act) de l'écran (kanban.js), qui change le modèle et enregistre.
+// Les parties de la fenêtre d'une action du CRM (tags, checklists, commentaires) et le renommage sur place d'une étape,
+// construites à partir de l'état (ui), sans rien modifier : chaque geste appelle une action (act) de l'écran (crm-parts.js).
 //
-// ui : { columns, workspace, login, addingCardTo, addingColumn, opened, editing, card }.
+// ui : { login, editing, known }.
+//
+// ui.editing : ce qu'on modifie : ["item", k], ["checklist"], ["checklist-name", k], ["comment", n], ou « tag ».
 
 import { dictatable } from "./dictation-button.js";
-import { editableText } from "./editable-text.js";
 import { settleOnce } from "./inline-edit.js";
 import { lineInput } from "./line-input.js";
 import { el } from "./dom.js";
-import { colorLabel, config } from "./config.js";
-import { boardTags, cardDue, cardMatches, cardProgress, progress, tagColor } from "./kanban-board.js";
-import { boardColumn, cardBadges, cardTile, duePill, insertionIndex } from "./board-view.js";
-
-// Les couleurs des canevas Obsidian, données par le serveur (config.js).
-const colors = () => config.colors.map((color) => [color, colorLabel(color)]);
-
-// --- Le tableau ---
-
-export function renderBoard(board, ui, act) {
-  ui.find.draw(ui.columns); // ses boutons de tag suivent les tags du tableau
-  board.replaceChildren(
-    ...ui.columns.map((column, i) => renderColumn(board, column, i, ui, act)),
-    ui.addingColumn
-      ? inlineInput({ label: "Titre de la colonne", onEnter: act.addColumn, onClose: act.stopAddingColumn, keepOpen: false })
-      : el("button", { type: "button", class: "kanban-add-column", "aria-label": "Ajouter une colonne", onclick: act.startAddingColumn }, ["+ Ajouter une colonne"]),
-  );
-  board.querySelector(".kanban-inline")?.focus();
-}
-
-function renderColumn(board, column, i, ui, act) {
-  const title = el("h2", { class: "kanban-column-title", tabindex: "0", title: "Cliquer pour renommer" }, [column.title]);
-  title.addEventListener("click", () => renameInPlace(title, column.title, (text) => act.renameColumn(i, text), act.redraw));
-  const shown = column.cards.map((card, j) => ({ card, j })).filter(({ card }) => cardMatches(card, ui.find.query(), ui.find.tags())); // j : sa place dans la colonne
-  const header = el("div", { class: "kanban-column-header", draggable: "true" }, [
-    title,
-    el("span", { class: "kanban-count" }, [String(shown.length)]),
-    el("button", { type: "button", class: "kanban-icon-button", "aria-label": "Supprimer la colonne", title: "Supprimer la colonne", onclick: () => act.deleteColumn(i) }, ["×"]),
-  ]);
-  header.addEventListener("dragstart", (event) => {
-    act.startDrag({ kind: "column", index: i });
-    event.dataTransfer.setData("text/plain", column.title);
-    event.dataTransfer.effectAllowed = "move";
-  });
-  const adding = ui.addingCardTo === i
-    ? inlineInput({ label: "Titre de la carte", onEnter: (text) => act.addCard(i, text), onClose: act.stopAddingCard, keepOpen: true })
-    : el("button", { type: "button", class: "kanban-add-card", "aria-label": "Ajouter une carte", onclick: () => act.startAddingCard(i) }, ["+ Ajouter une carte"]);
-  const section = boardColumn({
-    header, tiles: shown.map(({ card, j }) => renderCardTile(card, i, j, ui, act)), footer: [adding], attributes: { "data-index": i },
-    accepts: () => act.isDragging("card"), onDrop: (place) => act.dropCard(i, place),
-  });
-  section.addEventListener("dragover", (event) => {
-    if (act.isDragging("column")) event.preventDefault();
-  });
-  section.addEventListener("drop", (event) => {
-    if (!act.isDragging("column")) return;
-    event.preventDefault();
-    act.dropColumn(insertionIndex(board, ".kanban-column", event.clientX, "x"));
-  });
-  return section;
-}
-
-function renderCardTile(card, i, j, ui, act) {
-  const flag = cardDue(ui.columns, i, card, ui.today);
-  return cardTile({
-    className: `kanban-card${card.color ? ` color-${card.color}` : ""}`,
-    draggable: !ui.find.active(),
-    children: [
-      el("div", { class: "kanban-card-title" }, [card.title]),
-      ...(card.tags?.length ? [el("div", { class: "kanban-tags" }, card.tags.map((name) => tagChip(name)))] : []),
-      ...cardBadges(card, { what: "carte", due: flag && duePill(flag, "kanban-due") }),
-    ],
-    label: card.title,
-    onOpen: () => act.openCard(i, j),
-    onDragStart: () => act.startDrag({ kind: "card", column: i, index: j }),
-  });
-}
+import { config } from "./config.js";
+import { progress, tagColor } from "./kanban-board.js";
 
 // Un titre remplacé sur place par sa saisie : Entrée ou sortie du champ valide, Échap annule.
 export function renameInPlace(title, value, onRename, onCancel) {
@@ -111,42 +47,6 @@ function withFocus(input) {
   return input;
 }
 
-// --- La carte ouverte ---
-
-// ui.editing : ce qu'on modifie dans la carte : « description », ["item", k], ["checklist"], ["checklist-name", k],
-// ["comment", n] ; act.edit(ce qu'on modifie) l'ouvre, act.edit(null) le ferme.
-export function renderCardDialog(dialog, ui, act) {
-  const c = ui.card;
-  const title = el("input", { class: "kanban-dialog-title", "aria-label": "Titre de la carte", value: c.title });
-  title.addEventListener("keydown", (event) => event.key === "Enter" && (event.preventDefault(), act.renameCard(title.value)));
-  title.addEventListener("blur", () => act.renameCard(title.value));
-  dialog.replaceChildren(
-    el("div", { class: "kanban-dialog-head" }, [
-      title,
-      el("button", { type: "button", class: "kanban-icon-button", "aria-label": "Fermer", onclick: act.closeCard }, ["×"]),
-    ]),
-    el("div", { class: "kanban-colors", role: "group", "aria-label": "Couleur" }, [
-      ...colors().map(([color, label]) =>
-        el("button", { type: "button", class: `kanban-color${c.color === color ? " chosen" : ""}`, "aria-label": label, title: label, onclick: () => act.setColor(color) }, [
-          el("span", { class: `swatch color-${color}`, "aria-hidden": "true" }),
-        ]),
-      ),
-      el("button", { type: "button", class: `kanban-color${c.color ? "" : " chosen"}`, "aria-label": "Sans couleur", title: "Sans couleur", onclick: () => act.setColor("") }, [
-        el("span", { class: "swatch", "aria-hidden": "true" }),
-      ]),
-    ]),
-    dueField(c, act),
-    descriptionSection(c, ui, act),
-    tagsSection(c, { editing: ui.editing, known: boardTags(ui.columns) }, act),
-    checklistsSection(c, ui, act),
-    commentsSection(c, ui, act),
-    el("div", { class: "kanban-dialog-foot" }, [
-      el("button", { type: "button", class: "button danger", "aria-label": "Supprimer la carte", onclick: act.deleteCard }, ["Supprimer la carte"]),
-    ]),
-  );
-  dialog.querySelector(".kanban-focus")?.focus();
-}
-
 // Un tag : un mot court, à la couleur tirée de son nom. pressed / onclick : un bouton de filtre ; onRemove : un « × » pour le retirer.
 export function tagChip(name, { pressed, onclick, onRemove } = {}) {
   const className = `kanban-tag color-${tagColor(name, config.colors)}`;
@@ -156,7 +56,7 @@ export function tagChip(name, { pressed, onclick, onRemove } = {}) {
 }
 
 // Les tags d'une carte ou d'une action : ceux qu'elle porte (retirables) et un champ pour en ajouter, qui propose les tags
-// connus (known : ceux du tableau, ou du CRM) ; editing : « tag » quand le champ est en saisie.
+// connus (known : ceux du CRM) ; editing : « tag » quand le champ est en saisie.
 export function tagsSection(c, ui, act) {
   const input = el("input", { class: `kanban-tag-input${ui.editing === "tag" ? " kanban-focus" : ""}`, "aria-label": "Ajouter un tag", placeholder: "Ajouter un tag…", list: "kanban-tag-options" });
   input.addEventListener("keydown", (event) => event.key === "Enter" && (event.preventDefault(), act.addTag(input.value)));
@@ -168,21 +68,7 @@ export function tagsSection(c, ui, act) {
   ]);
 }
 
-// L'échéance de la carte : un jour à choisir, ou rien (le champ vidé).
-function dueField(c, act) {
-  const input = el("input", { type: "date", class: "kanban-due-input", "aria-label": "Échéance", value: c.due ?? "" });
-  input.addEventListener("change", () => act.setDue(input.value));
-  return el("label", { class: "kanban-due-field" }, [el("span", {}, ["Échéance"]), input]);
-}
-
 const editingIs = (ui, kind, index) => Array.isArray(ui.editing) && ui.editing[0] === kind && (index === undefined || ui.editing[1] === index);
-
-// Description (en haut) : affichée mise en forme ; « Modifier » ouvre son Markdown.
-const descriptionSection = (c, ui, act) => editableText({
-  style: "kanban", title: "Description", noun: "la description", text: c.description, blocks: c.description_blocks, workspace: ui.workspace,
-  empty: "Aucune description.", editing: ui.editing === "description",
-  onEdit: () => act.edit("description"), onSave: act.setDescription, onCancel: () => act.edit(null),
-});
 
 // Checklists : une ou plusieurs, chacune avec son avancement.
 export function checklistsSection(c, ui, act) {

@@ -1,4 +1,4 @@
-"""Le corps d'une carte : ce qu'une carte de Kanban et une action du CRM écrivent pareil dans leur page. Le texte : la
+"""Le corps d'une carte : ce qu'une action du CRM écrit dans sa page. Le texte : la
 description, puis les checklists (une ou plusieurs), puis les commentaires (signés et datés par le wiki) ; et en propriétés,
 les tags (séparés par des virgules) et le rang (la place choisie dans la colonne)."""
 

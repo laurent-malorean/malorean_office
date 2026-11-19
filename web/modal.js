@@ -1,4 +1,4 @@
-// Les fenêtres du wiki (<dialog> modales : carte de Kanban, action du CRM, confirmation) : créées pareil, ouvertes pareil,
+// Les fenêtres du wiki (<dialog> modales : action du CRM, confirmation) : créées pareil, ouvertes pareil,
 // et un clic sur le fond les ferme.
 
 import { el } from "./dom.js";

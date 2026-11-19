@@ -168,7 +168,7 @@ def test_an_action_with_comments_and_no_checklist_round_trips():
     assert read_action(action_file("", action)) == action
 
 
-def test_a_comment_with_a_blank_line_round_trips_like_on_a_kanban_card():
+def test_a_comment_with_a_blank_line_round_trips():
     from dataclasses import replace
 
     action = replace(ACTION, comments=(Comment("laurent", "2026-11-02 10:12", "Premier paragraphe\n\nSecond paragraphe"),))
@@ -184,7 +184,7 @@ def test_the_rank_of_an_action_is_a_property_written_in_place_and_removed_withou
     assert "rang" not in action_file(ranked, replace(ACTION, rank=None))
 
 
-def test_a_checklist_written_after_the_comments_is_still_a_checklist_like_on_a_kanban_card():
+def test_a_checklist_written_after_the_comments_is_still_a_checklist():
     file = FILE + """
 #### Commentaires
 - **laurent** · 2026-11-02 10:12 · Relancé

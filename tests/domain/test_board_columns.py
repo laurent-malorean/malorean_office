@@ -1,4 +1,4 @@
-"""Les colonnes d'un tableau : celles d'un Kanban et les étapes d'un CRM changent de la même façon. On donne la liste voulue,
+"""Les colonnes d'un tableau : les étapes d'un CRM. On donne la liste voulue,
 chaque colonne avec le nom qu'elle portait ; une colonne renommée garde ses cartes."""
 
 import pytest

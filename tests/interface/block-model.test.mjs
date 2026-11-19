@@ -11,7 +11,7 @@ test("le menu « / » trouve les commandes par leur nom ou leurs mots-clés, san
   assert.deepEqual(blocks.slashQuery("/tit"), "tit");
   assert.equal(blocks.slashQuery("texte /tit"), null);
   assert.deepEqual(blocks.matchingCommands("titre 2").map((c) => c.label), ["Titre 2"]);
-  assert.deepEqual(blocks.matchingCommands("carte").map((c) => c.label), ["MindMapping", "Kanban"]);
+  assert.deepEqual(blocks.matchingCommands("carte").map((c) => c.label), ["MindMapping"]);
   assert.ok(blocks.matchingCommands("ECHEC").some((c) => c.label === "Callout Échec"));
 });
 

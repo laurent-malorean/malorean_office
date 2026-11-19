@@ -7,7 +7,6 @@ from pydantic import BaseModel, Field
 from wiki.application.ports import LinkFix, PageNotFound
 from wiki.application.ai_writing import PageReading, Written
 from wiki.application.reading import GetPageTree, PageTree
-from wiki.domain.kanban import is_kanban
 from wiki.domain.mindmap import is_mindmap
 from wiki.domain.model import PageId, page_type
 
@@ -36,12 +35,6 @@ CRM_FIELD = (
     "La page est une fiche d'un CRM : « crm » (le CRM), « crm-dossier » (ses entreprises, personnes ou actions), "
     "« crm-entreprise », « crm-personne », « crm-action » ; absent pour une autre page. La lire et la modifier avec les "
     "outils du CRM (read_crm, read_crm_person, read_crm_company, add_crm_action, update_crm_action…)."
-)
-KANBAN_FIELD = (
-    "La page est un tableau Kanban : elle donne ses colonnes, et chaque carte est une de ses sous-pages. Le texte d'une "
-    "carte : sa description, puis « #### Checklist : nom » suivi de cases « - [ ] », puis « #### Commentaires » suivi de "
-    "« - **auteur** · AAAA-MM-JJ HH:MM · texte ». Le wiki signe et date les commentaires ajoutés ; ceux des autres ne se "
-    "modifient pas. Les champs d'une carte (colonne, rang, couleur, échéance, tags) se changent dans le tableau."
 )
 class WorkspaceItem(BaseModel):
     workspace: str
@@ -88,7 +81,6 @@ class PageContent(BaseModel):
     children: list[ChildPage]
     properties: dict[str, str] = Field(description="Propriétés de la page (nom → valeur), par exemple sa source.")
     mindmap: bool = Field(False, description=MINDMAP_FIELD)
-    kanban: bool = Field(False, description=KANBAN_FIELD)
     crm: str | None = Field(None, description=CRM_FIELD)
     links_to_fix: list[FixedLink] = Field(
         [], description="Liens écrits avec le chemin de la page dans le workspace : ils ne mènent nulle part ; "
@@ -198,7 +190,6 @@ def page_content(workspace: str, page: str, reading: PageReading) -> PageContent
         children=[ChildPage(page=str(c.id), title=c.title) for c in view.children],
         properties={p.name: p.value for p in view.page.properties},
         mindmap=is_mindmap(view.page),
-        kanban=is_kanban(view.page),
         crm=crm_kind(view.page),
         links_to_fix=[FixedLink(written=w, fixed=f) for w, f in reading.links.fixed] if reading.links else [],
         broken_links=list(reading.links.broken) if reading.links else [],

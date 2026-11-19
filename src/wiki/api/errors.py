@@ -31,7 +31,6 @@ from wiki.domain.crm import (
     NotAProject,
 )
 from wiki.domain.card_body import ForeignComment, InvalidCard
-from wiki.domain.kanban import InvalidBoard, NotABoard, NotACard
 from wiki.domain.planning import InvalidMonth
 from wiki.domain.mindmap import InvalidMindMap, NodeNotFound, NotAMindMap
 from wiki.domain.editing import AmbiguousSection, InvalidBlockPosition, SectionNotFound
@@ -63,10 +62,7 @@ _ERRORS: list[tuple[type[Exception], int, str]] = [
     (NotAMindMap, 422, "{error}"),
     (PageHasNoSubPages, 422, "{error}."),
     (ForeignComment, 422, "commentaire refusé : {error}"),
-    (InvalidBoard, 422, "tableau refusé : {error}"),
     (InvalidCard, 422, "carte refusée : {error}"),
-    (NotABoard, 422, "{error}"),
-    (NotACard, 422, "{error}"),
     (InvalidAction, 422, "action refusée : {error}"),
     (InvalidSteps, 422, "étapes refusées : {error}"),
     (NotACrm, 422, "{error}"),

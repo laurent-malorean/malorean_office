@@ -1,6 +1,5 @@
-// Les gestes sur les tags, les checklists et les commentaires d'une carte de Kanban ou d'une action du CRM : chacun change la carte
-// (le modèle, kanban-board.js), puis la fait enregistrer ou redessiner. Les deux écrans ne diffèrent que par ce qui suit un
-// changement (`apply`) : le Kanban enregistre le tableau, la fenêtre d'une action se redessine.
+// Les gestes sur les tags, les checklists et les commentaires d'une action du CRM : chacun change l'action (le modèle,
+// kanban-board.js), puis `apply` la fait enregistrer et redessiner.
 
 import { dateTime } from "./dates.js";
 import * as model from "./kanban-board.js";

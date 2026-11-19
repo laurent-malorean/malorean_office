@@ -45,7 +45,7 @@ export function createOfflineUi({ api, offline, renderSwitcher }) {
   // une page déjà gardée a sa copie renouvelée à chaque affichage, la page principale aussi.
   async function showOfflineButton(workspace, page, root) {
     const isMain = page.id === root.id;
-    offlineButton.hidden = isMain || Boolean(page.mindmap || page.kanban || page.crm || page.crm_person || page.crm_company);
+    offlineButton.hidden = isMain || Boolean(page.mindmap || page.crm || page.crm_person || page.crm_company);
     try {
       if (isMain) await offline.keepMain(workspace, page);
       const kept = await offline.isKept(workspace, page.id);

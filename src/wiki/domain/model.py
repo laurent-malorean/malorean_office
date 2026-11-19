@@ -290,9 +290,9 @@ class Property:
 
 # Le titre est aussi dans l'en-tête, mais il se modifie comme titre, pas comme propriété.
 TITLE_PROPERTY = "title"
-# Le type d'une page : absent pour une page ordinaire, sinon « mindmapping », « kanban »…
+# Le type d'une page : absent pour une page ordinaire, sinon « mindmapping », « crm »…
 TYPE_PROPERTY = "type"
-# Les couleurs des canevas Obsidian, dans leur ordre (1 à 6) : celles des nœuds de cartes et des cartes de Kanban.
+# Les couleurs des canevas Obsidian, dans leur ordre (1 à 6) : celles des nœuds de cartes mentales.
 CANVAS_COLORS = ("rouge", "orange", "jaune", "vert", "cyan", "violet")
 
 
@@ -302,7 +302,7 @@ class PageHasNoSubPages(ValueError):
 
 @dataclass(frozen=True)
 class PageType:
-    """Un type de page (carte mentale, Kanban…) : tout son contenu est dans son fichier, dans un format à lui. name : la
+    """Un type de page (carte mentale, CRM…) : tout son contenu est dans son fichier, dans un format à lui. name : la
     valeur de sa propriété « type » ; label : ce qu'elle est, pour les messages (« une carte mentale ») ; reserved :
     les propriétés que le type gère lui-même, avec la raison pour laquelle elles ne se modifient pas à la main.
     Inscrit au registre (domain/page_types.py), avec son format (infrastructure/markdown_fs/page_formats.py)."""

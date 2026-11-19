@@ -21,7 +21,7 @@
   <rect x="50" y="95" width="340" height="70" rx="8" fill="#fff" stroke="#3b82f6"/>
   <text x="62" y="116" class="h">Interface web (web/)</text>
   <text x="62" y="134" class="s">JS sans framework : app, render, block-editor,</text>
-  <text x="62" y="150" class="s">kanban, mindmap, crm, search, live (SSE)</text>
+  <text x="62" y="150" class="s">mindmap, crm, search, live (SSE)</text>
   <rect x="410" y="95" width="320" height="70" rx="8" fill="#fff" stroke="#3b82f6"/>
   <text x="422" y="116" class="h">Hors ligne (PWA)</text>
   <text x="422" y="134" class="s">sw.js, offline-db (IndexedDB),</text>
@@ -45,7 +45,7 @@
   <text x="60" y="305" class="s">pages, corbeille,</text>
   <text x="60" y="319" class="s">historique, pièces</text>
   <text x="60" y="333" class="s">jointes, cartes,</text>
-  <text x="60" y="347" class="s">Kanban, CRM</text>
+  <text x="60" y="347" class="s">CRM</text>
   <rect x="205" y="268" width="150" height="95" rx="6" fill="#fff" stroke="#22c55e"/>
   <text x="215" y="288" class="h">Serveur MCP</text>
   <text x="215" y="305" class="s">mcp.py, ai_crm,</text>
@@ -72,7 +72,7 @@
   <text x="60" y="486" class="h">writing, reading</text>
   <text x="60" y="502" class="s">pages, blocs, liens</text>
   <rect x="215" y="466" width="150" height="56" rx="6" fill="#fff" stroke="#eab308"/>
-  <text x="225" y="486" class="h">kanbans, cartes</text>
+  <text x="225" y="486" class="h">cartes</text>
   <text x="225" y="502" class="s">crm, commentaires</text>
   <rect x="380" y="466" width="150" height="56" rx="6" fill="#fff" stroke="#eab308"/>
   <text x="390" y="486" class="h">history, trash</text>
@@ -91,8 +91,8 @@
   <rect x="30" y="575" width="500" height="110" rx="10" fill="#faf5ff" stroke="#a855f7"/>
   <text x="46" y="597" class="h">Domaine — src/wiki/domain (règles pures)</text>
   <text x="46" y="617" class="s">model : PageId, Page, blocs · editing : édition de blocs</text>
-  <text x="46" y="635" class="s">page_types : types de page (cartes, Kanban, CRM, personne,</text>
-  <text x="46" y="653" class="s">entreprise, action) · kanban, mindmap, crm · search</text>
+  <text x="46" y="635" class="s">page_types : types de page (cartes, CRM, personne,</text>
+  <text x="46" y="653" class="s">entreprise, action) · mindmap, crm · search</text>
   <text x="46" y="673" class="s">N'importe rien d'autre : ni fichiers, ni web.</text>
 
   <!-- Infrastructure -->
@@ -102,7 +102,7 @@
   <text x="586" y="627" class="h">markdown_fs (stockage)</text>
   <text x="586" y="645" class="s">repository, parser/writer</text>
   <text x="586" y="659" class="s">Repository), Markdown, front matter,</text>
-  <text x="586" y="673" class="s">formats cartes/Kanban/CRM,</text>
+  <text x="586" y="673" class="s">formats cartes/CRM,</text>
   <text x="586" y="687" class="s">liens, index, corbeille,</text>
   <text x="586" y="701" class="s">déplacements, journal des gestes</text>
   <rect x="820" y="608" width="238" height="118" rx="6" fill="#fff" stroke="#f97316"/>

@@ -1,4 +1,4 @@
-"""Ce que les cartes d'un Kanban et les actions d'un CRM ont en commun, chacune une page à elle : leur page naît sous un nom
+"""Ce que les actions d'un CRM ont en commun, chacune une page à elle : leur page naît sous un nom
 libre (suivi d'un numéro s'il est pris), se vérifie d'après son type, se lit en laissant de côté celles rendues illisibles, et
 leur rang se range colonne par colonne."""
 

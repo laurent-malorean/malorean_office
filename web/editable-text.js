@@ -1,17 +1,16 @@
 // Un texte en Markdown affiché mis en forme, qu'on modifie : « Modifier » ouvre une zone de texte (avec la dictée),
-// « Enregistrer » le valide, « Annuler » le laisse. Commun à la description d'une carte de Kanban et aux notes d'une fiche du
-// CRM, qui ne diffèrent que par leur style et par ce qui garde l'état (editing, draft).
+// « Enregistrer » le valide, « Annuler » le laisse. Sert aux notes d'une fiche du
+// CRM et à la description d'une action ; ce qui garde l'état (editing, draft) est à l'écran.
 
 import { dictatable } from "./dictation-button.js";
 import { el } from "./dom.js";
 import { renderBlocks } from "./render.js";
 
 const STYLES = {
-  kanban: { section: "kanban-section", head: "kanban-section-head", tag: "h3", title: "kanban-section-title", edit: "button", input: "kanban-description-input kanban-focus", view: "kanban-description", empty: "empty", actions: "kanban-actions" },
   crm: { section: "crm-section", head: "crm-section-head", tag: "h2", title: "", edit: "kanban-link-button", input: "crm-textarea crm-notes-input", view: "crm-notes", empty: "crm-empty", actions: "crm-buttons" },
 };
 
-// style : « kanban » ou « crm » ; title : « Notes » ; noun : « les notes » (pour « Modifier les notes ») ; text et blocks : le
+// style : « crm » ; title : « Notes » ; noun : « les notes » (pour « Modifier les notes ») ; text et blocks : le
 // texte et sa mise en forme ; page : la page d'où partent ses liens relatifs ; editing : la zone de texte est ouverte, avec
 // draft ; onDraft(texte) : à chaque frappe ; onEdit(), onSave(texte), onCancel().
 export function editableText({ style, title, noun, text, blocks, workspace, page, empty, editing, draft = text, onEdit, onDraft, onSave, onCancel }) {

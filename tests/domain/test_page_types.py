@@ -1,4 +1,4 @@
-"""Les types de page (carte mentale, Kanban…) : un registre, et des règles communes à tous les types. Ajouter un type,
+"""Les types de page (carte mentale, CRM…) : un registre, et des règles communes à tous les types. Ajouter un type,
 c'est le décrire et l'inscrire au registre ; ses règles s'appliquent alors sans rien changer d'autre."""
 
 import pytest
@@ -13,15 +13,15 @@ def page(kind: str = "") -> Page:
     return Page(PageId.parse("accueil/x"), "X", (), properties=properties)
 
 
-def test_the_registry_knows_the_mindmaps_and_the_kanbans():
+def test_the_registry_knows_the_mindmaps_but_no_longer_the_kanbans():
     assert page_type_of(page("mindmapping")).label == "une carte mentale"
-    assert page_type_of(page("kanban")).label == "un tableau Kanban"
+    assert page_type_of(page("kanban")) is None  # le type Kanban est retiré : le CRM le remplace
     assert page_type_of(page()) is None
 
 
 def test_a_page_of_a_type_has_no_sub_pages():
-    with pytest.raises(PageHasNoSubPages, match="« X » est un tableau Kanban : elle n'a pas de sous-pages"):
-        check_can_have_sub_pages(page("kanban"))
+    with pytest.raises(PageHasNoSubPages, match="« X » est une carte mentale : elle n'a pas de sous-pages"):
+        check_can_have_sub_pages(page("mindmapping"))
     with pytest.raises(PageHasNoSubPages, match="« X » est une page « inconnu » : elle n'a pas de sous-pages"):
         check_can_have_sub_pages(page("inconnu"))
     check_can_have_sub_pages(page())

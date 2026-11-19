@@ -1,4 +1,4 @@
-"""Le corps d'une carte : ce qu'une carte de Kanban et une action du CRM écrivent pareil dans leur page (description,
+"""Le corps d'une carte : ce qu'une action du CRM écrit dans sa page (description,
 checklists, commentaires ; tags et rang en propriétés)."""
 
 import pytest
@@ -85,7 +85,7 @@ def test_the_comment_of_someone_else_is_neither_edited_nor_deleted():
         sign_page_comments((OTHERS,), (), "laurent", NOW)
 
 
-# --- La signature d'un commentaire, commune aux cartes de Kanban et aux actions du CRM ---
+# --- La signature d'un commentaire, d'une action du CRM ---
 
 
 def test_one_comment_is_signed_against_the_stored_ones_which_are_used_up():

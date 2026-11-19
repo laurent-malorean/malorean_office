@@ -1,4 +1,4 @@
-// Les échéances, communes au CRM (la date d'une action) et au Kanban (l'échéance d'une carte) : combien de jours de
+// Les échéances du CRM (la date d'une action) : combien de jours de
 // retard, et ce que dit la pastille. Des jours calendaires : le changement d'heure ne les décale pas.
 
 const DAY_MS = 86_400_000;

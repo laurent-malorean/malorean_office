@@ -1,4 +1,4 @@
-"""Un jour du calendrier, écrit « AAAA-MM-JJ » : la date d'une action du CRM, l'échéance d'une carte de Kanban."""
+"""Un jour du calendrier, écrit « AAAA-MM-JJ » : la date d'une action du CRM."""
 
 from __future__ import annotations
 

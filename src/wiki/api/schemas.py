@@ -16,7 +16,6 @@ from wiki.domain.search import SearchMatch, marked
 from wiki.domain.crm import is_action, is_company, is_crm, is_person
 from wiki.domain.board_columns import ColumnChange
 from wiki.domain.card_body import Checklist, ChecklistItem, Comment
-from wiki.domain.kanban import is_kanban
 from wiki.domain.mindmap import is_mindmap
 from wiki.domain.model import (
     Block,
@@ -69,7 +68,7 @@ class ChecklistItemIO(BaseModel):
 
 
 class ChecklistIO(BaseModel):
-    """Une checklist : un nom et ses éléments (celle d'une carte de Kanban comme celle d'une action du CRM)."""
+    """Une checklist : un nom et ses éléments (celle d'une action du CRM)."""
 
     name: str
     items: list[ChecklistItemIO] = []
@@ -99,7 +98,7 @@ class CommentIO(BaseModel):
 
 
 class ColumnChangeIn(BaseModel):
-    """Une colonne de la liste voulue (celles d'un Kanban, les étapes d'un CRM) : son nom, et le nom qu'elle portait (renommée) ;
+    """Une colonne de la liste voulue (les étapes d'un CRM) : son nom, et le nom qu'elle portait (renommée) ;
     sans lui, une colonne neuve."""
 
     name: str
@@ -527,7 +526,6 @@ class PageOut(BaseModel):
     unlinked_children: list[PageSummaryOut]
     properties: list[PropertyOut]
     mindmap: bool = False  # une carte mentale : elle s'ouvre dans l'éditeur de carte
-    kanban: bool = False  # un tableau Kanban : il s'ouvre dans le tableau
     crm: bool = False  # un CRM : il s'ouvre sur la liste de ses personnes
     crm_person: bool = False  # une personne d'un CRM : elle s'ouvre sur sa fiche
     crm_action: bool = False  # une action d'un CRM : une page, avec un lien vers son CRM
@@ -547,7 +545,6 @@ class PageOut(BaseModel):
             unlinked_children=[PageSummaryOut.of(s) for s in view.unlinked_children],
             properties=[PropertyOut.of(p) for p in view.page.properties],
             mindmap=is_mindmap(view.page),
-            kanban=is_kanban(view.page),
             crm=is_crm(view.page),
             crm_person=is_person(view.page),
             crm_action=is_action(view.page),

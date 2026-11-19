@@ -23,7 +23,7 @@ CRM (un ou plusieurs par workspace)
 
 ### 1.1 CRM
 
-- Un **type de page** du wiki, comme la carte mentale et le Kanban.
+- Un **type de page** du wiki, comme la carte mentale.
 - La commande **« /crm »** demande un nom et crée le CRM sous la page, à l'endroit de la commande (son lien y apparaît) ; le fichier porte le nom en kebab-case.
 - Un workspace peut avoir **plusieurs CRM** (ex. « Clients », « Partenaires »). Ils sont **indépendants** : chacun a ses entreprises, ses personnes, ses actions et son NODATA.
 - Le CRM est la porte d'entrée, en onglets (voir 2.0) : le Kanban des actions, les personnes (et bientôt les entreprises).
@@ -56,7 +56,7 @@ CRM (un ou plusieurs par workspace)
   - **entreprise** : celle de la personne au moment de l'action, fixée par le wiki. Une action passée reste ainsi attachée à l'ancienne entreprise quand la personne change ;
   - **projet** : **un seul**, ou aucun (« Sans projet ») ; se choisit dans une liste déroulante, voir 1.6 ;
   - **couleur**, facultative : l'une des 10 couleurs des projets (1.6), sans rapport avec celle de son projet. Elle se choisit dans la fenêtre de l'action (une pastille par couleur, et « Sans couleur ») et se voit sur sa carte : toute la carte en prend la teinte (un fond clair de sa couleur, et un bord de sa couleur ; le bord gauche reste celui de son sens). Propriété `couleur` de sa page, absente sans couleur ; une couleur écrite à la main hors de la palette se lit « sans couleur » ;
-  - **tags** : des mots courts, **plusieurs** par action, **en plus** de son projet, comme ceux d'une carte de Kanban (même couleur tirée du nom, mêmes règles : sans doublon, la casse ne compte pas, ni virgule ni chevron). Ils s'ajoutent depuis la fenêtre de l'action (champ « Ajouter un tag », Entrée pour le suivant ; il propose ceux du CRM ; « × » pour retirer) et se voient sur sa carte. Propriété `tags` de sa page, séparés par des virgules (`tags: Urgent, Salon`), absente sans tag.
+  - **tags** : des mots courts, **plusieurs** par action, **en plus** de son projet (couleur tirée du nom ; sans doublon, la casse ne compte pas, ni virgule ni chevron). Ils s'ajoutent depuis la fenêtre de l'action (champ « Ajouter un tag », Entrée pour le suivant ; il propose ceux du CRM ; « × » pour retirer) et se voient sur sa carte. Propriété `tags` de sa page, séparés par des virgules (`tags: Urgent, Salon`), absente sans tag.
 - On **modifie** et **supprime** une action (confirmation pour la suppression). Tout le monde peut modifier toutes les actions : l'équipe est petite. Une action n'est **affectée à personne**.
 
 ### 1.6 Projet
@@ -91,11 +91,11 @@ Le statut d'une action est la **colonne** où elle est dans le Kanban de son CRM
 - Les actions terminées ou annulées n'y sont jamais.
 
 - **La fenêtre d'une action** est un **panneau à droite**, sur toute la hauteur de l'écran (600 px au plus), qui défile quand il est long ; un clic à côté, ou Échap, le ferme.
-  - **Enregistrement à chaque geste**, comme une carte de Kanban, pour une action **existante** : le statut, la date, le canal, la personne, le projet et le sens dès qu'on les change ; le titre à **Entrée** ou en quittant le champ ; la description en quittant le champ ; les checklists et les commentaires à chaque geste. La fenêtre reste ouverte ; le Kanban et les fiches derrière se mettent à jour. Pas de bouton « Enregistrer » : seulement « Supprimer ». Un titre ou une date vidés reprennent leur valeur. Fermer la fenêtre enregistre ce qui ne l'est pas encore. Changée ailleurs entre-temps : l'écran est relu, la fenêtre se ferme, le geste est à refaire.
+  - **Enregistrement à chaque geste**, pour une action **existante** : le statut, la date, le canal, la personne, le projet et le sens dès qu'on les change ; le titre à **Entrée** ou en quittant le champ ; la description en quittant le champ ; les checklists et les commentaires à chaque geste. La fenêtre reste ouverte ; le Kanban et les fiches derrière se mettent à jour. Pas de bouton « Enregistrer » : seulement « Supprimer ». Un titre ou une date vidés reprennent leur valeur. Fermer la fenêtre enregistre ce qui ne l'est pas encore. Changée ailleurs entre-temps : l'écran est relu, la fenêtre se ferme, le geste est à refaire.
   - Une **nouvelle** action garde son bouton **« Enregistrer »** (Entrée dans le titre aussi), qui la crée.
   - À côté du **nom de la personne** (dans la ligne des liens), un lien **« Copier l'e-mail »** copie son e-mail dans le presse-papiers et le dit (« E-mail copié. »). Il n'apparaît que si la personne a un e-mail.
-  - **Checklists** : comme sur une carte de Kanban — plusieurs, chacune avec son nom, ses éléments à cocher et son avancement en pourcentage, sous la description. Elles se modifient dans le panneau et s'enregistrent **à chaque geste**, comme le reste. Sur la carte de l'action, un repère « 1/2 » (éléments cochés / éléments), sans rien si elle n'a pas d'élément. Dans la page de l'action, elles suivent la description : `#### Checklist : nom` puis une ligne `- [ ]` ou `- [x]` par élément. La description d'une action, pour une IA, ne contient pas ses checklists ; une IA qui modifie une action les garde.
-  - **Commentaires** : comme sur une carte de Kanban, sous les checklists (pas sur une action en cours de création). Chaque commentaire est **signé de la personne connectée et daté par le wiki**, quoi qu'écrive l'appelant ; le plus récent d'abord ; on modifie et supprime **les siens**, jamais ceux des autres (une IA comprise). Ils s'enregistrent **à chaque geste** ; un commentaire écrit mais pas encore ajouté l'est à la fermeture de la fenêtre. Sur la carte de l'action, trois repères comme sur une carte de Kanban : « ≡ » (elle a une description), « 1/2 » (checklists), et le nombre de commentaires. Dans la page de l'action ils suivent les checklists (les parties — description, checklists, commentaires — se lisent **dans n'importe quel ordre**, comme sur une carte de Kanban : rien ne se perd) : `#### Commentaires` puis `- **auteur** · AAAA-MM-JJ HH:MM · texte` (les lignes suivantes d'un commentaire en retrait). Les descriptions déjà écrites restent telles quelles, sans devenir des commentaires.
+  - **Checklists** : plusieurs, chacune avec son nom, ses éléments à cocher et son avancement en pourcentage, sous la description. Elles se modifient dans le panneau et s'enregistrent **à chaque geste**, comme le reste. Sur la carte de l'action, un repère « 1/2 » (éléments cochés / éléments), sans rien si elle n'a pas d'élément. Dans la page de l'action, elles suivent la description : `#### Checklist : nom` puis une ligne `- [ ]` ou `- [x]` par élément. La description d'une action, pour une IA, ne contient pas ses checklists ; une IA qui modifie une action les garde.
+  - **Commentaires** : sous les checklists (pas sur une action en cours de création). Chaque commentaire est **signé de la personne connectée et daté par le wiki**, quoi qu'écrive l'appelant ; le plus récent d'abord ; on modifie et supprime **les siens**, jamais ceux des autres (une IA comprise). Ils s'enregistrent **à chaque geste** ; un commentaire écrit mais pas encore ajouté l'est à la fermeture de la fenêtre. Sur la carte de l'action, trois repères comme sur une carte de Kanban : « ≡ » (elle a une description), « 1/2 » (checklists), et le nombre de commentaires. Dans la page de l'action ils suivent les checklists (les parties — description, checklists, commentaires — se lisent **dans n'importe quel ordre**, comme sur une carte de Kanban : rien ne se perd) : `#### Commentaires` puis `- **auteur** · AAAA-MM-JJ HH:MM · texte` (les lignes suivantes d'un commentaire en retrait). Les descriptions déjà écrites restent telles quelles, sans devenir des commentaires.
 
 ### 2.01 Historique d'une action
 
@@ -152,7 +152,7 @@ Le statut d'une action est la **colonne** où elle est dans le Kanban de son CRM
 
 ### 2.3 Fiche action
 
-- S'ouvre dans une fenêtre depuis la fiche personne ou la fiche entreprise (comme une carte Kanban).
+- S'ouvre dans une fenêtre depuis la fiche personne ou la fiche entreprise.
 - Montre : sens (IN/OUT), statut, date, titre, canal, description (affichée mise en forme), auteur, entreprise au moment de l'action, et un lien vers la personne.
 - Tout est modifiable sauf l'auteur et l'entreprise.
 

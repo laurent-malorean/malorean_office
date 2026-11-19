@@ -46,21 +46,22 @@ Les noms de la colonne « Dans le code » sont ceux des classes et des types ; l
 
 Code : `MindMap`, `Root`, `Node`.
 
-### Kanban
-| Concept | Définition |
-|---|---|
-| **Kanban** (tableau) | Type de page. Des colonnes, dans l'ordre, et des cartes ; chaque carte est **une page à elle**, rangée sous son tableau. |
-| **Colonne** | Un titre ; ses cartes sont celles qui la nomment, dans leur ordre (leur rang). La liste des colonnes est dans la page du tableau. Une colonne renommée garde ses cartes ; une colonne supprimée envoie les siennes à la corbeille. Les colonnes d'un Kanban et les étapes d'un CRM changent de la même façon : on donne la liste voulue, chaque colonne avec le nom qu'elle portait. | `ChangeColumns`, `ColumnChange`, `ColumnPlan` |
-| **Carte** | Une page sous son tableau : un titre, sa colonne, son rang, une description, des checklists, des commentaires, une couleur, une échéance et des tags facultatifs. On l'ajoute, la modifie, la déplace (dans une colonne, à une place), la supprime (corbeille). | `Card`, `CardEntry`, `AddCard`, `ChangeCard`, `MoveCard`, `DeleteCard`, `NotACard` |
-| **Rang** (d'une carte) | Sa place dans sa colonne. Une carte ajoutée va en dernier ; une carte lâchée prend la place où on la lâche. | `Card.rank`, `OrderCards` |
-| **Corps d'une carte** | Ce qu'une carte de Kanban et une action du CRM écrivent pareil : la description, puis les checklists, puis les commentaires ; et leurs tags et leur rang en propriétés. Le Kanban et le CRM le partagent ; un corps invalide (commentaire vide, checklist sans nom) est refusé. | `card_body`, `split_card_body`, `InvalidCard` |
-| **Tag** | Un mot court sur une carte de Kanban ou sur une action du CRM, plusieurs par carte ou par action ; sa couleur est tirée de son nom (la même partout). Se crée en l'ajoutant ; filtre le tableau (les tags d'un Kanban), ou le Kanban et « Ma semaine » d'un CRM (les tags de ses actions). | `Card.tags`, `Action.tags` |
-| **Échéance** (d'une carte) | Un jour facultatif, à partir duquel la carte est en retard (comme la date d'une action du CRM). Une carte de la **dernière colonne** est faite : elle garde sa date, jamais de retard. | `Card.due` |
-| **Checklist** | Des éléments à cocher, sur une carte de Kanban ou sur une action du CRM : un nom et des éléments, chacun coché ou non. Une carte ou une action peut en avoir plusieurs. |
-| **Commentaire** | Texte **signé et daté par le wiki**, jamais au nom d'un autre. Sur une carte de Kanban comme sur une action du CRM : le plus récent d'abord, l'auteur modifie et supprime les siens seulement. |
-| **Ancien tableau** | Un tableau d'avant, tout entier dans le texte de sa page (`## colonne`, `### carte`). Rangé en pages, une par carte, à sa première ouverture. | `legacy_board`, `arrange_board` |
+### Kanban (d'un CRM)
+| Concept | Définition | Dans le code |
+|---|---|---|
+| **Kanban** | L'onglet d'un CRM qui montre ses actions en colonnes, une par statut (TODO, ses étapes, Done, Cancel). Ce n'est **pas** un type de page : le type de page « Kanban » d'avant est retiré, le CRM le remplace. | — |
+| **Ancienne page Kanban** | Une page d'un tableau Kanban d'avant (ou d'une de ses cartes) : elle s'ouvre comme une page ordinaire, son texte et ses propriétés tels quels, ses cartes en sous-pages ; rien n'est perdu. | — |
+| **Carte** | Une action, telle qu'elle se montre dans une colonne du Kanban d'un CRM. | — |
+| **Colonne** | Un statut du CRM, dans le Kanban. Les étapes changent en donnant la liste voulue, chacune avec le nom qu'elle portait. | `ColumnChange`, `ColumnPlan` |
+| **Corps d'une action** | Ce qu'une action écrit dans le texte de sa page : la description, puis les checklists, puis les commentaires ; et ses tags et son rang en propriétés. Un corps invalide (commentaire vide, checklist sans nom) est refusé. | `card_body`, `split_card_body`, `InvalidCard` |
+| **Tag** | Un mot court sur une action du CRM, plusieurs par action ; sa couleur est tirée de son nom (la même partout). Se crée en l'ajoutant ; filtre le Kanban et « Ma semaine » d'un CRM. | `Action.tags` |
+| **Checklist** | Des éléments à cocher, sur une action du CRM : un nom et des éléments, chacun coché ou non. Une action peut en avoir plusieurs. | `Checklist` |
+| **Commentaire** | Texte **signé et daté par le wiki**, jamais au nom d'un autre, sur une action du CRM : le plus récent d'abord, l'auteur modifie et supprime les siens seulement. | `Comment` |
 
-Code : `Board`, `Column`, `Card`, `CardEntry`, `Checklist`, `Comment` ; `sign_page_comments` signe ceux d'une carte ou d'une action ; `order_pages` range les cartes et les actions d'une colonne. `checked_page` vérifie qu'une page est du type attendu (tableau, carte, CRM, fiche, projet) ; `card_entries` lit les cartes d'un tableau ou les actions d'un CRM, en laissant de côté celles rendues illisibles ou supprimées pendant la lecture.
+**Pourquoi le type de page Kanban a été retiré** : le Kanban d'un CRM faisait déjà tout ce que faisait un tableau Kanban (colonnes, cartes rangées à la main, couleur, tags, checklists, commentaires, ajout rapide, action sans personne ni sens). Deux modules presque identiques, c'étaient deux façons de faire la même chose, deux codes à tenir à jour et deux comportements qui finissaient par diverger. On garde le seul CRM : un tableau de tâches est un CRM dont les actions n'ont ni personne ni sens. Rien n'est converti : une ancienne page Kanban reste lisible comme une page ordinaire.
+
+Code : `sign_page_comments` signe les commentaires d'une action ; `order_pages` range les actions d'une colonne. `checked_page` vérifie qu'une page est du type attendu (CRM, fiche, projet) ; `card_entries` lit les actions d'un CRM, en laissant de côté celles rendues illisibles ou supprimées pendant la lecture.
+
 
 ### CRM
 | Concept | Définition |
@@ -145,9 +146,9 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 - **Branche** : un niveau de l'arborescence **≠** une branche git. Le wiki n'utilise pas les branches git.
 - **Action** : une action du CRM (IN / OUT) **≠** un geste de la personne ou de l'IA, qui s'appelle **intention**.
 - **Projet** : un projet **du CRM** (regroupe des actions, a une couleur) **≠** le « Projet » de la section 1 (réunit des workspaces, presque inutilisé). Dire « projet du CRM » quand le doute est possible.
-- **Tag ≠ projet** : un tag est un mot sur une carte de Kanban ou une action du CRM (plusieurs par carte ou par action, créé en l'ajoutant) ; un projet est un regroupement d'actions du CRM (un seul par action, avec une couleur, créé dans l'onglet Projets). Une action peut avoir un projet et des tags.
+- **Tag ≠ projet** : un tag est un mot sur une action du CRM (plusieurs par action, créé en l'ajoutant) ; un projet est un regroupement d'actions du CRM (un seul par action, avec une couleur, créé dans l'onglet Projets). Une action peut avoir un projet et des tags.
 - **Étape ≠ passage** : une **étape** est une colonne du Kanban d'un CRM ; un **passage** est un séjour d'une personne dans une entreprise (son parcours).
-- **Carte** : une carte de Kanban **≠** une carte mentale. Dire « carte mentale » en entier ; « carte » seule = Kanban.
+- **Carte** : une carte du Kanban d'un CRM (une action) **≠** une carte mentale. Dire « carte mentale » en entier ; « carte » seule = une action dans le Kanban.
 - **Séparateur** : le trait horizontal d'un bloc `---` **≠** un repère de colonne (`:::`). Dire « séparateur » pour le trait, « repère de colonne » pour les colonnes.
 - **Fiche** : une page d'un CRM **≠** une page ordinaire.
 - **Entreprise / NODATA** : NODATA n'est pas une entreprise, c'est l'absence d'entreprise.

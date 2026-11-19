@@ -1,5 +1,5 @@
-"""Dictée vocale : un bouton micro sur les champs de texte (description d'une action CRM, description d'une carte
-Kanban, Markdown d'une page…). Le texte s'insère à la position du curseur. Le micro n'existe pas ici : une fausse
+"""Dictée vocale : un bouton micro sur les champs de texte (description d'une action CRM,
+Markdown d'une page…). Le texte s'insère à la position du curseur. Le micro n'existe pas ici : une fausse
 reconnaissance vocale, que le test pilote, remplace celle du navigateur."""
 
 import re
@@ -9,7 +9,6 @@ from playwright.sync_api import expect
 CRM = "accueil/glossaire-metier/clients.md"
 JEAN = "accueil/glossaire-metier/clients/personnes/jean-dupont.md"
 ACTIONS = "accueil/glossaire-metier/clients/actions"
-BOARD = "accueil/glossaire-metier/projet.md"
 
 FAUSSE_VOIX = """
 window.__voix = {
@@ -103,22 +102,6 @@ def test_the_dictated_text_goes_where_the_caret_is_and_replaces_the_selection(wi
     description.evaluate("(t) => t.setSelectionRange(6, 12)")
     dire(page, "centre")
     expect(description).to_have_value("début centre fin")
-
-
-def test_the_description_of_a_kanban_card_is_dictated(wiki):
-    wiki.page.add_init_script(FAUSSE_VOIX)
-    wiki.ecrire(BOARD, "---\ntitle: Projet\ntype: kanban\n---\n## À faire\n\n### Préparer la démo\n")
-    wiki.ecrire("accueil/glossaire-metier.md", wiki.fichier("accueil/glossaire-metier.md") + "\n[Projet](glossaire-metier/projet.md)\n")
-    page = wiki.ouvrir("accueil/glossaire-metier/projet", "Projet")
-    page.locator(".kanban-card", has_text="Préparer la démo").click()
-    dialog = page.locator("dialog.kanban-dialog[open]")
-
-    dialog.get_by_role("button", name="Modifier la description").click()
-    dialog.locator(".kanban-section", has=page.locator(".kanban-description-input")).get_by_role("button", name="Dicter").click()
-    dire(page, "prévoir les slides")
-    expect(dialog.locator(".kanban-description-input")).to_have_value("Prévoir les slides")
-    dialog.get_by_role("button", name="Enregistrer la description").click()
-    saved(wiki, BOARD.replace(".md", "/preparer-la-demo.md"), "Prévoir les slides")  # la page de la carte
 
 
 def test_the_state_of_the_dictation_is_shown_under_the_field(wiki):

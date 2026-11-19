@@ -17,7 +17,7 @@ from wiki.application.ports import (
     WorkspaceNotFound,
 )
 from wiki.domain.model import PageId
-from wiki.domain.kanban import CARD_TYPE, Card
+from wiki.domain.mindmap import MINDMAP_TYPE, MindMap, Node, Root
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
 DOC = PageId.parse("doc")
@@ -161,14 +161,14 @@ def test_a_property_is_set_then_removed(repo):
 
 def test_a_typed_page_is_read_back_and_checks_its_version(repo):
     version = repo.get_page("doc", NOTES).version
-    changed = Card("Écrire", "Le texte.", column="À faire", rank=1)
+    changed = MindMap((Root(Node("Écrire", note="Le texte."), 0, 0),))
 
-    new_version = repo.write_typed("doc", NOTES, CARD_TYPE, changed, version)
+    new_version = repo.write_typed("doc", NOTES, MINDMAP_TYPE, changed, version)
 
-    assert repo.read_typed("doc", NOTES, CARD_TYPE) == (changed, new_version)
+    assert repo.read_typed("doc", NOTES, MINDMAP_TYPE) == (changed, new_version)
     assert new_version != version
     with pytest.raises(VersionConflict):
-        repo.write_typed("doc", NOTES, CARD_TYPE, Card("Autre"), version)
+        repo.write_typed("doc", NOTES, MINDMAP_TYPE, MindMap(()), version)
 
 
 # --- Titres, liens, texte ---

@@ -1,5 +1,5 @@
 """Assemblage de l'API HTTP : connexion (sessions, clés d'API), limites, en-têtes de sécurité, cycle de vie, serveur
-MCP ; les routes sont rangées par sujet (pages, corbeille, historique, pièces jointes, cartes mentales, Kanban, CRM),
+MCP ; les routes sont rangées par sujet (pages, corbeille, historique, pièces jointes, cartes mentales, CRM),
 chacune n'appelant que des cas d'usage."""
 
 from __future__ import annotations
@@ -16,7 +16,6 @@ from wiki.api.crm import crm_routes
 from wiki.api.errors import install_error_handlers
 from wiki.api.events import ChangeHub
 from wiki.api.history import history_routes
-from wiki.api.kanbans import kanban_routes
 from wiki.api.lifecycle import Lifecycle
 from wiki.api.limits import BodySizeLimit
 from wiki.api.login import PUBLIC_ROUTES, Login, install_login, login_routes
@@ -102,7 +101,6 @@ def create_app(  # noqa: PLR0913 — l'assemblage : un réglage par paramètre, 
     app.include_router(login_routes(login))
     install_error_handlers(app)
     app.include_router(mindmap_routes(repository))
-    app.include_router(kanban_routes(repository))
     app.include_router(crm_routes(repository))
     app.include_router(page_routes(repository, hub, pdf_import, page_import))
     app.include_router(history_routes(repository, history))

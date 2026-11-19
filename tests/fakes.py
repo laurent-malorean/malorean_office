@@ -17,7 +17,7 @@ class InMemoryWorkspaceRepository:
         self._sources: dict[tuple[str, PageId], str] = {}
         self._files: dict[tuple[str, str], bytes] = {}
         self._texts: dict[tuple[str, PageId], str] = {}
-        self._typed: dict = {}  # contenu des pages d'un type (Kanban, carte mentale…)
+        self._typed: dict = {}  # contenu des pages d'un type (carte mentale, CRM…)
         self._trash: dict[tuple[str, str], tuple[TrashEntry, dict[PageId, Page]]] = {}
         self._intents: dict[str, dict[str, dict]] = {}  # le journal des gestes en cours, par workspace
 

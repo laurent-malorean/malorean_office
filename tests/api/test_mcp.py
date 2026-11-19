@@ -79,7 +79,6 @@ def test_lists_the_tools_with_read_and_write_hints(client):
         "search_pages", "get_page_tree", "read_page", "create_page", "append_to_page", "replace_page", "set_page_property",
         "set_transcript", "move_page", "replace_section", "rename_page", "delete_page", "restore_page", "list_workspaces",
         "read_mindmap", "create_mindmap", "add_mindmap_node", "update_mindmap_node", "move_mindmap_node", "delete_mindmap_node",
-        "create_kanban", "read_kanban", "add_kanban_card", "update_kanban_card", "move_kanban_card",
         "create_crm", "read_crm", "read_crm_person", "read_crm_company", "create_crm_company", "create_crm_person",
         "change_crm_company", "add_crm_action", "update_crm_action",
     }
@@ -87,7 +86,6 @@ def test_lists_the_tools_with_read_and_write_hints(client):
     assert tools["replace_page"]["annotations"]["destructiveHint"] is True
     assert tools["delete_page"]["annotations"]["destructiveHint"] is True
     assert tools["read_mindmap"]["annotations"]["readOnlyHint"] is True
-    assert tools["read_kanban"]["annotations"]["readOnlyHint"] is True
     assert tools["delete_mindmap_node"]["annotations"]["destructiveHint"] is True
     assert tools["read_crm"]["annotations"]["readOnlyHint"] is True
     assert tools["update_crm_action"]["annotations"]["destructiveHint"] is False
@@ -278,13 +276,12 @@ def test_reading_a_mindmap_says_it_is_one(client, repo):
     assert call(client, "read_page", page="accueil")["structuredContent"]["mindmap"] is False
 
 
-def test_reading_a_kanban_says_it_is_one(client, repo):
+def test_a_former_kanban_board_reads_as_an_ordinary_page(client, repo):
     from wiki.domain.model import Property
 
     repo.set_properties("doc", "accueil/architecture", (Property("type", "kanban"),))
 
-    assert call(client, "read_page", page="accueil/architecture")["structuredContent"]["kanban"] is True
-    assert call(client, "read_page", page="accueil")["structuredContent"]["kanban"] is False
+    assert "kanban" not in call(client, "read_page", page="accueil/architecture")["structuredContent"]
 
 
 def test_the_former_chatgpt_api_is_gone(client):

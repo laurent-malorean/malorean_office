@@ -1,6 +1,6 @@
-// Un tableau de colonnes de cartes, partagé par le Kanban et le CRM : la carte qu'on glisse, la liste de cartes d'une
-// colonne où on la lâche, la place où elle tombe. Ce que devient une carte lâchée est l'affaire de chaque écran (le
-// Kanban la déplace et enregistre le tableau ; le CRM change le statut de l'action).
+// Un tableau de colonnes de cartes, partagé par le Kanban et « Ma semaine » du CRM : la carte qu'on glisse, la liste de
+// cartes d'une colonne où on la lâche, la place où elle tombe. Ce que devient une carte lâchée est l'affaire de l'écran
+// (le Kanban change le statut de l'action, « Ma semaine » sa date).
 
 import { cardProgress } from "./kanban-board.js";
 import { el } from "./dom.js";
@@ -25,7 +25,7 @@ export function cardTile({ className, children, label, onOpen, onDragStart, drag
 // de l'écran qui la pose (sa mise en page).
 export const duePill = (flag, where) => el("span", { class: `due-pill ${flag.kind} ${where}`, title: "Échéance" }, [flag.text]);
 
-// Les repères d'une carte fermée, comme sur une carte de Kanban : l'échéance (due : sa pastille), une description (≡),
+// Les repères d'une carte fermée : l'échéance (due : sa pastille), une description (≡),
 // l'avancement des checklists (« 1/3 ») et le nombre de commentaires. item : une carte ou une action ; what : « carte » ou
 // « action ». Rend la ligne de repères, ou rien sans aucun.
 export function cardBadges(item, { what, due = null }) {
