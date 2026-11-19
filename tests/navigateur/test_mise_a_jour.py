@@ -32,6 +32,18 @@ def test_while_editing_a_banner_offers_to_reload_instead(wiki):
     expect(banner).to_have_count(0)
 
 
+def test_an_open_markdown_editor_is_not_closed_even_without_changes(wiki):
+    page = wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
+    page.wait_for_timeout(800)
+    page.click("#edit-button")
+    expect(page.locator(".source-textarea")).to_be_visible()
+
+    wiki.ecrire(PAGE, ENTETE + "Changé ailleurs.\n")
+
+    expect(page.locator(".page-changed")).to_contain_text("modifiée ailleurs", timeout=8000)
+    expect(page.locator(".source-textarea")).to_be_visible()
+
+
 def test_changes_to_other_pages_do_not_reload_this_one(wiki):
     page = wiki.ouvrir("accueil/glossaire-metier", "Glossaire métier")
     page.wait_for_timeout(800)

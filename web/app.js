@@ -9,7 +9,7 @@ import { notify } from "./notify.js";
 import { confirmDialog } from "./confirm.js";
 import { renderProperties } from "./properties.js";
 import { watchWorkspace } from "./live.js";
-import { closeSourceEditor, hasUnsavedChanges, openSourceEditor } from "./source-editor.js";
+import { closeSourceEditor, hasUnsavedChanges, isSourceEditorOpen, openSourceEditor } from "./source-editor.js";
 
 const content = $("content");
 const breadcrumb = $("breadcrumb");
@@ -377,7 +377,8 @@ async function checkForNewVersion(workspace, page) {
     return; // page supprimée, connexion perdue… : la prochaine navigation le dira
   }
   if (latest.version === currentVersion(page)) return; // c'est notre propre enregistrement, déjà affiché
-  if (hasUnsavedChanges() || hasUnsavedBlock() || document.querySelector(".block-editing")) {
+  // Un éditeur ouvert, même sans modification, n'est pas refermé sous les yeux de la personne.
+  if (isSourceEditorOpen() || hasUnsavedChanges() || hasUnsavedBlock() || document.querySelector(".block-editing")) {
     showChangedBanner();
   } else {
     route();

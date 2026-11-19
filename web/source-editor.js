@@ -8,6 +8,10 @@ export function hasUnsavedChanges() {
   return current?.dirty() ?? false;
 }
 
+export function isSourceEditorOpen() {
+  return current !== null;
+}
+
 export function closeSourceEditor() {
   current = null;
 }
