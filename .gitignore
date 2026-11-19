@@ -15,3 +15,6 @@ _SECRET
 
 # Configuration locale (clé de signature des sessions)
 .env
+
+# Fichiers du Finder (macOS)
+.DS_Store

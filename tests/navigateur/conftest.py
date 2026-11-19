@@ -86,8 +86,9 @@ class Wiki:
 @pytest.fixture
 def wiki(serveur: str, racine: Path, page: Page):
     for entry in racine.iterdir():
-        shutil.rmtree(entry)
-    shutil.copytree(DONNEES, racine, dirs_exist_ok=True)
+        shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
+    # Les fichiers cachés ajoutés par le système (.DS_Store du Finder…) ne font pas partie des données.
+    shutil.copytree(DONNEES, racine, dirs_exist_ok=True, ignore=shutil.ignore_patterns(".*"))
     page.set_viewport_size({"width": 1200, "height": 900})
     page.on("dialog", lambda dialog: dialog.accept())
     erreurs: list[str] = []

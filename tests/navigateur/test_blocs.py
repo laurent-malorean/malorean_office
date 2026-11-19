@@ -231,6 +231,8 @@ def test_an_empty_line_opens_empty_and_backspace_removes_it(wiki):
     expect(page.locator(".block-textarea")).to_have_value("")
     page.keyboard.press("Backspace")
 
+    # Pendant la saisie, la ligne est remplacée par la zone de texte : on attend la page redessinée.
+    expect(page.locator(".block-textarea")).to_have_count(0)
     expect(page.locator(".blocks [data-block]")).to_have_count(2)
     assert wiki.corps("accueil/glossaire-metier.md") == "Avant.\n\nAprès.\n"
 
