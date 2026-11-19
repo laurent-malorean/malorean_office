@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionLine, actionsOf, boardColumns, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, openLabel,
+  actionLine, actionsOf, allOfStatus, boardColumns, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, lateLabel, openCount, openLabel,
   keptProjects, projectForNewAction, splitActions, toggleProject, today, visibleActions,
 } from "../../web/crm-model.js";
 
@@ -53,17 +53,22 @@ test("le Kanban des actions : une colonne par statut, chacune de la plus ancienn
   ]);
 });
 
-test("Done et Cancel ne montrent que les 30 derniers jours ; une action en cours, toujours", () => {
+test("Done et Cancel ne montrent que les 10 plus récentes, la plus récente d'abord, avec leur total ; une action en cours, toujours", () => {
+  const closed = Array.from({ length: 12 }, (_, i) => ({ title: `d${i}`, status: "Done", date: `2026-10-${String(i + 1).padStart(2, "0")}` }));
+  const actions = [...closed, { title: "annulée", status: "Cancel", date: "2020-01-01" }, { title: "oubliée", status: "TODO", date: "2025-01-01" }];
+  const columns = Object.fromEntries(boardColumns(actions, "2026-10-26").map((c) => [c.status, c]));
+  assert.deepEqual(columns.Done.cards.map((a) => a.title), ["d11", "d10", "d9", "d8", "d7", "d6", "d5", "d4", "d3", "d2"]);
+  assert.equal(columns.Done.total, 12);
+  assert.deepEqual(columns.Cancel.cards.map((a) => a.title), ["annulée"]);
+  assert.deepEqual(columns.TODO.cards.map((a) => a.title), ["oubliée"]);
+  assert.equal(columns.TODO.total, 1);
+});
+
+test("toutes les actions d'un statut terminé, la plus récente d'abord", () => {
   const actions = [
-    { title: "vieille", status: "Done", date: "2026-09-25" },
-    { title: "limite", status: "Done", date: "2026-09-26" },
-    { title: "annulée", status: "Cancel", date: "2026-01-01" },
-    { title: "oubliée", status: "TODO", date: "2025-01-01" },
+    { title: "a", status: "Done", date: "2026-10-01" }, { title: "b", status: "Done", date: "2026-10-03" }, { title: "c", status: "Cancel", date: "2026-10-05" },
   ];
-  const columns = Object.fromEntries(boardColumns(actions, "2026-10-26").map((c) => [c.status, c.cards.map((a) => a.title)]));
-  assert.deepEqual(columns.Done, ["limite"]);
-  assert.deepEqual(columns.Cancel, []);
-  assert.deepEqual(columns.TODO, ["oubliée"]);
+  assert.deepEqual(allOfStatus(actions, "Done").map((a) => a.title), ["b", "a"]);
 });
 
 test("le nombre d'actions en cours, en tout ou d'une personne, et son libellé", () => {

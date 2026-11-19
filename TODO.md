@@ -162,7 +162,7 @@ Ordre voulu : du plus simple au plus gros. Chaque tâche : ontologie, test, code
 Décidées avec toi ; pas retenues pour l'instant : actions récurrentes, projets pour les IA (55), dictée, suppression/renommage par les IA.
 
 - [x] 60. IA — les retards : la lecture d'un CRM dit quelles actions sont en retard (de combien de jours) et lesquelles sont à faire aujourd'hui ; `docs/mcp.md` à jour dans le même commit
-- [ ] 61. Kanban — Done et Cancel n'affichent que les 10 plus récentes ; un lien « Voir tout » mène à une page dédiée qui les liste toutes
+- [x] 61. Kanban — Done et Cancel n'affichent que les 10 plus récentes ; un lien « Voir tout » mène à une page dédiée qui les liste toutes
 - [ ] 62. Vue « Ma journée » : les actions en retard et à faire aujourd'hui de tous les CRM, au même endroit
 - [ ] 63. Historique d'une action : qui a changé son statut ou sa date, et quand
 - [ ] 64. Kanban — recherche d'une action par mot, filtre par personne et par entreprise (en plus des projets)

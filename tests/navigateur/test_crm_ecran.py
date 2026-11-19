@@ -177,7 +177,8 @@ def test_the_crm_shows_its_actions_in_a_kanban_by_status(wiki):
     expect(page.locator(".crm-board .kanban-column-title")).to_have_text(["TODO", "Progress", "WaitingFor", "Done", "Cancel"])
     expect(board_column(page, "TODO").locator(".crm-card-title")).to_have_text(["Demande de devis"])
     expect(board_column(page, "TODO").locator(".crm-card-person")).to_have_text(["Jean Dupont · NODATA"])
-    expect(board_column(page, "Done").locator(".kanban-card")).to_have_count(0)  # plus de 30 jours
+    expect(board_column(page, "Done").locator(".kanban-card")).to_have_count(1)
+    expect(board_column(page, "Done").get_by_role("button", name=re.compile("Voir tout"))).to_have_count(0)  # moins de 10
 
 
 def test_dragging_an_action_to_another_column_changes_its_status(wiki):
@@ -513,3 +514,20 @@ def test_the_companies_tab_is_a_tree_company_then_people_then_open_actions(wiki)
         re.compile("Relance"), re.compile("Rappel"), re.compile("Appel")])
     expect(page.locator(".crm-companies .crm-action.late")).to_have_count(2)
     expect(page.locator(".crm-companies .crm-action.today")).to_have_count(1)
+
+
+def test_done_shows_its_ten_most_recent_then_a_page_lists_them_all(wiki):
+    days = [(date.today() - timedelta(days=i)).isoformat() for i in range(12)]
+    open_jean(wiki, *[(f"fait-{i}", f"Fait {i}", "OUT", "Done", day) for i, day in enumerate(days)])
+    page = wiki.ouvrir("accueil/glossaire-metier/clients", "Clients")
+
+    done = board_column(page, "Done")
+    expect(done.locator(".kanban-card")).to_have_count(10)
+    expect(done.locator(".crm-card-title").first).to_have_text("Fait 0")  # la plus récente en haut
+    expect(done.locator(".kanban-count")).to_have_text("12")
+    done.get_by_role("button", name="Voir tout (12)").click()
+
+    expect(page.get_by_role("heading", name="Done · 12 actions")).to_be_visible()
+    expect(page.locator(".crm-status-page .crm-action")).to_have_count(12)
+    page.get_by_role("button", name="← Kanban").click()
+    expect(page.locator(".crm-board")).to_be_visible()

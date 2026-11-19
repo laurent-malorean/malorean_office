@@ -89,7 +89,7 @@ CRM (un ou plusieurs par workspace)
 
 - **Onglet Kanban** (ouvert d'office) : les actions du CRM, une colonne par statut, TODO, Progress, WaitingFor, Done, Cancel.
   - **Glisser une action** d'une colonne à l'autre change son statut (un seul fichier écrit : celui de l'action).
-  - Done et Cancel ne montrent que les actions des **30 derniers jours** (les plus anciennes restent sur la fiche de la personne).
+  - Done et Cancel ne montrent que leurs **10 actions les plus récentes**, la plus récente en haut. S'il y en a davantage, un bouton **« Voir tout (N) »** au pied de la colonne ouvre une **page dédiée** qui les liste toutes (la plus récente d'abord), avec « ← Kanban » pour revenir ; un clic sur une action l'ouvre dans la même fenêtre. Le nombre dans l'en-tête de la colonne reste le total.
   - Dans chaque colonne, par date, la plus ancienne d'abord.
   - **Retard** : une action en cours est **en retard à partir du jour qui suit sa date** ; une action faite (Done) ou annulée (Cancel) ne l'est jamais. Sa carte porte une **pastille rouge « En retard de N jours »** (« de 1 jour » le lendemain) à la place de la date, et un **fond rouge très léger** ; la barre de gauche reste bleue (IN) ou verte (OUT).
   - **À faire aujourd'hui** : une action en cours dont la date est aujourd'hui porte une **pastille orange « À faire aujourd'hui »** et un fond orange très léger.

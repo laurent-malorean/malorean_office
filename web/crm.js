@@ -10,7 +10,7 @@ import { pageUrl } from "./api-client.js";
 import { el, pageHref } from "./dom.js";
 import { cardList, cardTile } from "./board-view.js";
 import {
-  actionsOf, boardColumns, filterCompanies, filterPeople, initialStatus, isDueToday, keptProjects, lateCount, lateDays, lateLabel, openByUrgency, openCount, openLabel,
+  actionsOf, allOfStatus, boardColumns, filterCompanies, filterPeople, initialStatus, isDueToday, keptProjects, lateCount, lateDays, lateLabel, openByUrgency, openCount, openLabel,
   projectForNewAction, toggleProject, today, urgencyOf, visibleActions,
 } from "./crm-model.js";
 import { actionBody, actionDialog, actionItems, actionOpener, nameInput, openActionDialog, projectTag, send } from "./crm-parts.js";
@@ -62,10 +62,13 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   const companies = el("div", { class: "crm-companies" });
   const tabs = Object.fromEntries(TABS.map(([key, label]) => [key, el("button", { type: "button", role: "tab", class: "crm-tab", onclick: () => show(key) }, [label])]));
   const count = el("span", { class: "crm-open-count" });
+  const statusPage = el("div", { class: "crm-status-page" }); // toutes les actions d'un statut terminé (« Voir tout »)
+  let statusShown = null;
   const panels = {
     kanban: el("div", { role: "tabpanel", "aria-label": "Kanban" }, [filter, board]),
     people: el("div", { role: "tabpanel", "aria-label": "Personnes" }, [el("div", { class: "crm-toolbar" }, [search, newPerson.button]), newPerson.row, people]),
     companies: el("div", { role: "tabpanel", "aria-label": "Entreprises" }, [el("div", { class: "crm-toolbar" }, [searchCompany, newCompany.button]), newCompany.row, companies]),
+    status: el("div", { role: "tabpanel", "aria-label": "Actions terminées" }, [statusPage]),
     projects: el("div", { role: "tabpanel", "aria-label": "Projets" }, [el("div", { class: "crm-toolbar" }, [projects.toolbar]), projects.row, projects.rows]),
   };
   container.replaceChildren(el("div", { class: "crm-tabs", role: "tablist" }, [...Object.values(tabs), count]), ...Object.values(panels), dialog);
@@ -73,10 +76,10 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   function show(name) {
     tab = name;
     for (const [key, button] of Object.entries(tabs)) {
-      button.setAttribute("aria-selected", String(key === tab));
-      button.classList.toggle("chosen", key === tab);
-      panels[key].hidden = key !== tab;
+      button.setAttribute("aria-selected", String(key === tab || (tab === "status" && key === "kanban")));
+      button.classList.toggle("chosen", key === tab || (tab === "status" && key === "kanban"));
     }
+    for (const [key, panel] of Object.entries(panels)) panel.hidden = key !== tab;
   }
 
   function render() {
@@ -85,6 +88,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
     count.classList.toggle("none", open === 0);
     renderFilter();
     renderBoard();
+    renderStatusPage();
     renderPeople();
     renderCompanies();
     projects.render(crm);
@@ -121,17 +125,37 @@ export async function attachCrm({ container, workspace, pageId, api }) {
   function renderBoard() {
     const day = today();
     board.replaceChildren(
-      ...boardColumns(visibleActions(crm.actions, selected), day).map(({ status, cards }) =>
+      ...boardColumns(visibleActions(crm.actions, selected)).map(({ status, cards, total }) =>
         el("section", { class: "kanban-column" }, [
           el("div", { class: "kanban-column-header" }, [
             el("h2", { class: "kanban-column-title" }, [status]),
-            el("span", { class: "kanban-count" }, [String(cards.length)]),
+            el("span", { class: "kanban-count" }, [String(total)]),
             ...lateInColumn(cards, day),
           ]),
           cardList(cards.map((a) => actionCard(a, day)), { accepts: () => dragging !== null, onDrop: () => drop(status) }),
+          ...(total > cards.length ? [el("button", { type: "button", class: "kanban-more", onclick: () => openStatusPage(status) }, [`Voir tout (${total})`])] : []),
           el("button", { type: "button", class: "kanban-add-card", "aria-label": "Ajouter une action", onclick: () => newAction(status) }, ["+ Ajouter une action"]),
         ]),
       ),
+    );
+  }
+
+  // La page d'un statut terminé : toutes ses actions (celles du filtre par projets), la plus récente d'abord.
+  function openStatusPage(status) {
+    statusShown = status;
+    renderStatusPage();
+    show("status");
+  }
+
+  function renderStatusPage() {
+    if (!statusShown) return;
+    const actions = allOfStatus(visibleActions(crm.actions, selected), statusShown);
+    statusPage.replaceChildren(
+      el("div", { class: "crm-status-head" }, [
+        el("button", { type: "button", class: "crm-status-back", onclick: () => show("kanban") }, ["← Kanban"]),
+        el("h2", {}, [`${statusShown} · ${plural(actions.length, "action")}`]),
+      ]),
+      actionItems(actions, openAction, "Aucune action."),
     );
   }
 
