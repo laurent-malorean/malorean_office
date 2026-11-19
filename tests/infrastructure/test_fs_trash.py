@@ -267,3 +267,25 @@ def test_a_bin_entry_id_that_is_a_plain_file_is_not_found(root, repo):
 
     with pytest.raises(TrashEntryNotFound):
         repo.restore_page("doc", "parasite", ARCHI)
+
+
+def test_a_restore_that_fails_halfway_leaves_the_entry_whole_in_the_bin(root, repo, monkeypatch):
+    from wiki.infrastructure.markdown_fs import repository
+
+    entry = repo.trash_page("doc", ARCHI)
+    replace = os.replace
+
+    def children_cannot_move(source, destination):
+        if Path(source).is_dir():
+            raise PermissionError(source)
+        replace(source, destination)
+
+    monkeypatch.setattr(repository.os, "replace", children_cannot_move)
+    with pytest.raises(PermissionError):
+        repo.restore_page("doc", entry.id, PageId.parse("accueil"))
+    monkeypatch.setattr(repository.os, "replace", replace)
+
+    assert not repo.page_exists("doc", ARCHI)
+    assert [e.pages for e in repo.list_trash("doc")] == [2]
+    assert repo.restore_page("doc", entry.id, PageId.parse("accueil")) == ARCHI
+    assert repo.page_exists("doc", API)

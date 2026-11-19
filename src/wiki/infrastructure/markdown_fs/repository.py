@@ -205,10 +205,21 @@ class FileSystemWorkspaceRepository:
             ):
                 raise AlreadyExists(name)
             folder.mkdir(exist_ok=True)
-            os.replace(entry_dir / f"{name}{_EXTENSION}", folder / f"{name}{_EXTENSION}")
-            if (entry_dir / name).is_dir():
-                os.replace(entry_dir / name, folder / name)
-            (entry_dir / _TRASH_META).unlink()
+            page_file = f"{name}{_EXTENSION}"
+            moves = [(entry_dir / page_file, folder / page_file), (entry_dir / name, folder / name)]
+            try:
+                for source, destination in moves:
+                    if source.exists():
+                        os.replace(source, destination)
+                (entry_dir / _TRASH_META).unlink()
+            except BaseException:
+                # Échec en cours de route : l'entrée reste entière dans la corbeille, restaurable plus tard.
+                for source, destination in moves:
+                    if destination.exists() and not source.exists():
+                        os.replace(destination, source)
+                if not any(folder.iterdir()):
+                    folder.rmdir()
+                raise
             entry_dir.rmdir()
             restored = parent_id.child(name)
             if restored != original:
@@ -217,7 +228,8 @@ class FileSystemWorkspaceRepository:
 
     def _rebase_links(self, path: Path, original: PageId, restored: PageId) -> None:
         """Une page restaurée ailleurs : ses liens, et ceux de ses enfants, sont récrits depuis leur nouvelle place.
-        Les fichiers cachés (ou dans un dossier caché) et ceux qui ne sont pas en UTF-8 ne sont pas des pages : ignorés."""
+        Les fichiers cachés (ou dans un dossier caché) et ceux qui ne sont pas en UTF-8 ne sont pas des pages : ignorés.
+        Une page qu'on ne peut pas récrire garde ses liens : la restauration, elle, est faite."""
         folder = path.with_suffix("")
         children = (child.relative_to(folder) for child in sorted(folder.rglob(f"*{_EXTENSION}")))
         pages = [(path, restored)] + [
@@ -229,12 +241,12 @@ class FileSystemWorkspaceRepository:
             old_id = PageId(original.segments + page_id.segments[len(restored.segments) :])
             try:
                 raw = file.read_text(encoding="utf-8")
-            except UnicodeDecodeError:
-                continue
-            header, body = split_header(raw)
-            rebased = rebase_links(body, old_id, page_id, (original, restored))
-            if rebased != body:
-                _write_atomically(file, header + rebased)
+                header, body = split_header(raw)
+                rebased = rebase_links(body, old_id, page_id, (original, restored))
+                if rebased != body:
+                    _write_atomically(file, header + rebased)
+            except (UnicodeDecodeError, OSError):
+                continue  # la page est restaurée ; seuls ses liens restent à reprendre à la main
 
     def _trash_entry(self, entry_dir: Path) -> TrashEntry:
         meta = json.loads((entry_dir / _TRASH_META).read_text(encoding="utf-8"))
