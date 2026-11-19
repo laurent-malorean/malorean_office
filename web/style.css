@@ -698,3 +698,7 @@ ol.block-list ol.block-list ol.block-list { list-style: lower-roman; }
 .link-file::before { content: "📎"; font-size: 0.9em; margin-right: 4px; text-decoration: none; display: inline-block; }
 .block-attachment .link-file { display: inline-block; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; text-decoration: none; color: var(--fg); }
 .block-attachment .link-file:hover { background: var(--hover); }
+
+/* « /pdf » : adresse et titre côte à côte */
+.pdf-import { display: flex; gap: 8px; align-items: center; }
+.pdf-import .page-create-input { flex: 1; min-width: 0; }

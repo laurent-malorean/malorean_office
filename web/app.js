@@ -387,6 +387,24 @@ function renderPage(workspace, page, root) {
   });
   renderBacklinks(workspace, page, children);
   renderOutline();
+  watchPendingTranscript(workspace, page);
+}
+
+// Page importée d'un PDF : tant que la transcription n'est pas prête, la page se relit d'elle-même
+// (jamais pendant une modification).
+const TRANSCRIPT_PENDING = "_Transcription en cours…_";
+let transcriptTimer = null;
+
+function watchPendingTranscript(workspace, page) {
+  clearTimeout(transcriptTimer);
+  if (!page.sources.some((source) => source.includes(TRANSCRIPT_PENDING))) return;
+  const hash = location.hash;
+  transcriptTimer = setTimeout(async () => {
+    if (location.hash !== hash || hasUnsavedChanges() || hasUnsavedBlock() || document.querySelector(".block-editing")) {
+      return watchPendingTranscript(workspace, page);
+    }
+    route();
+  }, 3000);
 }
 
 // --- Table des matières : tous les titres de la page, toujours dépliés ---

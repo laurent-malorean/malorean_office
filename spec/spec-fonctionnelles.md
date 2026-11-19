@@ -107,7 +107,19 @@ Pas de soulignement.
 
 - Un lien vers une page est un **lien ordinaire placé dans le texte** (paragraphe, puce…), pas un type de bloc à part.
 
-### 2.6 Pièce jointe
+### 2.6 Importer un PDF depuis son adresse
+
+- En une action (menu « / » : **« /pdf »**, API, ChatGPT, MCP), on donne **l'adresse d'un PDF** et le **titre** de la page à créer.
+- La page créée a cette forme : la **source** (l'adresse) dans ses propriétés ; une section **« Raw »** avec le PDF original en pièce jointe ; une section **« Transcript »** avec le texte du PDF en Markdown.
+- La page est créée **tout de suite** ; la transcription, longue sur un petit ordinateur, arrive **quelques instants plus tard** (« Transcription en cours… » en attendant ; la page se met à jour d'elle-même).
+- Depuis l'interface, la page se crée à l'endroit du « / » ; depuis une IA, sous la page qu'elle indique (la page principale à défaut).
+- **Seulement les PDF** : une autre adresse est refusée (la page web viendra ensuite).
+- Le titre est obligatoire ; un titre déjà pris par une page voisine est refusé, avant tout téléchargement.
+- Une adresse du **réseau local** (la machine, la box, les appareils de la maison) est refusée.
+- Mêmes limites que les pièces jointes (taille).
+- Un **PDF scanné** (des images sans texte) donne « Aucun texte trouvé » : pas de reconnaissance de caractères dans cette version.
+
+### 2.7 Pièce jointe
 
 - On joint **un fichier de tout type** (PDF, image, tableur…) à une page, depuis le menu « / » ou le « + » : choix « Pièce jointe », puis le fichier.
 - Un **bloc** apparaît à cet endroit, avec le nom du fichier. **Cliquer dessus ouvre le fichier** (ou le télécharge, selon son type). Pas d'aperçu dans la page pour l'instant.

@@ -36,6 +36,8 @@
   - Ajouter, modifier ou retirer une propriété texte d'une page (comme dans Obsidian), refusé si la page a changé entre-temps.
 - Joindre un fichier
   - Ranger un fichier avec la page et insérer son bloc à un endroit de la page.
+- Importer un PDF depuis son adresse
+  - Créer, à un endroit de la page, une page « source, Raw, Transcript » : le PDF joint et son texte en Markdown (transcrit en arrière-plan).
 - Ouvrir une pièce jointe
   - Obtenir le fichier, sans qu'il puisse rien exécuter dans le wiki.
 - Créer une page enfant
@@ -76,3 +78,5 @@ Une clé d'API ne donne accès qu'à un workspace : le préciser est alors inuti
   - Réécrire tout le contenu, refusé si la page a changé depuis sa lecture.
 - Changer une propriété
   - Ajouter, modifier ou retirer une propriété texte d'une page, par exemple sa source.
+- Importer un PDF
+  - Créer une page « source, Raw, Transcript » à partir de l'adresse d'un PDF.

@@ -233,3 +233,10 @@ Historique et plan des versions successives. Référence fonctionnelle complète
     - 200 Mo par fichier (réglable : `WIKI_MAX_ATTACHMENT_MB`), reçus au fil de l'eau.
     - Fichiers réservés aux connectés et ouverts sans rien pouvoir exécuter. Supprimer le bloc garde le fichier.
     - Pas d'accès des IA aux pièces jointes dans cette version.
+
+33. **Importer un PDF depuis son adresse** — *terminée*
+    - « /pdf » dans l'interface, `importPdf` (ChatGPT), `import_pdf` (MCP), route de l'API : adresse + titre → page « source, Raw, Transcript ».
+    - Page créée tout de suite, transcription en arrière-plan (une à la fois) ; la page se met à jour d'elle-même.
+    - Seulement les PDF ; adresses du réseau local refusées ; titre vérifié avant le téléchargement.
+    - pymupdf4llm : mode léger par défaut (mesuré ~200 Mo), modèle de mise en page en option (~500 Mo, risqué sur un Pi 3 : à mesurer sur la machine). Pas d'OCR.
+    - Prochaine étape : la page web (trafilatura).

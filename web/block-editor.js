@@ -17,7 +17,8 @@ const SLASH = /^\/([^\n]*)$/;
 const SLASH_COMMANDS = [
   { icon: "¶", label: "Texte", keys: "paragraphe", template: "" },
   { icon: "📄", label: "Page", keys: "sous-page enfant nouvelle", page: true },
-  { icon: "📎", label: "Pièce jointe", keys: "fichier pdf image document attachment upload", attach: true },
+  { icon: "📎", label: "Pièce jointe", keys: "fichier image document attachment upload", attach: true },
+  { icon: "📑", label: "PDF depuis une adresse", keys: "pdf import adresse url source lien", importPdf: true },
   { icon: "H1", label: "Titre 1", keys: "heading h1", template: "# " },
   { icon: "H2", label: "Titre 2", keys: "heading h2", template: "## " },
   { icon: "H3", label: "Titre 3", keys: "heading h3", template: "### " },
@@ -155,6 +156,50 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, p
     input.click();
   }
 
+  // --- « /pdf » : une page « source, Raw, Transcript » créée depuis l'adresse d'un PDF ---
+
+  function askPdfImport(position) {
+    const url = el("input", { class: "page-create-input", type: "url", placeholder: "Adresse du PDF (https://…)", "aria-label": "Adresse du PDF" });
+    const title = el("input", { class: "page-create-input", type: "text", placeholder: "Titre de la nouvelle page", "aria-label": "Titre de la nouvelle page" });
+    const row = el("div", { class: "block-editing page-create pdf-import" }, [el("span", { "aria-hidden": "true" }, ["📑"]), url, title]);
+    insertEditorAt(position, row);
+    let done = false;
+    openEditor = { dirty: () => !done && (url.value.trim() !== "" || title.value.trim() !== "") };
+    const close = () => {
+      done = true;
+      openEditor = null;
+      onChange(page);
+    };
+    const submit = async () => {
+      done = true;
+      notify("Téléchargement du PDF…");
+      try {
+        const child = await api(`/workspaces/${encodeURIComponent(workspace)}/imports/${page.id.split("/").map(encodeURIComponent).join("/")}`, {
+          method: "POST",
+          body: { url: url.value.trim(), title: title.value.trim(), position, version: page.version },
+        });
+        openEditor = null;
+        notify(`Page « ${child.title} » créée ; la transcription arrive dans un instant.`);
+        location.hash = pageHref(workspace, child.id);
+      } catch (error) {
+        done = false;
+        notify(error.message, "error");
+      }
+    };
+    for (const input of [url, title]) {
+      input.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") close();
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        if (!url.value.trim()) return url.focus();
+        if (!title.value.trim()) return title.focus();
+        submit();
+      });
+    }
+    row.addEventListener("focusout", () => setTimeout(() => !done && !row.contains(document.activeElement) && close(), 0));
+    url.focus();
+  }
+
   function askPageTitle(position) {
     const input = el("input", { class: "page-create-input", type: "text", placeholder: "Titre de la nouvelle page", "aria-label": "Titre de la nouvelle page" });
     const row = el("div", { class: "block-editing page-create" }, [el("span", { "aria-hidden": "true" }, ["📄"]), input]);
@@ -272,6 +317,17 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, p
 
     const applyCommand = async (command) => {
       slashMenu.hidden = true;
+      if (command.importPdf) {
+        finished = true;
+        openEditor = null;
+        if (insert) {
+          wrapper.remove();
+          askPdfImport(position);
+        } else if (await send({ action: "delete", position })) {
+          reattach().askPdfImport(position);
+        }
+        return;
+      }
       if (command.attach) {
         finished = true;
         pickFile(position, { replacing: !insert });
@@ -663,10 +719,11 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, p
     return {
       edit: (position, options) => window.requestAnimationFrame(() => currentInstance?.edit(position, options)),
       askPageTitle: (position) => window.requestAnimationFrame(() => currentInstance?.askPageTitle(position)),
+      askPdfImport: (position) => window.requestAnimationFrame(() => currentInstance?.askPdfImport(position)),
     };
   }
 
-  const instance = { edit, askPageTitle };
+  const instance = { edit, askPageTitle, askPdfImport };
   currentInstance = instance;
   return instance;
 }

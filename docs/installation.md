@@ -105,6 +105,27 @@ journalctl -u wiki -f                # ses messages, en direct
 sudo systemctl restart wiki          # après une mise à jour du code ou du .env
 ```
 
+## Import de PDF : choisir le mode de transcription
+
+Par défaut, le wiki transcrit les PDF en **mode léger** (~200 Mo de mémoire au plus, mesuré sur un PDF de 15 pages ; peu de titres retrouvés). Le **mode avec modèle de mise en page** retrouve bien mieux les titres mais demande ~500 Mo : sur un Raspberry Pi 3 (1 Go), il peut manquer de mémoire.
+
+Pour mesurer sur la machine elle-même, avec un PDF de test (`test.pdf` dans le dossier du projet) :
+
+```sh
+for m in False True; do uv run python -W ignore -c "
+import time, resource, pymupdf, pymupdf4llm
+pymupdf4llm.use_layout($m); t = time.time()
+md = pymupdf4llm.to_markdown(pymupdf.open('test.pdf'), show_progress=False, **({'use_ocr': False} if $m else {}))
+print('modèle=$m : %.1f s, mémoire max %.0f Mo' % (time.time() - t, resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024))
+"; done
+```
+
+Si le mode avec modèle tient confortablement, l'activer dans `.env` puis relancer le wiki :
+
+```sh
+WIKI_PDF_LAYOUT=1
+```
+
 ## Mettre à jour
 
 Recopier le projet, **sans écraser les pages** écrites sur le Raspberry Pi :

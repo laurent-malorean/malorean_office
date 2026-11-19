@@ -107,6 +107,15 @@ workspaces/
 - `/api/gpt/openapi.json` est public (ChatGPT l'importe par son adresse) et annonce `WIKI_PUBLIC_URL` comme serveur. Les écritures portent `x-openai-isConsequential: false` (« Toujours autoriser » possible).
 - Exposition : Tailscale Funnel (HTTPS public vers `127.0.0.1:8090`), `WIKI_SECURE_COOKIES=1`.
 
+## Import de PDF depuis une adresse
+
+- `ImportPdf` (position, version : interface) et `ImportPdfAtEnd` (IA : fin de la page indiquée ou de la page principale). Titre et version vérifiés **avant** le téléchargement ; un PDF se reconnaît à sa signature `%PDF-` (pas au type annoncé par le site).
+- Page créée en une écriture : propriété `source`, `## Raw` (lien vers le PDF joint), `## Transcript` (`_Transcription en cours…_`). Le PDF est ensuite rangé avec la page, puis la transcription est lancée en arrière-plan (`ThreadBackground` : une tâche à la fois) ; elle remplace le message d'attente (la page a pu changer : relue et réessayée ; supprimée : abandon).
+- Téléchargement (`infrastructure/web_fetch.py`) : http/https seulement ; chaque nom résolu doit donner des adresses publiques (`ipaddress.is_global` : ni la machine, ni le réseau local, ni Tailscale) ; redirections (5 au plus) revérifiées ; connexion à l'adresse vérifiée (certificat vérifié pour le nom) ; taille (`WIKI_MAX_ATTACHMENT_MB`) et durée limitées.
+- Transcription (`infrastructure/pdf_transcript.py`, pymupdf4llm, licence AGPL) : mode léger par défaut (~200 Mo de mémoire au plus, mesuré sur 15 pages) ; `WIKI_PDF_LAYOUT=1` active le modèle de mise en page ONNX (meilleurs titres, ~500 Mo : risqué sur un Pi 3). Jamais d'OCR. Titres descendus de deux niveaux (sous `## Transcript`).
+- Routes : `POST /api/workspaces/{ws}/imports/{page}` `{url, title, position, version}` ; GPT `importPdf` ; MCP `import_pdf`.
+- Front : « /pdf » (adresse puis titre) ; une page en attente de transcription se relit toutes les 3 s (jamais pendant une modification).
+
 ## Pièces jointes
 
 - Rangées dans le dossier de la page (`x/`, comme ses pages enfants) : elles suivent la page dans la corbeille et à la restauration ; un lien vers un fichier rangé avec une page restaurée ailleurs est récrit (`rebase_links`).
