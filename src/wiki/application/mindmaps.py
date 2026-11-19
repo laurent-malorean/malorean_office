@@ -3,12 +3,12 @@ sous-page ; elle s'ouvre et s'enregistre entière."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 
 from wiki.application.ports import WorkspaceRepository
 from wiki.application.use_cases import CreateChildPage
-from wiki.domain.mindmap import MINDMAP_TYPE, TYPE_PROPERTY, MindMap, Node, NotAMindMap, is_mindmap
+from wiki.domain.mindmap import MINDMAP_TYPE, TYPE_PROPERTY, MindMap, Node, NotAMindMap, Path, is_mindmap
 from wiki.domain.model import Block, Page, PageId, PageSummary
 
 
@@ -72,3 +72,21 @@ def _mindmap_page(repository: WorkspaceRepository, workspace: str, page_id: Page
     if not is_mindmap(page):
         raise NotAMindMap(f"« {page.title} » n'est pas une carte mentale")
     return page
+
+
+class ChangeMindMap:
+    """Applique une opération (voir domain/mindmap.py : add_node, update_node…) à la version du moment de la carte,
+    pour une IA qui ne suit pas les versions ; rend la carte modifiée et le chemin du nœud concerné."""
+
+    def __init__(self, repository: WorkspaceRepository) -> None:
+        self._repository = repository
+        self._open = OpenMindMap(repository)
+
+    def __call__(
+        self, workspace: str, page_id: PageId, change: Callable[[MindMap], tuple[MindMap, Path | None]]
+    ) -> tuple[MindMapView, Path | None]:
+        current = self._open(workspace, page_id)
+        changed, path = change(current.mindmap)
+        self._repository.write_mindmap(workspace, page_id, changed, current.version)
+        return self._open(workspace, page_id), path
+

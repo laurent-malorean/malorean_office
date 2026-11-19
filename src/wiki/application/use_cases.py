@@ -21,7 +21,7 @@ from wiki.application.ports import (
     Transcriber,
 )
 from wiki.application.ports import PropertyNotFound, TrashEntryNotFound, VersionConflict, WorkspaceRepository
-from wiki.domain.mindmap import check_can_have_sub_pages
+from wiki.domain.mindmap import check_can_have_sub_pages, check_editable_property
 from wiki.domain.editing import BlockEdit, InsertBlock, insert_block, replace_section, section_end
 from wiki.domain.model import (
     CannotDeleteMainPage,
@@ -342,7 +342,9 @@ class SetProperty:
 
     def __call__(self, workspace: str, page_id: PageId, name: str, value: str, version: str) -> PageSource:
         name, value = clean_property(name, value)
-        existing = _property(self._repository.get_page(workspace, page_id), name)
+        page = self._repository.get_page(workspace, page_id)
+        check_editable_property(page, name)
+        existing = _property(page, name)
         if existing is not None and not existing.editable:
             raise InvalidProperty(f"« {name} » n'est pas un texte : elle ne se modifie pas ici")
         return self._repository.write_property(workspace, page_id, name, value, version)
@@ -355,7 +357,9 @@ class RemoveProperty:
         self._repository = repository
 
     def __call__(self, workspace: str, page_id: PageId, name: str, version: str) -> PageSource:
-        existing = _property(self._repository.get_page(workspace, page_id), name)
+        page = self._repository.get_page(workspace, page_id)
+        check_editable_property(page, name)
+        existing = _property(page, name)
         if existing is None:
             raise PropertyNotFound(name)
         if not existing.editable:

@@ -4,11 +4,11 @@ de sous-pages."""
 import pytest
 
 from tests.fakes import InMemoryWorkspaceRepository
-from wiki.application.mindmaps import CreateMindMap, OpenMindMap, SaveMindMap
+from wiki.application.mindmaps import ChangeMindMap, CreateMindMap, OpenMindMap, SaveMindMap
 from wiki.application.ports import VersionConflict
-from wiki.application.use_cases import CreateChildPage, MovePage, OpenPage
-from wiki.domain.mindmap import MindMap, MindMapHasNoSubPages, Node, NotAMindMap, Root
-from wiki.domain.model import PageId, Property
+from wiki.application.use_cases import ChangePropertyNow, CreateChildPage, MovePage, OpenPage
+from wiki.domain.mindmap import MindMap, MindMapHasNoSubPages, Node, NotAMindMap, Root, add_node
+from wiki.domain.model import InvalidProperty, PageId, Property
 
 ACCUEIL = PageId.parse("accueil")
 CARTE = PageId.parse("accueil/lancement-produit")
@@ -82,3 +82,26 @@ def test_a_mindmap_has_no_sub_pages(repo):
     with pytest.raises(MindMapHasNoSubPages):
         MovePage(repo)("doc", PageId.parse("accueil/notes"), CARTE)
     assert not repo.page_exists("doc", PageId.parse("accueil/lancement-produit/sous-page"))
+
+
+# --- Pour une IA : une opération sur la version du moment de la carte ---
+
+
+def test_an_operation_is_applied_to_the_current_mindmap(repo):
+    create(repo)
+    SaveMindMap(repo)("doc", CARTE, MindMap((Root(Node("Objectifs"), 0, 0),)), OpenMindMap(repo)("doc", CARTE).version)
+
+    view, path = ChangeMindMap(repo)("doc", CARTE, lambda mindmap: add_node(mindmap, (0,), "Clients"))
+
+    assert path == (0, 0)
+    assert view.mindmap == MindMap((Root(Node("Objectifs", (Node("Clients"),)), 0, 0),))
+    assert OpenMindMap(repo)("doc", CARTE).mindmap == view.mindmap
+
+
+def test_the_place_of_the_roots_is_not_an_ordinary_property(repo):
+    create(repo)
+
+    with pytest.raises(InvalidProperty):
+        ChangePropertyNow(repo)("doc", CARTE, "racines", "x")
+    with pytest.raises(InvalidProperty):
+        ChangePropertyNow(repo)("doc", CARTE, "racines", None)

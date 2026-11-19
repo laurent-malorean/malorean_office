@@ -7,10 +7,12 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
-from wiki.domain.model import Page
+from wiki.domain.model import InvalidProperty, Page
 
 TYPE_PROPERTY = "type"
 MINDMAP_TYPE = "mindmapping"
+# La place des racines, dans l'en-tête : gérée par la carte, pas une propriété qu'on modifie à la main.
+ROOTS_PROPERTY = "racines"
 # Les couleurs des canevas Obsidian, dans leur ordre (1 à 6).
 MINDMAP_COLORS = ("rouge", "orange", "jaune", "vert", "cyan", "violet")
 
@@ -29,6 +31,11 @@ class MindMapHasNoSubPages(ValueError):
 
 def is_mindmap(page: Page) -> bool:
     return any(p.name == TYPE_PROPERTY and p.value == MINDMAP_TYPE for p in page.properties)
+
+
+def check_editable_property(page: Page, name: str) -> None:
+    if is_mindmap(page) and name == ROOTS_PROPERTY:
+        raise InvalidProperty(f"« {ROOTS_PROPERTY} » garde la place des racines de la carte : elle change dans la carte")
 
 
 def check_can_have_sub_pages(page: Page) -> None:
