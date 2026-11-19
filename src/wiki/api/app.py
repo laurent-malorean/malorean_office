@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import tempfile
+import threading
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -124,8 +126,18 @@ def create_app(
     authors = Authors()
     mcp_routes, mcp_sessions = create_mcp(repository, pdf_import_at_end, page_import_at_end)
 
+    def read_ahead() -> None:
+        """Le titre et les liens de chaque page, lus d'avance : le premier affichage n'attend pas cette lecture."""
+        for workspace in repository.list_workspaces():
+            try:
+                repository.outline(workspace.name)
+            except Exception:  # une page illisible : elle le sera aussi au premier affichage, qui le dira
+                logging.getLogger("wiki").exception("lecture d'avance du workspace %s en échec", workspace.name)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        # À part, et sans retenir l'arrêt du wiki : sur un petit serveur, la lecture peut durer.
+        threading.Thread(target=read_ahead, name="lecture-d-avance", daemon=True).start()
         tasks = []
         with hub.listen() as changes_to_record:
             if history is not None:

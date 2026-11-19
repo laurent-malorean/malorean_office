@@ -23,6 +23,23 @@ def client(repo) -> TestClient:
     return client
 
 
+def test_every_workspace_is_read_ahead_at_startup(repo, monkeypatch):
+    """Sur un petit serveur, lire toutes les pages prend du temps : c'est fait au lancement, pas au premier clic."""
+    import time
+
+    repo.add_page("notes", "index", "Notes")
+    read = []
+    outline = repo.outline
+    monkeypatch.setattr(repo, "outline", lambda ws: read.append(ws) or outline(ws))
+
+    with TestClient(create_app(repo, accounts=InMemoryAccounts({}), secret_key="test")):
+        deadline = time.monotonic() + 2
+        while len(read) < 2 and time.monotonic() < deadline:
+            time.sleep(0.01)
+
+    assert sorted(read) == ["doc", "notes"]
+
+
 def test_list_workspaces(client):
     response = client.get("/api/workspaces")
 
