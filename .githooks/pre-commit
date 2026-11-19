@@ -1,9 +1,14 @@
 #!/bin/sh
 # Contrôles avant chaque commit (activés par « git config core.hooksPath .githooks », voir docs/installation.md) :
 # l'analyse du code (noms inconnus ou inutilisés), puis les tests rapides, dont ceux de la logique de l'interface.
-# Les tests dans le navigateur (-m navigateur) et de charge (-m charge), plus longs, se lancent à part.
+# Les tests dans le navigateur (plus d'une minute) seulement sur demande : pour ce commit, « WIKI_NAVIGATEUR=1 git
+# commit … » ; pour cette machine, « git config wiki.navigateur true ». Les tests de charge (-m charge) se lancent à part.
 set -e
 cd "$(git rev-parse --show-toplevel 2>/dev/null || dirname "$0"/..)"
 echo "Contrôles avant le commit : analyse du code, tests rapides…"
 uv run --quiet --with ruff ruff check --select F src tests
 uv run --quiet pytest -m 'not navigateur' -q -p no:cacheprovider
+if [ "${WIKI_NAVIGATEUR:-$(git config --get wiki.navigateur 2>/dev/null)}" = "1" ] || [ "${WIKI_NAVIGATEUR:-$(git config --get wiki.navigateur 2>/dev/null)}" = "true" ]; then
+  echo "Tests dans le navigateur…"
+  uv run --quiet pytest -m navigateur -q -p no:cacheprovider
+fi

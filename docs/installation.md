@@ -174,6 +174,8 @@ uv run playwright install chromium         # une seule fois, pour les tests dans
 uv run pytest                              # tous les tests
 uv run pytest -m "not navigateur"          # sans les tests dans le navigateur
 git config core.hooksPath .githooks       # une fois : contrôles avant chaque commit (analyse du code, tests rapides)
+WIKI_NAVIGATEUR=1 git commit …            # ce commit : aussi les tests dans le navigateur (environ 1 min 15 de plus)
+git config wiki.navigateur true           # cette machine : toujours aussi les tests dans le navigateur
 node --test tests/interface/*.test.mjs     # tests de la logique de l'interface seuls (aussi joués par pytest)
 uv run pytest -m charge                    # tests de charge (10 000 pages générées ; WIKI_CHARGE_PAGES pour changer)
 ```

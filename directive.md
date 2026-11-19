@@ -4,7 +4,7 @@ Règles à respecter par toute personne ou IA qui fait évoluer le wiki.
 
 - **TDD** : on écrit le test d'abord, on le voit échouer, puis on code jusqu'à le voir passer (détail dans `CLAUDE.md`).
 
-- **Contrôles avant chaque commit** : `.githooks/pre-commit` (activé une fois par `git config core.hooksPath .githooks`) lance l'analyse du code et les tests rapides ; un commit qui les fait échouer est refusé. Ne pas le contourner (`--no-verify`). Les tests dans le navigateur se lancent avant de livrer (`uv run pytest -m navigateur`).
+- **Contrôles avant chaque commit** : `.githooks/pre-commit` (activé une fois par `git config core.hooksPath .githooks`) lance l'analyse du code et les tests rapides ; un commit qui les fait échouer est refusé. Ne pas le contourner (`--no-verify`). Les tests dans le navigateur, plus longs, sont facultatifs avant un commit (`WIKI_NAVIGATEUR=1 git commit …`, ou `git config wiki.navigateur true` pour une machine) et obligatoires avant de livrer (`uv run pytest -m navigateur`).
 
 - **Logique de l'interface testée sans navigateur** : ce qui ne touche pas à l'écran (calculs, règles, modèles) va dans un module à part de `web/`, testé dans `tests/interface/` (`node --test`).
 
