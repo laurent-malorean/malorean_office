@@ -18,9 +18,20 @@ class SearchMatch:
     snippet: str
 
 
+class _Folding(dict):
+    """Chaque caractère, en minuscule sans accent ; calculé à sa première rencontre, puis retenu."""
+
+    def __missing__(self, code: int) -> str:
+        folded = self[code] = unicodedata.normalize("NFD", chr(code))[0].lower()
+        return folded
+
+
+_FOLDING = _Folding()
+
+
 def normalize(text: str) -> str:
     """Minuscules sans accents, caractère par caractère : la longueur du texte est conservée."""
-    return "".join(unicodedata.normalize("NFD", char)[0].lower() for char in text)
+    return text.translate(_FOLDING)
 
 
 def query_words(query: str) -> list[str]:
