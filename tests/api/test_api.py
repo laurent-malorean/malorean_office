@@ -83,6 +83,24 @@ def test_paragraph_block_serialization(repo, client):
     ]
 
 
+def test_page_tree(client):
+    assert client.get("/api/workspaces/doc/tree").json() == {
+        "id": "accueil",
+        "title": "Accueil",
+        "children": [
+            {
+                "id": "accueil/architecture",
+                "title": "Architecture",
+                "children": [{"id": "accueil/architecture/api", "title": "API", "children": []}],
+            }
+        ],
+    }
+
+
+def test_tree_of_unknown_workspace_is_404(client):
+    assert client.get("/api/workspaces/inconnu/tree").status_code == 404
+
+
 def test_unknown_page_is_404(client):
     assert client.get("/api/workspaces/doc/pages/accueil/inconnue").status_code == 404
 

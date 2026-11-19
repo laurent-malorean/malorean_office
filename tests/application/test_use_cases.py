@@ -1,8 +1,8 @@
 import pytest
 
 from tests.fakes import InMemoryWorkspaceRepository
-from wiki.application.ports import PageNotFound
-from wiki.application.use_cases import ListWorkspaces, OpenPage
+from wiki.application.ports import PageNotFound, WorkspaceNotFound
+from wiki.application.use_cases import GetPageTree, ListWorkspaces, OpenPage, PageTree
 from wiki.domain.model import PageId, PageSummary
 
 
@@ -49,6 +49,26 @@ def test_open_page_lists_its_children(repo):
         summary("accueil/architecture", "Architecture"),
         summary("accueil/glossaire", "Glossaire"),
     )
+
+
+def test_page_tree_covers_the_whole_workspace(repo):
+    tree = GetPageTree(repo)("doc")
+
+    assert tree == PageTree(
+        summary("accueil", "Accueil"),
+        (
+            PageTree(
+                summary("accueil/architecture", "Architecture"),
+                (PageTree(summary("accueil/architecture/api", "API"), ()),),
+            ),
+            PageTree(summary("accueil/glossaire", "Glossaire"), ()),
+        ),
+    )
+
+
+def test_page_tree_of_unknown_workspace(repo):
+    with pytest.raises(WorkspaceNotFound):
+        GetPageTree(repo)("inconnu")
 
 
 def test_open_unknown_page(repo):

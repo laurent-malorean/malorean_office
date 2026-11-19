@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from wiki.application.use_cases import PageView
+from wiki.application.use_cases import PageTree, PageView
 from wiki.domain.model import Block, Paragraph, PageSummary, Span, Workspace
 
 
@@ -26,6 +26,16 @@ class PageSummaryOut(BaseModel):
     @classmethod
     def of(cls, summary: PageSummary) -> PageSummaryOut:
         return cls(id=str(summary.id), title=summary.title)
+
+
+class PageTreeOut(BaseModel):
+    id: str
+    title: str
+    children: list[PageTreeOut]
+
+    @classmethod
+    def of(cls, tree: PageTree) -> PageTreeOut:
+        return cls(id=str(tree.page.id), title=tree.page.title, children=[cls.of(c) for c in tree.children])
 
 
 class SpanOut(BaseModel):
