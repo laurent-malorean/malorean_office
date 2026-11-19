@@ -21,9 +21,7 @@ Les noms de la colonne « Dans le code » sont ceux des classes et des types ; l
 | **Sous-page** (page enfant) | Page rangée sous une autre. Deux sous-pages d'une même page ne portent pas le même nom. | `PageSummary`, enfants |
 | **Branche** | Une page de l'arborescence de la barre latérale avec ses sous-pages directes ; sert à déplier un niveau à la fois. | `Branch` |
 | **Lien** | Renvoi d'une page vers une autre page du même workspace, vers une pièce jointe ou vers une adresse internet. | `PageLink`, `FileLink`, `ExternalLink` |
-| **Lien Obsidian** | Un lien écrit à la manière d'Obsidian : `[[Nom]]` (suivi, après une barre verticale, du texte affiché s'il diffère), `[[Nom#Section]]`, ou `![[fichier]]` pour une image. Il désigne la page la plus proche de ce nom (ou la pièce jointe de ce nom). Le wiki le lit et l'affiche comme ses autres liens, et le compte dans les pages qui pointent ici ; il continue d'écrire ses propres liens en Markdown. | `obsidian_links` |
-| **Page la plus proche** | Ce que désigne un nom dans un lien Obsidian : parmi les pages (ou pièces jointes) de ce nom, sans tenir compte des majuscules, celle rangée sous la page qui fait le lien, sinon à côté d'elle, sinon à côté d'une de ses pages parentes, de la plus proche à la page principale ; sinon, ailleurs, celle au chemin le plus court, puis la première par ordre alphabétique. Un nom précédé d'un chemin (`[[livre/Nom]]`) ne désigne que les pages dont le chemin finit ainsi. Aucune page de ce nom : le lien est cassé (barré). | `closest` |
-| **Déplacement** | Ranger une page (avec ses sous-pages et pièces jointes) sous une autre ; les liens du workspace suivent. Un lien Obsidian par nom suit sans être récrit ; un lien Obsidian écrit avec le chemin complet est récrit. | `Moves` |
+| **Déplacement** | Ranger une page (avec ses sous-pages et pièces jointes) sous une autre ; les liens du workspace suivent. | `Moves` |
 
 ## 2. Contenu d'une page
 
@@ -110,7 +108,7 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 | **Historique** | La suite des enregistrements d'un workspace, avec date, auteur et raison. | `History` |
 | **Version enregistrée** | Un enregistrement de l'historique, restaurable. | `Version` |
 | **Confirmation par saisie** | La fenêtre qui protège d'un clic fait sans y penser (restaurer une version enregistrée) : la personne tape « OUI » ; « OK » reste inactif tant que ce n'est pas tapé ; « Annuler » ferme sans rien faire. | `confirmDialog`, `typedWord` |
-| **Corbeille** | Là où va une page supprimée, avec ses sous-pages ; on la restaure, sous sa page d'origine si elle existe. Tant qu'elle y est, les liens vers elle restent (barrés) ; supprimée définitivement, ses liens sont retirés des autres pages, sauf les liens Obsidian, qui restent barrés comme dans Obsidian. Une IA ne supprime jamais définitivement. | `Trash` |
+| **Corbeille** | Là où va une page supprimée, avec ses sous-pages ; on la restaure, sous sa page d'origine si elle existe. Tant qu'elle y est, les liens vers elle restent (barrés) ; supprimée définitivement, ses liens sont retirés des autres pages. Une IA ne supprime jamais définitivement. | `Trash` |
 | **Mise à jour en direct** | Une page ouverte se met à jour quand elle change ailleurs, sauf pendant une saisie. | `ChangeHub`, `PageChanges` |
 | **Intention** (geste) | Une action de la personne ou de l'IA qui peut toucher plusieurs fichiers. **Une intention = une version** : tout est enregistré ensemble, ou terminé au lancement suivant. | `Intents` |
 | **Cas d'usage** | Le code d'une intention : une classe, un verbe. | `application/` |
@@ -150,7 +148,6 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 ## 8. Mots à ne pas confondre
 
 - **Version** : l'empreinte d'une page (conflits) **≠** un enregistrement de l'historique. Dans le texte, dire « version de la page » pour l'une, « version enregistrée » pour l'autre.
-- **Lien Obsidian ≠ lien Markdown** : un lien Obsidian (`[[Nom]]`) désigne une page par son nom, la plus proche ; un lien Markdown (`[texte](chemin.md)`), celui que le wiki écrit, par son chemin. Dire « lien Obsidian » pour le premier, « lien » seul pour le second.
 - **Branche** : un niveau de l'arborescence **≠** une branche git. Le wiki n'utilise pas les branches git.
 - **Action** : une action du CRM (IN / OUT) **≠** un geste de la personne ou de l'IA, qui s'appelle **intention**.
 - **Projet** : un projet **du CRM** (regroupe des actions, a une couleur) **≠** le « Projet » de la section 1 (réunit des workspaces, presque inutilisé). Dire « projet du CRM » quand le doute est possible.

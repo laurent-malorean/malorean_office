@@ -10,8 +10,9 @@ from wiki.application.ports import AlreadyExists, InvalidWorkspace, PageNotFound
 from wiki.domain.model import Block, Page, PageId, PageSource, PageSummary
 from wiki.infrastructure.markdown_fs.files import WikiFiles, _EXTENSION, _is_page_file, _title, _version, _write_atomically
 from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_property, with_title, without_property
-from wiki.infrastructure.markdown_fs.markdown_parser import split_front_matter, split_header
+from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
+from wiki.infrastructure.markdown_fs.page_links import resolve_href
 
 
 class PageFiles(WikiFiles):
@@ -26,7 +27,7 @@ class PageFiles(WikiFiles):
         return self._page_file(workspace, page_id).read_text(encoding="utf-8")
 
     def blocks_of(self, workspace: str, page_id: PageId, markdown: str) -> tuple[Block, ...]:
-        return self._parse(self._page_file(workspace, page_id), page_id, markdown)[0]
+        return parse_document(markdown, resolve_link=lambda href: resolve_href(page_id, href))[0]
 
     def write_source(self, workspace: str, page_id: PageId, markdown: str, expected_version: str) -> PageSource:
         def replace_body(text: str) -> str:
@@ -51,7 +52,7 @@ class PageFiles(WikiFiles):
     def page_from_text(self, workspace: str, page_id: PageId, text: str) -> Page:
         path = self._page_file(workspace, page_id)
         meta, body = split_front_matter(text)
-        blocks, chunks, _ = self._parse(path, page_id, body)
+        blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_href(page_id, href))
         return Page(page_id, _title(meta, path), blocks, _version(text.encode()), chunks, body, read_properties(meta))
 
     def write_file(self, workspace: str, page_id: PageId, text: str, expected_version: str) -> PageSource:

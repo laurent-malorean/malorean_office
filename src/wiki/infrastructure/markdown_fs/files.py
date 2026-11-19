@@ -14,12 +14,9 @@ from pathlib import Path
 from typing import Any
 
 from wiki.application.ports import AlreadyExists, InvalidWorkspace, PageNotFound, VersionConflict, WorkspaceNotFound
-from wiki.domain.model import Block, FileLink, Link, Page, PageId, PageLink, PageSource, Workspace, InvalidPageId
-from wiki.domain.obsidian_links import closest
-from wiki.infrastructure.markdown_fs.file_names import FileNames
+from wiki.domain.model import Page, PageId, PageSource, Workspace
 from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_title
-from wiki.infrastructure.markdown_fs.markdown_parser import NameResolver, parse_document, split_front_matter
-from wiki.infrastructure.markdown_fs.obsidian_links import has_obsidian_links
+from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter
 from wiki.infrastructure.markdown_fs.page_links import resolve_href
 from wiki.infrastructure.watched_file import file_stamp
 
@@ -76,13 +73,10 @@ class _FileMemory:
 
 class WorkspaceMemory:
     """Ce que le wiki garde en mémoire d'un workspace, à lui seul : un autre workspace, si gros soit-il, n'y touche pas.
-    links et texts : les index des liens et du texte (indexes.py), créés à leur premier usage ; names : les noms des
-    pages et des pièces jointes, pour les liens Obsidian (file_names.py), créés au premier lien Obsidian lu."""
+    links et texts : les index des liens et du texte (indexes.py), créés à leur premier usage."""
 
     def __init__(self) -> None:
-        # Pages lues, pour les ouvrir : (page, génération des noms qui a servi à ses liens Obsidian, None sans eux).
-        self.pages = _FileMemory(_MAX_OPEN_PAGES)
-        self.names: FileNames | None = None
+        self.pages = _FileMemory(_MAX_OPEN_PAGES)  # pages lues, pour les ouvrir
         self.titles = _FileMemory()  # titres seuls, pour les pages enfants
         self.page_titles: Any = None  # les titres de toutes les pages, pour choisir une page (indexes.py)
         self.links: Any = None
@@ -170,56 +164,21 @@ class WikiFiles:
         return path.resolve().is_relative_to(self._root)
 
     def _load(self, path: Path, page_id: PageId) -> Page:
-        """La page lue, gardée tant que son fichier ne change pas ; avec des liens Obsidian, tant que les noms du
-        workspace ne changent pas non plus (une page créée plus près change ce qu'ils désignent)."""
         stamp = file_stamp(path.stat())
-        memory = self._memory_of(path)
-        kept = memory.pages.get((path, page_id), stamp)
-        if kept is not None:
-            page, generation = kept
-            if generation is None or generation == self._names(path).refresh():
-                return page
-        page, generation = self._read_page(path, page_id)
-        memory.pages.put((path, page_id), stamp, (page, generation))
+        pages = self._memory_of(path).pages
+        page = pages.get((path, page_id), stamp)
+        if page is None:
+            page = _read_page(path, page_id)
+            pages.put((path, page_id), stamp, page)
         return page
-
-    def _read_page(self, path: Path, page_id: PageId) -> tuple[Page, int | None]:
-        """La page lue dans son fichier, sans la garder, et la génération des noms qui a servi à ses liens Obsidian."""
-        raw = path.read_bytes()
-        meta, body = split_front_matter(raw.decode("utf-8"))
-        blocks, chunks, generation = self._parse(path, page_id, body)
-        return Page(page_id, _title(meta, path), blocks, _version(raw), chunks, body, read_properties(meta)), generation
-
-    def _parse(self, path: Path, page_id: PageId, body: str) -> tuple[tuple[Block, ...], tuple[str, ...], int | None]:
-        """Les blocs du Markdown d'une page (fichier path), et la génération des noms qui a servi à ses liens Obsidian
-        (None : elle n'en a pas)."""
-        if not has_obsidian_links(body):
-            blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_href(page_id, href))
-            return blocks, chunks, None
-        names = self._names(path)
-        generation = names.refresh()
-        blocks, chunks = parse_document(
-            body, resolve_link=lambda href: resolve_href(page_id, href), resolve_name=_name_resolver(names, page_id)
-        )
-        return blocks, chunks, generation
-
-    def _names(self, path: Path) -> FileNames:
-        """Les noms du workspace d'un fichier (racine/<workspace>/wiki/…)."""
-        return self._names_of(path.relative_to(self._root).parts[0])
-
-    def _names_of(self, workspace: str) -> FileNames:
-        memory = self._memory(workspace)
-        if memory.names is None:
-            memory.names = FileNames(self._workspace_dir(workspace))
-        return memory.names
 
     def _title_of(self, path: Path, page_id: PageId) -> str:
         """Le titre seul : l'en-tête suffit, sans analyser tout le Markdown de la page."""
         stamp = file_stamp(path.stat())
         memory = self._memory_of(path)
-        kept = memory.pages.get((path, page_id), stamp)
-        if kept is not None:
-            return kept[0].title
+        page = memory.pages.get((path, page_id), stamp)
+        if page is not None:
+            return page.title
         title = memory.titles.get((path, page_id), stamp)
         if title is None:
             title = _title(_read_meta(path), path)
@@ -245,33 +204,11 @@ class WikiFiles:
         return self.read_source(workspace, page_id)
 
 
-def _name_resolver(names: FileNames, source: PageId) -> NameResolver:
-    """Ce que désigne le nom d'un lien Obsidian de la page source : la page la plus proche de ce nom, sinon la pièce
-    jointe (un fichier inclus, « ![[…]] », cherche d'abord une pièce jointe). Aucune : un lien cassé vers la sous-page de
-    ce nom ; rien pour un fichier inclus."""
-
-    def page(parts: tuple[str, ...]) -> Link | None:
-        wanted = (*parts[:-1], parts[-1].removesuffix(_EXTENSION))
-        found = closest(source, wanted, names.pages_named(wanted[-1]))
-        return PageLink(PageId(found)) if found else None
-
-    def file(parts: tuple[str, ...]) -> Link | None:
-        found = closest(source, parts, names.files_named(parts[-1]))
-        return FileLink("/".join(found)) if found else None
-
-    def resolve(name: str, embed: bool) -> Link | None:
-        parts = tuple(part for part in name.split("/") if part)
-        if not parts or any(part in (".", "..") for part in parts):
-            return None
-        found = (file(parts) or page(parts)) if embed else (page(parts) or file(parts))
-        if found or embed:
-            return found
-        try:
-            return PageLink(source.child(parts[-1].removesuffix(_EXTENSION)))
-        except InvalidPageId:
-            return None
-
-    return resolve
+def _read_page(path: Path, page_id: PageId) -> Page:
+    raw = path.read_bytes()
+    meta, body = split_front_matter(raw.decode("utf-8"))
+    blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_href(page_id, href))
+    return Page(page_id, _title(meta, path), blocks, _version(raw), chunks, body, read_properties(meta))
 
 
 def _version(raw: bytes) -> str:

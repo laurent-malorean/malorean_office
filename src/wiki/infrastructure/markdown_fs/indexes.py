@@ -20,13 +20,12 @@ from pathlib import Path
 from wiki.application.ports import PageNotFound
 from wiki.domain.search import normalize
 from wiki.domain.model import InvalidPageId, Page, PageId, PageSummary, PageText, file_links, linked_pages, page_text
-from wiki.infrastructure.markdown_fs.files import WikiFiles, _EXTENSION, _title, _write_atomically
+from wiki.infrastructure.markdown_fs.files import WikiFiles, _EXTENSION, _read_page, _title, _write_atomically
 from wiki.infrastructure.markdown_fs.markdown_parser import split_front_matter
-from wiki.infrastructure.markdown_fs.obsidian_links import has_obsidian_links
 from wiki.infrastructure.watched_file import file_stamp
 
 _INDEX_FOLDER = ".index"  # dans le dossier du workspace, à côté de son wiki
-_INDEX_VERSION = 3  # à changer si le contenu d'un index change : un fichier d'un autre format est ignoré
+_INDEX_VERSION = 2  # à changer si le contenu d'un index change : un fichier d'un autre format est ignoré
 _HEAD = 4096  # le début d'un fichier, où est son en-tête (titre)
 
 Stamp = tuple[int, int, int] | None
@@ -92,29 +91,13 @@ class _Index:
 
 
 class LinkIndex(_Index):
-    """Les liens de chaque page : (titre, pages liées dans l'ordre de leur premier lien, pièces jointes citées, vrai si
-    elle a des liens Obsidian), et à l'envers, pour chaque page, celles qui pointent vers elle. Ce que désigne un lien
-    Obsidian dépend des noms du workspace : names_generation est la génération des noms qui a servi."""
+    """Les liens de chaque page : (titre, pages liées dans l'ordre de leur premier lien, pièces jointes citées), et
+    à l'envers, pour chaque page, celles qui pointent vers elle."""
 
     def __init__(self, file: Path | None) -> None:
         super().__init__(file)
         self.backlinks: dict[PageId, set[PageId]] = {}
-        self.names_generation: int | None = None  # lu d'un lancement précédent : inconnue
         self._rebuild()
-
-    def obsidian_pages(self) -> list[PageId]:
-        """Les pages qui ont des liens Obsidian."""
-        with self._lock:
-            return [page_id for page_id, (_, payload) in self.entries.items() if payload[3]]
-
-    def forget_obsidian_links(self, generation: int) -> None:
-        """Les noms du workspace ont changé depuis generation : les pages à liens Obsidian seront relues."""
-        if generation == self.names_generation:
-            return
-        with self._lock:
-            for page_id in [page_id for page_id, (_, payload) in self.entries.items() if payload[3]]:
-                del self.entries[page_id]
-        self.names_generation = generation
 
     def refresh(self, scanned: Scanned, read: Callable[[Path, PageId], tuple]) -> bool:
         changed = super().refresh(scanned, read)
@@ -124,22 +107,22 @@ class LinkIndex(_Index):
 
     def _rebuild(self) -> None:
         backlinks: dict[PageId, set[PageId]] = {}
-        for source, (_, (_, links, _, _)) in self.entries.items():
+        for source, (_, (_, links, _)) in self.entries.items():
             for target in links:
                 backlinks.setdefault(target, set()).add(source)
         self.backlinks = backlinks
 
     def _decode(self, payload: list) -> tuple:
-        title, links, files, obsidian = payload
-        return (str(title), tuple(PageId.parse(link) for link in links), tuple(str(file) for file in files), bool(obsidian))
+        title, links, files = payload
+        return (str(title), tuple(PageId.parse(link) for link in links), tuple(str(file) for file in files))
 
     def save(self) -> None:
         if self._file is None:
             return
         with self._lock:
             pages = [
-                [str(page_id), list(stamp), title, [str(link) for link in links], list(files), obsidian]
-                for page_id, (stamp, (title, links, files, obsidian)) in self.entries.items() if stamp
+                [str(page_id), list(stamp), title, [str(link) for link in links], list(files)]
+                for page_id, (stamp, (title, links, files)) in self.entries.items() if stamp
             ]
         self._file.parent.mkdir(exist_ok=True)
         _write_atomically(self._file, json.dumps({"version": _INDEX_VERSION, "pages": pages}, ensure_ascii=False))
@@ -149,7 +132,7 @@ class LinkIndex(_Index):
         folder = "/".join(original.segments) + "/"
         cited = {target for target in self.backlinks if target == original or original in target.lineage}
         sources = {source for target in cited for source in self.backlinks[target]}
-        sources |= {page_id for page_id, (_, (_, _, files, _)) in self.entries.items() if any(f.startswith(folder) for f in files)}
+        sources |= {page_id for page_id, (_, (_, _, files)) in self.entries.items() if any(f.startswith(folder) for f in files)}
         return sorted(sources, key=str)
 
 
@@ -209,7 +192,7 @@ class IndexFiles(WikiFiles):
 
     def links_of(self, workspace: str) -> Mapping[PageId, tuple[PageId, ...]]:
         index = self._links(workspace)
-        return {page_id: links for page_id, (_, (_, links, _, _)) in index.entries.items()}
+        return {page_id: links for page_id, (_, (_, links, _)) in index.entries.items()}
 
     def linking_to(self, workspace: str, page_id: PageId) -> list[PageSummary]:
         index = self._links(workspace)
@@ -220,14 +203,8 @@ class IndexFiles(WikiFiles):
         memory = self._memory(workspace)
         if memory.links is None:
             memory.links = LinkIndex(self._index_file(workspace, "liens"))
-        self._follow_names(workspace, memory.links)
         memory.links.refresh(self._scan(workspace) if scanned is None else scanned, self._read_links)
         return memory.links
-
-    def _follow_names(self, workspace: str, links: LinkIndex) -> None:
-        """Des pages ont des liens Obsidian : si les noms du workspace ont changé, elles sont relues."""
-        if links.obsidian_pages():
-            links.forget_obsidian_links(self._names_of(workspace).refresh())
 
     def _read_links(self, path: Path, page_id: PageId) -> tuple:
         return _links_payload(self._load(path, page_id))
@@ -262,12 +239,11 @@ class IndexFiles(WikiFiles):
             memory.links = LinkIndex(self._index_file(workspace, "liens"))
         if memory.texts is None:
             memory.texts = TextIndex(self._index_file(workspace, "textes"))
-        self._follow_names(workspace, memory.links)
         stale = memory.links.stale(scanned) | memory.texts.stale(scanned)
         payloads = {}  # ce que chaque index garde des pages à relire : bien plus léger que les pages analysées
         for page_id, path, _ in scanned:
             if page_id in stale:
-                page, _ = self._read_page(path, page_id)
+                page = _read_page(path, page_id)
                 payloads[page_id] = (_links_payload(page), _text_payload(page))
         memory.links.refresh(scanned, lambda path, page_id: payloads[page_id][0])
         memory.texts.refresh(scanned, lambda path, page_id: payloads[page_id][1])
@@ -321,8 +297,7 @@ class IndexFiles(WikiFiles):
 
 
 def _links_payload(page: Page) -> tuple:
-    files = tuple(sorted(file_links(page.blocks)))
-    return (page.title, tuple(linked_pages(page.blocks)), files, has_obsidian_links(page.markdown))
+    return (page.title, tuple(linked_pages(page.blocks)), tuple(sorted(file_links(page.blocks))))
 
 
 def _text_payload(page: Page) -> tuple:
