@@ -165,3 +165,15 @@ def test_a_bullet_with_only_a_color_is_not_a_node_but_is_kept():
     assert written(file, lambda m: m) == file
     assert written(file, lambda m: update_node(m, (0,), color="vert")) == file.replace("- A", "- A <!-- couleur: vert -->")
 
+
+def test_an_old_cyan_color_is_read_as_turquoise_and_stays_cyan_in_the_file():
+    file = "---\ntype: mindmapping\n---\n- Clients <!-- couleur: cyan -->\n- Autre\n"
+
+    assert read_mindmap(file).roots[0].node.color == "turquoise"
+    assert written(file, lambda m: m) == file
+    assert written(file, lambda m: update_node(m, (1,), color="rose")) == file.replace("- Autre", "- Autre <!-- couleur: rose -->")
+
+
+def test_a_color_name_is_read_with_any_case_and_spaces():
+    assert read_mindmap("- A <!--couleur:ARDOISE-->\n").roots[0].node.color == "ardoise"
+    assert read_mindmap("- A <!--  Couleur :  Marron  -->\n").roots[0].node.color == "marron"

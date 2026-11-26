@@ -2,7 +2,8 @@
 
 import pytest
 
-from wiki.domain.mindmap import MINDMAP_COLORS, InvalidMindMap, MindMap, Node, Root, is_mindmap
+from wiki.domain.crm import PROJECT_COLORS
+from wiki.domain.mindmap import MINDMAP_COLORS, InvalidMindMap, MindMap, Node, Root, is_mindmap, mindmap_color
 from wiki.domain.model import Page, PageId, Property
 
 
@@ -37,9 +38,21 @@ def test_a_node_can_have_a_note_under_its_title():
     assert Node("Seul").note == ""
 
 
-def test_a_node_can_have_one_of_the_obsidian_canvas_colors():
+def test_a_node_can_have_one_of_the_ten_colors_of_the_palette():
     assert Node("Objectifs", color="rouge").color == "rouge"
     assert Node("Objectifs").color == ""
-    assert MINDMAP_COLORS == ("rouge", "orange", "jaune", "vert", "cyan", "violet")
+    assert MINDMAP_COLORS == PROJECT_COLORS == (
+        "rouge", "orange", "jaune", "vert", "turquoise", "bleu", "violet", "rose", "marron", "ardoise",
+    )
     with pytest.raises(InvalidMindMap):
         Node("Objectifs", color="fuchsia")
+
+
+def test_the_old_cyan_color_is_turquoise():
+    assert Node("Objectifs", color="cyan").color == "turquoise"
+
+
+def test_a_color_name_is_read_without_regard_to_case_and_spaces():
+    assert mindmap_color(" Bleu ") == "bleu"
+    assert mindmap_color("cyan") == "turquoise"
+    assert mindmap_color("fuchsia") == ""

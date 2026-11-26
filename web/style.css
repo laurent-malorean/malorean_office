@@ -801,15 +801,17 @@ dialog.confirm p.confirm-type { margin: 0 0 8px; }
 .mindmap-toolbar { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; }
 .mindmap-toolbar .button { min-width: 32px; }
 
-/* Couleur d'un nœud : celles des canevas Obsidian ; bordure de la couleur, fond légèrement teinté. */
+/* Couleur d'un nœud : une des 10 couleurs de la palette (valeur --node-color donnée par l'interface, la même dans les
+   deux thèmes) ; bordure de la couleur, fond à 18 % de la couleur sur le fond de la carte, halo à 35 %. */
+.mindmap-node[class*="color-"] { border-color: var(--node-color); background: color-mix(in srgb, var(--node-color) 18%, var(--bg)); }
+.mindmap-node[class*="color-"].selected { box-shadow: 0 0 0 2px color-mix(in srgb, var(--node-color) 35%, transparent); }
+/* Couleur des étiquettes du Kanban d'un CRM (celles des canevas Obsidian). */
 .color-rouge { --node-rgb: var(--color-red-rgb); }
 .color-orange { --node-rgb: var(--color-orange-rgb); }
 .color-jaune { --node-rgb: var(--color-yellow-rgb); }
 .color-vert { --node-rgb: var(--color-green-rgb); }
 .color-cyan { --node-rgb: var(--color-cyan-rgb); }
 .color-violet { --node-rgb: var(--color-purple-rgb); }
-.mindmap-node[class*="color-"] { border-color: rgb(var(--node-rgb)); background: rgba(var(--node-rgb), 0.12); }
-.mindmap-node[class*="color-"].selected { box-shadow: 0 0 0 2px rgba(var(--node-rgb), 0.35); }
 
 .mindmap-menu {
   position: absolute;
@@ -828,7 +830,7 @@ dialog.confirm p.confirm-type { margin: 0 0 8px; }
 .mindmap-menu-item:hover, .mindmap-menu-item:focus-visible { background: var(--hover); outline: none; }
 .mindmap-menu-item[aria-checked="true"] { font-weight: 600; }
 .swatch { width: 12px; height: 12px; flex: none; border-radius: 50%; border: 1px solid var(--border); background: var(--bg); }
-.swatch[class*="color-"] { border-color: rgb(var(--node-rgb)); background: rgb(var(--node-rgb)); }
+.swatch.colored { border-color: var(--node-color); background: var(--node-color); }
 .mindmap-menu-sep { height: 1px; margin: 4px 2px; background: var(--border); }
 
 /* Replier, déplier une branche : un petit bouton au bord droit du nœud */

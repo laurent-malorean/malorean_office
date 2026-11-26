@@ -255,7 +255,7 @@ def test_right_click_colors_a_node_and_offers_the_other_actions(wiki):
     node.click(button="right")
     menu = page.get_by_role("menu", name="Nœud")
     expect(menu.get_by_role("menuitem")).to_have_text(
-        ["Rouge", "Orange", "Jaune", "Vert", "Cyan", "Violet", "Sans couleur",
+        ["Rouge", "Orange", "Jaune", "Vert", "Turquoise", "Bleu", "Violet", "Rose", "Marron", "Ardoise", "Sans couleur",
          "Ajouter un enfant", "Ajouter un frère", "Modifier", "Supprimer"]
     )
     menu.get_by_role("menuitem", name="Vert").click()
@@ -293,8 +293,29 @@ def test_a_long_press_opens_the_node_menu_on_a_touch_screen(wiki):
     node.dispatch_event("pointerup", touch)
 
     expect(page.get_by_role("menu", name="Nœud")).to_be_visible()
-    page.get_by_role("menuitem", name="Cyan").click()
-    saved(wiki, "- Objectifs <!-- couleur: cyan -->\n")
+    page.get_by_role("menuitem", name="Turquoise").click()
+    saved(wiki, "- Objectifs <!-- couleur: turquoise -->\n")
+
+
+def channels(css: str) -> list[float]:
+    """Les trois canaux (0 à 255) d'une couleur calculée par le navigateur, qu'elle soit « rgb(…) » ou « color(srgb …) »."""
+    numbers = [float(n) for n in re.findall(r"[\d.]+", css.split("/")[0])][:3]
+    return [n * 255 for n in numbers] if css.startswith("color(") else numbers
+
+
+def test_a_colored_node_has_the_palette_color_border_and_an_18_percent_background_in_both_themes(wiki):
+    page = new_mindmap(wiki)
+    add_root(page, 150, 120, "Objectifs")
+    node = page.locator(".mindmap-node", has_text="Objectifs")
+    node.click(button="right")
+    page.get_by_role("menuitem", name="Vert").click()  # #22a447
+
+    for scheme, background in (("light", 255), ("dark", 0x19)):
+        page.emulate_media(color_scheme=scheme)
+        border = channels(node.evaluate("e => getComputedStyle(e).borderTopColor"))
+        fill = channels(node.evaluate("e => getComputedStyle(e).backgroundColor"))
+        assert border == [0x22, 0xA4, 0x47]
+        assert all(abs(got - (0.18 * color + 0.82 * background)) < 2 for got, color in zip(fill, border))
 
 
 def test_a_short_touch_does_not_open_the_menu(wiki):

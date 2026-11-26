@@ -5,7 +5,8 @@
 // ui : { roots, selected, editing, workspace }.
 
 import { el } from "./dom.js";
-import { colorLabel, config } from "./config.js";
+import { colorLabel } from "./config.js";
+import { PROJECT_COLORS } from "./crm-colors.js";
 import { renderBlocks } from "./render.js";
 import { countNodes, samePath } from "./mindmap-tree.js";
 import { layout, levelWidths } from "./mindmap-layout.js";
@@ -14,8 +15,10 @@ import { layout, levelWidths } from "./mindmap-layout.js";
 // tant que ça le rend moins haut et sans dépasser 800 px.
 const MIN_RATIO = 2.5;
 const MAX_WIDTH = 800;
-// Les couleurs des canevas Obsidian, données par le serveur (config.js).
-const colors = () => config.colors.map((color) => [color, colorLabel(color)]);
+// Les 10 couleurs de la palette, les mêmes que celles des projets du CRM (crm-colors.js) et que dans Malorean Notes.
+const colors = () => Object.keys(PROJECT_COLORS).map((color) => [color, colorLabel(color)]);
+// Le style d'un nœud ou d'une pastille de cette couleur : sa valeur, que le CSS décline en bordure, fond et halo.
+const colorStyle = (color) => (PROJECT_COLORS[color] ? `--node-color: ${PROJECT_COLORS[color]}` : undefined);
 
 export const shown = (node) => (node.folded ? [] : node.children);
 
@@ -38,6 +41,15 @@ export function createSurface(act) {
 
 // --- Dessin : les nœuds sont posés, mesurés, élargis à la largeur de leur niveau, puis rangés en colonnes ---
 
+// La boîte d'un nœud, vide : ses classes (racine, choisi, couleur), sa couleur et son niveau, qui donne sa taille.
+function nodeElement(node, path, key, selected) {
+  const classes = ["mindmap-node", path.length === 1 ? "root" : "", selected ? "selected" : "", node.color ? `color-${node.color}` : ""];
+  // Niveau 1 (racine), 2, 3, puis 4 pour tous les niveaux plus profonds.
+  return el("div", {
+    class: classes.filter(Boolean).join(" "), style: colorStyle(node.color), "data-path": key, "data-level": Math.min(path.length, 4),
+  });
+}
+
 // Dessine la carte ; rend la place de chaque nœud (clé « 0.1.2 » → { x, y, w, h, path }).
 export function drawMap(dom, ui, act) {
   const { nodes, links, empty } = dom;
@@ -45,14 +57,7 @@ export function drawMap(dom, ui, act) {
   const elements = new Map();
   const draw = (node, path) => {
     const key = path.join(".");
-    const classes = [
-      "mindmap-node",
-      path.length === 1 ? "root" : "",
-      samePath(path, ui.selected) ? "selected" : "",
-      node.color ? `color-${node.color}` : "",
-    ];
-    // Niveau 1 (racine), 2, 3, puis 4 pour tous les niveaux plus profonds : il donne la taille du nœud.
-    const element = el("div", { class: classes.filter(Boolean).join(" "), "data-path": key, "data-level": Math.min(path.length, 4) });
+    const element = nodeElement(node, path, key, samePath(path, ui.selected));
     if (node.children.length) element.append(foldButton(node, act));
     if (ui.editing && samePath(path, ui.editing.path)) element.append(textInput(node, act));
     else {
@@ -191,7 +196,7 @@ export function createMenu(surface, act) {
     menu = el("div", { class: "mindmap-menu", role: "menu", "aria-label": "Nœud" }, [
       el("div", { class: "mindmap-colors" }, [
         ...colors().map(([color, label]) =>
-          action([el("span", { class: `swatch color-${color}`, "aria-hidden": "true" }), label], () => act.setColor(path, color), {
+          action([el("span", { class: "swatch colored", style: colorStyle(color), "aria-hidden": "true" }), label], () => act.setColor(path, color), {
             "aria-checked": String(current === color),
           }),
         ),

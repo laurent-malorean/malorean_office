@@ -7,19 +7,23 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
-from wiki.domain.model import CANVAS_COLORS, Page, PageType, page_type
+from wiki.domain.crm import PROJECT_COLORS
+from wiki.domain.model import Page, PageType, page_type
 
 MINDMAP_TYPE = "mindmapping"
 # La place des racines, dans l'en-tête : gérée par la carte, pas une propriété qu'on modifie à la main.
 ROOTS_PROPERTY = "racines"
-# Les couleurs des canevas Obsidian, dans leur ordre (1 à 6).
-MINDMAP_COLORS = CANVAS_COLORS
+# Les 10 couleurs de la palette des projets du CRM, les mêmes que dans Malorean Notes (noms et valeurs).
+MINDMAP_COLORS = PROJECT_COLORS
+# L'ancienne palette (celle des canevas Obsidian) : « cyan » s'affiche comme turquoise.
+LEGACY_COLORS = {"cyan": "turquoise"}
 
 
 def mindmap_color(name: str) -> str:
     """Une couleur de la palette d'après son nom écrit dans un fichier (majuscules et espaces ne comptent pas) ; vide si
     elle est inconnue."""
     name = name.strip().lower()
+    name = LEGACY_COLORS.get(name, name)
     return name if name in MINDMAP_COLORS else ""
 
 
@@ -55,6 +59,7 @@ class Node:
         text = " ".join(self.text.split())
         if not text:
             raise InvalidMindMap("un nœud doit avoir un texte")
+        object.__setattr__(self, "color", LEGACY_COLORS.get(self.color, self.color))
         if self.color and self.color not in MINDMAP_COLORS:
             raise InvalidMindMap(f"couleur inconnue : {self.color} (au choix : {', '.join(MINDMAP_COLORS)})")
         object.__setattr__(self, "text", text)

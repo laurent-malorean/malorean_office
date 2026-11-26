@@ -17,7 +17,7 @@ from wiki.domain.mindmap import Node, Root, mindmap_color
 
 _ITEM = re.compile(r"^([ \t]*)([-*+][ \t]+)(.*\S)[ \t]*$")
 _QUOTE = re.compile(r"^([ \t]*)>[ ]?(.*)$")
-_COLOR = re.compile(r"\s*<!--\s*couleur\s*:\s*([^\s>]*)\s*-->\s*$")
+_COLOR = re.compile(r"\s*<!--\s*couleur\s*:\s*([^\s>]*)\s*-->\s*$", re.IGNORECASE)
 _STEP = 2  # espaces par niveau, quand le fichier n'en dit rien
 _TAB = 4
 
