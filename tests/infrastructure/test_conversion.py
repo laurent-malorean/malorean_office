@@ -33,6 +33,14 @@ def old_format(text: str) -> str:
     return "---\n" + "\n".join(lines) + "\n---\n" + body
 
 
+KEPT = ("sens: OUT", "auteur: lde")
+
+
+def without_kept(text: str) -> str:
+    """Le fichier converti sans les anciennes propriétés gardées, sans effet (sens, auteur, entreprise de l'action)."""
+    return "\n".join(l for l in text.split("\n") if not l.startswith(("sens:", "auteur:", "entreprise:")))
+
+
 def single_person_actions():
     paths = sorted((FIXTURE / "clients" / "actions").glob("*.md"))
     return [p for p in paths if len(re.findall(r"\[\[", re.search(r"^personnes:.*$", p.read_text(encoding="utf-8"), re.MULTILINE).group(0)) if re.search(r"^personnes:", p.read_text(encoding="utf-8"), re.MULTILINE) else []) <= 2]
@@ -46,15 +54,17 @@ def test_an_old_action_is_converted_to_the_action_of_the_common_example():
 
     converted, changes = convert_text(legacy)
 
-    assert converted == target
+    assert without_kept(converted) == target  # la conversion ne diffère de l'exemple que par les anciennes propriétés gardées
+    assert all(line in converted.split("\n") for line in (*KEPT, "entreprise: acme-industries"))
     assert changes
+    assert convert_text(converted) == (converted, [])
 
 
 @pytest.mark.parametrize("path", single_person_actions(), ids=lambda p: p.name)
 def test_every_single_person_action_of_the_common_example_comes_back_to_the_example(path):
     target = path.read_text(encoding="utf-8")
 
-    assert convert_text(old_format(target))[0] == target
+    assert without_kept(convert_text(old_format(target))[0]) == target
 
 
 def test_the_files_of_the_common_example_are_already_converted():
@@ -96,10 +106,11 @@ def test_an_ordinary_page_is_never_touched():
     assert convert_text(page) == (page, [])
 
 
-def test_an_action_without_person_loses_its_empty_person_line():
+def test_an_action_without_person_loses_its_empty_person_line_and_keeps_the_old_properties():
     old = "---\ntitle: Idée\ntype: crm-action\npersonne:\nsens: OUT\nstatut: TODO\ndate: '2026-11-02'\ncanal:\nauteur: lde\nentreprise: NODATA\n---\n"
 
-    assert convert_text(old)[0] == "---\ntype: crm-action\nstatut: TODO\ndate: '2026-11-02'\n---\n# Idée\n"
+    assert convert_text(old)[0] == (
+        "---\ntype: crm-action\nsens: OUT\nstatut: TODO\ndate: '2026-11-02'\nauteur: lde\nentreprise: NODATA\n---\n# Idée\n")
 
 
 def test_an_unreadable_action_is_left_alone_and_listed(tmp_path):

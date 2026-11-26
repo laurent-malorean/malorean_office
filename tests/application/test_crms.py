@@ -1004,7 +1004,7 @@ def test_an_action_is_born_in_the_chosen_status_and_its_page_has_no_direction_no
     assert "sens:" not in text and "auteur:" not in text and "entreprise:" not in text
 
 
-def test_an_action_written_by_an_older_version_loses_its_direction_author_and_company_when_it_is_written_again(repo, root):
+def test_an_action_written_by_an_older_version_keeps_its_direction_author_and_company_byte_for_byte_when_it_is_written_again(repo, root):
     jean(repo)
     action = add(repo, status="Progress")
     path = root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md"
@@ -1013,7 +1013,7 @@ def test_an_action_written_by_an_older_version_loses_its_direction_author_and_co
     ChangeAction(repo)("doc", action.id, title="Nouveau titre")
 
     text = path.read_text(encoding="utf-8")
-    assert "sens:" not in text and "auteur:" not in text and "entreprise:" not in text
+    assert "sens: IN\nauteur: marie\nentreprise: NODATA\nstatut: Progress\n" in text  # ignorées, jamais réécrites
 
 
 def test_an_action_gets_a_color_at_creation_changes_it_and_loses_it(repo, root):

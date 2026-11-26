@@ -4,7 +4,7 @@ le texte inconnus restent identiques octet pour octet. Les pages ordinaires ne s
 effacé ; un fichier qu'on ne sait pas lire est laissé tel quel et listé.
 
 Ce qui change : le titre d'une fiche (propriété `title:`) passe en titre `#` ; l'action a `personnes` (la personne avec
-l'entreprise de l'action) à la place de `personne` et `entreprise`, et perd son sens et son auteur ; `tags` et `etapes` en
+l'entreprise de l'action) à la place de `personne` et `entreprise`, (son sens, son auteur et son `entreprise` restent dans le fichier, sans effet) ; `tags` et `etapes` en
 listes ; `#### Checklist : nom` devient `#### Liste à cocher : nom` ; `- **auteur** · date · texte` devient `- date · texte` ;
 une carte mentale reçoit son titre `#` (sa propriété `title` reste) et sa couleur `cyan` devient `turquoise`. Les pages de
 dossier (`crm-dossier`) sont laissées en place : elles ne gênent rien."""
@@ -91,13 +91,10 @@ def _action(text: str, meta: dict, body: str) -> tuple[str, list[str]]:
     changes = []
     if meta.get(TITLE_PROPERTY):
         changes.append("titre `title:` → titre `#`")
-    if "personne" in meta or "entreprise" in meta:
-        changes.append("`personne` et `entreprise` → `personnes`")
+    if "personne" in meta:
+        changes.append("`personne` (avec l'entreprise de l'action) → `personnes`")
     if isinstance(meta.get(TAGS_PROPERTY), str):
         changes.append("tags en liste")
-    removed = [name for name in ("sens", "auteur") if name in meta]
-    if removed:
-        changes.append(f"propriétés retirées : {', '.join(removed)}")
     new = action_file(_persons_in_place(text, action), action)
     if isinstance(meta.get(TAGS_PROPERTY), str):  # écrits comme avant, un texte : un geste ne les réécrit pas, la conversion si
         header, rest = split_header(new)

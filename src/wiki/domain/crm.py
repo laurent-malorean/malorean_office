@@ -78,9 +78,9 @@ CHANNEL_PROPERTY = "canal"
 PERSONS_PROPERTY = "personnes"
 NOTES_PROPERTY = "notes"  # les notes liées d'une action : des liens `[[titre de la note]]`
 _NOTE_LINK = re.compile(r"\[\[([^\]]+)\]\]")
-# Écrites par une version plus ancienne, retirées au prochain enregistrement de l'action (« personne » et « entreprise » sont
-# remplacées par « personnes » ; le sens et l'auteur n'existent plus).
-LEGACY_ACTION_PROPERTIES = ("personne", "entreprise", "sens", "auteur")
+# Écrite par une version plus ancienne, remplacée par « personnes » au prochain enregistrement de l'action. Le sens, l'auteur et
+# l'« entreprise » d'une action n'existent plus : le wiki ne les lit ni ne les écrit, et les garde comme toute propriété inconnue.
+LEGACY_ACTION_PROPERTIES = ("personne",)
 OPTIONAL_ACTION_PROPERTIES = (PROJECT_PROPERTY, RANK_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY, CHANNEL_PROPERTY,
                               PERSONS_PROPERTY, NOTES_PROPERTY, *LEGACY_ACTION_PROPERTIES)
 STEPS_PROPERTY = "etapes"  # sur la page du CRM : ses étapes, dans l'ordre de ses colonnes

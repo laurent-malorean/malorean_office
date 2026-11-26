@@ -91,12 +91,12 @@ def test_applying_converts_every_fiche_and_the_wiki_reads_the_same_data_as_befor
     assert read_crm(root) == before
     action = (root / "ws/wiki/accueil/clients/actions/2026-10-26-devis.md").read_text(encoding="utf-8")
     assert action == (
-        "---\ntype: crm-action\npersonnes: ['[[jean-dupont]] · [[acme]]']\nstatut: Progress\ndate: '2026-10-26'\ncanal: e-mail\n"
-        "projet: '[[site]]'\ncouleur: bleu\ntags: [Urgent, Salon]\nrang: 1\n---\n# Devis\n\nPour 3 postes.\n\n"
+        "---\ntype: crm-action\npersonnes: ['[[jean-dupont]] · [[acme]]']\nsens: IN\nstatut: Progress\ndate: '2026-10-26'\ncanal: e-mail\n"
+        "auteur: lde\nentreprise: acme\nprojet: '[[site]]'\ncouleur: bleu\ntags: [Urgent, Salon]\nrang: 1\n---\n# Devis\n\nPour 3 postes.\n\n"
         "#### Liste à cocher : Préparation\n- [x] Lire\n- [ ] Chiffrer\n\n"
         "#### Commentaires\n- 2026-10-26 10:12 · Relancé\n  Rappeler jeudi\n- 2026-10-27 09:00 · Envoyé\n")
     assert (root / "ws/wiki/accueil/clients/actions/2026-10-27-idee.md").read_text(encoding="utf-8") == (
-        "---\ntype: crm-action\nstatut: TODO\ndate: '2026-10-27'\n---\n# Idée en l'air\n")
+        "---\ntype: crm-action\nsens: OUT\nstatut: TODO\ndate: '2026-10-27'\nauteur: lde\nentreprise: NODATA\n---\n# Idée en l'air\n")
     assert (root / "ws/wiki/accueil/carte.md").read_text(encoding="utf-8").count("turquoise") == 1
     assert (root / "ws/wiki/accueil/carte.md").read_text(encoding="utf-8").startswith("---\ntitle: Carte\ntype: mindmapping")
 

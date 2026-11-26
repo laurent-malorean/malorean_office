@@ -325,6 +325,7 @@ Décisions : plusieurs personnes par action ; commentaire sans auteur ni signatu
 - [x] Tags sur le CRM, une entreprise, une personne et un projet ; filtre par tag
 - [x] Commande de conversion `wiki-convertir` (une fois par workspace de production) : à blanc par défaut (liste ce qu'elle changerait), `--appliquer` réécrit tous les CRM et toutes les cartes mentales au nouveau format en une version par workspace ; idempotente, refuse si le serveur écrit, jamais d'effacement, fichier illisible laissé tel quel et listé ; essai de bout en bout sur une copie d'un CRM à l'ancien format ; procédure de production dans `docs/migration.md`
 - [x] Tests dans le navigateur, documentation finale (`spec/crm.md`, `docs/mcp.md`, `docs/migration.md`), vérification d'ensemble
+- [ ] Plus tard : liens entrants des notes liées (une note montre les actions qui la listent en notes liées) et recherche globale du wiki dans les notes liées, les commentaires et les tags des actions
 
 ## Plus tard
 

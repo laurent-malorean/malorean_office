@@ -325,4 +325,5 @@ def test_an_action_written_by_an_older_version_with_one_person_and_a_company_is_
     assert read_action(old).persons == (ActionPerson("jean-dupont", "acme"),)
     written = action_file(old, read_action(old))
     assert "personnes: ['[[jean-dupont]] · [[acme]]']\n" in written
-    assert not {"personne:", "entreprise:", "sens:", "auteur:"} & set(line.split(" ")[0] for line in written.split("\n"))
+    assert "personne:" not in written
+    assert "sens: IN\nauteur: marie\nentreprise: acme\n" in written  # gardés tels quels, sans effet
