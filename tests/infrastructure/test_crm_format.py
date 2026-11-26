@@ -9,11 +9,9 @@ from wiki.infrastructure.markdown_fs.crm_format import action_file, career_file,
 FILE = """---
 type: crm-action
 personnes: ['[[jean-dupont]]']
-sens: IN
 statut: TODO
 date: '2026-10-20'
 canal: e-mail
-auteur: marie
 ---
 # Demande de devis
 
@@ -22,9 +20,9 @@ Pour **3** postes.
 
 TITLE_FILE = FILE.replace("---\ntype:", "---\ntitle: Demande de devis\ntype:", 1).replace("# Demande de devis\n\n", "")
 LEGACY_FILE = (FILE.replace("---\ntype:", "---\ntitle: Demande de devis\ntype:", 1).replace("# Demande de devis\n\n", "")
-               .replace("personnes: ['[[jean-dupont]]']", "personne: '[[jean-dupont]]'").replace("auteur: marie\n", "auteur: marie\nentreprise: NODATA\n"))
+               .replace("personnes: ['[[jean-dupont]]']", "personne: '[[jean-dupont]]'").replace("canal: e-mail\n", "canal: e-mail\nsens: IN\nauteur: marie\nentreprise: NODATA\n"))
 
-ACTION = Action("IN", "TODO", "2026-10-20", "Demande de devis", "e-mail", "Pour **3** postes.", "marie", (ActionPerson("jean-dupont"),))
+ACTION = Action("TODO", "2026-10-20", "Demande de devis", "e-mail", "Pour **3** postes.", (ActionPerson("jean-dupont"),))
 
 
 def test_an_action_is_read_from_its_file():
@@ -44,12 +42,12 @@ def test_a_new_action_file_is_written_whole():
 
 
 def test_a_changed_action_rewrites_its_fields_in_place_and_keeps_the_others():
-    file = FILE.replace("auteur: marie\n", "auteur: marie\npriorite: haute\n")
-    changed = Action("IN", "Done", "2026-10-21", "Devis envoyé", "", "", "marie", (ActionPerson("jean-dupont"),))
+    file = FILE.replace("canal: e-mail\n", "canal: e-mail\npriorite: haute\n")
+    changed = Action("Done", "2026-10-21", "Devis envoyé", "", "", (ActionPerson("jean-dupont"),))
 
     assert action_file(file, changed) == (
-        "---\ntype: crm-action\npersonnes: ['[[jean-dupont]]']\nsens: IN\nstatut: Done\n"
-        "date: '2026-10-21'\nauteur: marie\npriorite: haute\n---\n# Devis envoyé\n"
+        "---\ntype: crm-action\npersonnes: ['[[jean-dupont]]']\nstatut: Done\n"
+        "date: '2026-10-21'\npriorite: haute\n---\n# Devis envoyé\n"
     )
 
 
@@ -93,15 +91,15 @@ def test_a_person_back_to_nodata_has_no_company_line_but_keeps_its_career():
 
 
 def test_the_project_of_an_action_is_read_and_written_as_a_link_in_its_header():
-    with_project = FILE.replace("auteur: marie\n", "auteur: marie\nprojet: '[[refonte-du-site]]'\n")
+    with_project = FILE.replace("canal: e-mail\n", "canal: e-mail\nprojet: '[[refonte-du-site]]'\n")
 
     assert read_action(with_project).project == "refonte-du-site"
-    assert action_file(FILE, Action("IN", "TODO", "2026-10-20", "Demande de devis", "e-mail", "Pour **3** postes.", "marie", (ActionPerson("jean-dupont"),), "refonte-du-site")) == with_project
+    assert action_file(FILE, Action("TODO", "2026-10-20", "Demande de devis", "e-mail", "Pour **3** postes.", (ActionPerson("jean-dupont"),), "refonte-du-site")) == with_project
 
 
 def test_an_action_without_project_gets_no_project_line_and_losing_it_removes_the_line():
     assert "projet" not in action_file("", ACTION)
-    with_project = FILE.replace("auteur: marie\n", "auteur: marie\nprojet: '[[refonte-du-site]]'\n")
+    with_project = FILE.replace("canal: e-mail\n", "canal: e-mail\nprojet: '[[refonte-du-site]]'\n")
 
     assert action_file(with_project, ACTION) == FILE
 
@@ -327,4 +325,4 @@ def test_an_action_written_by_an_older_version_with_one_person_and_a_company_is_
     assert read_action(old).persons == (ActionPerson("jean-dupont", "acme"),)
     written = action_file(old, read_action(old))
     assert "personnes: ['[[jean-dupont]] · [[acme]]']\n" in written
-    assert "personne:" not in written and "entreprise:" not in written
+    assert not {"personne:", "entreprise:", "sens:", "auteur:"} & set(line.split(" ")[0] for line in written.split("\n"))

@@ -6,7 +6,7 @@ désignée par sa page ; l'entreprise d'une action, par son titre."""
 from __future__ import annotations
 
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Response
 from pydantic import BaseModel
 
 from wiki.api.errors import parse_page_id
@@ -79,13 +79,11 @@ class ActionOut(BaseModel):
 
     id: str
     version: str
-    direction: str
     status: str
     date: str
     title: str
     channel: str
     description: str
-    author: str
     persons: list[ActionPersonOut] = []
     project_id: str | None = None  # la page de son projet ; None : sans projet
     checklists: list[ChecklistIO] = []
@@ -97,8 +95,8 @@ class ActionOut(BaseModel):
     @classmethod
     def of(cls, entry: ActionEntry) -> ActionOut:
         a = entry.action
-        return cls(id=str(entry.id), version=entry.version, direction=a.direction, status=a.status, date=a.date,
-                   title=a.title, channel=a.channel, description=a.description, author=a.author,
+        return cls(id=str(entry.id), version=entry.version, status=a.status, date=a.date,
+                   title=a.title, channel=a.channel, description=a.description,
                    persons=[ActionPersonOut.of(p) for p in entry.persons],
                    project_id=str(project_id_of(entry.id, a.project)) if a.project else None,
                    checklists=[ChecklistIO.of(c) for c in a.checklists], comments=[CommentIO.of(c) for c in a.comments], rank=a.rank,
@@ -235,8 +233,7 @@ class CareerIn(BaseModel):
 
 class NewActionIn(BaseModel):
     persons: list[str] = []  # les pages de ses personnes ; aucune : une action sans personne
-    direction: str = ""  # IN, OUT ; sans lui, sans sens
-    status: str | None = None  # celui d'une action OUT (Done par défaut) ou sans sens (TODO par défaut) ; une action IN naît en TODO
+    status: str | None = None  # celui de sa colonne ; TODO par défaut
     date: str
     title: str
     channel: str = ""
@@ -249,7 +246,6 @@ class NewActionIn(BaseModel):
 
 class ActionIn(BaseModel):
     version: str
-    direction: str = ""  # IN, OUT ; sans lui, sans sens
     status: str
     date: str
     title: str
@@ -350,14 +346,13 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
     change_steps = ChangeSteps(repository)
 
     @router.post("/api/workspaces/{workspace}/crm-actions/{page_id:path}", status_code=201)
-    def new_action(workspace: str, page_id: str, body: NewActionIn, request: Request) -> PageSummaryOut:
-        """Une action du CRM, avec ses personnes : une page du dossier des actions, signée par la personne connectée."""
+    def new_action(workspace: str, page_id: str, body: NewActionIn) -> PageSummaryOut:
+        """Une action du CRM, avec ses personnes : une page du dossier des actions."""
         return PageSummaryOut.of(add_action(
             workspace, parse_page_id(page_id),
-            NewAction(body.direction, body.title, body.date, body.status, body.channel, body.description,
+            NewAction(body.title, body.date, body.status, body.channel, body.description,
                       parse_page_id(body.project) if body.project else None, tuple(parse_page_id(p) for p in body.persons),
                       _domain_checklists(body.checklists), body.color, tuple(body.tags)),
-            request.state.login,
         ))
 
     @router.put("/api/workspaces/{workspace}/crm-action/{page_id:path}")
@@ -365,7 +360,7 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
         action_id = parse_page_id(page_id)
         version = update_action(
             workspace, action_id, body.version,
-            Action(body.direction, body.status, body.date, body.title, body.channel, body.description,
+            Action(body.status, body.date, body.title, body.channel, body.description,
                    project=parse_page_id(body.project).segments[-1] if body.project else "", color=body.color, tags=tuple(body.tags)),
             None if body.checklists is None else _domain_checklists(body.checklists),
             None if body.comments is None else tuple(c.to_domain() for c in body.comments),

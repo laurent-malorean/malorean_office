@@ -43,7 +43,7 @@ PERSON_PAGE_TYPE = PageType(PERSON_TYPE, "une personne du CRM", {
 })
 # Les champs d'une action se changent dans le CRM : à la main, une valeur invalide la rendrait illisible.
 ACTION_PAGE_TYPE = PageType(ACTION_TYPE, "une action du CRM", {
-    name: f"« {name} » se change dans le CRM" for name in ("personnes", "sens", "statut", "date", "canal", "auteur", "projet", "couleur", "tags")
+    name: f"« {name} » se change dans le CRM" for name in ("personnes", "statut", "date", "canal", "projet", "couleur", "tags")
 })
 # Les dossiers d'un CRM : (nom de la page, titre).
 COMPANIES_FOLDER = ("entreprises", "Entreprises")
@@ -71,15 +71,15 @@ CAREER_PROPERTY = "parcours"
 # La propriété d'une action qui nomme son projet (le nom de sa page, en lien), et celle de la couleur d'un projet.
 PROJECT_PROPERTY = "projet"
 RANK_PROPERTY = "rang"
-DIRECTION_PROPERTY = "sens"
 COLOR_PROPERTY = "couleur"  # celle d'un projet, et celle d'une action (de la même palette)
 TAGS_PROPERTY = "tags"  # ceux d'une action : une liste
 # Les propriétés qu'une page d'action n'a que si l'action a la valeur (sans projet, rang, sens, couleur ni tag).
 CHANNEL_PROPERTY = "canal"
 PERSONS_PROPERTY = "personnes"
-# Écrites par une version plus ancienne, retirées au prochain enregistrement de l'action (remplacées par « personnes »).
-LEGACY_ACTION_PROPERTIES = ("personne", "entreprise")
-OPTIONAL_ACTION_PROPERTIES = (PROJECT_PROPERTY, RANK_PROPERTY, DIRECTION_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY, CHANNEL_PROPERTY,
+# Écrites par une version plus ancienne, retirées au prochain enregistrement de l'action (« personne » et « entreprise » sont
+# remplacées par « personnes » ; le sens et l'auteur n'existent plus).
+LEGACY_ACTION_PROPERTIES = ("personne", "entreprise", "sens", "auteur")
+OPTIONAL_ACTION_PROPERTIES = (PROJECT_PROPERTY, RANK_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY, CHANNEL_PROPERTY,
                               PERSONS_PROPERTY, *LEGACY_ACTION_PROPERTIES)
 STEPS_PROPERTY = "etapes"  # sur la page du CRM : ses étapes, dans l'ordre de ses colonnes
 # Les 10 couleurs des projets, par leur nom : les teintes sont dans l'interface. Bien distinctes ; plusieurs projets d'un
@@ -95,7 +95,6 @@ PERSON_FIELDS = ("fonction", "email", "telephone", "linkedin")
 # Les champs facultatifs d'une entreprise, de même.
 COMPANY_FIELDS = ("site", "secteur", "adresse", "telephone")
 
-DIRECTIONS = ("IN", "OUT")
 FIRST_STATUS = "TODO"  # la première colonne : toujours là
 CLOSED_STATUSES = ("Done", "Cancel")  # les dernières : toujours là, et les seules qui terminent une action
 DEFAULT_STEPS = ("Progress", "WaitingFor")  # les étapes d'un CRM qui n'a pas choisi les siennes
@@ -201,12 +200,9 @@ def is_open(status: str) -> bool:
     return status not in CLOSED_STATUSES
 
 
-def initial_status(direction: str, chosen: str | None = None) -> str:
-    """Une action IN naît en TODO ; une action OUT au statut choisi, Done par défaut (un appel déjà passé) ; une action
-    sans sens au statut choisi, TODO par défaut."""
-    if direction == "IN":
-        return FIRST_STATUS
-    return chosen or ("Done" if direction == "OUT" else FIRST_STATUS)
+def initial_status(chosen: str | None = None) -> str:
+    """Le statut d'une action à sa création : celui de la colonne où on l'ajoute, TODO sinon."""
+    return chosen or FIRST_STATUS
 
 
 @dataclass(frozen=True)
@@ -233,13 +229,11 @@ def person_from(text: str) -> ActionPerson | None:
 
 @dataclass(frozen=True)
 class Action:
-    direction: str  # IN, OUT, ou vide : sans sens
     status: str
     date: str  # « AAAA-MM-JJ » : à faire pour une action en cours, faite pour une action terminée
     title: str
     channel: str = ""
     description: str = ""
-    author: str = ""  # qui l'a saisie : fixé par le wiki
     persons: tuple[ActionPerson, ...] = ()  # zéro, une ou plusieurs personnes, chacune avec son entreprise du moment
     project: str = ""  # le nom de la page de son projet, dans le dossier des projets ; vide : sans projet
     checklists: tuple[Checklist, ...] = ()  # écrites après la description
@@ -252,8 +246,6 @@ class Action:
         object.__setattr__(self, "tags", clean_tags(tuple(self.tags), InvalidAction))
         if self.color and self.color not in PROJECT_COLORS:
             raise InvalidAction(f"couleur inconnue : {self.color} (au choix : {', '.join(PROJECT_COLORS)}, ou rien)")
-        if self.direction and self.direction not in DIRECTIONS:
-            raise InvalidAction(f"sens inconnu : {self.direction} (IN, OUT, ou rien)")
         status = " ".join(self.status.split())
         if not status or "\n" in self.status:
             raise InvalidAction("une action doit avoir un statut, sur une ligne")
@@ -267,8 +259,7 @@ class Action:
             raise InvalidAction(f"canal inconnu : {self.channel} (au choix : {', '.join(CHANNELS)})")
         object.__setattr__(self, "title", title)
         object.__setattr__(self, "description", clean_block(self.description))
-        for name in ("author", "project"):
-            object.__setattr__(self, name, " ".join(getattr(self, name).split()))
+        object.__setattr__(self, "project", " ".join(self.project.split()))
         object.__setattr__(self, "persons", _clean_persons(self.persons))
 
 
@@ -296,21 +287,13 @@ def late_days(action: Action, today: str) -> int:
     return max(0, (calendar.fromisoformat(today) - calendar.fromisoformat(action.date)).days)
 
 
-def action_changes(before: Action, after: Action) -> list[tuple[str, str, str]]:
-    """Ce qui change d'une version de l'action à la suivante, pour son historique : le statut et la date seulement,
-    chacun (champ, avant, après)."""
-    return [(field, getattr(before, field), getattr(after, field)) for field in ("status", "date")
-            if getattr(before, field) != getattr(after, field)]
-
-
 def is_due_today(action: Action, today: str) -> bool:
     """Une action en cours datée du jour : pas encore en retard, mais c'est le dernier jour."""
     return is_open(action.status) and action.date == today
 
 
 # Les champs d'une action dans les propriétés de sa page, dans leur ordre : la propriété → le champ.
-_FIELDS = {DIRECTION_PROPERTY: "direction", "statut": "status", "date": "date", CHANNEL_PROPERTY: "channel",
-           "auteur": "author", PROJECT_PROPERTY: "project", COLOR_PROPERTY: "color"}
+_FIELDS = {"statut": "status", "date": "date", CHANNEL_PROPERTY: "channel", PROJECT_PROPERTY: "project", COLOR_PROPERTY: "color"}
 
 
 def action_properties(action: Action) -> dict[str, str | list[str]]:
@@ -322,7 +305,7 @@ def action_properties(action: Action) -> dict[str, str | list[str]]:
     else:
         del values[PROJECT_PROPERTY]
     values[TAGS_PROPERTY] = list(action.tags)
-    for name in (PERSONS_PROPERTY, DIRECTION_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY, CHANNEL_PROPERTY):  # sans sens, couleur, tag ni canal : pas de propriété
+    for name in (PERSONS_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY, CHANNEL_PROPERTY):  # sans sens, couleur, tag ni canal : pas de propriété
         if not values[name]:
             del values[name]
     if action.rank is not None:  # sans rang, la page n'a pas la propriété
@@ -393,10 +376,10 @@ def ordered(actions) -> tuple:
 
 
 def updated(before: Action, after: Action) -> Action:
-    """L'action modifiée : son auteur et ses personnes restent ceux d'origine ; son rang aussi, sauf si son
+    """L'action modifiée : ses personnes restent celles d'origine ; son rang aussi, sauf si son
     statut change (elle change de colonne : sa place choisie dans l'ancienne ne vaut plus)."""
     rank = before.rank if after.status == before.status else None
-    return replace(after, author=before.author, persons=before.persons, rank=rank)
+    return replace(after, persons=before.persons, rank=rank)
 
 
 # --- L'entreprise d'une personne et son parcours ---

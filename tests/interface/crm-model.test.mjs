@@ -4,33 +4,27 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionLead, personLabel, actionsOf, uniqueActions, personsLine, companiesOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, openCount, countChips, orderedWith, stepsOf, addStep, renameStep, removeStep, moveStep,
+  actionLead, personLabel, actionsOf, uniqueActions, personsLine, companiesOf, addDays, boardColumns, moreShown, weekColumns, weekStart, searchActions, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, openCount, orderedWith, stepsOf, addStep, renameStep, removeStep, moveStep,
   keptProjects, projectForNewAction, splitActions, toggleProject, visibleActions, actionTags,
 } from "../../web/crm-model.js";
 
-test("une action IN naît en TODO ; une action OUT au statut choisi, Done par défaut", () => {
-  assert.equal(initialStatus("IN", "Done"), "TODO");
-  assert.equal(initialStatus("OUT"), "Done");
-  assert.equal(initialStatus("OUT", "WaitingFor"), "WaitingFor");
+test("une action naît au statut de sa colonne, TODO sinon", () => {
+  assert.equal(initialStatus("Progress"), "Progress");
+  assert.equal(initialStatus(), "TODO");
 });
 
-test("une action sans sens naît au statut choisi, TODO par défaut", () => {
-  assert.equal(initialStatus("", "Progress"), "Progress");
-  assert.equal(initialStatus(""), "TODO");
-});
-
-test("le début d'une ligne d'action : date · sens · statut, puis ses personnes et leurs entreprises si on les demande", () => {
+test("le début d'une ligne d'action : date · statut, puis ses personnes et leurs entreprises si on les demande", () => {
   const marie = { id: "p/marie", title: "Marie Durand", company: "Acme" };
   const paul = { id: "p/paul", title: "Paul Martin", company: "NODATA" };
-  const a = { date: "2026-11-03", direction: "IN", status: "WaitingFor", title: "Interview", persons: [marie] };
-  assert.equal(actionLead(a), "2026-11-03 · IN · WaitingFor");
-  assert.equal(actionLead(a, { withPerson: true }), "2026-11-03 · IN · WaitingFor · Marie Durand · Acme");
-  assert.equal(actionLead({ ...a, persons: [marie, paul] }, { withPerson: true }), "2026-11-03 · IN · WaitingFor · Marie Durand, Paul Martin · Acme, NODATA");
-  assert.equal(actionLead({ ...a, persons: [marie, { ...paul, id: "p/zoe", title: "Zoé" , company: "Acme" }] }, { withPerson: true }), "2026-11-03 · IN · WaitingFor · Marie Durand, Zoé · Acme");
+  const a = { date: "2026-11-03", status: "WaitingFor", title: "Interview", persons: [marie] };
+  assert.equal(actionLead(a), "2026-11-03 · WaitingFor");
+  assert.equal(actionLead(a, { withPerson: true }), "2026-11-03 · WaitingFor · Marie Durand · Acme");
+  assert.equal(actionLead({ ...a, persons: [marie, paul] }, { withPerson: true }), "2026-11-03 · WaitingFor · Marie Durand, Paul Martin · Acme, NODATA");
+  assert.equal(actionLead({ ...a, persons: [marie, { ...paul, id: "p/zoe", title: "Zoé" , company: "Acme" }] }, { withPerson: true }), "2026-11-03 · WaitingFor · Marie Durand, Zoé · Acme");
 });
 
 test("une action sans personne ne dit ni personne ni entreprise", () => {
-  assert.equal(actionLead({ date: "2026-11-18", direction: "", status: "Progress", persons: [] }, { withPerson: true }), "2026-11-18 · Progress");
+  assert.equal(actionLead({ date: "2026-11-18", status: "Progress", persons: [] }, { withPerson: true }), "2026-11-18 · Progress");
 });
 
 test("les entreprises d'une action : celles de ses personnes, chacune une fois ; NODATA sans personne", () => {
@@ -94,16 +88,10 @@ test("Done et Cancel ne montrent que les 10 plus récentes, la plus récente d'a
   const columns = Object.fromEntries(boardColumns(actions, STATUSES).map((c) => [c.status, c]));
   assert.deepEqual(columns.Done.cards.map((a) => a.title), ["d11", "d10", "d9", "d8", "d7", "d6", "d5", "d4", "d3", "d2"]);
   assert.equal(columns.Done.total, 12);
+  assert.equal(columns.Done.remaining, 2);
   assert.deepEqual(columns.Cancel.cards.map((a) => a.title), ["annulée"]);
   assert.deepEqual(columns.TODO.cards.map((a) => a.title), ["oubliée"]);
   assert.equal(columns.TODO.total, 1);
-});
-
-test("toutes les actions d'un statut terminé, la plus récente d'abord", () => {
-  const actions = [
-    { title: "a", status: "Done", date: "2026-10-01" }, { title: "b", status: "Done", date: "2026-10-03" }, { title: "c", status: "Cancel", date: "2026-10-05" },
-  ];
-  assert.deepEqual(allOfStatus(actions, "Done").map((a) => a.title), ["b", "a"]);
 });
 
 test("le nombre d'actions en cours, en tout ou d'une personne, et son libellé", () => {
@@ -166,29 +154,6 @@ test("le nombre d'actions en retard dans une liste", () => {
   ];
   assert.equal(lateCount(actions, "2026-10-27"), 2);
   assert.equal(lateCount([], "2026-10-27"), 0);
-});
-
-test("la bannière a deux pastilles : les actions à faire (TODO) et les actions en cours (toutes les étapes d'entre TODO et Done)", () => {
-  const actions = [
-    { status: "TODO", date: "2026-11-02" }, { status: "TODO", date: "2026-11-05" },
-    { status: "WaitingFor", date: "2026-11-02" }, { status: "Done", date: "2026-11-01" },
-  ];
-  assert.deepEqual(countChips(actions, "2026-11-02", STATUSES), [
-    { kind: "todo", text: "2 actions à faire", empty: false },
-    { kind: "progress", text: "1 action en cours", empty: false },
-  ]);
-  assert.deepEqual(countChips([{ status: "Progress", date: "2026-11-02" }], "2026-11-02", STATUSES).map((c) => c.text), ["0 action à faire", "1 action en cours"]);
-});
-
-test("avec les étapes du CRM : une étape à soi compte « en cours », et une action au statut disparu compte « à faire » (sa colonne)", () => {
-  const custom = ["TODO", "À chiffrer", "Devis envoyé", "Done", "Cancel"];
-  const actions = [{ status: "À chiffrer", date: "2026-11-05" }, { status: "Devis envoyé", date: "2026-11-05" }, { status: "Étape disparue", date: "2026-11-05" }, { status: "Cancel", date: "2026-11-05" }];
-  assert.deepEqual(countChips(actions, "2026-11-02", custom).map((c) => c.text), ["1 action à faire", "2 actions en cours"]);
-});
-
-test("chaque pastille dit combien de ses actions sont en retard", () => {
-  const actions = [{ status: "TODO", date: "2026-10-20" }, { status: "TODO", date: "2026-11-02" }, { status: "Progress", date: "2026-10-30" }, { status: "Progress", date: "2026-11-02" }];
-  assert.deepEqual(countChips(actions, "2026-11-02", STATUSES).map((c) => c.text), ["2 actions à faire · 1 en retard", "2 actions en cours · 1 en retard"]);
 });
 
 // --- Le filtre du Kanban par projets : des projets cochés, cumulables ; aucun coché : tous ---
@@ -258,12 +223,6 @@ test("l'urgence d'un groupe d'actions : combien en retard, combien à faire aujo
     { status: "TODO", date: "2026-10-26" }, { status: "Done", date: "2026-10-01" }, { status: "TODO", date: "2026-10-30" },
   ];
   assert.deepEqual(urgencyOf(actions, "2026-10-26"), { late: 2, today: 1 });
-});
-
-test("une ligne de l'historique d'une action", () => {
-  assert.equal(changeLabel({ field: "status", before: "TODO", after: "Progress" }), "Statut : TODO → Progress");
-  assert.equal(changeLabel({ field: "date", before: "2026-10-20", after: "2026-10-27" }), "Date : 2026-10-20 → 2026-10-27");
-  assert.equal(changeLabel({ field: "created", before: "", after: "TODO · 2026-10-20" }), "Créée (TODO · 2026-10-20)");
 });
 
 test("recherche d'actions : un mot du titre ou de la description, une personne, une entreprise ; tout s'ajoute", () => {
@@ -386,4 +345,16 @@ test("la place d'une carte lâchée compte parmi les autres cartes de la colonne
   assert.deepEqual(orderedWith(["a", "b"], "x", 1), ["a", "x", "b"]); // une carte venue d'une autre colonne
   assert.deepEqual(orderedWith(["a", "b"], "a", 99), ["b", "a"]);
   assert.deepEqual(orderedWith([], "x", 0), ["x"]);
+});
+
+test("« Afficher 10 de plus » : une colonne terminée montre 10 actions de plus à chaque fois, les autres colonnes ne changent pas", () => {
+  const closed = Array.from({ length: 25 }, (_, i) => ({ title: `d${i}`, status: "Done", date: `2026-10-${String(i + 1).padStart(2, "0")}` }));
+  const [, , , done] = boardColumns(closed, STATUSES);
+  assert.deepEqual([done.cards.length, done.remaining], [10, 15]);
+
+  const more = boardColumns(closed, STATUSES, { Done: 10 })[3];
+  assert.deepEqual([more.cards.length, more.remaining], [20, 5]);
+  assert.deepEqual([boardColumns(closed, STATUSES, { Done: 20 })[3].cards.length, boardColumns(closed, STATUSES, { Done: 20 })[3].remaining], [25, 0]);
+  assert.equal(moreShown({ Done: 10 }, "Done"), 20);
+  assert.equal(moreShown({}, "Done"), 10);
 });

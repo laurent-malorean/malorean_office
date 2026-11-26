@@ -315,15 +315,15 @@ Décisions : plusieurs personnes par action ; commentaire sans auteur ni signatu
 - [x] Plusieurs personnes par action : fenêtre de l'action (donner, retirer, copier les e-mails), cartes, ajout rapide, lignes d'action
 - [x] Plusieurs personnes par action : filtres, onglets Personnes / Entreprises / Projets, « Ma semaine », recherche
 - [x] Supprimer une personne : retirée de ses actions, qui restent ; supprimer une entreprise : les actions gardent l'entreprise du moment
-- [ ] Un geste ne change que le champ touché, octet pour octet ; test de conformité sur le dossier d'exemple commun (chargé, réécrit sans changement)
-- [ ] Retirer le sens IN/OUT d'une action (fonction et champ)
-- [ ] Retirer l'auteur et la propriété `entreprise` d'une action
-- [ ] Retirer l'historique des changements d'une action
-- [ ] Retirer les pastilles de compteurs au bout des onglets du CRM
-- [ ] Retirer la page « Voir tout » d'un statut terminé : « Afficher 10 de plus (N restantes) » au pied de la colonne
+- [x] Un geste ne change que le champ touché, octet pour octet ; test de conformité sur le dossier d'exemple commun (chargé, réécrit sans changement)
+- [x] Retirer le sens IN/OUT d'une action (fonction et champ)
+- [x] Retirer l'auteur et la propriété `entreprise` d'une action
+- [x] Retirer l'historique des changements d'une action
+- [x] Retirer les pastilles de compteurs au bout des onglets du CRM
+- [x] Retirer la page « Voir tout » d'un statut terminé : « Afficher 10 de plus (N restantes) » au pied de la colonne
 - [ ] Notes liées d'une action (`notes: ['[[titre]]']`) : fenêtre, carte, liens entrants, recherche
 - [ ] Tags sur le CRM, une entreprise, une personne et un projet ; filtre par tag
-- [ ] Commande de conversion `wiki-convertir` (une fois par workspace de production) : à blanc par défaut (liste ce qu'elle changerait), `--appliquer` réécrit tous les CRM et toutes les cartes mentales au nouveau format en une version par workspace ; idempotente, refuse si le serveur écrit, jamais d'effacement, fichier illisible laissé tel quel et listé ; essai de bout en bout sur une copie d'un CRM à l'ancien format ; procédure de production dans `docs/migration.md`
+- [x] Commande de conversion `wiki-convertir` (une fois par workspace de production) : à blanc par défaut (liste ce qu'elle changerait), `--appliquer` réécrit tous les CRM et toutes les cartes mentales au nouveau format en une version par workspace ; idempotente, refuse si le serveur écrit, jamais d'effacement, fichier illisible laissé tel quel et listé ; essai de bout en bout sur une copie d'un CRM à l'ancien format ; procédure de production dans `docs/migration.md`
 - [ ] Tests dans le navigateur, documentation finale (`spec/crm.md`, `docs/mcp.md`, `docs/migration.md`), vérification d'ensemble
 
 ## Plus tard

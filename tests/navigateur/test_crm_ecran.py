@@ -90,22 +90,22 @@ def test_a_person_is_created_from_the_crm_then_listed_and_found(wiki):
     expect(page.locator(".crm-person-name")).to_have_text(["Marie Martin"])
 
 
-def test_an_in_action_is_added_todo_as_a_page_and_listed_in_progress(wiki):
+def test_an_action_is_added_from_the_person_sheet_todo_as_a_page_and_listed_in_progress(wiki):
     page = open_jean(wiki)
 
-    page.get_by_role("button", name="Nouvelle action IN").click()
+    page.get_by_role("button", name="Nouvelle action").click()
     page.get_by_label("Titre de l'action").fill("Demande de devis")
     page.get_by_label("Titre de l'action").press("Enter")
 
-    saved(wiki, f"{ACTIONS}/{TODAY}-demande-de-devis.md", "personnes: ['[[jean-dupont]]']\nsens: IN\nstatut: TODO\n")
-    expect(page.locator(".crm-open .crm-action-line")).to_have_text([f"{TODAY} · IN · TODO · Demande de devis"])
+    saved(wiki, f"{ACTIONS}/{TODAY}-demande-de-devis.md", "personnes: ['[[jean-dupont]]']\nstatut: TODO\n")
+    expect(page.locator(".crm-open .crm-action-line")).to_have_text([f"{TODAY} · TODO · Demande de devis"])
 
 
-def test_an_out_action_is_done_unless_another_status_is_chosen(wiki):
+def test_a_new_action_is_born_todo_unless_another_status_is_chosen(wiki):
     page = open_jean(wiki)
 
-    page.get_by_role("button", name="Nouvelle action OUT").click()
-    expect(page.get_by_label("Statut")).to_have_value("Done")
+    page.get_by_role("button", name="Nouvelle action").click()
+    expect(page.get_by_label("Statut")).to_have_value("TODO")
     page.get_by_label("Statut").select_option("WaitingFor")
     page.get_by_label("Canal").select_option("e-mail")
     page.get_by_label("Titre de l'action").fill("Livre blanc envoyé")
@@ -113,19 +113,19 @@ def test_an_out_action_is_done_unless_another_status_is_chosen(wiki):
     page.get_by_role("button", name="Enregistrer l'action").click()
 
     saved(wiki, f"{ACTIONS}/{TODAY}-livre-blanc-envoye.md",
-          f"sens: OUT\nstatut: WaitingFor\ndate: '{TODAY}'\ncanal: e-mail\nauteur: testeur\n---\n# Livre blanc envoyé\n\nVersion **2026**.\n")
+          f"statut: WaitingFor\ndate: '{TODAY}'\ncanal: e-mail\n---\n# Livre blanc envoyé\n\nVersion **2026**.\n")
 
 
 def test_an_action_changes_status_and_goes_to_the_closed_ones(wiki):
     page = open_jean(wiki, DEVIS)
-    expect(page.locator(".crm-open .crm-action-line")).to_have_text(["2026-10-20 · IN · TODO · Demande de devis"])
+    expect(page.locator(".crm-open .crm-action-line")).to_have_text(["2026-10-20 · TODO · Demande de devis"])
     expect(page.locator(".crm-open .crm-action")).to_have_class("crm-action late")
 
     page.locator(".crm-action").first.click()
     page.get_by_label("Statut").select_option("Done")
 
     saved(wiki, f"{ACTIONS}/devis.md", "statut: Done\n")
-    expect(page.locator(".crm-closed .crm-action-line")).to_have_text(["2026-10-20 · IN · Done · Demande de devis"])
+    expect(page.locator(".crm-closed .crm-action-line")).to_have_text(["2026-10-20 · Done · Demande de devis"])
     expect(page.locator(".crm-open .crm-action")).to_have_count(0)
 
 
@@ -180,7 +180,7 @@ def test_the_crm_shows_its_actions_in_a_kanban_by_status(wiki):
     expect(board_column(page, "TODO").locator(".crm-card-title")).to_have_text(["Demande de devis"])
     expect(board_column(page, "TODO").locator(".crm-card-person")).to_have_text(["Jean Dupont (NODATA)"])
     expect(board_column(page, "Done").locator(".kanban-card")).to_have_count(1)
-    expect(board_column(page, "Done").get_by_role("button", name=re.compile("Voir tout"))).to_have_count(0)  # moins de 10
+    expect(board_column(page, "Done").get_by_role("button", name=re.compile("Afficher 10 de plus"))).to_have_count(0)  # moins de 10
 
 
 def test_dragging_an_action_to_another_column_changes_its_status(wiki):
@@ -212,11 +212,9 @@ def test_an_action_of_the_kanban_opens_in_its_window(wiki):
     expect(board_column(page, "TODO").locator(".crm-card-title")).to_have_text(["Devis pour 3 postes"])
 
 
-def test_the_tab_row_shows_how_many_actions_are_open(wiki):
+def test_the_crm_opens_on_its_kanban_tab(wiki):
     page = open_board(wiki)
 
-    # son action TODO date du 20 octobre : une pastille « à faire » en retard, une pastille « en cours » vide
-    expect(page.locator(".crm-open-count")).to_have_text(["1 action à faire · 1 en retard", "0 action en cours"])
     expect(page.get_by_role("tab", name="Kanban")).to_have_attribute("aria-selected", "true")
     expect(page.locator(".crm-board")).to_be_visible()
     expect(page.locator(".crm-people")).to_be_hidden()
@@ -231,14 +229,13 @@ def test_a_person_shows_its_open_actions_and_unfolds_its_actions(wiki):
 
     page.get_by_role("button", name="Déplier Jean Dupont").click()
     expect(page.locator(".crm-person-actions .crm-action-line")).to_have_text([
-        "2026-10-20 · IN · TODO · Demande de devis", "2020-01-01 · OUT · Done · Appel ancien",
+        "2026-10-20 · TODO · Demande de devis", "2020-01-01 · Done · Appel ancien",
     ])
 
     page.locator(".crm-person-actions .crm-action").first.click()
     page.get_by_label("Statut").select_option("Done")
 
     saved(wiki, f"{ACTIONS}/devis.md", "statut: Done\n")
-    expect(page.locator(".crm-open-count")).to_have_text(["0 action à faire", "0 action en cours"])
     expect(page.locator(".crm-person-open")).to_have_text(["0 en cours"])
     expect(page.locator(".crm-person-actions .crm-action-line")).to_have_count(2)  # toujours dépliée
 
@@ -255,20 +252,6 @@ def test_an_action_is_created_from_a_column_of_the_kanban_with_its_status(wiki):
 
     saved(wiki, f"{ACTIONS}/{TODAY}-relance-par-e-mail.md", "personnes: ['[[jean-dupont]]']\nstatut: WaitingFor\n")
     expect(board_column(page, "WaitingFor").locator(".crm-card-title")).to_have_text(["Relance par e-mail"])
-
-
-def test_an_in_action_created_from_a_column_is_born_todo(wiki):
-    page = open_board(wiki)
-
-    board_column(page, "Progress").get_by_role("button", name="Ajouter une action").click()
-    page.get_by_role("button", name="Plus de détails").click()
-    page.get_by_role("button", name="← IN").click()
-    expect(page.get_by_label("Statut")).to_have_value("TODO")
-    page.get_by_label("Ajouter une personne").select_option(label="Jean Dupont · NODATA")
-    page.get_by_label("Titre de l'action").fill("Appel entrant")
-    page.get_by_role("button", name="Enregistrer l'action").click()
-
-    saved(wiki, f"{ACTIONS}/{TODAY}-appel-entrant.md", "sens: IN\nstatut: TODO\n")
 
 
 # --- Entreprises (livrable 48) ---
@@ -338,7 +321,7 @@ def test_the_company_sheet_shows_its_people_their_actions_and_former_contacts(wi
     page = wiki.ouvrir("accueil/glossaire-metier/clients/entreprises/acme", "Acme")
 
     expect(page.locator(".crm-company-people-list .crm-company-person-name")).to_have_text(["Jean Dupont"])
-    expect(page.locator(".crm-company-people-list .crm-action-line")).to_have_text(["2026-10-20 · IN · TODO · Demande de devis"])
+    expect(page.locator(".crm-company-people-list .crm-action-line")).to_have_text(["2026-10-20 · TODO · Demande de devis"])
     page.locator(".crm-company-people-list .crm-action").first.click()
     expect(page.get_by_label("Titre de l'action")).to_have_value("Demande de devis")
     page.get_by_role("button", name="Fermer").click()
@@ -418,13 +401,12 @@ def test_tomorrows_and_finished_actions_carry_no_flag_but_their_date(wiki):
         expect(board_column(page, status).locator(".crm-card.late")).to_have_count(0)
 
 
-def test_each_column_counts_its_late_actions_and_the_banner_counts_them_all(wiki):
+def test_each_column_counts_its_late_actions(wiki):
     page = open_board_with_deadlines(wiki)
 
     expect(board_column(page, "TODO").locator(".crm-late-count")).to_have_text("2")
     expect(board_column(page, "Progress").locator(".crm-late-count")).to_have_count(0)
     expect(board_column(page, "Done").locator(".crm-late-count")).to_have_count(0)
-    expect(page.locator(".crm-open-count")).to_have_text(["3 actions à faire · 2 en retard", "1 action en cours"])
 
 
 def hue_and_saturation(page, locator):
@@ -484,7 +466,7 @@ def test_the_companies_tab_has_a_search_and_its_new_company_button_on_the_right(
 def test_the_action_window_is_a_side_panel_on_the_right_with_a_tall_description(wiki):
     page = open_jean(wiki)
     page.set_viewport_size({"width": 1400, "height": 900})
-    page.get_by_role("button", name="Nouvelle action IN").click()
+    page.get_by_role("button", name="Nouvelle action").click()
 
     box = page.locator("dialog.crm-dialog").bounding_box()
     assert box["x"] + box["width"] == 1400  # collé au bord droit
@@ -597,7 +579,7 @@ def test_the_companies_tab_is_a_tree_company_then_people_then_open_actions(wiki)
     expect(page.locator(".crm-companies .crm-action.today")).to_have_count(1)
 
 
-def test_done_shows_its_ten_most_recent_then_a_page_lists_them_all(wiki):
+def test_done_shows_its_ten_most_recent_then_ten_more_at_each_click(wiki):
     days = [(DAY - timedelta(days=i)).isoformat() for i in range(12)]
     open_jean(wiki, *[(f"fait-{i}", f"Fait {i}", "OUT", "Done", day) for i, day in enumerate(days)])
     page = wiki.ouvrir("accueil/glossaire-metier/clients", "Clients")
@@ -606,12 +588,11 @@ def test_done_shows_its_ten_most_recent_then_a_page_lists_them_all(wiki):
     expect(done.locator(".kanban-card")).to_have_count(10)
     expect(done.locator(".crm-card-title").first).to_have_text("Fait 0")  # la plus récente en haut
     expect(done.locator(".kanban-count")).to_have_text("12")
-    done.get_by_role("button", name="Voir tout (12)").click()
+    done.get_by_role("button", name="Afficher 10 de plus (2 restantes)").click()
 
-    expect(page.get_by_role("heading", name="Done · 12 actions")).to_be_visible()
-    expect(page.locator(".crm-status-page .crm-action")).to_have_count(12)
-    page.get_by_role("button", name="← Kanban").click()
-    expect(page.locator(".crm-board")).to_be_visible()
+    expect(done.locator(".kanban-card")).to_have_count(12)
+    expect(done.get_by_role("button", name=re.compile("Afficher 10 de plus"))).to_have_count(0)  # tout est montré
+    expect(done.locator(".kanban-count")).to_have_text("12")
 
 
 def test_my_day_lists_the_late_and_due_today_actions_of_the_crms(wiki):
@@ -635,28 +616,6 @@ def test_my_day_says_so_when_nothing_is_late_or_due(wiki):
     page = wiki.ouvrir("accueil", "Accueil")
     page.click("#day-link")
     expect(page.locator(".day-empty")).to_have_text("Rien en retard, rien à faire aujourd'hui.")
-
-
-def test_the_action_window_shows_the_history_of_its_status_and_date(wiki):
-    from wiki.infrastructure.git_history import GitHistory
-    history = GitHistory(wiki.racine)
-    page = open_jean(wiki, DEVIS)
-    path = f"{ACTIONS}/devis.md"
-    history.record("exemple1", "laurent", "Créée")
-    wiki.ecrire(path, wiki.fichier(path).replace("statut: TODO", "statut: Progress"))
-    history.record("exemple1", "clé chatgpt", "Passée en cours")
-    page.reload()
-
-    page.get_by_role("button", name=re.compile("Demande de devis")).click()
-
-    lines = page.locator(".crm-history-line")
-    expect(lines).to_have_count(2)
-    expect(lines.first).to_contain_text("Statut : TODO → Progress")
-    expect(lines.first).to_contain_text("clé chatgpt")
-    expect(lines.last).to_contain_text("Créée (TODO · 2026-10-20)")
-    expect(lines.last).to_contain_text("laurent")
-    save = page.get_by_role("button", name="Supprimer l'action").bounding_box()
-    assert save["y"] < page.locator(".crm-history").bounding_box()["y"]  # les boutons sous le formulaire, l'historique en dessous
 
 
 def test_the_kanban_is_searched_by_word_person_and_company(wiki):
@@ -746,38 +705,6 @@ def test_an_action_added_from_a_day_has_that_date_and_is_todo(wiki):
     day_column(page, monday + timedelta(days=2)).get_by_role("button", name="Ajouter une action").click()
     expect(page.get_by_label("Date")).to_have_value((monday + timedelta(days=2)).isoformat())
     expect(page.get_by_label("Statut")).to_have_value("TODO")
-
-
-def test_a_long_history_scrolls_inside_the_side_panel(wiki):
-    from wiki.infrastructure.git_history import GitHistory
-    history = GitHistory(wiki.racine)
-    page = open_jean(wiki, DEVIS)
-    path = f"{ACTIONS}/devis.md"
-    history.record("exemple1", "laurent", "Créée")
-    for i in range(8):
-        wiki.ecrire(path, wiki.fichier(path).replace(f"date: '2026-10-{20 + i}'", f"date: '2026-10-{21 + i}'"))
-        history.record("exemple1", "laurent", f"Reportée {i}")
-    page.set_viewport_size({"width": 1200, "height": 500})
-    page.reload()
-
-    page.get_by_role("button", name=re.compile("Demande de devis")).click()
-    expect(page.locator(".crm-history-line")).to_have_count(9)
-
-    panel = page.locator("dialog.crm-dialog")
-    assert panel.evaluate("el => el.scrollHeight > el.clientHeight")  # il y a de quoi défiler
-    page.locator(".crm-history-line").last.scroll_into_view_if_needed()
-    last = page.locator(".crm-history-line").last.bounding_box()
-    assert last["y"] + last["height"] <= 500  # la dernière ligne est atteinte, dans l'écran
-
-
-def test_the_action_window_says_when_its_history_cannot_be_read(wiki):
-    page = open_jean(wiki, DEVIS)
-    page.route("**/crm-action-history/**", lambda route: route.abort())
-
-    page.get_by_role("button", name=re.compile("Demande de devis")).click()
-
-    expect(page.locator(".crm-history-error")).to_have_text("Historique indisponible.")
-    expect(page.get_by_label("Titre de l'action")).to_have_value("Demande de devis")  # la fenêtre reste utilisable
 
 
 def test_a_company_sheet_deleted_elsewhere_does_not_raise_a_javascript_error(wiki):

@@ -57,7 +57,7 @@ def test_an_ai_builds_a_crm_and_reads_it(client):
     person = build(client)
     assert person["page"] == "accueil/clients/personnes/jean-dupont"
 
-    action = content(client, "add_crm_action", crm="accueil/clients", persons=[person["page"]], direction="IN", title="Demande de devis",
+    action = content(client, "add_crm_action", crm="accueil/clients", persons=[person["page"]], title="Demande de devis",
                      channel="e-mail", description="Pour 3 postes.", date="2026-10-26")
     assert action["page"] == "accueil/clients/actions/2026-10-26-demande-de-devis"
 
@@ -65,15 +65,15 @@ def test_an_ai_builds_a_crm_and_reads_it(client):
     assert crm["companies"] == [{"page": "accueil/clients/entreprises/acme", "title": "Acme"}]
     assert crm["people"] == [{"page": "accueil/clients/personnes/jean-dupont", "title": "Jean Dupont", "company": "Acme",
                               "function": "Acheteur", "open_actions": 1}]
-    assert [(a["title"], a["status"], a["direction"], a["author"], [(p["title"], p["company"]) for p in a["persons"]]) for a in crm["actions"]] == [
-        ("Demande de devis", "TODO", "IN", "clé chatgpt", [("Jean Dupont", "Acme")]),
+    assert [(a["title"], a["status"], [(p["title"], p["company"]) for p in a["persons"]]) for a in crm["actions"]] == [
+        ("Demande de devis", "TODO", [("Jean Dupont", "Acme")]),
     ]
     assert crm["open_actions"] == 1
 
 
 def test_an_ai_changes_the_status_of_an_action_only_what_it_gives(client):
     person = build(client)
-    action = content(client, "add_crm_action", crm="accueil/clients", persons=[person["page"]], direction="OUT", title="Appel", date="2026-10-20",
+    action = content(client, "add_crm_action", crm="accueil/clients", persons=[person["page"]], title="Appel", date="2026-10-20",
                      status="WaitingFor", description="Rappeler.")
 
     content(client, "update_crm_action", action=action["page"], status="Done")
@@ -102,10 +102,10 @@ def test_an_ai_moves_a_person_to_another_company_and_reads_the_companies(client)
 def test_a_refused_change_comes_back_as_a_readable_message(client):
     person = build(client)
 
-    result = call(client, "add_crm_action", crm="accueil/clients", persons=[person["page"]], direction="SIDE", title="X")
+    result = call(client, "add_crm_action", crm="accueil/clients", persons=[person["page"]], title="X", color="chartreuse")
 
     assert result["isError"] is True
-    assert "sens inconnu" in result["content"][0]["text"]
+    assert "couleur inconnue" in result["content"][0]["text"]
 
 
 def test_an_ai_reads_which_actions_are_late_or_due_today(root):
@@ -115,7 +115,7 @@ def test_an_ai_reads_which_actions_are_late_or_due_today(root):
         person = build(client)
         for title, status, day in (("Vieille", "TODO", "2026-10-24"), ("Du jour", "Progress", "2026-10-27"),
                                    ("Demain", "TODO", "2026-10-28"), ("Finie", "Done", "2026-10-18")):
-            content(client, "add_crm_action", crm="accueil/clients", persons=[person["page"]], direction="OUT", title=title, status=status, date=day)
+            content(client, "add_crm_action", crm="accueil/clients", persons=[person["page"]], title=title, status=status, date=day)
 
         crm = content(client, "read_crm", crm="accueil/clients")
         assert {a["title"]: (a["late_days"], a["due_today"]) for a in crm["actions"]} == {
@@ -129,7 +129,7 @@ def test_an_ai_reads_which_actions_are_late_or_due_today(root):
 def test_an_ai_adds_an_action_without_a_person_by_giving_the_crm_page(client):
     build(client)
 
-    action = content(client, "add_crm_action", crm="accueil/clients", direction="OUT", title="Préparer la démo", date="2026-10-26")
+    action = content(client, "add_crm_action", crm="accueil/clients", title="Préparer la démo", date="2026-10-26")
 
     assert action["page"] == "accueil/clients/actions/2026-10-26-preparer-la-demo"
     crm = content(client, "read_crm", crm="accueil/clients")
@@ -142,16 +142,6 @@ def test_an_ai_reads_the_statuses_of_the_crm(client):
     crm = content(client, "read_crm", crm="accueil/clients")
 
     assert crm["statuses"] == ["TODO", "Progress", "WaitingFor", "Done", "Cancel"]
-
-
-def test_an_ai_adds_an_action_without_direction_and_gives_it_one_later(client):
-    person = build(client)
-
-    action = content(client, "add_crm_action", crm="accueil/clients", persons=[person["page"]], title="Point d'étape", date="2026-10-26")
-    assert [(a["direction"], a["status"]) for a in content(client, "read_crm", crm="accueil/clients")["actions"]] == [("", "TODO")]
-
-    content(client, "update_crm_action", action=action["page"], direction="OUT")
-    assert [a["direction"] for a in content(client, "read_crm", crm="accueil/clients")["actions"]] == ["OUT"]
 
 
 def test_an_ai_gives_an_action_a_color_and_reads_it(client):

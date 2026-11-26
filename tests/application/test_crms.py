@@ -25,13 +25,11 @@ from wiki.application.crm import (
     SaveNotes,
     UpdateAction,
 )
-from datetime import datetime, timezone
 
 from wiki.application.crm_day import OpenDay
-from wiki.application.crm_history import ActionHistory
 from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
 from wiki.application.intents import FinishIntents
-from wiki.application.ports import AlreadyExists, Version, VersionConflict
+from wiki.application.ports import AlreadyExists, VersionConflict
 from wiki.application.reading import OpenPage
 from wiki.application.trash import DeletePage, RestorePage
 from wiki.application.writing import CreateChildPage
@@ -72,10 +70,10 @@ def jean(repo, **fields):
     return CreatePerson(repo)("doc", CRM, "Jean Dupont", fields)
 
 
-def add(repo, author="laurent", person=JEAN, **fields):
+def add(repo, person=JEAN, **fields):
     """Une action du CRM ; person : sa personne (CRM : une action sans personne)."""
-    base = {"direction": "IN", "date": "2026-10-26", "title": "Demande de devis", "persons": () if person == CRM else (person,)}
-    return AddAction(repo)("doc", CRM if person == CRM else person.parent.parent, NewAction(**{**base, **fields}), author)
+    base = {"date": "2026-10-26", "title": "Demande de devis", "persons": () if person == CRM else (person,)}
+    return AddAction(repo)("doc", CRM if person == CRM else person.parent.parent, NewAction(**{**base, **fields}))
 
 
 def test_a_crm_is_created_under_a_page_where_its_link_appears(repo, root):
@@ -124,8 +122,8 @@ def test_an_action_is_a_page_of_the_actions_folder(repo, root):
 
     assert summary.id == DEVIS
     assert (root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md").read_text(encoding="utf-8") == (
-        "---\ntype: crm-action\npersonnes: ['[[jean-dupont]]']\nsens: IN\nstatut: TODO\n"
-        "date: '2026-10-26'\ncanal: e-mail\nauteur: laurent\n---\n# Demande de devis\n\nPour **3** postes.\n"
+        "---\ntype: crm-action\npersonnes: ['[[jean-dupont]]']\nstatut: Done\n"
+        "date: '2026-10-26'\ncanal: e-mail\n---\n# Demande de devis\n\nPour **3** postes.\n"
     )
 
 
@@ -137,10 +135,10 @@ def test_two_actions_with_the_same_title_the_same_day_get_their_own_page(repo):
     assert (first.id, second.id) == (DEVIS, PageId.parse("accueil/clients/actions/2026-10-26-demande-de-devis-2"))
 
 
-def test_an_out_action_is_done_unless_another_status_is_chosen(repo):
+def test_an_action_is_born_in_the_status_chosen_todo_otherwise(repo):
     jean(repo)
-    add(repo, direction="OUT", date="2026-10-01", title="Appel")
-    add(repo, direction="OUT", status="WaitingFor", date="2026-10-02", title="Livre blanc envoyé")
+    add(repo, status="Done", date="2026-10-01", title="Appel")
+    add(repo, status="WaitingFor", date="2026-10-02", title="Livre blanc envoyé")
 
     assert [(e.action.title, e.action.status) for e in OpenPerson(repo)("doc", JEAN).actions] == [
         ("Livre blanc envoyé", "WaitingFor"), ("Appel", "Done"),
@@ -150,26 +148,26 @@ def test_an_out_action_is_done_unless_another_status_is_chosen(repo):
 def test_the_person_sees_only_its_actions_open_first(repo):
     jean(repo)
     CreatePerson(repo)("doc", CRM, "Marie Martin", {})
-    add(repo, direction="OUT", date="2026-10-20", title="Appel")
+    add(repo, date="2026-10-20", title="Appel")
     add(repo, date="2026-10-01", title="Devis")
     add(repo, person=PageId.parse("accueil/clients/personnes/marie-martin"), title="Pour Marie")
 
     view = OpenPerson(repo)("doc", JEAN)
 
-    assert [e.action.title for e in view.actions] == ["Devis", "Appel"]
-    assert view.actions[0].action == Action("IN", "TODO", "2026-10-01", "Devis", "", "", "laurent", (ActionPerson("jean-dupont"),))
+    assert [e.action.title for e in view.actions] == ["Appel", "Devis"]  # en cours : la plus récente d'abord
+    assert view.actions[1].action == Action("TODO", "2026-10-01", "Devis", "", "", (ActionPerson("jean-dupont"),))
     assert (view.crm.id, view.crm.title, view.company) == (CRM, "Clients", "NODATA")
 
 
-def test_an_action_is_updated_its_author_and_person_kept(repo):
+def test_an_action_is_updated_its_persons_kept(repo):
     jean(repo)
     add(repo)
 
     UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS),
-                       Action("OUT", "Cancel", "2026-10-27", "Démo annulée", "appel", "Plus tard."))
+                       Action("Cancel", "2026-10-27", "Démo annulée", "appel", "Plus tard."))
 
     assert OpenPerson(repo)("doc", JEAN).actions[0].action == (
-        Action("OUT", "Cancel", "2026-10-27", "Démo annulée", "appel", "Plus tard.", "laurent", (ActionPerson("jean-dupont"),))
+        Action("Cancel", "2026-10-27", "Démo annulée", "appel", "Plus tard.", (ActionPerson("jean-dupont"),))
     )
 
 
@@ -189,13 +187,13 @@ def test_an_action_update_replaces_the_checklists_when_given_and_keeps_them_othe
     add(repo, checklists=PREPARATION)
     other = (Checklist("Envoi", (ChecklistItem("Poster"),)),)
 
-    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("IN", "TODO", "2026-10-26", "Devis"))
+    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("TODO", "2026-10-26", "Devis"))
     assert OpenPerson(repo)("doc", JEAN).actions[0].action.checklists == PREPARATION
 
-    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("IN", "TODO", "2026-10-26", "Devis"), other)
+    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("TODO", "2026-10-26", "Devis"), other)
     assert OpenPerson(repo)("doc", JEAN).actions[0].action.checklists == other
 
-    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("IN", "TODO", "2026-10-26", "Devis"), ())
+    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("TODO", "2026-10-26", "Devis"), ())
     assert OpenPerson(repo)("doc", JEAN).actions[0].action.checklists == ()
 
 
@@ -213,10 +211,10 @@ def test_an_action_changed_meanwhile_is_not_overwritten(repo):
     jean(repo)
     add(repo)
     stale = version(repo, DEVIS)
-    UpdateAction(repo)("doc", DEVIS, stale, Action("IN", "Progress", "2026-10-26", "Devis"))
+    UpdateAction(repo)("doc", DEVIS, stale, Action("Progress", "2026-10-26", "Devis"))
 
     with pytest.raises(VersionConflict):
-        UpdateAction(repo)("doc", DEVIS, stale, Action("IN", "Done", "2026-10-26", "Devis"))
+        UpdateAction(repo)("doc", DEVIS, stale, Action("Done", "2026-10-26", "Devis"))
 
 
 def test_an_action_is_sent_to_the_trash(repo):
@@ -240,7 +238,7 @@ def test_an_action_made_unreadable_by_hand_is_left_out_not_breaking_the_crm(repo
     jean(repo)
     add(repo)
     path = root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md"
-    path.write_text(path.read_text(encoding="utf-8").replace("sens: IN", "sens: PAR LA FENÊTRE"), encoding="utf-8")
+    path.write_text(path.read_text(encoding="utf-8").replace("date: '2026-10-26'", "date: 'hier'"), encoding="utf-8")
 
     assert OpenPerson(repo)("doc", JEAN).actions == ()
     assert OpenCrm(repo)("doc", CRM).actions == ()
@@ -258,7 +256,7 @@ def test_notes_are_the_text_of_the_person(repo):
 
 def test_the_crm_lists_its_people_and_all_their_actions(repo):
     jean(repo, fonction="Acheteur")
-    add(repo, direction="OUT", date="2026-10-01", title="Livre blanc envoyé")
+    add(repo, date="2026-10-01", title="Livre blanc envoyé")
     add(repo, date="2026-10-20", title="Demande de devis")
     CreatePerson(repo)("doc", CRM, "Marie Martin", {})
 
@@ -288,7 +286,7 @@ def test_only_a_person_opens_as_a_person_and_an_action_as_an_action(repo):
     with pytest.raises(NotACrm):
         OpenCrm(repo)("doc", ACCUEIL)
     with pytest.raises(NotAnAction):
-        UpdateAction(repo)("doc", JEAN, version(repo, JEAN), Action("IN", "TODO", "2026-10-26", "X"))
+        UpdateAction(repo)("doc", JEAN, version(repo, JEAN), Action("TODO", "2026-10-26", "X"))
 
 
 # --- Entreprises (livrable 48) ---
@@ -366,7 +364,7 @@ def test_the_company_sheet_shows_its_people_with_their_10_latest_actions_and_its
     companies(repo)
     CreatePerson(repo, FixedClock("2024-01-10"))("doc", CRM, "Jean Dupont", {"fonction": "Acheteur"}, company=ACME)
     for day in range(1, 13):
-        add(repo, direction="OUT", date=f"2026-09-{day:02d}", title=f"Appel {day}")
+        add(repo, date=f"2026-09-{day:02d}", title=f"Appel {day}")
     CreatePerson(repo, FixedClock("2024-01-10"))("doc", CRM, "Marie Martin", {}, company=ACME)
     marie = PageId.parse("accueil/clients/personnes/marie-martin")
     add(repo, person=marie, date="2025-05-05", title="Chez Acme")
@@ -487,10 +485,10 @@ def test_a_restored_company_does_not_take_back_its_people(repo):
 def test_the_crm_counts_the_open_actions_of_each_person_and_of_the_whole_crm(repo):
     jean(repo)
     CreatePerson(repo)("doc", CRM, "Marie Martin", {})
-    add(repo, direction="OUT", title="À rappeler", status="TODO")
-    add(repo, direction="OUT", title="Attente", status="WaitingFor")
-    add(repo, direction="OUT", title="Fait", status="Done")
-    add(repo, direction="OUT", title="Abandonnée", status="Cancel")
+    add(repo, title="À rappeler", status="TODO")
+    add(repo, title="Attente", status="WaitingFor")
+    add(repo, title="Fait", status="Done")
+    add(repo, title="Abandonnée", status="Cancel")
 
     view = OpenCrm(repo)("doc", CRM)
 
@@ -500,12 +498,12 @@ def test_the_crm_counts_the_open_actions_of_each_person_and_of_the_whole_crm(rep
 
 def test_an_action_changes_only_what_is_given(repo):
     jean(repo)
-    add(repo, direction="OUT", status="WaitingFor", channel="appel", description="Rappeler.")
+    add(repo, status="WaitingFor", channel="appel", description="Rappeler.")
 
     ChangeAction(repo)("doc", DEVIS, status="Done")
 
     assert OpenPerson(repo)("doc", JEAN).actions[0].action == (
-        Action("OUT", "Done", "2026-10-26", "Demande de devis", "appel", "Rappeler.", "laurent", (ActionPerson("jean-dupont"),))
+        Action("Done", "2026-10-26", "Demande de devis", "appel", "Rappeler.", (ActionPerson("jean-dupont"),))
     )
 
 
@@ -528,7 +526,7 @@ def test_only_an_action_can_be_changed_as_an_action(repo):
 def test_an_action_added_without_a_date_is_dated_by_the_clock(repo):
     jean(repo)
 
-    added = AddAction(repo, FixedClock("2026-10-27"))("doc", CRM, NewAction("OUT", "Appel", persons=(JEAN,)), "laurent")
+    added = AddAction(repo, FixedClock("2026-10-27"))("doc", CRM, NewAction("Appel", persons=(JEAN,)))
 
     assert OpenPerson(repo)("doc", JEAN).actions[0].action.date == "2026-10-27"
     assert added.id.segments[-1] == "2026-10-27-appel"
@@ -680,11 +678,11 @@ def test_the_project_of_an_action_is_changed_or_removed(repo):
     projects(repo)
     add(repo)
 
-    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("IN", "TODO", "2026-10-26", "Demande de devis", project="site-mobile"))
+    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("TODO", "2026-10-26", "Demande de devis", project="site-mobile"))
     assert OpenCrm(repo)("doc", CRM).actions[0].action.project == "site-mobile"
     with pytest.raises(NotAProject):
-        UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("IN", "TODO", "2026-10-26", "Demande de devis", project="inconnu"))
-    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("IN", "TODO", "2026-10-26", "Demande de devis"))
+        UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("TODO", "2026-10-26", "Demande de devis", project="inconnu"))
+    UpdateAction(repo)("doc", DEVIS, version(repo, DEVIS), Action("TODO", "2026-10-26", "Demande de devis"))
 
     assert OpenCrm(repo)("doc", CRM).actions[0].action.project == ""
 
@@ -764,7 +762,7 @@ def test_my_day_lists_late_then_due_today_actions_of_every_crm_and_nothing_else(
     add(repo, title="Hier", date="2026-10-26", status="Progress")
     add(repo, title="Du jour", date="2026-10-27")
     add(repo, title="Demain", date="2026-10-28")
-    add(repo, title="Finie", date="2026-10-01", direction="OUT", status="Done")
+    add(repo, title="Finie", date="2026-10-01", status="Done")
     CreateCrm(repo)("doc", ACCUEIL, "Fournisseurs", 2, version(repo, ACCUEIL))
     CreatePerson(repo)("doc", PageId.parse("accueil/fournisseurs"), "Paul Martin", {})
     add(repo, person=PageId.parse("accueil/fournisseurs/personnes/paul-martin"), title="Relance", date="2026-10-25")
@@ -780,57 +778,12 @@ def test_my_day_lists_late_then_due_today_actions_of_every_crm_and_nothing_else(
     assert [a.entry.action.title for c in day.crms for a in c.actions if a.due_today] == ["Du jour"]
 
 
-# --- Historique d'une action : les changements de statut et de date, tirés des versions de sa page ---
-
-
-class FakeHistory:
-    """Trois versions de la page de l'action : créée en TODO, passée en Progress, puis Done et reportée."""
-
-    def __init__(self):
-        head = "---\ntitle: Demande de devis\ntype: crm-action\npersonne: '[[jean-dupont]]'\nsens: IN\nstatut: {}\ndate: '{}'\nauteur: {}\n---\n{}"
-        self.texts = {
-            "v1": head.format("TODO", "2026-10-20", "laurent", ""),
-            "v2": head.format("Progress", "2026-10-20", "laurent", "Description ajoutée.\n"),
-            "v3": head.format("Done", "2026-10-27", "laurent", "Description ajoutée.\n"),
-        }
-        at = lambda h: datetime(2026, 10, 27, h, 0, tzinfo=timezone.utc)  # noqa: E731
-        self.list = [Version("v3", at(11), "clé chatgpt", "m"), Version("v2", at(10), "laurent", "m"), Version("v1", at(9), "laurent", "m")]
-
-    def versions(self, workspace, page_id, limit=100):
-        return self.list
-
-    def page_at(self, workspace, page_id, version_id):
-        return self.texts[version_id]
-
-
-def test_an_action_history_lists_creation_then_each_status_or_date_change_most_recent_first(repo):
-    jean(repo)
-    add(repo)
-
-    lines = ActionHistory(repo, FakeHistory())("doc", DEVIS)
-
-    assert [(c.author, c.field, c.before, c.after) for c in lines] == [
-        ("clé chatgpt", "status", "Progress", "Done"),
-        ("clé chatgpt", "date", "2026-10-20", "2026-10-27"),
-        ("laurent", "status", "TODO", "Progress"),
-        ("laurent", "created", "", "TODO · 2026-10-20"),
-    ]
-    assert lines[0].when == datetime(2026, 10, 27, 11, 0, tzinfo=timezone.utc)
-
-
-def test_the_history_of_a_page_that_is_not_an_action_is_refused(repo):
-    jean(repo)
-
-    with pytest.raises(NotAnAction):
-        ActionHistory(repo, FakeHistory())("doc", JEAN)
-
-
 def test_an_action_update_replaces_the_comments_when_given_and_keeps_them_when_not(repo):
     from wiki.domain.card_body import Comment
 
     jean(repo)
     add(repo)
-    plain = Action("IN", "TODO", "2026-10-26", "Devis")
+    plain = Action("TODO", "2026-10-26", "Devis")
     update = UpdateAction(repo)
 
     update("doc", DEVIS, version(repo, DEVIS), plain, comments=(Comment("2026-11-02 09:30", "Relancé"),))
@@ -857,14 +810,14 @@ def test_a_comment_written_in_the_markdown_of_an_action_is_kept_as_written(repo)
 
 def test_the_actions_of_a_column_are_ranked_in_the_order_given_and_a_status_change_clears_the_rank(repo):
     jean(repo)
-    ids = [add(repo, title=title, direction="OUT", status="TODO").id for title in ("Premier", "Deuxième", "Troisième")]
+    ids = [add(repo, title=title, status="TODO").id for title in ("Premier", "Deuxième", "Troisième")]
 
     OrderActions(repo)("doc", CRM, [ids[2], ids[0], ids[1]])
 
     ranks = {a.action.title: a.action.rank for a in OpenPerson(repo)("doc", JEAN).actions}
     assert ranks == {"Troisième": 1, "Premier": 2, "Deuxième": 3}
 
-    UpdateAction(repo)("doc", ids[0], version(repo, ids[0]), Action("OUT", "Progress", "2026-10-26", "Premier"))
+    UpdateAction(repo)("doc", ids[0], version(repo, ids[0]), Action("Progress", "2026-10-26", "Premier"))
     assert {a.action.title: a.action.rank for a in OpenPerson(repo)("doc", JEAN).actions}["Premier"] is None
 
 
@@ -901,12 +854,12 @@ def test_an_action_can_be_added_to_the_crm_itself_without_any_person(repo):
     from wiki.application.crm import OpenCrm
 
     jean(repo)
-    summary = AddAction(repo)("doc", CRM, NewAction(direction="OUT", title="Préparer la démo", date="2026-11-02"), "laurent")
+    summary = AddAction(repo)("doc", CRM, NewAction(title="Préparer la démo", date="2026-11-02"))
 
     view = OpenCrm(repo)("doc", CRM)
     (entry,) = view.actions
     assert entry.id == summary.id
-    assert (entry.persons, entry.action.persons, entry.action.author) == ((), (), "laurent")
+    assert (entry.persons, entry.action.persons) == ((), ())
     assert OpenPerson(repo)("doc", JEAN).actions == ()  # elle n'est à personne
 
 
@@ -916,7 +869,7 @@ def test_an_action_gets_a_person_later_or_loses_it_and_takes_that_persons_compan
     crm(repo)
     companies(repo)
     CreatePerson(repo, FixedClock("2024-01-10"))("doc", CRM, "Jean Dupont", {}, company=ACME)
-    action = AddAction(repo)("doc", CRM, NewAction(direction="OUT", title="Préparer la démo"), "laurent").id
+    action = AddAction(repo)("doc", CRM, NewAction(title="Préparer la démo")).id
 
     AssignPersons(repo)("doc", action, [JEAN], version(repo, action))
     given = OpenPerson(repo)("doc", JEAN).actions[0].action
@@ -961,7 +914,7 @@ def test_a_renamed_step_takes_its_actions_with_it(repo):
     from wiki.domain.board_columns import ColumnChange
 
     jean(repo)
-    action = add(repo, direction="OUT", status="Progress").id
+    action = add(repo, status="Progress").id
 
     ChangeSteps(repo)("doc", CRM, [ColumnChange("En cours", "Progress"), ColumnChange("WaitingFor", "WaitingFor")])
 
@@ -975,7 +928,7 @@ def test_a_removed_step_sends_its_actions_back_to_todo_and_forgets_their_hand_ma
     from wiki.domain.board_columns import ColumnChange
 
     jean(repo)
-    action = add(repo, direction="OUT", status="WaitingFor").id
+    action = add(repo, status="WaitingFor").id
     OrderActions(repo)("doc", CRM, [action])
 
     ChangeSteps(repo)("doc", CRM, [ColumnChange("Progress", "Progress")])
@@ -990,7 +943,7 @@ def test_bad_steps_are_refused_and_nothing_changes(repo):
     from wiki.domain.crm import InvalidSteps
 
     jean(repo)
-    action = add(repo, direction="OUT", status="Progress").id
+    action = add(repo, status="Progress").id
 
     with pytest.raises(InvalidSteps):
         ChangeSteps(repo)("doc", CRM, [ColumnChange("Done"), ColumnChange("Autre", "Progress")])
@@ -1006,12 +959,12 @@ def test_an_action_takes_a_step_of_its_crm_and_no_other_status(repo):
     jean(repo)
     ChangeSteps(repo)("doc", CRM, [ColumnChange("Devis envoyé")])
 
-    action = add(repo, direction="OUT", status="Devis envoyé").id
+    action = add(repo, status="Devis envoyé").id
     assert status_of(repo, action) == "Devis envoyé"
     with pytest.raises(InvalidAction, match="statut inconnu"):
-        add(repo, direction="OUT", status="Progress", title="Autre")  # Progress n'est plus une étape de ce CRM
+        add(repo, status="Progress", title="Autre")  # Progress n'est plus une étape de ce CRM
     with pytest.raises(InvalidAction, match="statut inconnu"):
-        UpdateAction(repo)("doc", action, version(repo, action), Action("OUT", "Inventé", "2026-10-26", "Demande de devis"))
+        UpdateAction(repo)("doc", action, version(repo, action), Action("Inventé", "2026-10-26", "Demande de devis"))
 
 
 def test_an_interrupted_change_of_steps_is_finished_at_the_next_start(repo, root):
@@ -1020,7 +973,7 @@ def test_an_interrupted_change_of_steps_is_finished_at_the_next_start(repo, root
     from wiki.application.crm_steps import CHANGE_STEPS
 
     jean(repo)
-    action = add(repo, direction="OUT", status="Progress").id
+    action = add(repo, status="Progress").id
     intent = {"geste": CHANGE_STEPS, "crm": str(CRM), "retirees": json.dumps(["WaitingFor"]),
               "etapes": json.dumps([{"name": "En cours", "was": "Progress"}])}
     repo.note_intent("doc", intent)  # noté, puis le wiki s'arrête avant d'avoir rien fait
@@ -1034,7 +987,7 @@ def test_an_interrupted_change_of_steps_is_finished_at_the_next_start(repo, root
 
 def test_an_action_whose_status_is_no_longer_a_step_of_its_crm_is_still_listed(repo, root):
     jean(repo)
-    add(repo, direction="OUT", status="Progress")
+    add(repo, status="Progress")
     path = root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md"
     path.write_text(path.read_text(encoding="utf-8").replace("statut: Progress", "statut: Étape disparue"), encoding="utf-8")
 
@@ -1042,17 +995,25 @@ def test_an_action_whose_status_is_no_longer_a_step_of_its_crm_is_still_listed(r
     assert entry.action.status == "Étape disparue"  # l'écran la range dans la première colonne : elle ne disparaît pas
 
 
-def test_an_action_without_direction_is_born_in_the_chosen_status_and_gets_one_later(repo, root):
+def test_an_action_is_born_in_the_chosen_status_and_its_page_has_no_direction_nor_author(repo, root):
     jean(repo)
-    summary = add(repo, direction="", status="Progress")
-    page = root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md"
-    assert "sens:" not in page.read_text(encoding="utf-8")
-    assert "statut: Progress" in page.read_text(encoding="utf-8")
+    add(repo, status="Progress")
+    text = (root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md").read_text(encoding="utf-8")
 
-    ChangeAction(repo)("doc", summary.id, direction="IN")
-    assert "sens: IN" in page.read_text(encoding="utf-8")
-    ChangeAction(repo)("doc", summary.id, direction="")
-    assert "sens:" not in page.read_text(encoding="utf-8")
+    assert "statut: Progress" in text
+    assert "sens:" not in text and "auteur:" not in text and "entreprise:" not in text
+
+
+def test_an_action_written_by_an_older_version_loses_its_direction_author_and_company_when_it_is_written_again(repo, root):
+    jean(repo)
+    action = add(repo, status="Progress")
+    path = root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md"
+    path.write_text(path.read_text(encoding="utf-8").replace("statut:", "sens: IN\nauteur: marie\nentreprise: NODATA\nstatut:"), encoding="utf-8")
+
+    ChangeAction(repo)("doc", action.id, title="Nouveau titre")
+
+    text = path.read_text(encoding="utf-8")
+    assert "sens:" not in text and "auteur:" not in text and "entreprise:" not in text
 
 
 def test_an_action_gets_a_color_at_creation_changes_it_and_loses_it(repo, root):

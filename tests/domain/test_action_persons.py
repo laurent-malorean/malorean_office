@@ -16,7 +16,7 @@ from wiki.domain.crm import (
 
 
 def action(**fields):
-    base = {"direction": "", "status": "TODO", "date": "2026-11-24", "title": "Demande de devis"}
+    base = {"status": "TODO", "date": "2026-11-24", "title": "Demande de devis"}
     return Action(**{**base, **fields})
 
 

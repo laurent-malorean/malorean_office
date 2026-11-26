@@ -1,5 +1,5 @@
 // CRM : les fiches. Une personne : son entreprise (« Changer d'entreprise ») et son parcours, ses champs, ses notes,
-// ses actions en cours puis terminées (« + IN », « + OUT »), un avertissement si son e-mail est déjà connu. Une
+// ses actions en cours puis terminées (« Nouvelle action »), un avertissement si son e-mail est déjà connu. Une
 // entreprise : ses champs, ses notes, ses personnes avec leurs dernières actions (« Nouvelle personne »), ses anciens
 // contacts. Une action s'ouvre dans la fenêtre commune (crm-parts.js).
 
@@ -69,8 +69,7 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
       s.notes.section(s.sheet),
       el("div", { class: "crm-actions-head" }, [
         el("h2", {}, ["Actions"]),
-        el("button", { type: "button", class: "button crm-in", "aria-label": "Nouvelle action IN", onclick: () => newAction("IN") }, ["← + IN"]),
-        el("button", { type: "button", class: "button crm-out", "aria-label": "Nouvelle action OUT", onclick: () => newAction("OUT") }, ["+ OUT →"]),
+        el("button", { type: "button", class: "button primary", "aria-label": "Nouvelle action", onclick: newAction }, ["+ Nouvelle action"]),
       ]),
       actionList("En cours", "crm-open", open, "Aucune action en cours."),
       actionList("Terminées", "crm-closed", closed, "Aucune action terminée."),
@@ -100,9 +99,9 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
   const actionList = (title, kind, actions, empty) =>
     el("section", { class: `crm-section ${kind}` }, [el("h3", {}, [`${title} (${actions.length})`]), actionItems(actions, s.openAction, empty, { projects: s.state.data.projects })]);
 
-  function newAction(direction) {
+  function newAction() {
     const person = { id: pageId, title: s.state.data.title, company: s.state.data.company || "NODATA" };
-    const a = { id: null, persons: [person], direction, status: initialStatus(direction), date: today(), title: "", channel: "", description: "", project_id: null };
+    const a = { id: null, persons: [person], status: initialStatus(), date: today(), title: "", channel: "", description: "", project_id: null };
     const { statuses, channels, projects, crm_people: people } = s.state.data;
     openActionDialog(s.dialog, a, {
       statuses, channels, projects, people, workspace,

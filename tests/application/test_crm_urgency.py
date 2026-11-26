@@ -6,7 +6,7 @@ from wiki.domain.crm import Action
 
 
 def action(status, day):
-    return Action(title="t", direction="IN", status=status, date=day)
+    return Action(title="t", status=status, date=day)
 
 
 def test_the_urgency_of_an_action_is_read_at_the_day_of_the_clock():

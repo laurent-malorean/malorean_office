@@ -45,7 +45,6 @@ class AiActionPerson(BaseModel):
 class AiAction(BaseModel):
     page: str = Field(description="La page de l'action : pour update_crm_action.")
     title: str
-    direction: str = Field(description="IN : vient de la personne vers nous ; OUT : de nous vers elle ; vide : sans sens.")
     status: str = Field(description=STATUS_FIELD)
     date: str = Field(description="AAAA-MM-JJ : à faire (en cours) ou faite (terminée).")
     late_days: int = Field(description="Jours de retard : 0 si elle n'est pas en retard (en cours et datée d'avant aujourd'hui).")
@@ -54,7 +53,6 @@ class AiAction(BaseModel):
     description: str
     color: str = Field(description="Sa couleur, parmi celles des projets ; vide : sans couleur.")
     tags: list[str] = Field(description="Ses tags : des mots courts, plusieurs par action.")
-    author: str
     persons: list[AiActionPerson] = Field(description="Ses personnes (zéro, une ou plusieurs), chacune avec son entreprise du moment.")
 
 
@@ -120,9 +118,9 @@ class AiCompany(BaseModel):
 def _action(entry: ActionEntry, urgency: Urgency) -> AiAction:
     a = entry.action
     return AiAction(
-        page=str(entry.id), title=a.title, direction=a.direction, status=a.status, date=a.date, late_days=urgency.late_days,
+        page=str(entry.id), title=a.title, status=a.status, date=a.date, late_days=urgency.late_days,
         due_today=urgency.due_today, channel=a.channel,
-        description=a.description, color=a.color, tags=list(a.tags), author=a.author,
+        description=a.description, color=a.color, tags=list(a.tags),
         persons=[AiActionPerson(page=str(p.page.id), title=p.page.title, company=p.company) for p in entry.persons],
     )
 
@@ -188,9 +186,9 @@ class AiCrmTools:
     def change_company(self, workspace: str, person: PageId, company: PageId | None, day: str | None) -> str:
         return self._change_company(workspace, person, company, day)
 
-    def add_action(self, workspace: str, crm: PageId, author: str, **fields) -> PageSummary:
+    def add_action(self, workspace: str, crm: PageId, **fields) -> PageSummary:
         given = fields | {"tags": tuple(fields.get("tags", ())), "persons": tuple(fields.get("persons", ()))}
-        return self._add_action(workspace, crm, NewAction(**given), author)
+        return self._add_action(workspace, crm, NewAction(**given))
 
     def update_action(self, workspace: str, action: PageId, persons: list[PageId] | None = None, **changes) -> str:
         version = self._change_action(workspace, action, **changes)

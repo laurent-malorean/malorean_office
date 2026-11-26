@@ -53,8 +53,8 @@ def repo(root):
 
 
 def add(repo, persons=(JEAN, MARIE), **fields):
-    base = {"direction": "", "date": "2026-10-26", "title": "Demande de devis", "persons": tuple(persons)}
-    return AddAction(repo)("doc", CRM, NewAction(**{**base, **fields}), "laurent").id
+    base = {"date": "2026-10-26", "title": "Demande de devis", "persons": tuple(persons)}
+    return AddAction(repo)("doc", CRM, NewAction(**{**base, **fields})).id
 
 
 def persons_of(repo, action_id):

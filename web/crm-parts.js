@@ -15,7 +15,7 @@ import { editableText } from "./editable-text.js";
 import { lineInput } from "./line-input.js";
 import { checklistsSection, commentsSection, tagsSection } from "./kanban-view.js";
 import * as checklists from "./kanban-board.js";
-import { actionLead, changeLabel, directionLabel, initialStatus, isOpen, personLabel } from "./crm-model.js";
+import { actionLead, isOpen, personLabel } from "./crm-model.js";
 import { dueFlag } from "./due.js";
 import { duePill } from "./board-view.js";
 import { dateTime, today } from "./dates.js";
@@ -37,7 +37,7 @@ export async function send(request, message, reload) {
 }
 
 export const actionBody = (a) => ({
-  direction: a.direction, status: a.status, date: a.date, title: a.title, channel: a.channel, description: a.description,
+  status: a.status, date: a.date, title: a.title, channel: a.channel, description: a.description,
   checklists: a.checklists, // sans elles (undefined), celles de l'action restent
   comments: a.comments, // idem : le wiki les signe et les date à l'enregistrement
   persons: (a.persons ?? []).map((person) => person.id), // ses personnes, dans l'ordre (aucune : une action sans personne)
@@ -71,7 +71,6 @@ export function actionItems(actions, open, empty, { withPerson = false, projects
     const flag = due.kind === "later" ? [] : [duePill(due, "crm-action-badge")];
     return el("li", {}, [
       el("button", { type: "button", class: `crm-action${due.kind === "later" ? "" : ` ${due.kind}`}`, onclick: () => open(a) }, [
-        el("span", { class: `crm-direction ${a.direction.toLowerCase()}`, "aria-hidden": "true" }, [{ IN: "←", OUT: "→" }[a.direction] ?? ""]),
         el("span", { class: "crm-action-line" }, actionLineOf(a, { withPerson, projects })),
         ...flag,
       ]),
@@ -101,7 +100,6 @@ export function actionOpener({ dialog, api, workspace, reload, lists }) {
     openActionDialog(dialog, { ...a }, {
       ...lists(),
       workspace,
-      history: () => api(workspaceUrl(workspace, `crm-action-history/${a.id}`)),
       emails: (persons) => personEmails(api, workspace, persons),
       save: (body) => saves.run(() => put(body)),
       remove: () => send(() => api(url, { method: "DELETE" }), "Action envoyée à la corbeille.", reload),
@@ -124,8 +122,8 @@ export function actionDialog() {
 
 // Les champs de la fenêtre d'une action, et read() qui rend à l'action ce qui y est saisi. people : la liste des personnes
 // d'une nouvelle action du Kanban (null : pas de liste) ; projects : ceux du CRM (la liste n'apparaît que s'il y en a).
-function actionControls(a, { isNew, statuses, channels, projects }) {
-  const status = el("select", { class: "crm-input", "aria-label": "Statut", disabled: isNew && a.direction === "IN" },
+function actionControls(a, { statuses, channels, projects }) {
+  const status = el("select", { class: "crm-input", "aria-label": "Statut" },
     statuses.map((s) => el("option", { value: s, selected: s === a.status }, [s])));
   const date = el("input", { class: "crm-input", type: "date", value: a.date, "aria-label": "Date", required: true });
   const channel = el("select", { class: "crm-input", "aria-label": "Canal" },
@@ -141,20 +139,6 @@ function actionControls(a, { isNew, statuses, channels, projects }) {
   const read = () => Object.assign(a, { status: status.value, date: date.value, channel: channel.value, title: title.value, description: description.value },
     project ? { project_id: project.value || null } : {});
   return { status, date, channel, title, description, project, read };
-}
-
-// L'historique (statut, date) d'une action : lu à l'ouverture ; absent s'il n'y a rien d'enregistré, et il le dit s'il ne
-// peut pas être lu (la fenêtre reste utilisable sans lui).
-function historyBlock(history) {
-  const block = el("div", { class: "crm-history", hidden: true });
-  const show = (children) => (block.replaceChildren(...children), (block.hidden = false));
-  history().then((changes) => changes.length && show([
-    el("h3", {}, ["Historique"]),
-    el("ul", {}, changes.map((c) => el("li", { class: "crm-history-line" }, [
-      `${changeLabel(c)} · ${c.author} · ${new Date(c.when).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`,
-    ]))),
-  ])).catch(() => show([el("p", { class: "crm-meta crm-history-error" }, ["Historique indisponible."])]));
-  return block;
 }
 
 // Le lien « Copier les e-mails » des personnes de l'action : caché tant que leurs e-mails ne sont pas lus, et si aucune n'en a.
@@ -230,12 +214,6 @@ function autoSave(dialog, save, read, restore) {
 const checklistActs = (a, again, setEditing) =>
   ({ edit: (what) => again(() => setEditing(what)), ...cardGestures({ target: () => a, apply: again, setEditing }) });
 
-// Le bouton d'un sens (IN, OUT) ; pick() le choisit, ou le retire s'il était choisi (le sens est facultatif).
-const directionButton = (a, d, pick) =>
-  el("button", {
-    type: "button", class: `crm-toggle ${d.toLowerCase()}${a.direction === d ? " chosen" : ""}`, "aria-pressed": String(a.direction === d), onclick: pick,
-  }, [directionLabel(d)]);
-
 // Supprimer l'action après confirmation : envoyée à la corbeille, rien n'est enregistré en fermant la fenêtre.
 async function confirmRemoval(a, remove, auto, close) {
   const confirmed = await confirmDialog({ title: "Supprimer cette action ?", message: `« ${a.title} » sera supprimée.`, confirm: "Supprimer" });
@@ -254,26 +232,17 @@ function listen(c, onEnter, commit) {
 
 // a : l'action saisie (id null : nouvelle, créée par « Enregistrer » ; sinon enregistrée à chaque geste). save(corps)
 // et remove() l'envoient et rendent true si c'est fait. Une action existante a des liens vers sa page (pièces
-// jointes…) et, dans le Kanban, vers sa personne. people : pour une nouvelle action du Kanban, la personne à choisir
-// (a.personId) ; columnStatus : le statut de sa colonne.
-export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, history = null, emails = null, people = null, columnStatus, projects = [], tags = [] }) {
+// jointes…) et, dans le Kanban, vers sa personne. people : les personnes du CRM, à donner à l'action.
+export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, emails = null, people = null, projects = [], tags = [] }) {
   const isNew = !a.id;
   let editing = null; // ce qu'on modifie dans les checklists et les commentaires (comme dans la carte d'un Kanban)
   Object.assign(a, { persons: [...(a.persons ?? [])], tags: [...(a.tags ?? [])], checklists: structuredClone(a.checklists ?? []), comments: structuredClone(a.comments ?? []) }); // modifiés ici, puis envoyés
   let c = null; // les champs affichés
   let auto = { commit: () => {}, pause: () => {}, resume: () => {} }; // une nouvelle action ne s'enregistre pas d'elle-même
   const close = () => closeModal(dialog);
-  const historyPart = !isNew && history ? [historyBlock(history)] : []; // sous les boutons : le formulaire et ses boutons restent ensemble
 
   function draw() {
-    c = actionControls(a, { isNew, statuses, channels, projects });
-    const direction = (d) => directionButton(a, d, () => {
-      c.read();
-      a.direction = a.direction === d ? "" : d;
-      if (isNew) a.status = initialStatus(a.direction, columnStatus);
-      draw();
-      auto.commit();
-    });
+    c = actionControls(a, { statuses, channels, projects });
     const color = colorPalette({ label: "Couleur de l'action", chosen: a.color ?? "", withNone: true, pick: (picked) => (c.read(), (a.color = picked), draw(), auto.commit()) });
     const submit = async () => {
       addTypedComment(dialog, c.read());
@@ -291,7 +260,6 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       ]),
       ...(isNew ? [] : [el("p", { class: "crm-meta crm-links" }, [el("a", { href: pageHref(workspace, a.id), onclick: close }, ["Ouvrir la page de l'action"])])]),
       personsSection(a, { people, workspace, close, change: again, emails }),
-      el("div", { class: "crm-toggles", role: "group", "aria-label": "Sens" }, [direction("IN"), direction("OUT")]),
       el("div", { class: "crm-row" }, [field("Statut", c.status), field("Date", c.date), field("Canal", c.channel)]),
       ...(c.project ? [field("Projet", c.project)] : []),
       el("div", { class: "crm-label" }, [el("span", {}, ["Couleur"]), color]),
@@ -300,9 +268,7 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       tagsSection(a, { editing, known: tags }, act),
       checklistsSection(a, { editing }, act),
       ...(isNew ? [] : [commentsSection(a, { editing }, act)]),
-      ...(isNew ? [] : [el("p", { class: "crm-meta" }, [`Saisie par ${a.author || "inconnu"}`])]),
       dialogFoot({ isNew, confirmRemove, submit }),
-      ...historyPart,
     );
     if (editing === "tag") dialog.querySelector(".kanban-tag-input").focus(); // le champ reste ouvert : le tag suivant
   }

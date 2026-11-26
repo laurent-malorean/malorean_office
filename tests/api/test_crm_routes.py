@@ -50,7 +50,7 @@ def action_version(client):
 
 
 def add(client, **fields):
-    return client.post(ACTIONS, json={"direction": "IN", "date": "2026-10-26", "title": "Demande de devis", "persons": [JEAN], **fields})
+    return client.post(ACTIONS, json={"date": "2026-10-26", "title": "Demande de devis", "persons": [JEAN], **fields})
 
 
 def test_create_a_crm_under_a_page(root, client):
@@ -83,7 +83,7 @@ def test_the_same_name_twice_is_refused(client):
     assert again.status_code == 409
 
 
-def test_add_an_action_signed_by_the_person_logged_in(client):
+def test_add_an_action_to_the_crm(client):
     create_jean(client)
 
     response = add(client, status="Done", channel="e-mail", description="Pour **3** postes.")
@@ -91,9 +91,9 @@ def test_add_an_action_signed_by_the_person_logged_in(client):
     assert response.status_code == 201
     assert response.json() == {"id": "accueil/clients/actions/2026-10-26-demande-de-devis", "title": "Demande de devis"}
     action = client.get(PERSON).json()["actions"][0]
-    assert {k: action[k] for k in ("id", "direction", "status", "date", "title", "channel", "author")} == {
-        "id": "accueil/clients/actions/2026-10-26-demande-de-devis", "direction": "IN", "status": "TODO",
-        "date": "2026-10-26", "title": "Demande de devis", "channel": "e-mail", "author": "laurent",
+    assert {k: action[k] for k in ("id", "status", "date", "title", "channel")} == {
+        "id": "accueil/clients/actions/2026-10-26-demande-de-devis", "status": "Done",
+        "date": "2026-10-26", "title": "Demande de devis", "channel": "e-mail",
     }
     assert action["version"] == action_version(client)
     assert client.get("/api/workspaces/doc/pages/accueil/clients/actions/2026-10-26-demande-de-devis").json()["crm_action"] is True
@@ -104,7 +104,7 @@ def test_update_then_delete_an_action(client):
     add(client)
 
     updated = client.put(DEVIS, json={
-        "version": action_version(client), "direction": "OUT", "status": "Cancel", "date": "2026-10-27", "title": "Démo annulée",
+        "version": action_version(client), "status": "Cancel", "date": "2026-10-27", "title": "Démo annulée",
     })
     assert updated.status_code == 200
     assert [(a["status"], a["title"]) for a in client.get(PERSON).json()["actions"]] == [("Cancel", "Démo annulée")]
@@ -129,7 +129,7 @@ def test_an_action_is_created_and_read_with_its_checklists(client):
 def test_saving_an_action_replaces_its_checklists_and_omitting_them_keeps_them(client):
     create_jean(client)
     add(client, checklists=PREPARATION)
-    body = {"direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis"}
+    body = {"status": "TODO", "date": "2026-10-26", "title": "Demande de devis"}
 
     assert client.put(DEVIS, json={**body, "version": action_version(client)}).status_code == 200
     assert client.get(PERSON).json()["actions"][0]["checklists"] == PREPARATION
@@ -144,7 +144,7 @@ def test_an_invalid_action_or_a_stale_version_is_refused(client):
 
     assert add(client, date="hier").status_code == 422
     add(client)
-    stale = client.put(DEVIS, json={"version": "perimee", "direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Devis"})
+    stale = client.put(DEVIS, json={"version": "perimee", "status": "TODO", "date": "2026-10-26", "title": "Devis"})
     assert stale.status_code == 409
 
 
@@ -174,8 +174,8 @@ def test_the_crm_lists_its_people_and_the_actions_for_its_board(client):
     assert crm["actions"] == [{
         "id": "accueil/clients/actions/2026-10-26-demande-de-devis", "version": action_version(client),
         "persons": [{"id": "accueil/clients/personnes/jean-dupont", "title": "Jean Dupont", "company": "NODATA", "company_id": None}],
-        "direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "channel": "e-mail",
-        "description": "", "author": "laurent", "project_id": None, "checklists": [], "comments": [], "rank": None, "color": "", "tags": [],
+        "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "channel": "e-mail",
+        "description": "", "project_id": None, "checklists": [], "comments": [], "rank": None, "color": "", "tags": [],
     }]
     assert crm["statuses"] == ["TODO", "Progress", "WaitingFor", "Done", "Cancel"]
     assert "appel" in crm["channels"]
@@ -334,7 +334,7 @@ def project_ids(client):
 
 
 def put_action(client, **fields):
-    body = {"version": action_version(client), "direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", **fields}
+    body = {"version": action_version(client), "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", **fields}
     return client.put(DEVIS, json=body)
 
 
@@ -393,32 +393,10 @@ def test_my_day_lists_the_late_and_due_today_actions_of_the_workspace_crms(root)
 
 
 
-def test_an_action_history_by_the_api(root):
-    from tests.application.test_crms import FakeHistory
-    app = create_app(FileSystemWorkspaceRepository(root), accounts=InMemoryAccounts({"laurent": "x"}), secret_key="k", history=FakeHistory())
-    with TestClient(app) as client:
-        client.post("/api/connexion", json={"login": "laurent", "password": "x"})
-        create_jean(client)
-        add(client)
-
-        lines = client.get("/api/workspaces/doc/crm-action-history/accueil/clients/actions/2026-10-26-demande-de-devis").json()
-
-        assert [(c["author"], c["field"], c["before"], c["after"]) for c in lines][:2] == [
-            ("clé chatgpt", "status", "Progress", "Done"), ("clé chatgpt", "date", "2026-10-20", "2026-10-27")]
-        assert lines[0]["when"] == "2026-10-27T11:00:00Z"
-        assert client.get("/api/workspaces/doc/crm-action-history/accueil/clients/personnes/jean-dupont").status_code == 422
-
-
-def test_without_a_history_an_action_has_no_history_lines(client):
-    create_jean(client)
-    add(client)
-    assert client.get("/api/workspaces/doc/crm-action-history/accueil/clients/actions/2026-10-26-demande-de-devis").json() == []
-
-
 def test_a_comment_added_to_an_action_keeps_its_date_and_has_no_author(client):
     create_jean(client)
     add(client)
-    body = {"direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis"}
+    body = {"status": "TODO", "date": "2026-10-26", "title": "Demande de devis"}
 
     comment = {"date": "2026-11-02 10:12", "text": "Relancé par téléphone"}
     assert client.put(DEVIS, json={**body, "version": action_version(client), "comments": [comment]}).status_code == 200
@@ -432,7 +410,7 @@ def test_a_comment_added_to_an_action_keeps_its_date_and_has_no_author(client):
 def test_a_comment_with_a_wrong_date_is_refused(client):
     create_jean(client)
     add(client)
-    body = {"direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis"}
+    body = {"status": "TODO", "date": "2026-10-26", "title": "Demande de devis"}
 
     refused = client.put(DEVIS, json={**body, "version": action_version(client), "comments": [{"date": "hier", "text": "Relancé"}]})
 
@@ -441,7 +419,7 @@ def test_a_comment_with_a_wrong_date_is_refused(client):
 
 def test_the_actions_of_a_column_are_ordered_by_hand_and_the_rank_is_read_back(client):
     create_jean(client)
-    ids = [add(client, title=title, direction="OUT", status="TODO").json()["id"] for title in ("Premier", "Deuxième")]
+    ids = [add(client, title=title, status="TODO").json()["id"] for title in ("Premier", "Deuxième")]
 
     ordered = client.put("/api/workspaces/doc/crm-order/accueil/clients", json={"ids": [ids[1], ids[0]]})
 
@@ -460,10 +438,10 @@ def test_ordering_something_that_is_not_an_action_of_the_crm_is_refused(client):
 
 def test_an_action_is_created_for_the_crm_without_a_person_then_gets_one_or_loses_it(client):
     create_jean(client)
-    created = client.post("/api/workspaces/doc/crm-actions/accueil/clients", json={"direction": "OUT", "date": "2026-10-26", "title": "Préparer la démo"})
+    created = client.post("/api/workspaces/doc/crm-actions/accueil/clients", json={"date": "2026-10-26", "title": "Préparer la démo"})
     assert created.status_code == 201
     action = created.json()["id"]
-    body = {"direction": "OUT", "status": "Done", "date": "2026-10-26", "title": "Préparer la démo"}
+    body = {"status": "Done", "date": "2026-10-26", "title": "Préparer la démo"}
     url = f"/api/workspaces/doc/crm-action/{action}"
 
     crm = client.get("/api/workspaces/doc/crm/accueil/clients").json()
@@ -489,7 +467,7 @@ CRM_URL = "/api/workspaces/doc/crm/accueil/clients"
 
 def test_the_crm_lists_its_statuses_and_its_steps_are_changed_from_the_screen(client):
     create_jean(client)
-    add(client, direction="OUT", status="Progress")
+    add(client, status="Progress")
     assert client.get(CRM_URL).json()["statuses"] == ["TODO", "Progress", "WaitingFor", "Done", "Cancel"]
 
     changed = client.put(STEPS, json={"steps": [{"name": "À chiffrer"}, {"name": "En cours", "was": "Progress"}]})
@@ -509,20 +487,20 @@ def test_bad_steps_and_unknown_statuses_are_refused(client):
     assert wrong.status_code == 422
     assert "étapes refusées" in wrong.json()["detail"]
 
-    body = {"direction": "IN", "status": "Inventé", "date": "2026-10-26", "title": "Demande de devis"}
+    body = {"status": "Inventé", "date": "2026-10-26", "title": "Demande de devis"}
     refused = client.put(DEVIS, json={**body, "version": action_version(client)})
     assert refused.status_code == 422
     assert "statut inconnu" in refused.json()["detail"]
 
 
-def test_an_action_is_created_without_direction_in_the_status_of_its_column(client):
+def test_an_action_is_created_in_the_status_of_its_column(client):
     create_jean(client)
 
     response = client.post(ACTIONS, json={"status": "WaitingFor", "date": "2026-10-26", "title": "Demande de devis", "persons": [JEAN]})
 
     assert response.status_code == 201
     action = client.get(PERSON).json()["actions"][0]
-    assert (action["direction"], action["status"]) == ("", "WaitingFor")
+    assert action["status"] == "WaitingFor"
 
 
 def test_an_action_has_a_color_given_at_creation_and_changed_by_put(client):
@@ -530,7 +508,7 @@ def test_an_action_has_a_color_given_at_creation_and_changed_by_put(client):
     add(client, color="vert")
     assert client.get(PERSON).json()["actions"][0]["color"] == "vert"
 
-    body = {"version": action_version(client), "direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "color": "rouge"}
+    body = {"version": action_version(client), "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "color": "rouge"}
     assert client.put(DEVIS, json=body).status_code == 200
     assert client.get(PERSON).json()["actions"][0]["color"] == "rouge"
 
@@ -540,6 +518,6 @@ def test_an_action_has_tags_given_at_creation_and_changed_by_put(client):
     add(client, tags=["Urgent"])
     assert client.get(PERSON).json()["actions"][0]["tags"] == ["Urgent"]
 
-    body = {"version": action_version(client), "direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "tags": ["Urgent", "Démo"]}
+    body = {"version": action_version(client), "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "tags": ["Urgent", "Démo"]}
     assert client.put(DEVIS, json=body).status_code == 200
     assert client.get(PERSON).json()["actions"][0]["tags"] == ["Urgent", "Démo"]

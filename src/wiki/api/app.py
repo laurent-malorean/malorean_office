@@ -26,7 +26,6 @@ from wiki.api.scope import workspace_in_path_allowed
 from wiki.api.security import Clock, InMemoryRevokedSessions
 from wiki.api.security_headers import install_security_headers
 from wiki.api.crm_day import day_routes
-from wiki.api.crm_history import action_history_routes
 from wiki.api.trash import trash_routes
 from wiki.application.clock import SYSTEM_CLOCK
 from wiki.application.history import RecordedWrites
@@ -106,7 +105,6 @@ def create_app(  # noqa: PLR0913 — l'assemblage : un réglage par paramètre, 
     app.include_router(history_routes(repository, history))
     app.include_router(trash_routes(repository))
     app.include_router(day_routes(repository, day_clock))
-    app.include_router(action_history_routes(repository, history))
     app.include_router(attachment_routes(repository, max_attachment_bytes))
     app.router.routes.extend(mcp_routes)  # le serveur MCP (plugin ChatGPT, Claude…), sous la même protection
     if web_dir is not None:

@@ -301,7 +301,6 @@ class NewAction:
     """Ce qu'on donne d'une action à créer ; l'auteur et l'entreprise de chaque personne sont fixés par le wiki. date :
     aujourd'hui par défaut ; status : celui de sa naissance (voir initial_status)."""
 
-    direction: str  # IN, OUT, ou vide : sans sens
     title: str
     date: str | None = None
     status: str | None = None
@@ -316,24 +315,23 @@ class NewAction:
 
 class AddAction:
     """Ajoute une action au CRM : une page du dossier des actions, avec ses personnes (zéro, une ou plusieurs) chacune avec son
-    entreprise de ce moment. Une action IN naît en TODO, une action OUT au statut choisi (Done par défaut), une action sans
-    sens au statut choisi (TODO par défaut). Elle est signée author, fixé par le wiki. Sa page est nommée d'après sa date et son
+    entreprise de ce moment. Elle naît au statut choisi (celui de sa colonne), TODO sinon. Sa page est nommée d'après sa date et son
     titre (suivis d'un numéro si le nom est pris)."""
 
     def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
         self._repository = repository
         self._clock = clock
 
-    def __call__(self, workspace: str, crm_id: PageId, given: NewAction, author: str = "") -> PageSummary:
+    def __call__(self, workspace: str, crm_id: PageId, given: NewAction) -> PageSummary:
         crm_page(self._repository, workspace, crm_id)
         if given.status is not None:
             check_status(self._repository, workspace, crm_id, given.status)
         if given.project is not None:
             project_in(self._repository, workspace, crm_id, given.project)
         persons = person_entries(self._repository, workspace, crm_id, given.persons)
-        action = Action(given.direction, initial_status(given.direction, given.status), given.date or self._clock.today(),
-                        given.title, given.channel, given.description, author, persons, given.project.segments[-1] if given.project else "",
-                        given.checklists, color=given.color, tags=given.tags)
+        action = Action(initial_status(given.status), given.date or self._clock.today(), given.title, given.channel,
+                        given.description, persons, given.project.segments[-1] if given.project else "", given.checklists,
+                        color=given.color, tags=given.tags)
         folder = folder_of(crm_id, ACTIONS_FOLDER)
         body = card_body(action.description, action.checklists, action.comments)
         action_id = create_numbered_page(self._repository, workspace, folder, page_name(f"{action.date} {action.title}"), action.title,
@@ -365,7 +363,7 @@ class ChangeAction:
     """Change d'une action seulement ce qui est donné ; le reste ne change pas. Sur la version du moment : une IA ne
     suit pas les versions. Rend la nouvelle version."""
 
-    _FIELDS = ("direction", "status", "date", "title", "channel", "description", "color", "tags")
+    _FIELDS = ("status", "date", "title", "channel", "description", "color", "tags")
 
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
