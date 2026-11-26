@@ -27,5 +27,5 @@ export async function renderDay(api, workspace) {
   );
 }
 
-// La ligne d'une action dit aussi sa personne.
-const asAction = (a) => ({ ...a, title: a.person ? `${a.title} (${a.person.title})` : a.title });
+// La ligne d'une action dit aussi ses personnes.
+const asAction = (a) => ({ ...a, title: a.persons.length ? `${a.title} (${a.persons.map((p) => p.title).join(", ")})` : a.title });

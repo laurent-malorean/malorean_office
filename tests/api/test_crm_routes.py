@@ -12,7 +12,8 @@ from wiki.api.app import create_app
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
 PERSON = "/api/workspaces/doc/crm-person/accueil/clients/personnes/jean-dupont"
-ACTIONS = "/api/workspaces/doc/crm-actions/accueil/clients/personnes/jean-dupont"
+ACTIONS = "/api/workspaces/doc/crm-actions/accueil/clients"
+JEAN = "accueil/clients/personnes/jean-dupont"
 DEVIS = "/api/workspaces/doc/crm-action/accueil/clients/actions/2026-10-26-demande-de-devis"
 PROJECTS = "/api/workspaces/doc/crm-projects/accueil/clients"
 SITE = "/api/workspaces/doc/crm-project/accueil/clients/projets/refonte-du-site"
@@ -49,7 +50,7 @@ def action_version(client):
 
 
 def add(client, **fields):
-    return client.post(ACTIONS, json={"direction": "IN", "date": "2026-10-26", "title": "Demande de devis", **fields})
+    return client.post(ACTIONS, json={"direction": "IN", "date": "2026-10-26", "title": "Demande de devis", "persons": [JEAN], **fields})
 
 
 def test_create_a_crm_under_a_page(root, client):
@@ -90,9 +91,9 @@ def test_add_an_action_signed_by_the_person_logged_in(client):
     assert response.status_code == 201
     assert response.json() == {"id": "accueil/clients/actions/2026-10-26-demande-de-devis", "title": "Demande de devis"}
     action = client.get(PERSON).json()["actions"][0]
-    assert {k: action[k] for k in ("id", "direction", "status", "date", "title", "channel", "author", "company")} == {
+    assert {k: action[k] for k in ("id", "direction", "status", "date", "title", "channel", "author")} == {
         "id": "accueil/clients/actions/2026-10-26-demande-de-devis", "direction": "IN", "status": "TODO",
-        "date": "2026-10-26", "title": "Demande de devis", "channel": "e-mail", "author": "laurent", "company": "NODATA",
+        "date": "2026-10-26", "title": "Demande de devis", "channel": "e-mail", "author": "laurent",
     }
     assert action["version"] == action_version(client)
     assert client.get("/api/workspaces/doc/pages/accueil/clients/actions/2026-10-26-demande-de-devis").json()["crm_action"] is True
@@ -172,9 +173,9 @@ def test_the_crm_lists_its_people_and_the_actions_for_its_board(client):
     }]
     assert crm["actions"] == [{
         "id": "accueil/clients/actions/2026-10-26-demande-de-devis", "version": action_version(client),
-        "person": {"id": "accueil/clients/personnes/jean-dupont", "title": "Jean Dupont"},
+        "persons": [{"id": "accueil/clients/personnes/jean-dupont", "title": "Jean Dupont", "company": "NODATA", "company_id": None}],
         "direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "channel": "e-mail",
-        "description": "", "author": "laurent", "company": "NODATA", "project_id": None, "checklists": [], "comments": [], "rank": None, "color": "", "tags": [],
+        "description": "", "author": "laurent", "project_id": None, "checklists": [], "comments": [], "rank": None, "color": "", "tags": [],
     }]
     assert crm["statuses"] == ["TODO", "Progress", "WaitingFor", "Done", "Cancel"]
     assert "appel" in crm["channels"]
@@ -225,7 +226,7 @@ def test_a_person_created_in_a_company_then_changing_company(client):
     person = client.get(PERSON).json()
     assert (person["company"], person.get("company_id")) == ("NODATA", None)  # sans entreprise : pas de page
     assert [(s["company"], s["end"]) for s in person["career"]] == [("Acme", "2099-01-01")]
-    assert person["actions"][0]["company"] == "Acme"  # l'entreprise du moment, par son titre
+    assert person["actions"][0]["persons"][0]["company"] == "Acme"  # l'entreprise du moment, par son titre
     assert person["companies"] == [{"id": "accueil/clients/entreprises/acme", "title": "Acme"}]
     assert [p["title"] for p in client.get(COMPANY).json()["former"]] == ["Jean Dupont"]
 
@@ -387,7 +388,7 @@ def test_my_day_lists_the_late_and_due_today_actions_of_the_workspace_crms(root)
 
         assert day["today"] == "2026-10-27"
         assert [(c["id"], c["title"]) for c in day["crms"]] == [("accueil/clients", "Clients")]
-        assert [(a["title"], a["late_days"], a["due_today"], a["person"]["title"]) for a in day["crms"][0]["actions"]] == [
+        assert [(a["title"], a["late_days"], a["due_today"], a["persons"][0]["title"]) for a in day["crms"][0]["actions"]] == [
             ("Vieille", 4, False, "Jean Dupont"), ("Du jour", 0, True, "Jean Dupont")]
 
 
@@ -466,19 +467,19 @@ def test_an_action_is_created_for_the_crm_without_a_person_then_gets_one_or_lose
     url = f"/api/workspaces/doc/crm-action/{action}"
 
     crm = client.get("/api/workspaces/doc/crm/accueil/clients").json()
-    assert [(a["title"], a["person"], a["company"]) for a in crm["actions"]] == [("Préparer la démo", None, "NODATA")]
+    assert [(a["title"], a["persons"]) for a in crm["actions"]] == [("Préparer la démo", [])]
     assert client.get(PERSON).json()["actions"] == []
 
     version = client.get("/api/workspaces/doc/crm/accueil/clients").json()["actions"][0]["version"]
-    assert client.put(url, json={**body, "version": version, "person": "accueil/clients/personnes/jean-dupont"}).status_code == 200
+    assert client.put(url, json={**body, "version": version, "persons": [JEAN]}).status_code == 200
     assert [a["title"] for a in client.get(PERSON).json()["actions"]] == ["Préparer la démo"]
 
     version = client.get(PERSON).json()["actions"][0]["version"]
-    assert client.put(url, json={**body, "version": version}).status_code == 200  # sans « person » : inchangée
+    assert client.put(url, json={**body, "version": version}).status_code == 200  # sans « persons » : inchangées
     assert len(client.get(PERSON).json()["actions"]) == 1
 
     version = client.get(PERSON).json()["actions"][0]["version"]
-    assert client.put(url, json={**body, "version": version, "person": ""}).status_code == 200  # « » : plus de personne
+    assert client.put(url, json={**body, "version": version, "persons": []}).status_code == 200  # [] : plus de personne
     assert client.get(PERSON).json()["actions"] == []
 
 
@@ -517,7 +518,7 @@ def test_bad_steps_and_unknown_statuses_are_refused(client):
 def test_an_action_is_created_without_direction_in_the_status_of_its_column(client):
     create_jean(client)
 
-    response = client.post(ACTIONS, json={"status": "WaitingFor", "date": "2026-10-26", "title": "Demande de devis"})
+    response = client.post(ACTIONS, json={"status": "WaitingFor", "date": "2026-10-26", "title": "Demande de devis", "persons": [JEAN]})
 
     assert response.status_code == 201
     action = client.get(PERSON).json()["actions"][0]

@@ -4,7 +4,7 @@
 
 import { pageUrl } from "./api-client.js";
 import { plural, unfoldButton, urgencyPills } from "./crm-cards.js";
-import { actionsOf, filterCompanies, filterPeople, openByUrgency, openCount } from "./crm-model.js";
+import { actionsOf, filterCompanies, filterPeople, openByUrgency, openCount, uniqueActions } from "./crm-model.js";
 import { today } from "./dates.js";
 import { actionItems, nameInput } from "./crm-parts.js";
 import { el, pageHref } from "./dom.js";
@@ -88,7 +88,7 @@ export function companiesPanel({ workspace, api, pageId, openAction, crm, unfold
   function node(c, day) {
     const key = c.id ?? "nodata";
     const members = crm().people.filter((p) => (p.company_id ?? null) === c.id);
-    const all = members.flatMap((p) => actionsOf(crm().actions, p.id));
+    const all = uniqueActions(members.flatMap((p) => actionsOf(crm().actions, p.id))); // une action à plusieurs personnes de l'entreprise ne compte qu'une fois
     const isUnfolded = unfoldedCompanies.has(key);
     const fold = () => (isUnfolded ? unfoldedCompanies.delete(key) : unfoldedCompanies.add(key), render());
     return el("div", { class: "crm-company-node" }, [

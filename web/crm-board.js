@@ -36,8 +36,9 @@ function statusPage({ filters, openAction, show, crm }) {
 // Crée l'action d'une ligne d'ajout rapide : sans sens, date du jour, statut de la colonne, projet filtré s'il n'y en a qu'un ;
 // sans personne, l'action est celle du CRM lui-même.
 const quickCreate = ({ api, workspace, filters, reload, crm }) => (status, title, personId) =>
-  send(() => api(pageUrl(workspace, "crm-actions", personId || crm().id), { method: "POST", body: actionBody({
+  send(() => api(pageUrl(workspace, "crm-actions", crm().id), { method: "POST", body: actionBody({
     direction: "", status: initialStatus("", status), date: today(), title, channel: "", description: "", project_id: projectForNewAction(filters.selected()),
+    persons: personId ? [{ id: personId }] : [],
   }) }), null, reload);
 
 // crm() : le CRM lu ; filters : les filtres ; show(onglet) : change d'onglet ; reload() : relit l'écran.
@@ -65,10 +66,11 @@ export function boardPanel({ workspace, api, reload, openAction, dialog, filters
   // Une nouvelle action, sans sens, depuis une colonne (à son statut, sauf une action IN qui naît en TODO) ou un jour (date
   // donnée, TODO), pour une personne choisie dans la fenêtre.
   function newAction(status, date = today(), preset = {}) {
-    const a = { id: null, person: null, personId: preset.personId, direction: "", status: initialStatus("", status), date, title: preset.title ?? "", channel: "", description: "", project_id: projectForNewAction(filters.selected()) };
+    const first = crm().people.find((p) => p.id === preset.personId);
+    const a = { id: null, persons: first ? [{ id: first.id, title: first.title, company: first.company || "NODATA" }] : [], direction: "", status: initialStatus("", status), date, title: preset.title ?? "", channel: "", description: "", project_id: projectForNewAction(filters.selected()) };
     openActionDialog(dialog, a, {
       statuses: crm().statuses, channels: crm().channels, workspace, people: crm().people, projects: crm().projects, tags: actionTags(crm().actions), columnStatus: status,
-      save: (body) => send(() => api(pageUrl(workspace, "crm-actions", a.personId || crm().id), { method: "POST", body }), "Action ajoutée.", reload),
+      save: (body) => send(() => api(pageUrl(workspace, "crm-actions", crm().id), { method: "POST", body }), "Action ajoutée.", reload),
     });
   }
 

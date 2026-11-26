@@ -2,7 +2,7 @@
 // qui déplie. Rien ici ne garde d'état.
 
 import { cardBadges, cardTile, duePill } from "./board-view.js";
-import { directionLabel, isOpen, lateCount, urgencyOf } from "./crm-model.js";
+import { directionLabel, isOpen, lateCount, personsLine, urgencyOf } from "./crm-model.js";
 import { dueFlag } from "./due.js";
 import { projectTag } from "./crm-parts.js";
 import { el } from "./dom.js";
@@ -23,7 +23,7 @@ export function actionCard(a, day, { projects, open, onDragStart }) {
     children: [
       el("div", { class: "crm-card-date" }, [when, ...(a.direction ? [` · ${directionLabel(a.direction)}`] : [])]),
       el("div", { class: "kanban-card-title crm-card-title" }, [a.title]),
-      el("div", { class: "crm-card-person" }, a.person ? [`${a.person.title} · ${a.company || "NODATA"}`] : []), // sans personne : la ligne reste, vide
+      el("div", { class: "crm-card-persons" }, personsLine(a).map((line) => el("div", { class: "crm-card-person" }, [line]))), // sans personne : la zone garde sa hauteur
       ...(project ? [projectTag(project)] : []),
       ...(a.tags?.length ? [el("div", { class: "kanban-tags" }, a.tags.map((name) => tagChip(name)))] : []),
       ...cardBadges(a, { what: "action" }),

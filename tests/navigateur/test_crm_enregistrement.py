@@ -41,7 +41,7 @@ def test_the_title_is_saved_on_enter_and_the_description_on_leaving_the_field(wi
 
     panel.get_by_label("Titre de l'action").fill("Devis pour 3 postes")
     panel.get_by_label("Titre de l'action").press("Enter")
-    saved(wiki, FILE, "title: Devis pour 3 postes\n")
+    saved(wiki, FILE, "# Devis pour 3 postes\n")
     expect(panel).to_be_visible()
 
     panel.get_by_label("Description").fill("Trois postes, livraison en janvier.")
@@ -57,7 +57,7 @@ def test_an_empty_title_is_not_saved(wiki):
     panel.get_by_label("Canal").select_option("e-mail")
 
     saved(wiki, FILE, "canal: e-mail\n")
-    assert "title: Demande de devis\n" in wiki.fichier(FILE)
+    assert "# Demande de devis\n" in wiki.fichier(FILE)
 
 
 def test_checklists_and_comments_are_saved_at_each_gesture_even_quick_ones(wiki):

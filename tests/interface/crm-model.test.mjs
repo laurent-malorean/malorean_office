@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionLead, personLabel, actionsOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, openCount, countChips, orderedWith, stepsOf, addStep, renameStep, removeStep, moveStep,
+  actionLead, personLabel, actionsOf, uniqueActions, personsLine, companiesOf, addDays, allOfStatus, boardColumns, weekColumns, weekStart, searchActions, changeLabel, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, openCount, countChips, orderedWith, stepsOf, addStep, renameStep, removeStep, moveStep,
   keptProjects, projectForNewAction, splitActions, toggleProject, visibleActions, actionTags,
 } from "../../web/crm-model.js";
 
@@ -19,15 +19,35 @@ test("une action sans sens naît au statut choisi, TODO par défaut", () => {
   assert.equal(initialStatus(""), "TODO");
 });
 
-test("le début d'une ligne d'action : date · sens · statut, puis sa personne et son entreprise si on les demande", () => {
-  const a = { date: "2026-11-03", direction: "IN", status: "WaitingFor", title: "Interview", person: { title: "Marie Durand" }, company: "Acme" };
+test("le début d'une ligne d'action : date · sens · statut, puis ses personnes et leurs entreprises si on les demande", () => {
+  const marie = { id: "p/marie", title: "Marie Durand", company: "Acme" };
+  const paul = { id: "p/paul", title: "Paul Martin", company: "NODATA" };
+  const a = { date: "2026-11-03", direction: "IN", status: "WaitingFor", title: "Interview", persons: [marie] };
   assert.equal(actionLead(a), "2026-11-03 · IN · WaitingFor");
   assert.equal(actionLead(a, { withPerson: true }), "2026-11-03 · IN · WaitingFor · Marie Durand · Acme");
-  assert.equal(actionLead({ ...a, company: "" }, { withPerson: true }), "2026-11-03 · IN · WaitingFor · Marie Durand · NODATA");
+  assert.equal(actionLead({ ...a, persons: [marie, paul] }, { withPerson: true }), "2026-11-03 · IN · WaitingFor · Marie Durand, Paul Martin · Acme, NODATA");
+  assert.equal(actionLead({ ...a, persons: [marie, { ...paul, id: "p/zoe", title: "Zoé" , company: "Acme" }] }, { withPerson: true }), "2026-11-03 · IN · WaitingFor · Marie Durand, Zoé · Acme");
 });
 
 test("une action sans personne ne dit ni personne ni entreprise", () => {
-  assert.equal(actionLead({ date: "2026-11-18", direction: "", status: "Progress", person: null }, { withPerson: true }), "2026-11-18 · Progress");
+  assert.equal(actionLead({ date: "2026-11-18", direction: "", status: "Progress", persons: [] }, { withPerson: true }), "2026-11-18 · Progress");
+});
+
+test("les entreprises d'une action : celles de ses personnes, chacune une fois ; NODATA sans personne", () => {
+  assert.deepEqual(companiesOf({ persons: [{ company: "Acme" }, { company: "Acme" }, { company: "NODATA" }] }), ["Acme", "NODATA"]);
+  assert.deepEqual(companiesOf({ persons: [] }), ["NODATA"]);
+});
+
+test("les personnes d'une carte : « Nom (entreprise) », une par ligne, les deux premières puis « +N »", () => {
+  const p = (n) => ({ title: `P${n}`, company: "Acme" });
+  assert.deepEqual(personsLine({ persons: [] }), []);
+  assert.deepEqual(personsLine({ persons: [p(1)] }), ["P1 (Acme)"]);
+  assert.deepEqual(personsLine({ persons: [p(1), p(2), p(3), p(4)] }), ["P1 (Acme)", "P2 (Acme)", "+2"]);
+});
+
+test("une action à plusieurs personnes d'un même groupe ne compte qu'une fois", () => {
+  const a = { id: "a1" };
+  assert.deepEqual(uniqueActions([a, { id: "a2" }, a]).map((x) => x.id), ["a1", "a2"]);
 });
 
 test("une personne à choisir se lit avec son entreprise, NODATA comprise", () => {
@@ -88,13 +108,14 @@ test("toutes les actions d'un statut terminé, la plus récente d'abord", () => 
 
 test("le nombre d'actions en cours, en tout ou d'une personne, et son libellé", () => {
   const actions = [
-    { status: "TODO", person: { id: "p/jean" } },
-    { status: "WaitingFor", person: { id: "p/jean" } },
-    { status: "Done", person: { id: "p/jean" } },
-    { status: "Progress", person: { id: "p/marie" } },
+    { status: "TODO", persons: [{ id: "p/jean" }] },
+    { status: "WaitingFor", persons: [{ id: "p/jean" }, { id: "p/marie" }] },
+    { status: "Done", persons: [{ id: "p/jean" }] },
+    { status: "Progress", persons: [{ id: "p/marie" }] },
   ];
   assert.equal(openCount(actions), 3);
   assert.deepEqual(actionsOf(actions, "p/jean").map((a) => a.status), ["TODO", "WaitingFor", "Done"]);
+  assert.deepEqual(actionsOf(actions, "p/marie").map((a) => a.status), ["WaitingFor", "Progress"]);
   assert.equal(openCount(actionsOf(actions, "p/jean")), 2);
 });
 
@@ -247,16 +268,19 @@ test("une ligne de l'historique d'une action", () => {
 
 test("recherche d'actions : un mot du titre ou de la description, une personne, une entreprise ; tout s'ajoute", () => {
   const actions = [
-    { title: "Devis Élan", description: "", person: { id: "p/jean" }, company: "Acme" },
-    { title: "Appel", description: "parler du DEVIS", person: { id: "p/paul" }, company: "NODATA" },
-    { title: "Relance", description: "", person: { id: "p/jean" }, company: "Acme" },
+    { title: "Devis Élan", description: "", persons: [{ id: "p/jean", company: "Acme" }] },
+    { title: "Appel", description: "parler du DEVIS", persons: [{ id: "p/paul", company: "NODATA" }] },
+    { title: "Relance", description: "", persons: [{ id: "p/jean", company: "Acme" }, { id: "p/paul", company: "Globex" }] },
+    { title: "Idée", description: "", persons: [] },
   ];
   const titles = (list) => list.map((a) => a.title);
-  assert.deepEqual(titles(searchActions(actions, {})), ["Devis Élan", "Appel", "Relance"]);
+  assert.deepEqual(titles(searchActions(actions, {})), ["Devis Élan", "Appel", "Relance", "Idée"]);
   assert.deepEqual(titles(searchActions(actions, { query: "devis" })), ["Devis Élan", "Appel"]);
   assert.deepEqual(titles(searchActions(actions, { query: "devis el" })), ["Devis Élan"]);
   assert.deepEqual(titles(searchActions(actions, { person: "p/jean" })), ["Devis Élan", "Relance"]);
-  assert.deepEqual(titles(searchActions(actions, { company: "NODATA" })), ["Appel"]);
+  assert.deepEqual(titles(searchActions(actions, { person: "p/paul" })), ["Appel", "Relance"]);  // au moins une de ses personnes
+  assert.deepEqual(titles(searchActions(actions, { company: "NODATA" })), ["Appel", "Idée"]);  // une action sans personne est dans NODATA
+  assert.deepEqual(titles(searchActions(actions, { company: "Globex" })), ["Relance"]);
   assert.deepEqual(titles(searchActions(actions, { query: "devis", person: "p/jean" })), ["Devis Élan"]);
 });
 

@@ -310,11 +310,11 @@ Décisions : plusieurs personnes par action ; commentaire sans auteur ni signatu
 - [x] `tags` et `etapes` écrits en liste YAML (lus aussi en chaîne à virgules) ; `etapes: []` = aucune étape, absente = Progress puis WaitingFor
 - [x] Liste à cocher écrite `#### Liste à cocher : nom` (`#### Checklist : nom` lu aussi)
 - [x] Commentaire écrit `- AAAA-MM-JJ HH:MM · texte`, sans auteur ; plus de signature ni de règle « on ne modifie que les siens » (domaine, API, MCP, interface)
-- [ ] Plusieurs personnes par action : domaine et format (`personnes: ['[[p]] · [[e]]']`, entreprise du moment ; `personne` lue en repli), cas d'usage (donner, retirer une personne), lecture du CRM, des fiches et de « Ma journée »
-- [ ] Plusieurs personnes par action : API et outils MCP (`docs/mcp.md`)
-- [ ] Plusieurs personnes par action : fenêtre de l'action (donner, retirer, copier les e-mails), cartes, ajout rapide, lignes d'action
-- [ ] Plusieurs personnes par action : filtres, onglets Personnes / Entreprises / Projets, « Ma semaine », recherche
-- [ ] Supprimer une personne : retirée de ses actions, qui restent ; supprimer une entreprise : les actions gardent l'entreprise du moment
+- [x] Plusieurs personnes par action : domaine et format (`personnes: ['[[p]] · [[e]]']`, entreprise du moment ; `personne` lue en repli), cas d'usage (donner, retirer une personne), lecture du CRM, des fiches et de « Ma journée »
+- [x] Plusieurs personnes par action : API et outils MCP (`docs/mcp.md`)
+- [x] Plusieurs personnes par action : fenêtre de l'action (donner, retirer, copier les e-mails), cartes, ajout rapide, lignes d'action
+- [x] Plusieurs personnes par action : filtres, onglets Personnes / Entreprises / Projets, « Ma semaine », recherche
+- [x] Supprimer une personne : retirée de ses actions, qui restent ; supprimer une entreprise : les actions gardent l'entreprise du moment
 - [ ] Un geste ne change que le champ touché, octet pour octet ; test de conformité sur le dossier d'exemple commun (chargé, réécrit sans changement)
 - [ ] Retirer le sens IN/OUT d'une action (fonction et champ)
 - [ ] Retirer l'auteur et la propriété `entreprise` d'une action

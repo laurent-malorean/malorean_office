@@ -18,12 +18,27 @@ export const initialStatus = (direction, chosen) => (direction === "IN" ? "TODO"
 // Le libellé d'un sens, sa flèche dans le sens de l'échange.
 export const directionLabel = (direction) => (direction === "IN" ? "← IN" : "OUT →");
 
-// Le début d'une ligne d'action, avant son projet et son titre : date · sens · statut, puis sa personne et son entreprise
+const NODATA = "NODATA";
+
+// Les entreprises d'une action : celles de ses personnes (leur entreprise du moment), chacune une fois ; NODATA sans personne.
+export const companiesOf = (a) => (a.persons.length ? [...new Set(a.persons.map((p) => p.company || NODATA))] : [NODATA]);
+
+// Le début d'une ligne d'action, avant son projet et son titre : date · sens · statut, puis ses personnes et leurs entreprises
 // si l'écran ne les dit pas déjà (withPerson) ; une action sans personne n'en dit rien.
 export function actionLead(a, { withPerson = false } = {}) {
-  const person = withPerson && a.person ? [a.person.title, a.company || "NODATA"] : [];
-  return [a.date, a.direction, a.status, ...person].filter(Boolean).join(" · ");
+  const persons = withPerson && a.persons.length ? [a.persons.map((p) => p.title).join(", "), companiesOf(a).join(", ")] : [];
+  return [a.date, a.direction, a.status, ...persons].filter(Boolean).join(" · ");
 }
+
+// Les personnes d'une carte, une par ligne « Nom (entreprise) » : les deux premières, puis « +N » pour les autres.
+const SHOWN_PERSONS = 2;
+export function personsLine(a) {
+  const shown = a.persons.slice(0, SHOWN_PERSONS).map((p) => `${p.title} (${p.company || NODATA})`);
+  return a.persons.length > SHOWN_PERSONS ? [...shown, `+${a.persons.length - SHOWN_PERSONS}`] : shown;
+}
+
+// Les actions d'un groupe, chacune une fois (une action à plusieurs personnes d'une même entreprise ne compte qu'une fois).
+export const uniqueActions = (actions) => [...new Map(actions.map((a) => [a.id, a])).values()];
 
 // Une personne dans une liste à choisir : son nom et son entreprise (NODATA si elle n'en a pas).
 export const personLabel = (p) => `${p.title} · ${p.company || "NODATA"}`;
@@ -137,8 +152,8 @@ export function weekColumns(actions, monday) {
   ];
 }
 
-// Les actions d'une personne (celles du CRM qui la nomment), dans l'ordre du serveur.
-export const actionsOf = (actions, personId) => actions.filter((a) => a.person?.id === personId);
+// Les actions d'une personne (celles du CRM qui la nomment parmi leurs personnes), dans l'ordre du serveur.
+export const actionsOf = (actions, personId) => actions.filter((a) => a.persons.some((p) => p.id === personId));
 
 export const openCount = (actions) => actions.filter((a) => isOpen(a.status)).length;
 
@@ -160,15 +175,15 @@ export function countChips(actions, day, statuses) {
 export const visibleActions = (actions, selected) => (selected.size === 0 ? actions : actions.filter((a) => selected.has(a.project_id)));
 
 // La recherche d'actions : un mot du titre ou de la description (sans compter majuscules ni accents), une personne (sa page),
-// une entreprise (son titre, NODATA comprise), des tags cochés (au moins un) ; ce qui est donné s'additionne, ce qui ne
-// l'est pas ne filtre pas.
+// une entreprise (son titre, NODATA comprise), des tags cochés (au moins un) ; une action reste si au moins une de ses
+// personnes (ou de ses entreprises) correspond ; ce qui est donné s'additionne, ce qui ne l'est pas ne filtre pas.
 export function searchActions(actions, { query = "", person = "", company = "", tags = new Set() }) {
   const text = wanted(query);
   const ticked = new Set([...tags].map(plain));
   return actions.filter((a) =>
     (!text || plain(`${a.title} ${a.description ?? ""}`).includes(text)) &&
-    (!person || a.person?.id === person) &&
-    (!company || a.company === company) &&
+    (!person || a.persons.some((p) => p.id === person)) &&
+    (!company || companiesOf(a).includes(company)) &&
     (ticked.size === 0 || (a.tags ?? []).some((tag) => ticked.has(plain(tag)))));
 }
 

@@ -96,7 +96,7 @@ def test_a_project_is_renamed_in_its_row(wiki):
     name.fill("Refonte 2027")
     name.press("Enter")
 
-    saved(wiki, f"{PROJECTS}/refonte-du-site.md", "title: Refonte 2027")
+    saved(wiki, f"{PROJECTS}/refonte-du-site.md", "# Refonte 2027")
     expect(page.get_by_label("Renommer Refonte 2027")).to_be_visible()
 
 
@@ -195,7 +195,7 @@ def test_a_new_action_from_the_kanban_can_be_given_a_project(wiki):
 
     page.locator(".crm-board .kanban-column").first.get_by_role("button", name="Ajouter une action").click()
     page.get_by_role("button", name="Plus de détails").click()
-    page.get_by_label("Personne", exact=True).select_option(label="Jean Dupont · NODATA")
+    page.get_by_label("Ajouter une personne").select_option(label="Jean Dupont · NODATA")
     page.get_by_label("Titre de l'action").fill("Préparer la démo")
     page.get_by_label("Projet", exact=True).select_option(label="Refonte du site")
     page.get_by_role("button", name="Enregistrer l'action").click()

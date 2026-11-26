@@ -18,7 +18,7 @@ CRM (un ou plusieurs par workspace)
  ├── Personnes (dossier)
  │    └── Personne …
  └── Actions (dossier)
-      └── Action … (IN / OUT, avec un statut ; rattachée à une personne, ou à aucune)
+      └── Action … (un statut ; avec zéro, une ou plusieurs personnes)
 ```
 
 ### 1.1 CRM
@@ -44,7 +44,7 @@ CRM (un ou plusieurs par workspace)
 
 ### 1.4 Action
 
-- Un échange entre nous et une personne. Elle est rattachée à **une personne précise** (jamais à une entreprise seule), mais la personne est **facultative** : une action peut n'avoir **personne** (une tâche, une idée). Son entreprise est alors **NODATA**. On donne ou on retire la personne d'une action depuis sa fenêtre (liste « — Sans personne — »), l'entreprise de l'action devenant celle de la personne à ce moment. Une action sans personne est une page du dossier des actions comme les autres (propriété `personne` vide) ; elle n'apparaît sur la fiche d'aucune personne, seulement dans le Kanban, « Ma semaine » et les projets ; sur sa carte, la ligne de la personne reste vide (les cartes gardent la même hauteur).
+- Un échange ou une tâche, avec **zéro, une ou plusieurs personnes** (jamais une entreprise seule). Chaque personne est donnée à l'action avec **son entreprise de ce moment** (NODATA si elle n'en a pas) : une action passée reste ainsi attachée à l'ancienne entreprise quand la personne change. On **donne** ou on **retire** une personne depuis la fenêtre de l'action (liste « + Ajouter une personne », « × » pour retirer). Une action sans personne (une tâche, une idée) est dans NODATA ; elle n'apparaît sur la fiche d'aucune personne, seulement dans le Kanban, « Ma semaine » et les projets ; sur sa carte, la zone des personnes reste vide (les cartes gardent la même hauteur). Une personne supprimée du CRM n'est plus montrée sur ses actions.
 - Champs :
   - **sens**, facultatif : **IN** (elle vient de la personne vers nous : elle nous contacte, répond, demande un devis…), **OUT** (elle vient de nous vers la personne : appel, envoi d'un livre blanc…), ou **aucun** (le choix par défaut à la création). Dans la fenêtre, un clic sur un sens le choisit, un clic sur le sens choisi le retire. Sans sens, la page n'a pas de propriété `sens`, la carte ne montre ni flèche ni couleur de bord ;
   - **statut** : voir 1.5 ;
@@ -53,7 +53,7 @@ CRM (un ou plusieurs par workspace)
   - **canal** : appel, e-mail, rendez-vous, courrier, salon, réseau social, autre ;
   - **description** : Markdown, facultative ;
   - **auteur** : la personne connectée (ou la clé d'API d'une IA), fixé par le wiki ;
-  - **entreprise** : celle de la personne au moment de l'action, fixée par le wiki. Une action passée reste ainsi attachée à l'ancienne entreprise quand la personne change ;
+  - **personnes** : voir ci-dessus ; propriété `personnes` de sa page, en liste, `'[[jean-dupont]] · [[acme]]'` (la personne, puis l'entreprise du moment après « · » ; sans « · », NODATA), absente sans personne ;
   - **projet** : **un seul**, ou aucun (« Sans projet ») ; se choisit dans une liste déroulante, voir 1.6 ;
   - **couleur**, facultative : l'une des 10 couleurs des projets (1.6), sans rapport avec celle de son projet. Elle se choisit dans la fenêtre de l'action (une pastille par couleur, et « Sans couleur ») et se voit sur sa carte : toute la carte en prend la teinte (un fond clair de sa couleur, et un bord de sa couleur ; le bord gauche reste celui de son sens). Propriété `couleur` de sa page, absente sans couleur ; une couleur écrite à la main hors de la palette se lit « sans couleur » ;
   - **tags** : des mots courts, **plusieurs** par action, **en plus** de son projet (couleur tirée du nom ; sans doublon, la casse ne compte pas, ni virgule ni chevron). Ils s'ajoutent depuis la fenêtre de l'action (champ « Ajouter un tag », Entrée pour le suivant ; il propose ceux du CRM ; « × » pour retirer) et se voient sur sa carte. Propriété `tags` de sa page, en liste (`tags: [Urgent, Salon]` ; l'ancienne chaîne à virgules est lue aussi), absente sans tag.
@@ -93,7 +93,7 @@ Le statut d'une action est la **colonne** où elle est dans le Kanban de son CRM
 - **La fenêtre d'une action** est un **panneau à droite**, sur toute la hauteur de l'écran (600 px au plus), qui défile quand il est long ; un clic à côté, ou Échap, le ferme.
   - **Enregistrement à chaque geste**, pour une action **existante** : le statut, la date, le canal, la personne, le projet et le sens dès qu'on les change ; le titre à **Entrée** ou en quittant le champ ; la description en quittant le champ ; les checklists et les commentaires à chaque geste. La fenêtre reste ouverte ; le Kanban et les fiches derrière se mettent à jour. Pas de bouton « Enregistrer » : seulement « Supprimer ». Un titre ou une date vidés reprennent leur valeur. Fermer la fenêtre enregistre ce qui ne l'est pas encore. Changée ailleurs entre-temps : l'écran est relu, la fenêtre se ferme, le geste est à refaire.
   - Une **nouvelle** action garde son bouton **« Enregistrer »** (Entrée dans le titre aussi), qui la crée.
-  - À côté du **nom de la personne** (dans la ligne des liens), un lien **« Copier l'e-mail »** copie son e-mail dans le presse-papiers et le dit (« E-mail copié. »). Il n'apparaît que si la personne a un e-mail.
+  - Dans le bloc **Personnes**, un lien **« Copier les e-mails »** copie dans le presse-papiers les e-mails des personnes qui en ont, séparés par « , », et le dit (« E-mails copiés. »). Il n'apparaît que si l'une d'elles a un e-mail.
   - **Checklists** : plusieurs, chacune avec son nom, ses éléments à cocher et son avancement en pourcentage, sous la description. Elles se modifient dans le panneau et s'enregistrent **à chaque geste**, comme le reste. Sur la carte de l'action, un repère « 1/2 » (éléments cochés / éléments), sans rien si elle n'a pas d'élément. Dans la page de l'action, elles suivent la description : `#### Liste à cocher : nom` (l'ancien `#### Checklist : nom` est lu aussi) puis une ligne `- [ ]` ou `- [x]` par élément. La description d'une action, pour une IA, ne contient pas ses checklists ; une IA qui modifie une action les garde.
   - **Commentaires** : sous les checklists (pas sur une action en cours de création). Chaque commentaire est **daté** (le jour et l'heure de l'appareil qui l'écrit) et **sans auteur** ; le plus récent d'abord ; on modifie et supprime n'importe lequel. Ils s'enregistrent **à chaque geste** ; un commentaire écrit mais pas encore ajouté l'est à la fermeture de la fenêtre. Sur la carte de l'action, trois repères comme sur une carte de Kanban : « ≡ » (elle a une description), « 1/2 » (checklists), et le nombre de commentaires. Dans la page de l'action ils suivent les checklists (les parties — description, checklists, commentaires — se lisent **dans n'importe quel ordre**, comme sur une carte de Kanban : rien ne se perd) : `#### Commentaires` puis `- AAAA-MM-JJ HH:MM · texte` (les lignes suivantes d'un commentaire en retrait ; l'ancien `- **auteur** · date · texte` est lu aussi, l'auteur ignoré). Les descriptions déjà écrites restent telles quelles, sans devenir des commentaires. Une adresse internet écrite dans un commentaire (seule, entre `<` `>` ou en `[texte](adresse)`) s'affiche comme un lien cliquable, ouvert dans un nouvel onglet.
 
@@ -114,8 +114,8 @@ Le statut d'une action est la **colonne** où elle est dans le Kanban de son CRM
   - **Retard** : une action en cours est **en retard à partir du jour qui suit sa date** ; une action faite (Done) ou annulée (Cancel) ne l'est jamais. Sa carte porte une **pastille rouge « En retard de N jours »** (« de 1 jour » le lendemain) à la place de la date, et un **fond rouge très léger** ; la barre de gauche reste bleue (IN) ou verte (OUT).
   - **À faire aujourd'hui** : une action en cours dont la date est aujourd'hui porte une **pastille orange « À faire aujourd'hui »** et un fond orange très léger.
   - L'en-tête de chaque colonne montre, à côté du nombre de cartes, un **petit chiffre rouge : le nombre d'actions en retard** de la colonne (rien s'il n'y en a pas).
-  - Une carte : date, sens (IN ← / OUT →, s'il en a un), titre, personne (entreprise) ; un clic ouvre la fenêtre de l'action.
-  - **Recherche et filtres** : sur la même rangée que les projets, une **recherche d'action** (le mot est cherché dans le titre et la description, sans compter majuscules ni accents) et deux listes, **« Toutes les personnes »** et **« Toutes les entreprises »** (NODATA comprise). Sous la recherche, **un bouton par tag du CRM** (sans doublon, alphabétique) : cliquer des tags les cumule, une action reste visible si elle porte **au moins un** des tags cochés ; la rangée n'apparaît pas sans tag. Tout s'ajoute au filtre par projet : une action n'est montrée que si elle répond à tout. Ils valent aussi pour la page « Voir tout » des statuts terminés ; le total de la bannière ne change pas.
+  - Une carte : date, sens (IN ← / OUT →, s'il en a un), titre, ses personnes « Nom (entreprise) » une par ligne (les deux premières, puis « +N »), son projet, ses tags ; un clic ouvre la fenêtre de l'action.
+  - **Recherche et filtres** : sur la même rangée que les projets, une **recherche d'action** (le mot est cherché dans le titre et la description, sans compter majuscules ni accents) et deux listes, **« Toutes les personnes »** et **« Toutes les entreprises »** (NODATA comprise ; une action reste visible si **au moins une** de ses personnes, ou de ses entreprises, correspond). Sous la recherche, **un bouton par tag du CRM** (sans doublon, alphabétique) : cliquer des tags les cumule, une action reste visible si elle porte **au moins un** des tags cochés ; la rangée n'apparaît pas sans tag. Tout s'ajoute au filtre par projet : une action n'est montrée que si elle répond à tout. Ils valent aussi pour la page « Voir tout » des statuts terminés ; le total de la bannière ne change pas.
   - **Filtre par projet** : entre le titre et les colonnes, un bouton **« Tous les projets »** à gauche (actif d'office), puis **un bouton arrondi par projet**, à sa couleur. Cliquer des projets les **cumule** (le bouton d'un projet coché est plein, à sa couleur) : le Kanban ne montre que les actions de ces projets, et une action sans projet est masquée ; cliquer de nouveau un projet le décoche ; « Tous les projets » les décoche tous. Sans projet dans le CRM, la rangée n'apparaît pas. Le filtre ne change ni les autres onglets ni le total de la bannière.
   - **Le projet sur la carte** : une étiquette à la couleur du projet, avec son nom ; rien pour une action « Sans projet ».
   - **« + Ajouter une action »** en bas de chaque colonne : la fenêtre d'action s'ouvre au statut de la colonne, avec la **personne à choisir** (chacune avec son entreprise ; facultative : « — Sans personne — ») ; une action IN naît quand même en TODO. Quand **un seul** projet est filtré, la nouvelle action démarre dans ce projet ; sinon, sans projet.
@@ -170,14 +170,15 @@ Le statut d'une action est la **colonne** où elle est dans le Kanban de son CRM
   | Créer, modifier une personne ; changer d'entreprise | la personne (1) |
   | Créer, modifier une entreprise | l'entreprise (1) |
   | Renommer une entreprise | l'entreprise (1) : les fiches la désignent par le nom de sa page, qui ne change pas |
-  | Supprimer une entreprise | l'entreprise (corbeille) + chacune de ses personnes, passées à NODATA (1 + N) |
+  | Supprimer une entreprise | l'entreprise (corbeille) + chacune de ses personnes, passées à NODATA (1 + N) ; ses actions gardent l'entreprise du moment de chaque personne |
+  | Supprimer une personne | la personne (corbeille) + chacune de ses actions, d'où elle est retirée (1 + N) |
   | Créer un CRM | le CRM + la page où « /crm » a été tapé (2) |
 
   La première fiche d'un dossier crée aussi le dossier (une page de plus, une fois). Les gestes fréquents (actions, statuts) ne touchent qu'**un seul fichier** : chaque action est une page à elle, et les listes (actions d'une personne, fiches entreprise, Kanban du CRM) sont calculées, jamais recopiées.
 - **Recherche** : la recherche du wiki trouve les entreprises, les personnes et le texte des actions.
 - **Corbeille** :
   - une action supprimée part à la corbeille, avec ses pièces jointes ; elle se restaure comme une page ;
-  - une personne supprimée part à la corbeille ; ses actions restent dans le dossier des actions ;
+  - une personne supprimée part à la corbeille et est **retirée de la liste des personnes de chacune de ses actions** ; les actions restent (le geste s'enregistre en une version, comme la suppression d'une entreprise) ; la restaurer ne la remet pas dans ses actions ;
   - une entreprise supprimée (bouton habituel de la corbeille, sur sa fiche) part à la corbeille ; ses personnes passent à **NODATA** (leur parcours garde l'ancienne entreprise, fermée ce jour-là ; leurs actions gardent l'entreprise du moment) ; la confirmation le dit ;
   - restaurer une entreprise ne rattache pas automatiquement les personnes passées à NODATA.
 - **IA (API, MCP)** : une IA lit le CRM, crée et modifie entreprises, personnes et actions (ex. : après un rendez-vous, ajouter l'action avec son résumé). Elle ne supprime rien définitivement. La documentation MCP est mise à jour en même temps.
@@ -235,13 +236,12 @@ Notes libres sur la personne.
 ```markdown
 ---
 type: crm-action
-personne: '[[jean-dupont]]'
+personnes: ['[[jean-dupont]] · [[acme]]', '[[marie-durand]]']
 sens: IN
 statut: TODO
 date: '2026-10-26'
 canal: e-mail
 auteur: laurent
-entreprise: NODATA
 ---
 # Demande de devis
 
@@ -258,7 +258,6 @@ Pour 3 postes.
 
 - Opportunités, devis, montants, étapes de vente
 - Import / export CSV, synchronisation avec une messagerie ou un agenda
-- Actions qui concernent plusieurs personnes à la fois (une action par personne)
 - Droits différents selon les fiches
 - Fonction dédiée aux données personnelles (RGPD) : le CRM n'est pas sur internet ; une demande d'effacement arrive par e-mail et se traite par la suppression habituelle
 

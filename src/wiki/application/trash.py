@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from wiki.application.crm import DeleteCompany
+from wiki.application.crm_person import DeletePerson
 from wiki.application.crm_projects import DeleteProject
 from wiki.application.ports import TrashEntryNotFound, WorkspaceRepository
-from wiki.domain.crm import is_company, is_project
+from wiki.domain.crm import is_company, is_fiche_folder, is_person, is_project
 from wiki.domain.model import (
     CannotDeleteMainPage,
     PageId,
@@ -25,6 +26,8 @@ class DeletePage:
         page = self._repository.get_page(workspace, page_id)
         if is_company(page):  # ses personnes passent à NODATA
             return DeleteCompany(self._repository)(workspace, page_id)
+        if is_person(page):  # elle est retirée de ses actions, qui restent
+            return DeletePerson(self._repository)(workspace, page_id)
         if is_project(page):  # ses actions passent à « Sans projet »
             return DeleteProject(self._repository)(workspace, page_id)
         return self._repository.trash_page(workspace, page_id)
@@ -60,11 +63,17 @@ class RestorePage:
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
 
+    def _exists(self, workspace: str, page_id: PageId) -> bool:
+        """La page parente existe ; un dossier de fiches (sans page) existe tant que son CRM existe : la fiche y revient."""
+        if self._repository.page_exists(workspace, page_id):
+            return True
+        return is_fiche_folder(page_id) and self._repository.page_exists(workspace, page_id.parent)
+
     def __call__(self, workspace: str, entry_id: str) -> PageId:
         entry = next((e for e in self._repository.list_trash(workspace) if e.id == entry_id), None)
         if entry is None:
             raise TrashEntryNotFound(entry_id)
         parent = entry.original.parent
-        if parent is None or not self._repository.page_exists(workspace, parent):
+        if parent is None or not self._exists(workspace, parent):
             parent = self._repository.get_workspace(workspace).main_page
         return self._repository.restore_page(workspace, entry_id, parent)

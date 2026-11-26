@@ -5,7 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from wiki.application.clock import SYSTEM_CLOCK
-from wiki.application.crm import CrmAction, OpenCrm
+from wiki.application.crm import OpenCrm
+from wiki.application.crm_common import ActionEntry
 from wiki.application.crm_urgency import ActionUrgency
 from wiki.application.ports import Clock, WorkspaceRepository
 from wiki.domain.crm import ACTIONS_FOLDER, is_crm
@@ -14,7 +15,7 @@ from wiki.domain.model import PageId, PageSummary
 
 @dataclass(frozen=True)
 class DayAction:
-    entry: CrmAction
+    entry: ActionEntry
     late_days: int  # 0 : à faire aujourd'hui
     due_today: bool
 
@@ -23,7 +24,6 @@ class DayAction:
 class DayCrm:
     page: PageSummary
     actions: tuple[DayAction, ...]  # la plus en retard d'abord, puis celles du jour
-    company_titles: dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -51,4 +51,4 @@ class OpenDay:
         view = self._open_crm(workspace, crm_id)
         shown = [DayAction(a, u.late_days, u.due_today) for a in view.actions for u in [self._urgency.of(a.action)]]
         shown = sorted((a for a in shown if a.late_days or a.due_today), key=lambda a: (a.entry.action.date, str(a.entry.id)))
-        return DayCrm(view.page, tuple(shown), dict(view.company_titles))
+        return DayCrm(view.page, tuple(shown))

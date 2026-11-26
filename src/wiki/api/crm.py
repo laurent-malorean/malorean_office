@@ -5,7 +5,6 @@ désignée par sa page ; l'entreprise d'une action, par son titre."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel
@@ -27,17 +26,18 @@ from wiki.application.crm import (
     OpenCompany,
     OpenCrm,
     OpenPerson,
+    PersonLine,
     PersonView,
     SaveNotes,
     UpdateAction,
 )
-from wiki.application.crm_common import ProjectLine, project_id_of
+from wiki.application.crm_common import ActionPersonLine, ProjectLine, project_id_of
 from wiki.application.crm_order import OrderActions
-from wiki.application.crm_person import AssignPerson
+from wiki.application.crm_person import AssignPersons
 from wiki.application.crm_steps import ChangeSteps
 from wiki.application.crm_projects import ChangeProject, CreateProject, DeleteProject
 from wiki.application.ports import WorkspaceRepository
-from wiki.domain.crm import CHANNELS, NODATA, PROJECT_COLORS, Action
+from wiki.domain.crm import CHANNELS, PROJECT_COLORS, Action
 from wiki.domain.card_body import Checklist
 
 
@@ -52,13 +52,30 @@ class PersonLineOut(BaseModel):
     company_id: str | None
     function: str
 
+    @classmethod
+    def of(cls, line: PersonLine) -> PersonLineOut:
+        return cls(id=str(line.page.id), title=line.page.title, company=line.company, company_id=_id(line.company_id), function=line.function)
+
 
 def _domain_checklists(models: list[ChecklistIO]) -> tuple[Checklist, ...]:
     return tuple(m.to_domain() for m in models)
 
 
+class ActionPersonOut(BaseModel):
+    """Une personne d'une action, avec son entreprise du moment."""
+
+    id: str
+    title: str
+    company: str  # le titre de son entreprise du moment (ou NODATA)
+    company_id: str | None
+
+    @classmethod
+    def of(cls, line: ActionPersonLine) -> ActionPersonOut:
+        return cls(id=str(line.page.id), title=line.page.title, company=line.company, company_id=_id(line.company_id))
+
+
 class ActionOut(BaseModel):
-    """Une action, avec sa page et sa version pour la modifier ; dans le Kanban du CRM, avec sa personne."""
+    """Une action, avec sa page et sa version pour la modifier, et ses personnes."""
 
     id: str
     version: str
@@ -69,8 +86,7 @@ class ActionOut(BaseModel):
     channel: str
     description: str
     author: str
-    company: str  # le titre de l'entreprise du moment (ou NODATA)
-    person: PageSummaryOut | None = None
+    persons: list[ActionPersonOut] = []
     project_id: str | None = None  # la page de son projet ; None : sans projet
     checklists: list[ChecklistIO] = []
     comments: list[CommentIO] = []
@@ -79,12 +95,11 @@ class ActionOut(BaseModel):
     tags: list[str] = []
 
     @classmethod
-    def of(cls, entry: ActionEntry, titles: Mapping[str, str]) -> ActionOut:
+    def of(cls, entry: ActionEntry) -> ActionOut:
         a = entry.action
-        person = getattr(entry, "person", None)
         return cls(id=str(entry.id), version=entry.version, direction=a.direction, status=a.status, date=a.date,
                    title=a.title, channel=a.channel, description=a.description, author=a.author,
-                   company=titles.get(a.company, a.company) or NODATA, person=PageSummaryOut.of(person) if person else None,
+                   persons=[ActionPersonOut.of(p) for p in entry.persons],
                    project_id=str(project_id_of(entry.id, a.project)) if a.project else None,
                    checklists=[ChecklistIO.of(c) for c in a.checklists], comments=[CommentIO.of(c) for c in a.comments], rank=a.rank,
                    color=a.color, tags=list(a.tags))
@@ -116,9 +131,8 @@ class CrmOut(BaseModel):
     def of(cls, view: CrmView) -> CrmOut:
         return cls(
             id=str(view.page.id), title=view.page.title, companies=[PageSummaryOut.of(c) for c in view.companies],
-            people=[PersonLineOut(id=str(p.page.id), title=p.page.title, company=p.company, company_id=_id(p.company_id),
-                                  function=p.function) for p in view.people],
-            actions=[ActionOut.of(a, view.company_titles) for a in view.actions],
+            people=[PersonLineOut.of(p) for p in view.people],
+            actions=[ActionOut.of(a) for a in view.actions],
             projects=[ProjectOut.of(p) for p in view.projects], statuses=list(view.statuses),
         )
 
@@ -147,6 +161,7 @@ class PersonOut(BaseModel):
     projects: list[ProjectOut]
     statuses: list[str]  # les colonnes du Kanban du CRM, dans l'ordre
     channels: list[str] = list(CHANNELS)
+    crm_people: list[PersonLineOut]  # les personnes du CRM, pour en donner à une action
 
     @classmethod
     def of(cls, view: PersonView) -> PersonOut:
@@ -154,11 +169,11 @@ class PersonOut(BaseModel):
             id=str(view.page.id), title=view.page.title, version=view.version, crm=PageSummaryOut.of(view.crm),
             company=view.company, company_id=_id(view.company_id), fields=dict(view.fields), notes=view.notes,
             notes_blocks=[block_out(b) for b in view.notes_blocks],
-            actions=[ActionOut.of(a, view.company_titles) for a in view.actions],
+            actions=[ActionOut.of(a) for a in view.actions],
             career=[CareerStepOut(company=s.company, company_id=_id(s.company_id), start=s.start, end=s.end) for s in view.career],
             companies=[PageSummaryOut.of(c) for c in view.companies],
             same_email=[PageSummaryOut.of(p) for p in view.same_email], projects=[ProjectOut.of(p) for p in view.projects],
-            statuses=list(view.statuses),
+            statuses=list(view.statuses), crm_people=[PersonLineOut.of(p) for p in view.crm_people],
         )
 
 
@@ -183,20 +198,21 @@ class CompanyOut(BaseModel):
     projects: list[ProjectOut]
     statuses: list[str]  # les colonnes du Kanban du CRM, dans l'ordre
     channels: list[str] = list(CHANNELS)
+    crm_people: list[PersonLineOut]  # les personnes du CRM, pour en donner à une action
 
     @classmethod
     def of(cls, view: CompanyView) -> CompanyOut:
-        titles = {view.page.id.segments[-1]: view.page.title}
 
         def person(p: CompanyPerson) -> CompanyPersonOut:
             return CompanyPersonOut(id=str(p.page.id), title=p.page.title, function=p.function, total=p.total,
-                                    actions=[ActionOut.of(a, titles) for a in p.actions])
+                                    actions=[ActionOut.of(a) for a in p.actions])
 
         return cls(
             id=str(view.page.id), title=view.page.title, version=view.version, crm=PageSummaryOut.of(view.crm),
             fields=dict(view.fields), notes=view.notes, notes_blocks=[block_out(b) for b in view.notes_blocks],
             people=[person(p) for p in view.people], former=[person(p) for p in view.former],
             projects=[ProjectOut.of(p) for p in view.projects], statuses=list(view.statuses),
+            crm_people=[PersonLineOut.of(p) for p in view.crm_people],
         )
 
 
@@ -218,6 +234,7 @@ class CareerIn(BaseModel):
 
 
 class NewActionIn(BaseModel):
+    persons: list[str] = []  # les pages de ses personnes ; aucune : une action sans personne
     direction: str = ""  # IN, OUT ; sans lui, sans sens
     status: str | None = None  # celui d'une action OUT (Done par défaut) ou sans sens (TODO par défaut) ; une action IN naît en TODO
     date: str
@@ -241,7 +258,7 @@ class ActionIn(BaseModel):
     project: str | None = None  # la page de son projet ; sans elle (ou None), l'action n'a pas de projet
     checklists: list[ChecklistIO] | None = None  # sans elles, celles de l'action restent
     comments: list[CommentIO] | None = None  # sans eux, ceux de l'action restent
-    person: str | None = None  # la page de sa personne ; « » : sans personne ; sans elle (None), la personne ne change pas
+    persons: list[str] | None = None  # les pages de ses personnes, dans l'ordre ; [] : aucune ; sans elles (None), elles ne changent pas
     color: str = ""  # une couleur de la palette des projets ; sans elle, sans couleur
     tags: list[str] = []  # sans eux, sans tag
 
@@ -329,16 +346,17 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
     update_action = UpdateAction(repository)
     delete_action = DeleteAction(repository)
     order_actions = OrderActions(repository)
-    assign_person = AssignPerson(repository)
+    assign_persons = AssignPersons(repository)
     change_steps = ChangeSteps(repository)
 
     @router.post("/api/workspaces/{workspace}/crm-actions/{page_id:path}", status_code=201)
     def new_action(workspace: str, page_id: str, body: NewActionIn, request: Request) -> PageSummaryOut:
-        """Une action de la personne : une page du dossier des actions, signée par la personne connectée."""
+        """Une action du CRM, avec ses personnes : une page du dossier des actions, signée par la personne connectée."""
         return PageSummaryOut.of(add_action(
             workspace, parse_page_id(page_id),
             NewAction(body.direction, body.title, body.date, body.status, body.channel, body.description,
-                      parse_page_id(body.project) if body.project else None, _domain_checklists(body.checklists), body.color, tuple(body.tags)),
+                      parse_page_id(body.project) if body.project else None, tuple(parse_page_id(p) for p in body.persons),
+                      _domain_checklists(body.checklists), body.color, tuple(body.tags)),
             request.state.login,
         ))
 
@@ -352,8 +370,8 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
             None if body.checklists is None else _domain_checklists(body.checklists),
             None if body.comments is None else tuple(c.to_domain() for c in body.comments),
         )
-        if body.person is not None:  # « » : plus de personne ; sans « person » : la personne ne change pas
-            version = assign_person(workspace, action_id, parse_page_id(body.person) if body.person else None, version)
+        if body.persons is not None:  # [] : plus de personne ; sans « persons » : les personnes ne changent pas
+            version = assign_persons(workspace, action_id, [parse_page_id(p) for p in body.persons], version)
         return SavedOut(version=version)
 
     @router.put("/api/workspaces/{workspace}/crm-steps/{page_id:path}", status_code=204)

@@ -10,6 +10,7 @@ import pytest
 from wiki.domain.crm import (
     PROJECT_COLORS,
     Action,
+    ActionPerson,
     Career,
     InvalidAction,
     InvalidCompanyChange,
@@ -41,10 +42,10 @@ def action(**fields):
 
 
 def test_an_action_has_a_direction_a_status_a_date_and_a_title():
-    a = action(channel="appel", description="Intéressé.\n", author="laurent", company="Globex", person="jean-dupont")
+    a = action(channel="appel", description="Intéressé.\n", author="laurent", persons=(ActionPerson("jean-dupont", "globex"),))
 
     assert (a.direction, a.status, a.date, a.title) == ("OUT", "Done", "2026-10-26", "Appel pour proposer une démo")
-    assert (a.channel, a.description, a.author, a.company, a.person) == ("appel", "Intéressé.", "laurent", "Globex", "jean-dupont")
+    assert (a.channel, a.description, a.author, a.persons) == ("appel", "Intéressé.", "laurent", (ActionPerson("jean-dupont", "globex"),))
 
 
 @pytest.mark.parametrize("fields", [
@@ -130,24 +131,25 @@ def test_actions_are_shown_open_first_then_closed_each_from_the_most_recent():
     ]
 
 
-def test_an_updated_action_keeps_its_author_company_and_person():
-    before = action(author="laurent", company="Globex", person="jean-dupont")
+def test_an_updated_action_keeps_its_author_and_its_persons():
+    jean = (ActionPerson("jean-dupont", "globex"),)
+    before = action(author="laurent", persons=jean)
 
-    after = updated(before, action(status="Cancel", title="Démo annulée", author="marie", company="Acme", person="x"))
+    after = updated(before, action(status="Cancel", title="Démo annulée", author="marie", persons=(ActionPerson("x"),)))
 
-    assert after == action(status="Cancel", title="Démo annulée", author="laurent", company="Globex", person="jean-dupont")
+    assert after == action(status="Cancel", title="Démo annulée", author="laurent", persons=jean)
 
 
 def test_an_action_is_the_properties_and_text_of_its_page():
-    a = action(channel="appel", description="Intéressé.", author="laurent", company="NODATA", person="jean-dupont")
+    a = action(channel="appel", description="Intéressé.", author="laurent", persons=(ActionPerson("jean-dupont"),))
 
     properties = action_properties(a)
     page = Page(PageId.parse("accueil/clients/actions/x"), a.title, (), markdown="Intéressé.\n",
-                properties=tuple(Property(k, v) for k, v in properties.items()))
+                properties=tuple(Property(k, ", ".join(v) if isinstance(v, list) else v) for k, v in properties.items()))
 
     assert list(properties.items()) == [
-        ("type", "crm-action"), ("personne", "[[jean-dupont]]"), ("sens", "OUT"), ("statut", "Done"),
-        ("date", "2026-10-26"), ("canal", "appel"), ("auteur", "laurent"), ("entreprise", "NODATA"),
+        ("type", "crm-action"), ("personnes", ["[[jean-dupont]]"]), ("sens", "OUT"), ("statut", "Done"),
+        ("date", "2026-10-26"), ("canal", "appel"), ("auteur", "laurent"),
     ]
     assert action_of(page) == a
 

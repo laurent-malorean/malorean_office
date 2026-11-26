@@ -1019,7 +1019,7 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 @media (max-width: 640px) { .crm-palette { grid-template-columns: repeat(6, 28px); } .crm-project-palette { grid-template-columns: repeat(5, 28px); padding-left: 8px; } }
 .crm-late-count { min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--late); color: #ffffff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
 .crm-card-person { margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-.crm-card-person:empty::before { content: "\00a0"; } /* vide : garde la hauteur d'une ligne */
+.crm-card-persons:empty::before { content: "\00a0"; display: block; margin-top: 4px; font-size: 13px; } /* sans personne : garde la hauteur d'une ligne */
 /* Entreprises du CRM : l'onglet, la fiche d'une entreprise, le parcours et le changement d'entreprise d'une personne. */
 .crm-companies { display: flex; flex-direction: column; border-top: 1px solid var(--border); }
 .crm-company-node { border-bottom: 1px solid var(--border); }
@@ -1156,3 +1156,7 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
   .properties .property-add { display: none; }
   .properties.empty:not(:has(.adding)) { display: none; }
 }
+
+/* Les personnes d'une action, dans sa fenetre : une ligne chacune, "x" pour la retirer. */
+.crm-action-persons { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.crm-action-person { display: flex; align-items: center; gap: 6px; }

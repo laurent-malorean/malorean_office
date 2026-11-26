@@ -36,7 +36,7 @@ from wiki.application.reading import OpenPage
 from wiki.application.trash import DeletePage, RestorePage
 from wiki.application.writing import CreateChildPage
 from wiki.application.crm_order import OrderActions
-from wiki.domain.crm import PROJECT_COLORS, Action, InvalidAction, InvalidProject, NotAProject, InvalidCompanyChange, NotACompany, NotACrm, NotAnAction, NotAPerson
+from wiki.domain.crm import PROJECT_COLORS, Action, ActionPerson, InvalidAction, InvalidProject, NotAProject, InvalidCompanyChange, NotACompany, NotACrm, NotAnAction, NotAPerson
 from wiki.domain.card_body import Checklist, ChecklistItem
 from wiki.domain.model import PageHasNoSubPages, PageId, Property
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
@@ -73,8 +73,9 @@ def jean(repo, **fields):
 
 
 def add(repo, author="laurent", person=JEAN, **fields):
-    base = {"direction": "IN", "date": "2026-10-26", "title": "Demande de devis"}
-    return AddAction(repo)("doc", person, NewAction(**{**base, **fields}), author)
+    """Une action du CRM ; person : sa personne (CRM : une action sans personne)."""
+    base = {"direction": "IN", "date": "2026-10-26", "title": "Demande de devis", "persons": () if person == CRM else (person,)}
+    return AddAction(repo)("doc", CRM if person == CRM else person.parent.parent, NewAction(**{**base, **fields}), author)
 
 
 def test_a_crm_is_created_under_a_page_where_its_link_appears(repo, root):
@@ -123,8 +124,8 @@ def test_an_action_is_a_page_of_the_actions_folder(repo, root):
 
     assert summary.id == DEVIS
     assert (root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md").read_text(encoding="utf-8") == (
-        "---\ntype: crm-action\npersonne: '[[jean-dupont]]'\nsens: IN\nstatut: TODO\n"
-        "date: '2026-10-26'\ncanal: e-mail\nauteur: laurent\nentreprise: NODATA\n---\n# Demande de devis\n\nPour **3** postes.\n"
+        "---\ntype: crm-action\npersonnes: ['[[jean-dupont]]']\nsens: IN\nstatut: TODO\n"
+        "date: '2026-10-26'\ncanal: e-mail\nauteur: laurent\n---\n# Demande de devis\n\nPour **3** postes.\n"
     )
 
 
@@ -156,7 +157,7 @@ def test_the_person_sees_only_its_actions_open_first(repo):
     view = OpenPerson(repo)("doc", JEAN)
 
     assert [e.action.title for e in view.actions] == ["Devis", "Appel"]
-    assert view.actions[0].action == Action("IN", "TODO", "2026-10-01", "Devis", "", "", "laurent", "NODATA", "jean-dupont")
+    assert view.actions[0].action == Action("IN", "TODO", "2026-10-01", "Devis", "", "", "laurent", (ActionPerson("jean-dupont"),))
     assert (view.crm.id, view.crm.title, view.company) == (CRM, "Clients", "NODATA")
 
 
@@ -168,7 +169,7 @@ def test_an_action_is_updated_its_author_and_person_kept(repo):
                        Action("OUT", "Cancel", "2026-10-27", "Démo annulée", "appel", "Plus tard."))
 
     assert OpenPerson(repo)("doc", JEAN).actions[0].action == (
-        Action("OUT", "Cancel", "2026-10-27", "Démo annulée", "appel", "Plus tard.", "laurent", "NODATA", "jean-dupont")
+        Action("OUT", "Cancel", "2026-10-27", "Démo annulée", "appel", "Plus tard.", "laurent", (ActionPerson("jean-dupont"),))
     )
 
 
@@ -266,7 +267,7 @@ def test_the_crm_lists_its_people_and_all_their_actions(repo):
     assert [(p.page.title, p.company, p.function) for p in view.people] == [
         ("Jean Dupont", "NODATA", "Acheteur"), ("Marie Martin", "NODATA", ""),
     ]
-    assert [(e.action.title, e.person.title) for e in view.actions] == [
+    assert [(e.action.title, e.persons[0].page.title) for e in view.actions] == [
         ("Demande de devis", "Jean Dupont"), ("Livre blanc envoyé", "Jean Dupont"),
     ]
     assert view.actions[0].version == version(repo, view.actions[0].id)
@@ -341,8 +342,8 @@ def test_a_person_changes_company_its_past_actions_keep_the_old_one(repo):
     assert [(s.company, s.start, s.end) for s in view.career] == [
         ("Acme", "2024-01-10", "2026-10-27"), ("Globex", "2026-10-27", ""),
     ]
-    assert view.actions[0].action.company == "acme"
-    assert view.company_titles["acme"] == "Acme"
+    assert view.actions[0].action.persons == (ActionPerson("jean-dupont", "acme"),)
+    assert [(p.page.title, p.company) for p in view.actions[0].persons] == [("Jean Dupont", "Acme")]
 
 
 def test_a_person_leaves_for_nodata_and_an_unknown_company_is_refused(repo):
@@ -436,7 +437,7 @@ def test_a_deleted_company_goes_to_the_trash_and_its_people_to_nodata(repo):
     assert companies_of(repo) == {"Jean Dupont": "NODATA", "Marie Martin": "NODATA", "Paul Globex": "Globex"}
     assert [(s.company, s.start, s.end) for s in OpenPerson(repo)("doc", JEAN).career] == [("acme", "2024-01-10", "2026-10-26")]
     assert [e.title for e in repo.list_trash("doc")] == ["Acme"]
-    assert OpenPerson(repo)("doc", JEAN).actions[0].action.company == "acme"  # l'action garde l'entreprise du moment
+    assert OpenPerson(repo)("doc", JEAN).actions[0].action.persons == (ActionPerson("jean-dupont", "acme"),)  # l'action garde l'entreprise du moment
     assert repo.pending_intents("doc") == []
 
 
@@ -504,7 +505,7 @@ def test_an_action_changes_only_what_is_given(repo):
     ChangeAction(repo)("doc", DEVIS, status="Done")
 
     assert OpenPerson(repo)("doc", JEAN).actions[0].action == (
-        Action("OUT", "Done", "2026-10-26", "Demande de devis", "appel", "Rappeler.", "laurent", "NODATA", "jean-dupont")
+        Action("OUT", "Done", "2026-10-26", "Demande de devis", "appel", "Rappeler.", "laurent", (ActionPerson("jean-dupont"),))
     )
 
 
@@ -527,7 +528,7 @@ def test_only_an_action_can_be_changed_as_an_action(repo):
 def test_an_action_added_without_a_date_is_dated_by_the_clock(repo):
     jean(repo)
 
-    added = AddAction(repo, FixedClock("2026-10-27"))("doc", JEAN, NewAction("OUT", "Appel"), "laurent")
+    added = AddAction(repo, FixedClock("2026-10-27"))("doc", CRM, NewAction("OUT", "Appel", persons=(JEAN,)), "laurent")
 
     assert OpenPerson(repo)("doc", JEAN).actions[0].action.date == "2026-10-27"
     assert added.id.segments[-1] == "2026-10-27-appel"
@@ -905,26 +906,26 @@ def test_an_action_can_be_added_to_the_crm_itself_without_any_person(repo):
     view = OpenCrm(repo)("doc", CRM)
     (entry,) = view.actions
     assert entry.id == summary.id
-    assert (entry.person, entry.action.person, entry.action.company, entry.action.author) == (None, "", "", "laurent")
+    assert (entry.persons, entry.action.persons, entry.action.author) == ((), (), "laurent")
     assert OpenPerson(repo)("doc", JEAN).actions == ()  # elle n'est à personne
 
 
 def test_an_action_gets_a_person_later_or_loses_it_and_takes_that_persons_company(repo):
-    from wiki.application.crm_person import AssignPerson
+    from wiki.application.crm_person import AssignPersons
 
     crm(repo)
     companies(repo)
     CreatePerson(repo, FixedClock("2024-01-10"))("doc", CRM, "Jean Dupont", {}, company=ACME)
     action = AddAction(repo)("doc", CRM, NewAction(direction="OUT", title="Préparer la démo"), "laurent").id
 
-    AssignPerson(repo)("doc", action, JEAN, version(repo, action))
+    AssignPersons(repo)("doc", action, [JEAN], version(repo, action))
     given = OpenPerson(repo)("doc", JEAN).actions[0].action
-    assert (given.person, given.company) == ("jean-dupont", "acme")
+    assert given.persons == (ActionPerson("jean-dupont", "acme"),)
 
-    AssignPerson(repo)("doc", action, None, version(repo, action))
+    AssignPersons(repo)("doc", action, [], version(repo, action))
     assert OpenPerson(repo)("doc", JEAN).actions == ()
     with pytest.raises(NotAPerson):
-        AssignPerson(repo)("doc", action, CRM, version(repo, action))  # une page qui n'est pas une personne
+        AssignPersons(repo)("doc", action, [CRM], version(repo, action))  # une page qui n'est pas une personne
 
 
 # --- Les étapes d'un CRM : ses colonnes entre TODO et Done ---

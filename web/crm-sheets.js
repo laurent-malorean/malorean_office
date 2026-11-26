@@ -30,7 +30,7 @@ function sheetOf({ container, workspace, pageId, api, route }) {
     workspace, pageId, sheet: () => state.data, redraw: () => state.render(),
     save: (text) => send(() => api(pageUrl(workspace, "crm-notes", pageId), { method: "PUT", body: { notes: text, version: state.data.version } }), "Notes enregistrées.", reload),
   });
-  const openAction = actionOpener({ dialog, api, workspace, reload, lists: () => ({ statuses: state.data.statuses, channels: state.data.channels, projects: state.data.projects, tags: actionTags(state.data.actions ?? []) }) });
+  const openAction = actionOpener({ dialog, api, workspace, reload, lists: () => ({ statuses: state.data.statuses, channels: state.data.channels, projects: state.data.projects, people: state.data.crm_people, tags: actionTags(state.data.actions ?? []) }) });
   return { url, sheet, dialog, state, reload, fields, notes, openAction };
 }
 
@@ -38,7 +38,6 @@ function sheetOf({ container, workspace, pageId, api, route }) {
 
 export async function attachCrmPerson({ container, workspace, pageId, api }) {
   const s = sheetOf({ container, workspace, pageId, api, route: "crm-person" });
-  const actionsUrl = pageUrl(workspace, "crm-actions", pageId);
   let changing = false; // « Changer d'entreprise » ouvert
   s.state.data = await api(s.url);
 
@@ -102,13 +101,12 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
     el("section", { class: `crm-section ${kind}` }, [el("h3", {}, [`${title} (${actions.length})`]), actionItems(actions, s.openAction, empty, { projects: s.state.data.projects })]);
 
   function newAction(direction) {
-    const a = { id: null, direction, status: initialStatus(direction), date: today(), title: "", channel: "", description: "", project_id: null };
+    const person = { id: pageId, title: s.state.data.title, company: s.state.data.company || "NODATA" };
+    const a = { id: null, persons: [person], direction, status: initialStatus(direction), date: today(), title: "", channel: "", description: "", project_id: null };
+    const { statuses, channels, projects, crm_people: people } = s.state.data;
     openActionDialog(s.dialog, a, {
-      statuses: s.state.data.statuses,
-      channels: s.state.data.channels,
-      projects: s.state.data.projects,
-      workspace,
-      save: (body) => send(() => api(actionsUrl, { method: "POST", body }), "Action ajoutée.", s.reload),
+      statuses, channels, projects, people, workspace,
+      save: (body) => send(() => api(pageUrl(workspace, "crm-actions", s.state.data.crm.id), { method: "POST", body }), "Action ajoutée.", s.reload),
     });
   }
 

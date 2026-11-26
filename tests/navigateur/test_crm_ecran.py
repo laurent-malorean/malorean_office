@@ -97,7 +97,7 @@ def test_an_in_action_is_added_todo_as_a_page_and_listed_in_progress(wiki):
     page.get_by_label("Titre de l'action").fill("Demande de devis")
     page.get_by_label("Titre de l'action").press("Enter")
 
-    saved(wiki, f"{ACTIONS}/{TODAY}-demande-de-devis.md", "personne: '[[jean-dupont]]'\nsens: IN\nstatut: TODO\n")
+    saved(wiki, f"{ACTIONS}/{TODAY}-demande-de-devis.md", "personnes: ['[[jean-dupont]]']\nsens: IN\nstatut: TODO\n")
     expect(page.locator(".crm-open .crm-action-line")).to_have_text([f"{TODAY} · IN · TODO · Demande de devis"])
 
 
@@ -113,7 +113,7 @@ def test_an_out_action_is_done_unless_another_status_is_chosen(wiki):
     page.get_by_role("button", name="Enregistrer l'action").click()
 
     saved(wiki, f"{ACTIONS}/{TODAY}-livre-blanc-envoye.md",
-          f"sens: OUT\nstatut: WaitingFor\ndate: '{TODAY}'\ncanal: e-mail\nauteur: testeur\nentreprise: NODATA\n---\n# Livre blanc envoyé\n\nVersion **2026**.\n")
+          f"sens: OUT\nstatut: WaitingFor\ndate: '{TODAY}'\ncanal: e-mail\nauteur: testeur\n---\n# Livre blanc envoyé\n\nVersion **2026**.\n")
 
 
 def test_an_action_changes_status_and_goes_to_the_closed_ones(wiki):
@@ -160,7 +160,7 @@ def test_fields_and_notes_are_edited_on_the_person(wiki):
     page.get_by_role("button", name="Modifier les notes").click()
     page.get_by_role("textbox", name="Notes").fill("Appeler le **matin**.")
     page.get_by_role("button", name="Enregistrer les notes").click()
-    saved(wiki, JEAN, "---\nAppeler le **matin**.\n")
+    saved(wiki, JEAN, "# Jean Dupont\n\nAppeler le **matin**.\n")
     expect(page.locator(".crm-notes strong")).to_have_text("matin")
 
 
@@ -178,7 +178,7 @@ def test_the_crm_shows_its_actions_in_a_kanban_by_status(wiki):
 
     expect(page.locator(".crm-board .kanban-column-title")).to_have_text(["TODO", "Progress", "WaitingFor", "Done", "Cancel"])
     expect(board_column(page, "TODO").locator(".crm-card-title")).to_have_text(["Demande de devis"])
-    expect(board_column(page, "TODO").locator(".crm-card-person")).to_have_text(["Jean Dupont · NODATA"])
+    expect(board_column(page, "TODO").locator(".crm-card-person")).to_have_text(["Jean Dupont (NODATA)"])
     expect(board_column(page, "Done").locator(".kanban-card")).to_have_count(1)
     expect(board_column(page, "Done").get_by_role("button", name=re.compile("Voir tout"))).to_have_count(0)  # moins de 10
 
@@ -208,7 +208,7 @@ def test_an_action_of_the_kanban_opens_in_its_window(wiki):
     page.get_by_label("Titre de l'action").fill("Devis pour 3 postes")
     page.get_by_label("Titre de l'action").press("Enter")
 
-    saved(wiki, f"{ACTIONS}/devis.md", "title: Devis pour 3 postes\n")
+    saved(wiki, f"{ACTIONS}/devis.md", "# Devis pour 3 postes\n")
     expect(board_column(page, "TODO").locator(".crm-card-title")).to_have_text(["Devis pour 3 postes"])
 
 
@@ -249,11 +249,11 @@ def test_an_action_is_created_from_a_column_of_the_kanban_with_its_status(wiki):
     board_column(page, "WaitingFor").get_by_role("button", name="Ajouter une action").click()
     page.get_by_role("button", name="Plus de détails").click()
     expect(page.get_by_label("Statut")).to_have_value("WaitingFor")
-    page.get_by_label("Personne", exact=True).select_option(label="Jean Dupont · NODATA")
+    page.get_by_label("Ajouter une personne").select_option(label="Jean Dupont · NODATA")
     page.get_by_label("Titre de l'action").fill("Relance par e-mail")
     page.get_by_label("Titre de l'action").press("Enter")
 
-    saved(wiki, f"{ACTIONS}/{TODAY}-relance-par-e-mail.md", "personne: '[[jean-dupont]]'\nstatut: WaitingFor\n")
+    saved(wiki, f"{ACTIONS}/{TODAY}-relance-par-e-mail.md", "personnes: ['[[jean-dupont]]']\nstatut: WaitingFor\n")
     expect(board_column(page, "WaitingFor").locator(".crm-card-title")).to_have_text(["Relance par e-mail"])
 
 
@@ -264,7 +264,7 @@ def test_an_in_action_created_from_a_column_is_born_todo(wiki):
     page.get_by_role("button", name="Plus de détails").click()
     page.get_by_role("button", name="← IN").click()
     expect(page.get_by_label("Statut")).to_have_value("TODO")
-    page.get_by_label("Personne", exact=True).select_option(label="Jean Dupont · NODATA")
+    page.get_by_label("Ajouter une personne").select_option(label="Jean Dupont · NODATA")
     page.get_by_label("Titre de l'action").fill("Appel entrant")
     page.get_by_role("button", name="Enregistrer l'action").click()
 
@@ -520,17 +520,17 @@ def _spy_on_the_clipboard(page):
     page.evaluate("Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text) => (window.copied = text) } })")
 
 
-def test_the_action_panel_copies_the_email_of_its_person(wiki):
+def test_the_action_panel_copies_the_emails_of_its_persons(wiki):
     page = open_board(wiki)
     wiki.ecrire(JEAN, "---\ntitle: Jean Dupont\ntype: crm-personne\nemail: jean@acme.fr\n---\n")
     page.reload()
     _spy_on_the_clipboard(page)
 
     page.locator(".kanban-card").first.click()
-    page.get_by_role("button", name="Copier l'e-mail").click()
+    page.get_by_role("button", name="Copier les e-mails").click()
 
     assert page.evaluate("window.copied") == "jean@acme.fr"
-    expect(page.get_by_text("E-mail copié.")).to_be_visible()
+    expect(page.get_by_text("E-mails copiés.")).to_be_visible()
 
 
 def test_the_action_panel_has_no_copy_link_for_a_person_without_email(wiki):
@@ -539,7 +539,7 @@ def test_the_action_panel_has_no_copy_link_for_a_person_without_email(wiki):
     page.locator(".kanban-card").first.click()
 
     expect(page.get_by_role("link", name="Jean Dupont")).to_be_visible()
-    expect(page.get_by_role("button", name="Copier l'e-mail")).to_have_count(0)
+    expect(page.get_by_role("button", name="Copier les e-mails")).to_have_count(0)
 
 
 def test_an_action_has_checklists_like_a_kanban_card(wiki):
