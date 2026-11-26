@@ -29,6 +29,9 @@
 
 - **Couleurs des projets** : la palette passe de 20 à 10 couleurs. Rien à faire : un projet qui avait une ancienne couleur (corail, ambre, citron, émeraude, menthe, cyan, ciel, indigo, pourpre, fuchsia) s'affiche avec la plus proche ; son fichier ne change que si on lui choisit une couleur.
 
+- **Titre des cartes mentales** : rien à faire. Une carte écrite avant (titre dans la propriété `title:` seule) reste lisible telle quelle ; une carte nouvelle s'écrit avec la ligne « # Titre » et sans `title:`, et renommer une carte change cette ligne (et `title:` s'il existe). Une carte ancienne n'est pas convertie : son fichier ne change que si on la renomme.
+- **Cartes mentales iso avec Malorean Notes** : rien à faire. Les cartes existantes restent lisibles telles quelles. À l'enregistrement, une carte ne perd plus ses lignes hors format (titre « # », paragraphes, tableaux…) et ne reçoit plus de positions de racines qu'elle n'avait pas ; sa palette passe de 6 à 10 couleurs (celles des projets du CRM) : l'ancienne couleur « cyan » s'affiche en turquoise, et une couleur inconnue reste écrite dans le fichier tant qu'on n'en choisit pas une autre.
+
 - **Sens facultatif d'une action du CRM** : rien à faire. Une action sans sens n'a pas de propriété `sens` ; les actions existantes gardent le leur. *Actualiser* le plugin ChatGPT (`direction` devient facultatif dans `add_crm_action`).
 
 - **Couleur d'une action du CRM** : rien à faire. Une action sans couleur n'a pas de propriété `couleur`. *Actualiser* le plugin ChatGPT (`color` dans `add_crm_action` et `update_crm_action`).

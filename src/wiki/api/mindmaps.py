@@ -18,7 +18,7 @@ class NodeIO(BaseModel):
     note: str | None = None  # Markdown sous le titre
     note_blocks: list[BlockOut] | None = None  # la note mise en forme, pour l'affichage (en lecture seule)
     title_blocks: list[BlockOut] | None = None  # le titre mis en forme, pour l'affichage (en lecture seule)
-    color: str | None = None  # une couleur des canevas Obsidian : rouge, orange, jaune, vert, cyan, violet
+    color: str | None = None  # une couleur de la palette : rouge, orange, jaune, vert, turquoise, bleu, violet, rose, marron, ardoise
 
     @classmethod
     def of(cls, node: Node, path: tuple[int, ...], view: MindMapView) -> NodeIO:

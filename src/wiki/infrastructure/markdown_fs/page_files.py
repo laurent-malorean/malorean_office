@@ -8,11 +8,13 @@ from pathlib import Path
 
 from wiki.application.ports import AlreadyExists, InvalidWorkspace, PageNotFound, WorkspaceNotFound
 from wiki.domain.crm import HEADING_TITLE_TYPES, is_fiche_folder
-from wiki.domain.model import Block, Page, PageId, PageSource, PageSummary
+from wiki.domain.mindmap import MINDMAP_TYPE
+from wiki.domain.model import TYPE_PROPERTY, Block, Page, PageId, PageSource, PageSummary
 from wiki.infrastructure.markdown_fs.files import WikiFiles, _EXTENSION, _is_page_file, _version, _write_atomically
 from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_property, with_title, with_yaml_property, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
+from wiki.infrastructure.markdown_fs.mindmap_format import mindmap_retitled, with_mindmap_heading
 from wiki.infrastructure.markdown_fs.page_links import resolve_href
 from wiki.infrastructure.markdown_fs.title_line import keeps_title_in_text, new_page_text, split_title, with_heading_title, with_text
 
@@ -50,7 +52,10 @@ class PageFiles(WikiFiles):
 
     def write_title(self, workspace: str, page_id: PageId, title: str, expected_version: str) -> PageSource:
         def replace_title(text: str) -> str:
-            if keeps_title_in_text(split_front_matter(text)[0]) or split_front_matter(text)[0].get("type") in HEADING_TITLE_TYPES:
+            meta = split_front_matter(text)[0]
+            if meta.get(TYPE_PROPERTY) == MINDMAP_TYPE:
+                return mindmap_retitled(text, title)  # son titre est la ligne « # Titre », comme dans Malorean Notes
+            if keeps_title_in_text(meta) or meta.get(TYPE_PROPERTY) in HEADING_TITLE_TYPES:
                 return with_heading_title(text, title)
             header, body = split_header(text)
             return with_title(header, title) + body
@@ -90,17 +95,13 @@ class PageFiles(WikiFiles):
             if folder.is_dir() and any(entry.stem.lower() == name.lower() for entry in folder.iterdir()):
                 raise AlreadyExists(name)
             folder.mkdir(parents=True, exist_ok=True)  # la première fiche d'un CRM crée aussi le dossier de ses fiches
-            body = markdown.strip("\n")
-            if properties.get("type") in HEADING_TITLE_TYPES:  # une fiche : son titre est le premier titre « # » du texte
+            if properties.get(TYPE_PROPERTY) in HEADING_TITLE_TYPES:  # une fiche : son titre est le premier titre « # » du texte
                 header = ""
                 for key, value in properties.items():
                     header = with_yaml_property(header, key, value) if isinstance(value, list) else with_property(header, key, value)
-                _write_atomically(folder / f"{name}{_EXTENSION}", new_page_text(header, title, body))
+                _write_atomically(folder / f"{name}{_EXTENSION}", new_page_text(header, title, markdown.strip("\n")))
                 return
-            header = with_title("", title)
-            for key, value in properties.items():
-                header = with_property(header, key, value)
-            _write_atomically(folder / f"{name}{_EXTENSION}", header + (body + "\n" if body else ""))
+            _write_atomically(folder / f"{name}{_EXTENSION}", _new_page_text(title, markdown, properties))
 
     def discard_page(self, workspace: str, page_id: PageId) -> None:
         path = self._page_file(workspace, page_id)
@@ -162,3 +163,15 @@ class PageFiles(WikiFiles):
                 )
         except (FileNotFoundError, NotADirectoryError):
             return False
+
+
+def _new_page_text(title: str, markdown: str, properties: Mapping[str, str]) -> str:
+    """Le fichier d'une page neuve. Une carte mentale a son titre dans la ligne « # Titre » du corps, sans « title: »."""
+    body = markdown.strip("\n")
+    mindmap = properties.get(TYPE_PROPERTY) == MINDMAP_TYPE
+    header = "" if mindmap else with_title("", title)
+    for key, value in properties.items():
+        header = with_property(header, key, value)
+    if mindmap:
+        return header + with_mindmap_heading(body + "\n" if body else "", title)
+    return header + (body + "\n" if body else "")

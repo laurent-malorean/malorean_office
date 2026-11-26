@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from wiki.domain.crm import HEADING_TITLE_TYPES
+from wiki.domain.mindmap import MINDMAP_TYPE
 from wiki.domain.model import TITLE_PROPERTY, TYPE_PROPERTY
 from wiki.infrastructure.markdown_fs.front_matter import without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import split_front_matter, split_header
@@ -53,11 +54,14 @@ def keeps_title_in_text(meta: dict[Any, Any]) -> bool:
 
 def split_title(meta: dict[Any, Any], body: str, stem: str) -> tuple[str, str]:
     """(le titre, le texte) d'une page : la propriété « title » si elle l'a (le texte est alors tout le corps) ; pour une fiche
-    ou un CRM, le premier titre « # » et ce qui le suit ; sinon le nom du fichier."""
+    ou un CRM, le premier titre « # » et ce qui le suit ; pour une carte mentale, son premier titre « # » (le texte reste entier) ;
+    sinon le nom du fichier."""
     if given := meta.get(TITLE_PROPERTY):
         return str(given), body
     if meta.get(TYPE_PROPERTY) in HEADING_TITLE_TYPES and (found := heading_line(body)):
         return found.text, body[found.after:]
+    if meta.get(TYPE_PROPERTY) == MINDMAP_TYPE and (found := heading_line(body)):
+        return found.text, body  # une carte garde sa ligne « # Titre » dans son corps (fichier iso avec Malorean Notes)
     return stem, body
 
 

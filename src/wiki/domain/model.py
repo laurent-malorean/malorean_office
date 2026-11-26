@@ -301,7 +301,7 @@ class Property:
 TITLE_PROPERTY = "title"
 # Le type d'une page : absent pour une page ordinaire, sinon « mindmapping », « crm »…
 TYPE_PROPERTY = "type"
-# Les couleurs des canevas Obsidian, dans leur ordre (1 à 6) : celles des nœuds de cartes mentales.
+# Les couleurs des canevas Obsidian, dans leur ordre (1 à 6) : celles des étiquettes du Kanban d'un CRM.
 CANVAS_COLORS = ("rouge", "orange", "jaune", "vert", "cyan", "violet")
 
 
