@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass, replace
+from typing import Any
 from datetime import date as calendar
 
 from wiki.domain.days import is_day
@@ -22,9 +23,8 @@ from wiki.domain.card_body import (
     rank_value,
     split_card_body,
     tags_from,
-    tags_value,
 )
-from wiki.domain.model import TYPE_PROPERTY, Page, PageType, page_type
+from wiki.domain.model import TYPE_PROPERTY, Page, PageId, PageType, page_type
 
 CRM_TYPE = "crm"
 FOLDER_TYPE = "crm-dossier"
@@ -43,13 +43,25 @@ PERSON_PAGE_TYPE = PageType(PERSON_TYPE, "une personne du CRM", {
 })
 # Les champs d'une action se changent dans le CRM : à la main, une valeur invalide la rendrait illisible.
 ACTION_PAGE_TYPE = PageType(ACTION_TYPE, "une action du CRM", {
-    name: f"« {name} » se change dans le CRM" for name in ("personne", "sens", "statut", "date", "canal", "auteur", "entreprise", "projet", "couleur", "tags")
+    name: f"« {name} » se change dans le CRM" for name in ("personnes", "statut", "date", "canal", "projet", "couleur", "tags", "notes")
 })
 # Les dossiers d'un CRM : (nom de la page, titre).
 COMPANIES_FOLDER = ("entreprises", "Entreprises")
 PROJECTS_FOLDER = ("projets", "Projets")
 PEOPLE_FOLDER = ("personnes", "Personnes")
 ACTIONS_FOLDER = ("actions", "Actions")
+# Les noms des dossiers de fiches d'un CRM. Un dossier de fiches n'est pas une page : aucun fichier ne le représente (les
+# anciens, `crm-dossier`, restent lus).
+FICHE_FOLDERS = (COMPANIES_FOLDER[0], PROJECTS_FOLDER[0], PEOPLE_FOLDER[0], ACTIONS_FOLDER[0])
+
+
+def is_fiche_folder(page_id: PageId) -> bool:
+    """Un dossier de fiches d'un CRM : une page sans fichier, rangée sous son CRM (docs/format-crm.md § 2)."""
+    return page_id.parent is not None and page_id.segments[-1] in FICHE_FOLDERS
+
+
+# Les types dont le titre est le premier titre « # » du texte, et non une propriété « title » (format commun).
+HEADING_TITLE_TYPES = (CRM_TYPE, COMPANY_TYPE, PROJECT_TYPE, PERSON_TYPE, ACTION_TYPE)
 # L'entreprise des personnes qui n'en ont pas : pas une page, l'absence d'entreprise. Elle existe donc toujours, ne
 # se renomme pas et ne se supprime pas.
 NODATA = "NODATA"
@@ -59,11 +71,18 @@ CAREER_PROPERTY = "parcours"
 # La propriété d'une action qui nomme son projet (le nom de sa page, en lien), et celle de la couleur d'un projet.
 PROJECT_PROPERTY = "projet"
 RANK_PROPERTY = "rang"
-DIRECTION_PROPERTY = "sens"
 COLOR_PROPERTY = "couleur"  # celle d'un projet, et celle d'une action (de la même palette)
-TAGS_PROPERTY = "tags"  # ceux d'une action, séparés par des virgules
+TAGS_PROPERTY = "tags"  # ceux d'une action : une liste
 # Les propriétés qu'une page d'action n'a que si l'action a la valeur (sans projet, rang, sens, couleur ni tag).
-OPTIONAL_ACTION_PROPERTIES = (PROJECT_PROPERTY, RANK_PROPERTY, DIRECTION_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY)
+CHANNEL_PROPERTY = "canal"
+PERSONS_PROPERTY = "personnes"
+NOTES_PROPERTY = "notes"  # les notes liées d'une action : des liens `[[titre de la note]]`
+_NOTE_LINK = re.compile(r"\[\[([^\]]+)\]\]")
+# Écrite par une version plus ancienne, remplacée par « personnes » au prochain enregistrement de l'action. Le sens, l'auteur et
+# l'« entreprise » d'une action n'existent plus : le wiki ne les lit ni ne les écrit, et les garde comme toute propriété inconnue.
+LEGACY_ACTION_PROPERTIES = ("personne",)
+OPTIONAL_ACTION_PROPERTIES = (PROJECT_PROPERTY, RANK_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY, CHANNEL_PROPERTY,
+                              PERSONS_PROPERTY, NOTES_PROPERTY, *LEGACY_ACTION_PROPERTIES)
 STEPS_PROPERTY = "etapes"  # sur la page du CRM : ses étapes, dans l'ordre de ses colonnes
 # Les 10 couleurs des projets, par leur nom : les teintes sont dans l'interface. Bien distinctes ; plusieurs projets d'un
 # CRM peuvent avoir la même.
@@ -78,7 +97,6 @@ PERSON_FIELDS = ("fonction", "email", "telephone", "linkedin")
 # Les champs facultatifs d'une entreprise, de même.
 COMPANY_FIELDS = ("site", "secteur", "adresse", "telephone")
 
-DIRECTIONS = ("IN", "OUT")
 FIRST_STATUS = "TODO"  # la première colonne : toujours là
 CLOSED_STATUSES = ("Done", "Cancel")  # les dernières : toujours là, et les seules qui terminent une action
 DEFAULT_STEPS = ("Progress", "WaitingFor")  # les étapes d'un CRM qui n'a pas choisi les siennes
@@ -184,38 +202,53 @@ def is_open(status: str) -> bool:
     return status not in CLOSED_STATUSES
 
 
-def initial_status(direction: str, chosen: str | None = None) -> str:
-    """Une action IN naît en TODO ; une action OUT au statut choisi, Done par défaut (un appel déjà passé) ; une action
-    sans sens au statut choisi, TODO par défaut."""
-    if direction == "IN":
-        return FIRST_STATUS
-    return chosen or ("Done" if direction == "OUT" else FIRST_STATUS)
+def initial_status(chosen: str | None = None) -> str:
+    """Le statut d'une action à sa création : celui de la colonne où on l'ajoute, TODO sinon."""
+    return chosen or FIRST_STATUS
+
+
+@dataclass(frozen=True)
+class ActionPerson:
+    """Une personne d'une action, avec son entreprise du moment : celle qu'elle avait quand on l'a donnée à l'action (le nom
+    de sa page ; vide : NODATA). Elle ne change pas quand la personne change d'entreprise."""
+
+    person: str  # le nom de sa page, dans le dossier des personnes
+    company: str = ""
+
+
+_PERSON_ENTRY = re.compile(r"^\[\[([^\]]+)\]\](?:[ \t]*·[ \t]*\[\[([^\]]+)\]\])?$")
+
+
+def person_entry(person: ActionPerson) -> str:
+    """L'écriture d'une personne d'une action : « [[personne]] · [[entreprise]] », sans « · … » dans NODATA."""
+    return f"[[{person.person}]]" + (f" · [[{person.company}]]" if person.company else "")
+
+
+def person_from(text: str) -> ActionPerson | None:
+    match = _PERSON_ENTRY.match(text.strip())
+    return ActionPerson(match[1].strip(), (match[2] or "").strip()) if match else None
 
 
 @dataclass(frozen=True)
 class Action:
-    direction: str  # IN, OUT, ou vide : sans sens
     status: str
     date: str  # « AAAA-MM-JJ » : à faire pour une action en cours, faite pour une action terminée
     title: str
     channel: str = ""
     description: str = ""
-    author: str = ""  # qui l'a saisie : fixé par le wiki
-    company: str = ""  # l'entreprise de la personne au moment de l'action : fixée par le wiki
-    person: str = ""  # le nom de la page de sa personne, dans le dossier des personnes
+    persons: tuple[ActionPerson, ...] = ()  # zéro, une ou plusieurs personnes, chacune avec son entreprise du moment
     project: str = ""  # le nom de la page de son projet, dans le dossier des projets ; vide : sans projet
     checklists: tuple[Checklist, ...] = ()  # écrites après la description
     comments: tuple[Comment, ...] = ()  # écrits après les checklists, signés et datés par le wiki
     rank: int | None = None  # sa place choisie à la main dans la colonne de son statut ; None : classée par date
     color: str = ""  # une couleur de la palette des projets ; vide : sans couleur
     tags: tuple[str, ...] = ()  # des mots courts ; sans doublon (la casse ne compte pas)
+    notes: tuple[str, ...] = ()  # les titres des notes liées (pages ordinaires du workspace) ; sans doublon (la casse ne compte pas)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "tags", clean_tags(tuple(self.tags), InvalidAction))
         if self.color and self.color not in PROJECT_COLORS:
             raise InvalidAction(f"couleur inconnue : {self.color} (au choix : {', '.join(PROJECT_COLORS)}, ou rien)")
-        if self.direction and self.direction not in DIRECTIONS:
-            raise InvalidAction(f"sens inconnu : {self.direction} (IN, OUT, ou rien)")
         status = " ".join(self.status.split())
         if not status or "\n" in self.status:
             raise InvalidAction("une action doit avoir un statut, sur une ligne")
@@ -229,8 +262,35 @@ class Action:
             raise InvalidAction(f"canal inconnu : {self.channel} (au choix : {', '.join(CHANNELS)})")
         object.__setattr__(self, "title", title)
         object.__setattr__(self, "description", clean_block(self.description))
-        for name in ("author", "company", "person", "project"):
-            object.__setattr__(self, name, " ".join(getattr(self, name).split()))
+        object.__setattr__(self, "project", " ".join(self.project.split()))
+        object.__setattr__(self, "persons", _clean_persons(self.persons))
+        object.__setattr__(self, "notes", _clean_notes(self.notes))
+
+
+def _clean_persons(persons: tuple[ActionPerson, ...]) -> tuple[ActionPerson, ...]:
+    """Les personnes sans doublon (la première écriture reste) ; InvalidAction si l'une n'a pas de nom."""
+    kept: dict[str, ActionPerson] = {}
+    for p in persons:
+        name = " ".join(p.person.split())
+        if not name:
+            raise InvalidAction("une personne d'une action doit avoir un nom")
+        kept.setdefault(name, ActionPerson(name, " ".join(p.company.split())))
+    return tuple(kept.values())
+
+
+def has_person(action: Action, person: str) -> bool:
+    """La personne (le nom de sa page) est l'une des personnes de l'action."""
+    return any(p.person == person for p in action.persons)
+
+
+def _clean_notes(notes: tuple[str, ...]) -> tuple[str, ...]:
+    """Les titres des notes liées, sur une ligne, sans doublon (la casse ne compte pas) ni titre vide."""
+    kept: dict[str, str] = {}
+    for note in notes:
+        title = " ".join(note.split())
+        if title:
+            kept.setdefault(title.casefold(), title)
+    return tuple(kept.values())
 
 
 def late_days(action: Action, today: str) -> int:
@@ -241,33 +301,26 @@ def late_days(action: Action, today: str) -> int:
     return max(0, (calendar.fromisoformat(today) - calendar.fromisoformat(action.date)).days)
 
 
-def action_changes(before: Action, after: Action) -> list[tuple[str, str, str]]:
-    """Ce qui change d'une version de l'action à la suivante, pour son historique : le statut et la date seulement,
-    chacun (champ, avant, après)."""
-    return [(field, getattr(before, field), getattr(after, field)) for field in ("status", "date")
-            if getattr(before, field) != getattr(after, field)]
-
-
 def is_due_today(action: Action, today: str) -> bool:
     """Une action en cours datée du jour : pas encore en retard, mais c'est le dernier jour."""
     return is_open(action.status) and action.date == today
 
 
 # Les champs d'une action dans les propriétés de sa page, dans leur ordre : la propriété → le champ.
-_FIELDS = {"personne": "person", DIRECTION_PROPERTY: "direction", "statut": "status", "date": "date", "canal": "channel",
-           "auteur": "author", "entreprise": "company", PROJECT_PROPERTY: "project", COLOR_PROPERTY: "color"}
+_FIELDS = {"statut": "status", "date": "date", CHANNEL_PROPERTY: "channel", PROJECT_PROPERTY: "project", COLOR_PROPERTY: "color"}
 
 
-def action_properties(action: Action) -> dict[str, str]:
-    """Les propriétés de la page d'une action (son type d'abord ; sa personne en lien, comme dans Obsidian)."""
-    values = {name: getattr(action, field) for name, field in _FIELDS.items()}
-    values["personne"] = f"[[{action.person}]]" if action.person else ""
+def action_properties(action: Action) -> dict[str, str | list[str]]:
+    """Les propriétés de la page d'une action (son type d'abord ; sa personne en lien, comme dans Obsidian ; ses tags en liste)."""
+    values: dict = {PERSONS_PROPERTY: [person_entry(p) for p in action.persons]}
+    values |= {name: getattr(action, field) for name, field in _FIELDS.items()}
+    values[NOTES_PROPERTY] = [f"[[{title}]]" for title in action.notes]
     if action.project:  # sans projet, la page n'a pas la propriété
         values[PROJECT_PROPERTY] = f"[[{action.project}]]"
     else:
         del values[PROJECT_PROPERTY]
-    values[TAGS_PROPERTY] = tags_value(action.tags)
-    for name in (DIRECTION_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY):  # sans sens, couleur ni tag : la page n'a pas la propriété
+    values[TAGS_PROPERTY] = list(action.tags)
+    for name in (PERSONS_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY, CHANNEL_PROPERTY, NOTES_PROPERTY):  # sans sens, couleur, tag ni canal : pas de propriété
         if not values[name]:
             del values[name]
     if action.rank is not None:  # sans rang, la page n'a pas la propriété
@@ -275,16 +328,30 @@ def action_properties(action: Action) -> dict[str, str]:
     return {TYPE_PROPERTY: ACTION_TYPE, **values}
 
 
-def action_from(properties: dict[str, str], title: str, description: str) -> Action:
-    """L'action d'après les propriétés de sa page ; InvalidAction si elles ne forment pas une action."""
+def action_from(properties: dict[str, Any], title: str, description: str) -> Action:
+    """L'action d'après les propriétés de sa page (des textes, ou des listes pour les tags) ; InvalidAction si elles ne forment
+    pas une action."""
     fields: dict = {field: properties.get(name, "") for name, field in _FIELDS.items()}
-    fields["tags"] = tags_from(properties.get(TAGS_PROPERTY, ""))
-    fields["person"] = _unlinked(fields["person"])
+    fields["tags"] = tags_from(properties.get(TAGS_PROPERTY))
+    fields["persons"] = _persons_from(properties)
+    fields["notes"] = tuple(_NOTE_LINK.findall(str(properties.get(NOTES_PROPERTY) or "") if not isinstance(properties.get(NOTES_PROPERTY), list) else " ".join(properties[NOTES_PROPERTY])))
     fields["project"] = _unlinked(fields["project"])
     fields["color"] = palette_color(fields["color"].strip())  # une couleur écrite à la main hors palette : sans couleur
     description, checklists, comments = split_card_body(description)
     return Action(**fields, title=title, description=description, checklists=checklists, comments=comments,
                   rank=rank_from(properties.get(RANK_PROPERTY, "")))
+
+
+def _persons_from(properties: dict[str, Any]) -> tuple[ActionPerson, ...]:
+    """Les personnes de l'action : la liste « personnes » (ou le texte que la page en montre) ; à défaut, la « personne » et
+    l'« entreprise » de l'action, écrites par une version plus ancienne."""
+    raw = properties.get(PERSONS_PROPERTY)
+    entries = raw if isinstance(raw, (list, tuple)) else str(raw or "").split(",")
+    persons = tuple(p for entry in entries if (p := person_from(str(entry))))
+    if persons or not (legacy := _unlinked(str(properties.get("personne") or ""))):
+        return persons
+    company = _unlinked(str(properties.get("entreprise") or ""))
+    return (ActionPerson(legacy, "" if company in ("", NODATA) else company),)
 
 
 def action_of(page: Page) -> Action:
@@ -325,10 +392,10 @@ def ordered(actions) -> tuple:
 
 
 def updated(before: Action, after: Action) -> Action:
-    """L'action modifiée : son auteur, son entreprise et sa personne restent ceux d'origine ; son rang aussi, sauf si son
+    """L'action modifiée : ses personnes restent celles d'origine ; son rang aussi, sauf si son
     statut change (elle change de colonne : sa place choisie dans l'ancienne ne vaut plus)."""
     rank = before.rank if after.status == before.status else None
-    return replace(after, author=before.author, company=before.company, person=before.person, rank=rank)
+    return replace(after, persons=before.persons, rank=rank)
 
 
 # --- L'entreprise d'une personne et son parcours ---

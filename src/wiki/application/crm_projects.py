@@ -39,7 +39,7 @@ class CreateProject:
         crm_page(self._repository, workspace, crm_id)
         existing = project_pages(self._repository, workspace, crm_id)
         project = Project(title, color or next_color(project_color_of(p) for p in existing))
-        project_id = folder_of(self._repository, workspace, crm_id, PROJECTS_FOLDER).child(page_name(title))
+        project_id = folder_of(crm_id, PROJECTS_FOLDER).child(page_name(title))
         self._repository.create_page(workspace, project_id, project.title, "", {TYPE_PROPERTY: PROJECT_TYPE, COLOR_PROPERTY: project.color})
         return PageSummary(project_id, project.title)
 

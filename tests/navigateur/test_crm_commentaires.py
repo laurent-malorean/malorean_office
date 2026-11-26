@@ -1,11 +1,10 @@
-"""CRM : les commentaires d'une action, comme ceux d'une carte de Kanban : signés et datés par le wiki, du plus récent
-au plus ancien, modifiés et supprimés par leur auteur ; la carte de l'action en montre le nombre."""
+"""CRM : les commentaires d'une action, comme ceux d'une carte de Kanban : datés et sans auteur, du plus récent
+au plus ancien, modifiés et supprimés ; la carte de l'action en montre le nombre."""
 
 import re
 
 from playwright.sync_api import expect
 
-from tests.navigateur.conftest import LOGIN
 from tests.navigateur.test_crm_ecran import ACTIONS, DEVIS, open_board, saved
 
 FILE = f"{ACTIONS}/{DEVIS[0]}.md"
@@ -22,23 +21,22 @@ def comment(panel, text):
     panel.get_by_role("button", name="Commenter").click()
 
 
-def test_a_comment_is_signed_dated_and_shown_on_the_card(wiki):
+def test_a_comment_is_dated_without_author_and_shown_on_the_card(wiki):
     page, panel = open_action(wiki)
 
     comment(panel, "Relancé par téléphone")
     expect(panel.locator(".kanban-comment-text")).to_have_text(["Relancé par téléphone"])
 
-    saved(wiki, FILE, f"#### Commentaires\n- **{LOGIN}** · ")
-    assert re.search(rf"- \*\*{LOGIN}\*\* · \d{{4}}-\d\d-\d\d \d\d:\d\d · Relancé par téléphone", wiki.fichier(FILE))
+    saved(wiki, FILE, "#### Commentaires\n- 20")
+    assert re.search(r"- \d{4}-\d\d-\d\d \d\d:\d\d · Relancé par téléphone", wiki.fichier(FILE))
     expect(page.locator(".kanban-card").first.locator(".kanban-badge-comments")).to_have_text("1")
 
     page.keyboard.press("Escape")  # la fenêtre reste ouverte après un enregistrement : on la ferme
-    page.locator(".kanban-card").first.click()  # rouverte : signé par le wiki
-    expect(panel.locator(".kanban-comment-author")).to_have_text([LOGIN])
+    page.locator(".kanban-card").first.click()  # rouverte
     expect(panel.locator(".kanban-comment-date")).to_have_text([re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d")])
 
 
-def test_the_author_edits_and_deletes_their_comments_and_the_newest_comes_first(wiki):
+def test_comments_are_edited_and_deleted_and_the_newest_comes_first(wiki):
     page, panel = open_action(wiki)
     comment(panel, "Premier")
     comment(panel, "Second")

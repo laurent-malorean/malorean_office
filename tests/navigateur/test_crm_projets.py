@@ -96,7 +96,7 @@ def test_a_project_is_renamed_in_its_row(wiki):
     name.fill("Refonte 2027")
     name.press("Enter")
 
-    saved(wiki, f"{PROJECTS}/refonte-du-site.md", "title: Refonte 2027")
+    saved(wiki, f"{PROJECTS}/refonte-du-site.md", "# Refonte 2027")
     expect(page.get_by_label("Renommer Refonte 2027")).to_be_visible()
 
 
@@ -195,7 +195,7 @@ def test_a_new_action_from_the_kanban_can_be_given_a_project(wiki):
 
     page.locator(".crm-board .kanban-column").first.get_by_role("button", name="Ajouter une action").click()
     page.get_by_role("button", name="Plus de détails").click()
-    page.get_by_label("Personne", exact=True).select_option(label="Jean Dupont · NODATA")
+    page.get_by_label("Ajouter une personne").select_option(label="Jean Dupont · NODATA")
     page.get_by_label("Titre de l'action").fill("Préparer la démo")
     page.get_by_label("Projet", exact=True).select_option(label="Refonte du site")
     page.get_by_role("button", name="Enregistrer l'action").click()
@@ -282,14 +282,13 @@ def test_clicking_projects_keeps_only_their_cards_and_they_add_up(wiki):
     expect(row.get_by_role("button", name="Site mobile")).to_have_attribute("aria-pressed", "false")
 
 
-def test_the_filter_changes_the_cards_of_the_columns_but_not_the_total_of_the_banner(wiki):
+def test_the_filter_changes_the_cards_of_the_columns(wiki):
     page = open_crm(wiki, [SITE, MOBILE], THREE, tab="Kanban")
 
     page.locator(".crm-project-filter").get_by_role("button", name="Site mobile").click()
 
     todo = page.locator(".crm-board .kanban-column").first
     expect(todo.locator(".kanban-count")).to_have_text("1")
-    expect(page.locator(".crm-open-count")).to_have_text(["3 actions à faire", "1 action en cours"])
 
 
 def test_a_new_action_takes_the_filtered_project_only_when_there_is_exactly_one(wiki):
@@ -332,7 +331,7 @@ def test_a_project_unfolds_on_its_open_actions_most_late_first(wiki):
 
     lines = page.locator(".crm-projects .crm-action-line")
     expect(lines).to_have_text([re.compile("Relancer Acme"), re.compile("Envoyer le devis")])
-    expect(lines.first).to_have_text(f"{three_days_ago} · OUT · TODO · Jean Dupont · NODATA · Relancer Acme")
+    expect(lines.first).to_have_text(f"{three_days_ago} · TODO · Jean Dupont · NODATA · Relancer Acme")
     expect(page.locator(".crm-projects .crm-action-badge.late")).to_have_text("En retard de 3 jours")
     page.locator(".crm-projects .crm-action").first.click()
     expect(page.get_by_label("Titre de l'action")).to_have_value("Relancer Acme")
@@ -399,17 +398,18 @@ def test_people_and_companies_tabs_show_the_project_of_each_action(wiki):
     page.get_by_role("button", name="Déplier NODATA").click()
     page.get_by_role("button", name="Déplier Jean Dupont").click()
     devis = page.locator(".crm-action-line", has_text="Envoyer le devis")
-    expect(devis).to_have_text(f"{TODAY} · OUT · Progress · Refonte du site · Envoyer le devis")
+    expect(devis).to_have_text(f"{TODAY} · Progress · Refonte du site · Envoyer le devis")
     expect(devis.locator(".crm-card-project")).to_have_text("Refonte du site")
-    expect(page.locator(".crm-action-line", has_text="Appeler")).to_have_text(f"{TODAY} · OUT · TODO · Appeler")
+    expect(page.locator(".crm-action-line", has_text="Appeler")).to_have_text(f"{TODAY} · TODO · Appeler")
 
     page.get_by_role("tab", name="Personnes").click()
-    expect(page.locator(".crm-action-line", has_text="Envoyer le devis")).to_have_text(f"{TODAY} · OUT · Progress · Refonte du site · Envoyer le devis")
+    expect(page.locator(".crm-action-line", has_text="Envoyer le devis")).to_have_text(f"{TODAY} · Progress · Refonte du site · Envoyer le devis")
 
 
-def test_the_page_of_a_status_shows_the_person_and_the_project_of_each_action(wiki):
+def test_a_closed_column_shows_more_actions_on_demand(wiki):
     days = [(DAY - timedelta(days=i)).isoformat() for i in range(11)]
     page = open_crm(wiki, [SITE], [(f"fait-{i}", f"Fait {i}", "Done", day, "refonte-du-site") for i, day in enumerate(days)], tab="Kanban")
 
-    page.get_by_role("button", name="Voir tout (11)").click()
-    expect(page.locator(".crm-status-page .crm-action-line").first).to_have_text(f"{TODAY} · OUT · Done · Jean Dupont · NODATA · Refonte du site · Fait 0")
+    done = page.locator(".crm-board .kanban-column").filter(has=page.locator(".kanban-column-title", has_text="Done"))
+    done.get_by_role("button", name="Afficher 10 de plus (1 restante)").click()
+    expect(done.locator(".kanban-card")).to_have_count(11)

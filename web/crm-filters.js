@@ -14,15 +14,15 @@ const ALL_PROJECTS_STYLE = "--project: var(--fg); --ink: var(--bg)";
 
 // Les tags cochés, et un bouton par tag des actions ; un tag qui n'est plus sur aucune action n'est plus coché. toggle() :
 // un tag a été coché ou décoché.
-function tagFilter(toggle) {
+export function tagFilter(toggle, what = "actions") {
   let ticked = new Set(); // aucun : toutes les actions ; gardés quand la page est relue
   return {
     ticked: () => ticked,
-    row(actions) {
-      const names = actionTags(actions);
+    row(items) {
+      const names = actionTags(items);
       ticked = new Set([...ticked].filter((tag) => names.some((name) => plain(name) === plain(tag))));
       if (!names.length) return [];
-      return [el("div", { class: "kanban-tag-filter crm-tag-filter", role: "group", "aria-label": "Filtrer les actions par tag" },
+      return [el("div", { class: "kanban-tag-filter crm-tag-filter", role: "group", "aria-label": `Filtrer les ${what} par tag` },
         names.map((name) => tagChip(name, { pressed: ticked.has(name), onclick: () => ((ticked = toggled(ticked, name)), toggle()) })))];
     },
   };

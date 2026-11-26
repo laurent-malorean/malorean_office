@@ -21,11 +21,11 @@ test("checklists : ajouter, renommer, éléments cochés, avancement de la carte
 
 test("commentaires : ajouter, modifier, supprimer ; un texte vide ne change rien", () => {
   const card = { title: "c", description: "", checklists: [], comments: [], color: "" };
-  assert.equal(kanban.addComment(card, "laurent", "2026-10-24 10:12", "  "), false);
-  kanban.addComment(card, "laurent", "2026-10-24 10:12", " Penser au micro ");
+  assert.equal(kanban.addComment(card, "2026-10-24 10:12", "  "), false);
+  kanban.addComment(card, "2026-10-24 10:12", " Penser au micro ");
   assert.equal(kanban.editComment(card, 0, " "), false);
   kanban.editComment(card, 0, "Penser au câble");
-  assert.deepEqual(card.comments, [{ author: "laurent", date: "2026-10-24 10:12", text: "Penser au câble" }]);
+  assert.deepEqual(card.comments, [{ date: "2026-10-24 10:12", text: "Penser au câble" }]);
   kanban.deleteComment(card, 0);
   assert.deepEqual(card.comments, []);
 });

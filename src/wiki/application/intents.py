@@ -4,13 +4,14 @@
 from __future__ import annotations
 
 from wiki.application.crm import DELETE_COMPANY, delete_company
+from wiki.application.crm_person import DELETE_PERSON, delete_person
 from wiki.application.crm_projects import DELETE_PROJECT, delete_project
 from wiki.application.crm_steps import CHANGE_STEPS, apply_steps
 from wiki.application.ports import WorkspaceRepository
 
 # Chaque geste interrompu se termine par ses étapes : le nom du geste → ses étapes.
 _INTENT_STEPS = {
-    DELETE_COMPANY: delete_company, DELETE_PROJECT: delete_project, CHANGE_STEPS: apply_steps,
+    DELETE_COMPANY: delete_company, DELETE_PERSON: delete_person, DELETE_PROJECT: delete_project, CHANGE_STEPS: apply_steps,
 }
 
 

@@ -19,6 +19,7 @@ from wiki.application.ports import Clock, TrashEntry, WorkspaceRepository
 from wiki.application.writing import CreateChildPage
 from wiki.domain.crm import (
     ACTION_TYPE,
+    has_person,
     ACTIONS_FOLDER,
     COMPANIES_FOLDER,
     COMPANY_FIELDS,
@@ -43,7 +44,7 @@ from wiki.domain.crm import (
     ordered,
     updated,
 )
-from wiki.domain.card_body import Checklist, Comment, card_body, sign_page_comments
+from wiki.domain.card_body import Checklist, Comment, card_body
 from wiki.domain.model import (
     TYPE_PROPERTY,
     Block,
@@ -55,18 +56,13 @@ from wiki.domain.model import (
 
 from wiki.application.crm_common import (
     ActionEntry, ProjectLine, action_page, actions_of, clean_fields, company_in, company_page, company_ref, crm_of, crm_page, folder_of, pages_of,
-    check_status, crm_statuses, owner_of, person_page, project_id_of, project_in, project_lines, property_of, titles_of,
+    check_status, crm_statuses, person_entries, person_page, project_id_of, project_in, project_lines, property_of, tags_of, titles_of,
 )
 from wiki.application.card_pages import create_numbered_page
 from wiki.application.intent_log import run_intent
 
 # Sur la fiche d'une entreprise : les dernières actions de chacune de ses personnes.
 LATEST_ACTIONS = 10
-
-
-@dataclass(frozen=True)
-class CrmAction(ActionEntry):
-    person: PageSummary | None = None  # sa personne, si elle est encore dans le CRM
 
 
 @dataclass(frozen=True)
@@ -78,6 +74,7 @@ class PersonLine:
     company: str  # le titre de son entreprise, ou NODATA
     function: str
     open_actions: int = 0  # ses actions en cours
+    tags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -85,10 +82,11 @@ class CrmView:
     page: PageSummary
     companies: tuple[PageSummary, ...]
     people: tuple[PersonLine, ...]
-    actions: tuple[CrmAction, ...]  # celles de toutes ses personnes, en cours d'abord
-    company_titles: Mapping[str, str]  # le nom de la page d'une entreprise → son titre
+    actions: tuple[ActionEntry, ...]  # toutes ses actions, en cours d'abord
     projects: tuple[ProjectLine, ...] = ()
     statuses: tuple[str, ...] = statuses_of(DEFAULT_STEPS)  # les colonnes de son Kanban, dans l'ordre
+    tags: tuple[str, ...] = ()  # les siens
+    company_tags: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # la page d'une entreprise → ses tags
 
     @property
     def open_actions(self) -> int:
@@ -119,10 +117,11 @@ class PersonView:
     actions: tuple[ActionEntry, ...]  # en cours d'abord, puis terminées
     career: tuple[CareerStep, ...] = ()
     companies: tuple[PageSummary, ...] = ()  # celles du CRM, pour en changer
-    company_titles: Mapping[str, str] = field(default_factory=dict)
     same_email: tuple[PageSummary, ...] = ()  # les autres personnes du CRM qui ont son e-mail (doublon possible)
     projects: tuple[ProjectLine, ...] = ()  # ceux du CRM, pour le projet d'une action
     statuses: tuple[str, ...] = statuses_of(DEFAULT_STEPS)  # ceux du CRM, pour le statut d'une action
+    crm_people: tuple[PersonLine, ...] = ()  # celles du CRM, pour les personnes d'une action
+    tags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -147,6 +146,8 @@ class CompanyView:
     former: tuple[CompanyPerson, ...]  # les personnes passées par elle
     projects: tuple[ProjectLine, ...] = ()  # ceux du CRM, pour le projet d'une action
     statuses: tuple[str, ...] = statuses_of(DEFAULT_STEPS)  # ceux du CRM, pour le statut d'une action
+    crm_people: tuple[PersonLine, ...] = ()  # celles du CRM, pour les personnes d'une action
+    tags: tuple[str, ...] = ()
 
 
 class CreateCrm:
@@ -159,6 +160,16 @@ class CreateCrm:
         return self._create(workspace, parent_id, title, position, version, "", {TYPE_PROPERTY: CRM_TYPE})
 
 
+def people_lines(repository: WorkspaceRepository, workspace: str, crm_id: PageId, actions: list[ActionEntry]) -> tuple[PersonLine, ...]:
+    """Les personnes du CRM avec leur entreprise et le nombre de leurs actions en cours : de quoi les choisir pour une action."""
+    titles = titles_of(pages_of(repository, workspace, crm_id, COMPANIES_FOLDER, is_company))
+    open_by_person = Counter(p.person for a in actions if is_open(a.action.status) for p in a.action.persons)
+    return tuple(
+        PersonLine(p.summary, *company_ref(crm_id, company_of(p), titles), property_of(p, "fonction"), open_by_person[p.id.segments[-1]], tags_of(p))
+        for p in pages_of(repository, workspace, crm_id, PEOPLE_FOLDER, is_person)
+    )
+
+
 class OpenCrm:
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
@@ -166,19 +177,10 @@ class OpenCrm:
     def __call__(self, workspace: str, crm_id: PageId) -> CrmView:
         page = crm_page(self._repository, workspace, crm_id)
         companies = pages_of(self._repository, workspace, crm_id, COMPANIES_FOLDER, is_company)
-        titles = titles_of(companies)
-        people = {p.id.segments[-1]: p for p in pages_of(self._repository, workspace, crm_id, PEOPLE_FOLDER, is_person)}
-        actions = ordered(
-            CrmAction(a.id, a.version, a.action, people[a.action.person].summary if a.action.person in people else None)
-            for a in actions_of(self._repository, workspace, crm_id)
-        )
-        open_by_person = Counter(a.action.person for a in actions if is_open(a.action.status))
-        lines = tuple(
-            PersonLine(p.summary, *company_ref(crm_id, company_of(p), titles), property_of(p, "fonction"), open_by_person[name])
-            for name, p in people.items()
-        )
-        return CrmView(page.summary, tuple(c.summary for c in companies), lines, actions, titles, project_lines(self._repository, workspace, crm_id),
-                       crm_statuses(self._repository, workspace, crm_id))
+        actions = ordered(actions_of(self._repository, workspace, crm_id))
+        lines = people_lines(self._repository, workspace, crm_id, actions)
+        return CrmView(page.summary, tuple(c.summary for c in companies), lines, actions, project_lines(self._repository, workspace, crm_id),
+                       crm_statuses(self._repository, workspace, crm_id), tags_of(page), {str(c.id): tags_of(c) for c in companies})
 
 
 class CreateCompany:
@@ -192,7 +194,7 @@ class CreateCompany:
         title = clean_title(title)
         crm_page(self._repository, workspace, crm_id)
         properties = {TYPE_PROPERTY: COMPANY_TYPE} | clean_fields(fields, COMPANY_FIELDS)
-        company_id = folder_of(self._repository, workspace, crm_id, COMPANIES_FOLDER).child(page_name(title))
+        company_id = folder_of(crm_id, COMPANIES_FOLDER).child(page_name(title))
         self._repository.create_page(workspace, company_id, title, "", properties)
         return PageSummary(company_id, title)
 
@@ -209,20 +211,20 @@ class OpenCompany:
         actions = actions_of(self._repository, workspace, crm_id)
         people, former = [], []
         for person in pages_of(self._repository, workspace, crm_id, PEOPLE_FOLDER, is_person):
-            mine = [a for a in actions if a.action.person == person.id.segments[-1]]
+            mine = [a for a in actions if has_person(a.action, person.id.segments[-1])]
             function = property_of(person, "fonction")
             if company_of(person) == name:
                 latest = sorted(mine, key=lambda a: a.action.date, reverse=True)
                 people.append(CompanyPerson(person.summary, function, tuple(latest[:LATEST_ACTIONS]), len(mine)))
                 continue
             career, _ = self._repository.read_typed(workspace, person.id, PERSON_TYPE)
-            if any(s.company == name for s in career.stints) or any(a.action.company == name for a in mine):
-                here = [a for a in mine if a.action.company == name]
+            if any(s.company == name for s in career.stints) or any(p.company == name for a in mine for p in a.action.persons):
+                here = [a for a in mine if any(p.person == person.id.segments[-1] and p.company == name for p in a.action.persons)]
                 former.append(CompanyPerson(person.summary, function, ordered(here), len(here)))
         return CompanyView(
             page.summary, page.version, crm.summary, {n: property_of(page, n) for n in COMPANY_FIELDS},
             page.markdown.strip("\n"), page.blocks, tuple(people), tuple(former), project_lines(self._repository, workspace, crm_id),
-            crm_statuses(self._repository, workspace, crm_id),
+            crm_statuses(self._repository, workspace, crm_id), people_lines(self._repository, workspace, crm_id, actions), tags_of(page),
         )
 
 
@@ -244,7 +246,7 @@ class CreatePerson:
         if company is not None:
             company_in(self._repository, workspace, crm_id, company)
             career = change_company(Career(), company.segments[-1], self._clock.today())
-        person_id = folder_of(self._repository, workspace, crm_id, PEOPLE_FOLDER).child(page_name(title))
+        person_id = folder_of(crm_id, PEOPLE_FOLDER).child(page_name(title))
         self._repository.create_page(workspace, person_id, title, "", properties)
         if career is not None:
             self._repository.write_typed(workspace, person_id, PERSON_TYPE, career, self._repository.get_page(workspace, person_id).version)
@@ -281,7 +283,8 @@ class OpenPerson:
         crm = self._repository.get_page(workspace, crm_id)
         companies = pages_of(self._repository, workspace, crm_id, COMPANIES_FOLDER, is_company)
         titles = titles_of(companies)
-        mine = [a for a in actions_of(self._repository, workspace, crm_id) if a.action.person == person_id.segments[-1]]
+        actions = actions_of(self._repository, workspace, crm_id)
+        mine = [a for a in actions if has_person(a.action, person_id.segments[-1])]
         career, _ = self._repository.read_typed(workspace, person_id, PERSON_TYPE)
         steps = tuple(CareerStep(*company_ref(crm_id, s.company, titles, missing=s.company), s.start, s.end) for s in career.stints)
         email = property_of(page, "email").strip().lower()
@@ -292,48 +295,50 @@ class OpenPerson:
         return PersonView(
             page.summary, page.version, crm.summary, *company_ref(crm_id, company_of(page), titles),
             {name: property_of(page, name) for name in PERSON_FIELDS}, page.markdown.strip("\n"), page.blocks,
-            ordered(mine), steps, tuple(c.summary for c in companies), titles, same,
+            ordered(mine), steps, tuple(c.summary for c in companies), same,
             project_lines(self._repository, workspace, crm_id), crm_statuses(self._repository, workspace, crm_id),
+            people_lines(self._repository, workspace, crm_id, actions), tags_of(page),
         )
 
 
 @dataclass(frozen=True)
 class NewAction:
-    """Ce qu'on donne d'une action à créer ; l'auteur, l'entreprise et la personne sont fixés par le wiki. date :
+    """Ce qu'on donne d'une action à créer ; l'auteur et l'entreprise de chaque personne sont fixés par le wiki. date :
     aujourd'hui par défaut ; status : celui de sa naissance (voir initial_status)."""
 
-    direction: str  # IN, OUT, ou vide : sans sens
     title: str
     date: str | None = None
     status: str | None = None
     channel: str = ""
     description: str = ""
     project: PageId | None = None  # la page de son projet ; sans elle, sans projet
+    persons: tuple[PageId, ...] = ()  # les pages de ses personnes ; aucune : une action sans personne
     checklists: tuple[Checklist, ...] = ()
     color: str = ""  # une couleur de la palette des projets ; vide : sans couleur
     tags: tuple[str, ...] = ()
+    notes: tuple[str, ...] = ()  # les titres de ses notes liées
 
 
 class AddAction:
-    """Ajoute une action à une personne (ou au CRM lui-même, sans personne) : une page du dossier des actions. Une action IN naît en TODO, une action OUT
-    au statut choisi (Done par défaut), une action sans sens au statut choisi (TODO par défaut). Elle est signée author et porte l'entreprise de la personne à ce moment, fixées
-    par le wiki. Sa page est nommée d'après sa date et son titre (suivis d'un numéro si le nom est pris)."""
+    """Ajoute une action au CRM : une page du dossier des actions, avec ses personnes (zéro, une ou plusieurs) chacune avec son
+    entreprise de ce moment. Elle naît au statut choisi (celui de sa colonne), TODO sinon. Sa page est nommée d'après sa date et son
+    titre (suivis d'un numéro si le nom est pris)."""
 
     def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
         self._repository = repository
         self._clock = clock
 
-    def __call__(self, workspace: str, person_id: PageId, given: NewAction, author: str = "") -> PageSummary:
-        crm_id, page = owner_of(self._repository, workspace, person_id)
+    def __call__(self, workspace: str, crm_id: PageId, given: NewAction) -> PageSummary:
+        crm_page(self._repository, workspace, crm_id)
         if given.status is not None:
             check_status(self._repository, workspace, crm_id, given.status)
         if given.project is not None:
             project_in(self._repository, workspace, crm_id, given.project)
-        action = Action(given.direction, initial_status(given.direction, given.status), given.date or self._clock.today(),
-                        given.title, given.channel, given.description, author, company_of(page) if page else "",
-                        person_id.segments[-1] if page else "", given.project.segments[-1] if given.project else "", given.checklists,
-                        color=given.color, tags=given.tags)
-        folder = folder_of(self._repository, workspace, crm_id, ACTIONS_FOLDER)
+        persons = person_entries(self._repository, workspace, crm_id, given.persons)
+        action = Action(initial_status(given.status), given.date or self._clock.today(), given.title, given.channel,
+                        given.description, persons, given.project.segments[-1] if given.project else "", given.checklists,
+                        color=given.color, tags=given.tags, notes=given.notes)
+        folder = folder_of(crm_id, ACTIONS_FOLDER)
         body = card_body(action.description, action.checklists, action.comments)
         action_id = create_numbered_page(self._repository, workspace, folder, page_name(f"{action.date} {action.title}"), action.title,
                                          body, action_properties(action))
@@ -343,22 +348,19 @@ class AddAction:
 class UpdateAction:
     """Modifie une action ; son auteur, son entreprise et sa personne ne changent pas."""
 
-    def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
+    def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
-        self._clock = clock
 
     def __call__(self, workspace: str, action_id: PageId, version: str, fields: Action,
-                 checklists: tuple[Checklist, ...] | None = None, comments: tuple[Comment, ...] | None = None,
-                 author: str = "") -> str:
+                 checklists: tuple[Checklist, ...] | None = None, comments: tuple[Comment, ...] | None = None) -> str:
         """fields : sens, statut, date, titre, canal, description, couleur et tags ; l'auteur, l'entreprise et la personne sont ceux de
-        l'action. checklists, comments : les nouveaux ; sans eux (None), ceux de l'action restent. Les commentaires
-        sont signés author et datés par le wiki (sign_page_comments)."""
+        l'action. checklists, comments : les nouveaux ; sans eux (None), ceux de l'action restent."""
         page = action_page(self._repository, workspace, action_id)
         check_status(self._repository, workspace, crm_of(action_id), fields.status)
         if fields.project:
             project_in(self._repository, workspace, crm_of(action_id), project_id_of(action_id, fields.project))
         current = action_of(page)
-        signed = current.comments if comments is None else sign_page_comments(current.comments, comments, author, self._clock.now())
+        signed = current.comments if comments is None else comments
         after = updated(current, replace(fields, checklists=current.checklists if checklists is None else checklists, comments=signed))
         return self._repository.write_typed(workspace, action_id, ACTION_TYPE, after, version)
 
@@ -367,7 +369,7 @@ class ChangeAction:
     """Change d'une action seulement ce qui est donné ; le reste ne change pas. Sur la version du moment : une IA ne
     suit pas les versions. Rend la nouvelle version."""
 
-    _FIELDS = ("direction", "status", "date", "title", "channel", "description", "color", "tags")
+    _FIELDS = ("status", "date", "title", "channel", "description", "color", "tags", "notes")
 
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository

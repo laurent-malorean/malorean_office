@@ -10,11 +10,11 @@ import pytest
 from wiki.domain.crm import (
     PROJECT_COLORS,
     Action,
+    ActionPerson,
     Career,
     InvalidAction,
     InvalidCompanyChange,
     InvalidProject,
-    action_changes,
     is_due_today,
     late_days,
     Project,
@@ -36,19 +36,18 @@ from wiki.domain.model import Page, PageId, Property
 
 
 def action(**fields):
-    base = {"direction": "OUT", "status": "Done", "date": "2026-10-26", "title": "Appel pour proposer une démo"}
+    base = {"status": "Done", "date": "2026-10-26", "title": "Appel pour proposer une démo"}
     return Action(**{**base, **fields})
 
 
-def test_an_action_has_a_direction_a_status_a_date_and_a_title():
-    a = action(channel="appel", description="Intéressé.\n", author="laurent", company="Globex", person="jean-dupont")
+def test_an_action_has_a_status_a_date_and_a_title():
+    a = action(channel="appel", description="Intéressé.\n", persons=(ActionPerson("jean-dupont", "globex"),))
 
-    assert (a.direction, a.status, a.date, a.title) == ("OUT", "Done", "2026-10-26", "Appel pour proposer une démo")
-    assert (a.channel, a.description, a.author, a.company, a.person) == ("appel", "Intéressé.", "laurent", "Globex", "jean-dupont")
+    assert (a.status, a.date, a.title) == ("Done", "2026-10-26", "Appel pour proposer une démo")
+    assert (a.channel, a.description, a.persons) == ("appel", "Intéressé.", (ActionPerson("jean-dupont", "globex"),))
 
 
 @pytest.mark.parametrize("fields", [
-    {"direction": "SIDE"},
     {"status": "  "},
     {"date": "2026-10-32"},
     {"date": "26/10/2026"},
@@ -64,25 +63,15 @@ def test_a_title_holds_on_one_line():
     assert action(title="Appel\n  pour  une démo").title == "Appel pour une démo"
 
 
-def test_an_in_action_is_born_todo_an_out_action_done_unless_chosen():
-    assert initial_status("IN", "Done") == "TODO"
-    assert initial_status("OUT") == "Done"
-    assert initial_status("OUT", "WaitingFor") == "WaitingFor"
+def test_an_action_is_born_in_the_chosen_status_todo_otherwise():
+    assert initial_status("Progress") == "Progress"
+    assert initial_status() == "TODO"
 
 
-def test_an_action_without_direction_is_born_in_the_chosen_status_todo_otherwise():
-    assert initial_status("", "Progress") == "Progress"
-    assert initial_status("") == "TODO"
+def test_an_action_has_no_direction_nor_author_property():
+    properties = action_properties(action())
 
-
-def test_an_action_may_have_no_direction_and_its_page_then_has_no_direction_property():
-    a = action(direction="")
-
-    assert a.direction == ""
-    assert "sens" not in action_properties(a)
-    page = Page(PageId.parse("accueil/clients/actions/x"), a.title, (),
-                properties=tuple(Property(k, v) for k, v in action_properties(a).items()))
-    assert action_of(page) == a
+    assert not {"sens", "auteur", "personne", "entreprise"} & set(properties)
 
 
 def test_an_action_may_have_a_color_of_the_project_palette_kept_in_its_properties():
@@ -104,11 +93,11 @@ def test_an_action_written_with_an_unknown_color_by_hand_is_read_without_color()
     assert action_of(page).color == ""
 
 
-def test_an_action_has_tags_kept_in_one_property_without_duplicates():
+def test_an_action_has_tags_kept_in_one_list_property_without_duplicates():
     a = action(tags=("Urgent", " Site  mobile ", "urgent"))
 
     assert a.tags == ("Urgent", "Site mobile")
-    assert action_properties(a)["tags"] == "Urgent, Site mobile"
+    assert action_properties(a)["tags"] == ["Urgent", "Site mobile"]
     assert "tags" not in action_properties(action())
     page = Page(PageId.parse("accueil/clients/actions/x"), a.title, (),
                 properties=tuple(Property(k, v) for k, v in action_properties(a).items()))
@@ -130,24 +119,25 @@ def test_actions_are_shown_open_first_then_closed_each_from_the_most_recent():
     ]
 
 
-def test_an_updated_action_keeps_its_author_company_and_person():
-    before = action(author="laurent", company="Globex", person="jean-dupont")
+def test_an_updated_action_keeps_its_persons():
+    jean = (ActionPerson("jean-dupont", "globex"),)
+    before = action(persons=jean)
 
-    after = updated(before, action(status="Cancel", title="Démo annulée", author="marie", company="Acme", person="x"))
+    after = updated(before, action(status="Cancel", title="Démo annulée", persons=(ActionPerson("x"),)))
 
-    assert after == action(status="Cancel", title="Démo annulée", author="laurent", company="Globex", person="jean-dupont")
+    assert after == action(status="Cancel", title="Démo annulée", persons=jean)
 
 
 def test_an_action_is_the_properties_and_text_of_its_page():
-    a = action(channel="appel", description="Intéressé.", author="laurent", company="NODATA", person="jean-dupont")
+    a = action(channel="appel", description="Intéressé.", persons=(ActionPerson("jean-dupont"),))
 
     properties = action_properties(a)
     page = Page(PageId.parse("accueil/clients/actions/x"), a.title, (), markdown="Intéressé.\n",
-                properties=tuple(Property(k, v) for k, v in properties.items()))
+                properties=tuple(Property(k, ", ".join(v) if isinstance(v, list) else v) for k, v in properties.items()))
 
     assert list(properties.items()) == [
-        ("type", "crm-action"), ("personne", "[[jean-dupont]]"), ("sens", "OUT"), ("statut", "Done"),
-        ("date", "2026-10-26"), ("canal", "appel"), ("auteur", "laurent"), ("entreprise", "NODATA"),
+        ("type", "crm-action"), ("personnes", ["[[jean-dupont]]"]), ("statut", "Done"),
+        ("date", "2026-10-26"), ("canal", "appel"),
     ]
     assert action_of(page) == a
 
@@ -248,7 +238,7 @@ def test_an_action_without_project_writes_no_project_property():
 
 def test_late_days_counts_whole_days_after_the_date_for_an_open_action_only():
     def action(status, day):
-        return Action(title="t", direction="IN", status=status, date=day)
+        return Action(title="t", status=status, date=day)
 
     assert late_days(action("TODO", "2026-10-26"), "2026-10-26") == 0  # le jour même : pas encore en retard
     assert late_days(action("Progress", "2026-10-25"), "2026-10-26") == 1
@@ -260,21 +250,11 @@ def test_late_days_counts_whole_days_after_the_date_for_an_open_action_only():
 
 def test_an_open_action_dated_today_is_due_today():
     def action(status, day):
-        return Action(title="t", direction="IN", status=status, date=day)
+        return Action(title="t", status=status, date=day)
 
     assert is_due_today(action("TODO", "2026-10-26"), "2026-10-26")
     assert not is_due_today(action("Done", "2026-10-26"), "2026-10-26")
     assert not is_due_today(action("TODO", "2026-10-25"), "2026-10-26")
-
-
-def test_action_changes_names_only_a_changed_status_or_date():
-    def action(status, day, title="t"):
-        return Action(title=title, direction="IN", status=status, date=day)
-
-    assert action_changes(action("TODO", "2026-10-20"), action("Progress", "2026-10-20", "autre")) == [("status", "TODO", "Progress")]
-    assert action_changes(action("TODO", "2026-10-20"), action("Done", "2026-10-27")) == [
-        ("status", "TODO", "Done"), ("date", "2026-10-20", "2026-10-27")]
-    assert action_changes(action("TODO", "2026-10-20"), action("TODO", "2026-10-20", "autre")) == []
 
 
 LATE_CASES = json.loads((Path(__file__).parents[1] / "interface" / "late-cases.json").read_text(encoding="utf-8"))
@@ -283,7 +263,7 @@ LATE_CASES = json.loads((Path(__file__).parents[1] / "interface" / "late-cases.j
 @pytest.mark.parametrize("case", LATE_CASES, ids=lambda c: f"{c['status']} {c['date']} le {c['today']}")
 def test_the_lateness_rule_gives_the_same_results_as_the_interface_on_the_same_cases(case):
     """La règle du retard est écrite deux fois (ici, et dans web/crm-model.js) : les deux lisent les mêmes cas."""
-    action = Action(title="t", direction="IN", status=case["status"], date=case["date"])
+    action = Action(title="t", status=case["status"], date=case["date"])
 
     assert late_days(action, case["today"]) == case["late_days"]
     assert is_due_today(action, case["today"]) == case["due_today"]
@@ -293,8 +273,8 @@ def test_the_lateness_rule_gives_the_same_results_as_the_interface_on_the_same_c
 
 
 def test_an_action_has_no_rank_until_one_is_chosen_and_it_is_kept_in_its_properties():
-    plain = Action("OUT", "TODO", "2026-11-02", "Appeler")
-    ranked = Action("OUT", "TODO", "2026-11-02", "Appeler", rank=3)
+    plain = Action("TODO", "2026-11-02", "Appeler")
+    ranked = Action("TODO", "2026-11-02", "Appeler", rank=3)
 
     assert plain.rank is None
     assert "rang" not in action_properties(plain)
@@ -303,7 +283,7 @@ def test_an_action_has_no_rank_until_one_is_chosen_and_it_is_kept_in_its_propert
 
 def test_the_rank_is_read_from_the_properties_and_an_unreadable_one_is_ignored():
     page = lambda rang: Page(PageId.parse("c/actions/a"), "Appeler", (), properties=(
-        Property("type", "crm-action"), Property("sens", "OUT"), Property("statut", "TODO"), Property("date", "2026-11-02"), *rang))
+        Property("type", "crm-action"), Property("statut", "TODO"), Property("date", "2026-11-02"), *rang))
 
     assert action_of(page((Property("rang", "3"),))).rank == 3
     assert action_of(page((Property("rang", "premier"),))).rank is None
@@ -311,7 +291,7 @@ def test_the_rank_is_read_from_the_properties_and_an_unreadable_one_is_ignored()
 
 
 def test_changing_the_status_clears_the_rank_but_a_plain_edit_keeps_it():
-    ranked = Action("OUT", "TODO", "2026-11-02", "Appeler", rank=3)
+    ranked = Action("TODO", "2026-11-02", "Appeler", rank=3)
 
     assert updated(ranked, replace(ranked, title="Rappeler")).rank == 3
     assert updated(ranked, replace(ranked, status="Progress")).rank is None

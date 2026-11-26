@@ -68,11 +68,11 @@ export function cardProgress(card) {
   return card.checklists.map(progress).reduce((sum, p) => ({ done: sum.done + p.done, total: sum.total + p.total }), { done: 0, total: 0 });
 }
 
-// --- Commentaires (signés et datés à nouveau par le wiki à l'enregistrement) ---
+// --- Commentaires (datés, sans auteur) ---
 
-export function addComment(card, author, date, text) {
+export function addComment(card, date, text) {
   if (!text.trim()) return false;
-  card.comments.push({ author, date, text: text.trim() });
+  card.comments.push({ date, text: text.trim() });
   return true;
 }
 

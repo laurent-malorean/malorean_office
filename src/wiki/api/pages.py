@@ -150,8 +150,8 @@ def _reading_routes(repository: WorkspaceRepository) -> APIRouter:
         return SourceOut.of(get_page_source(workspace, parse_page_id(page_id)))
 
     @router.put("/api/workspaces/{workspace}/source/{page_id:path}")
-    def save_source(workspace: str, page_id: str, body: SourceIn, request: Request) -> SourceOut:
-        return SourceOut.of(save_page_source(workspace, parse_page_id(page_id), body.markdown, body.version, request.state.login))
+    def save_source(workspace: str, page_id: str, body: SourceIn) -> SourceOut:
+        return SourceOut.of(save_page_source(workspace, parse_page_id(page_id), body.markdown, body.version))
 
     @router.post("/api/workspaces/{workspace}/blocks/{page_id:path}", response_model_exclude_none=True)
     def edit_page_blocks(workspace: str, page_id: str, body: BlockEditIn) -> PageOut:

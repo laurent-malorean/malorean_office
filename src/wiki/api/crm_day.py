@@ -30,7 +30,7 @@ class DayOut(BaseModel):
     def of(cls, view: DayView) -> DayOut:
         return cls(today=view.today, crms=[
             DayCrmOut(id=str(c.page.id), title=c.page.title, actions=[
-                DayActionOut(**ActionOut.of(a.entry, c.company_titles).model_dump(), late_days=a.late_days, due_today=a.due_today)
+                DayActionOut(**ActionOut.of(a.entry).model_dump(), late_days=a.late_days, due_today=a.due_today)
                 for a in c.actions])
             for c in view.crms])
 

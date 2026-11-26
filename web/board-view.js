@@ -31,11 +31,13 @@ export const duePill = (flag, where) => el("span", { class: `due-pill ${flag.kin
 export function cardBadges(item, { what, due = null }) {
   const { done, total } = cardProgress({ checklists: item.checklists ?? [] });
   const comments = item.comments?.length ?? 0;
+  const notes = item.notes?.length ?? 0;
   const marks = [
     due,
     item.description ? el("span", { class: "kanban-badge kanban-badge-description", title: `Cette ${what} a une description` }, ["≡"]) : null,
     total ? el("span", { class: `kanban-badge kanban-badge-checklist${done === total ? " complete" : ""}`, title: "Checklists" }, [`${done}/${total}`]) : null,
     comments ? el("span", { class: "kanban-badge kanban-badge-comments", title: "Commentaires" }, [String(comments)]) : null,
+    notes ? el("span", { class: "kanban-badge kanban-badge-notes", title: "Notes liées" }, [`⧉ ${notes}`]) : null,
   ].filter(Boolean);
   return marks.length ? [el("div", { class: "kanban-badges" }, marks)] : [];
 }

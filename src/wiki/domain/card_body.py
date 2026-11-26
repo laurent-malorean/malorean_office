@@ -1,6 +1,6 @@
 """Le corps d'une carte : ce qu'une action du CRM écrit dans sa page. Le texte : la
-description, puis les checklists (une ou plusieurs), puis les commentaires (signés et datés par le wiki) ; et en propriétés,
-les tags (séparés par des virgules) et le rang (la place choisie dans la colonne)."""
+description, puis les checklists (une ou plusieurs), puis les commentaires (datés, sans auteur) ; et en propriétés,
+les tags (une liste) et le rang (la place choisie dans la colonne)."""
 
 from __future__ import annotations
 
@@ -50,7 +50,8 @@ class Checklist:
 
 @dataclass(frozen=True)
 class Comment:
-    author: str
+    """Un texte daté ajouté à une action : sans auteur (une seule personne l'écrit, format commun)."""
+
     date: str  # « AAAA-MM-JJ HH:MM »
     text: str
 
@@ -58,8 +59,9 @@ class Comment:
         text = clean_block(self.text)
         if not text:
             raise InvalidCard("un commentaire doit avoir un texte")
+        if not _DAY_TIME.match(self.date):
+            raise InvalidCard(f"date de commentaire invalide : {self.date} (au format 2026-10-26 09:30)")
         object.__setattr__(self, "text", text)
-        object.__setattr__(self, "author", " ".join(self.author.split()))
 
 
 def clean_tags(tags: tuple[str, ...], error: type[ValueError] = InvalidCard) -> tuple[str, ...]:
@@ -75,60 +77,19 @@ def clean_tags(tags: tuple[str, ...], error: type[ValueError] = InvalidCard) -> 
     return tuple(kept.values())
 
 
-class ForeignComment(InvalidCard):
-    """Le commentaire de quelqu'un d'autre ne se modifie ni ne se supprime (sauf avec sa carte)."""
-
-
-def sign_comment(stored: list[tuple[Comment, str]], comment: Comment, author: str, now: str) -> Comment:
-    """Le commentaire à enregistrer, rapproché de ceux déjà enregistrés (stored : le commentaire et ce qui le porte, le titre
-    de sa carte ; celui qu'on retrouve en est retiré). Inchangé : gardé tel quel. Neuf : signé author et daté now, quoi qu'en
-    dise qui enregistre. Modifié par son auteur : sa date reste. ForeignComment si c'est celui de quelqu'un d'autre."""
-    def take(match) -> Comment | None:
-        found = next((entry for entry in stored if match(entry[0])), None)
-        if found is None:
-            return None
-        stored.remove(found)
-        return found[0]
-
-    if take(lambda kept: kept == comment):
-        return comment
-    kept = take(lambda other: (other.author, other.date) == (comment.author, comment.date))
-    if kept is None:
-        return Comment(author, now, comment.text)
-    if kept.author != author:
-        raise ForeignComment(f"le commentaire de {kept.author} ne se modifie pas")
-    return Comment(author, kept.date, comment.text)
-
-
-def forbid_foreign_removals(stored: list[tuple[Comment, str]], author: str, still_there=lambda owner: True) -> None:
-    """Ce qu'il reste de stored n'a pas été retrouvé : ces commentaires disparaissent. ForeignComment si l'un est celui de
-    quelqu'un d'autre, sauf si ce qui le porte a disparu avec lui (still_there(porteur) faux : une carte supprimée)."""
-    for comment, owner in stored:
-        if comment.author != author and still_there(owner):
-            raise ForeignComment(f"le commentaire de {comment.author} ne se supprime pas")
-
-
-def sign_page_comments(before: tuple[Comment, ...], after: tuple[Comment, ...], author: str, now: str) -> tuple[Comment, ...]:
-    """Les commentaires d'une carte ou d'une action à enregistrer : ceux déjà là restent tels quels ; un nouveau est signé
-    author et daté now, quoi qu'en dise qui enregistre ; l'auteur modifie (sa date reste) ou supprime les siens.
-    ForeignComment si celui de quelqu'un d'autre change ou disparaît."""
-    stored = [(comment, "") for comment in before]
-    signed = tuple(sign_comment(stored, comment, author, now) for comment in after)
-    forbid_foreign_removals(stored, author)
-    return signed
-
-
 # --- Le texte de la page : description, checklists, commentaires ---
 
-_CHECKLIST_HEAD = re.compile(r"^####[ \t]+Checklist[ \t]*:[ \t]*(.+?)[ \t]*$", re.IGNORECASE)
+_CHECKLIST_HEAD = re.compile(r"^####[ \t]+(?:Liste à cocher|Checklist)[ \t]*:[ \t]*(.+?)[ \t]*$", re.IGNORECASE)  # « Checklist » : l'écriture d'avant
 _CHECKLIST_ITEM = re.compile(r"^[ \t]*[-*+][ \t]+\[([ xX])\][ \t]+(.+?)[ \t]*$")
 _COMMENTS_HEAD = re.compile(r"^####[ \t]+Commentaires[ \t]*$", re.IGNORECASE)
-_COMMENT_START = re.compile(r"^[-*+][ \t]+\*\*(.+?)\*\*[ \t]*·[ \t]*([^·]+?)[ \t]*·[ \t]?(.*)$")
+_DAY_TIME = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")
+_COMMENT_START = re.compile(r"^[-*+][ \t]+(\d{4}-\d{2}-\d{2} \d{2}:\d{2})[ \t]*·[ \t]?(.*)$")
+_OLD_COMMENT_START = re.compile(r"^[-*+][ \t]+\*\*(.+?)\*\*[ \t]*·[ \t]*(\d{4}-\d{2}-\d{2} \d{2}:\d{2})[ \t]*·[ \t]?(.*)$")  # l'écriture d'avant, avec auteur
 _INDENT = "  "
 
 
 def checklist_name(line: str) -> str | None:
-    """Le nom d'une checklist si la ligne est son titre (« #### Checklist : nom »)."""
+    """Le nom d'une checklist si la ligne est son titre (« #### Liste à cocher : nom »)."""
     match = _CHECKLIST_HEAD.match(line)
     return match[1] if match else None
 
@@ -144,15 +105,17 @@ def is_comments_head(line: str) -> bool:
 
 
 def comments_from(lines: list[str]) -> tuple[Comment, ...]:
-    """Les commentaires sous « #### Commentaires » : « - **auteur** · date · texte », les lignes suivantes d'un
-    commentaire en retrait. Un commentaire sans texte est ignoré."""
+    """Les commentaires sous « #### Commentaires » : « - date · texte », les lignes suivantes d'un commentaire en retrait
+    (celle d'avant, « - **auteur** · date · texte », se lit aussi : l'auteur est ignoré). Un commentaire sans texte est ignoré."""
     found: list[list] = []
     for line in lines:
         if match := _COMMENT_START.match(line):
-            found.append([match[1], match[2], [match[3]]])
+            found.append([match[1], [match[2]]])
+        elif match := _OLD_COMMENT_START.match(line):
+            found.append([match[2], [match[3]]])
         elif line.startswith(_INDENT) and found:
-            found[-1][2].append(line[len(_INDENT):])
-    return tuple(Comment(author, date, "\n".join(text)) for author, date, text in found if "".join(text).strip())
+            found[-1][1].append(line[len(_INDENT):])
+    return tuple(Comment(date, "\n".join(text)) for date, text in found if "".join(text).strip())
 
 
 def split_card_text(lines: list[str]) -> tuple[str, tuple[Checklist, ...], tuple[Comment, ...]]:
@@ -177,7 +140,7 @@ def split_card_text(lines: list[str]) -> tuple[str, tuple[Checklist, ...], tuple
 
 def checklist_markdown(checklist: Checklist) -> str:
     items = "".join(f"\n- [{'x' if item.done else ' '}] {item.text}" for item in checklist.items)
-    return f"#### Checklist : {checklist.name}{items}"
+    return f"#### Liste à cocher : {checklist.name}{items}"
 
 
 def comments_markdown(comments: tuple[Comment, ...]) -> str:
@@ -185,7 +148,7 @@ def comments_markdown(comments: tuple[Comment, ...]) -> str:
     lines = []
     for comment in comments:
         first, *rest = comment.text.split("\n")
-        lines.append(f"- **{comment.author}** · {comment.date} · {first}")
+        lines.append(f"- {comment.date} · {first}")
         lines += [f"{_INDENT}{line}" for line in rest]
     return "#### Commentaires\n" + "\n".join(lines) if comments else ""
 
@@ -205,12 +168,12 @@ def split_card_body(body: str) -> tuple[str, tuple[Checklist, ...], tuple[Commen
 # --- Les propriétés : tags et rang ---
 
 
-def tags_value(tags: tuple[str, ...]) -> str:
-    return ", ".join(tags)
-
-
-def tags_from(value: str) -> tuple[str, ...]:
-    return tuple(tag.strip() for tag in value.split(",") if tag.strip())
+def tags_from(value: str | list | tuple | None) -> tuple[str, ...]:
+    """Les tags écrits dans la page : une liste (l'écriture actuelle) ou un texte séparé par des virgules (celle d'avant)."""
+    if value is None:
+        return ()
+    items = value.split(",") if isinstance(value, str) else [str(item) for item in value]
+    return tuple(item.strip() for item in items if item.strip())
 
 
 def rank_value(rank: int | None) -> str:

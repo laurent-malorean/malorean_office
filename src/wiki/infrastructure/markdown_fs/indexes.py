@@ -20,8 +20,9 @@ from pathlib import Path
 from wiki.application.ports import PageNotFound
 from wiki.domain.search import normalize
 from wiki.domain.model import InvalidPageId, Page, PageId, PageSummary, PageText, file_links, linked_pages, page_text
-from wiki.infrastructure.markdown_fs.files import WikiFiles, _EXTENSION, _read_page, _title, _write_atomically
-from wiki.infrastructure.markdown_fs.markdown_parser import split_front_matter
+from wiki.domain.crm import FICHE_FOLDERS
+from wiki.infrastructure.markdown_fs.files import WikiFiles, _EXTENSION, _read_page, _write_atomically
+from wiki.infrastructure.markdown_fs.title_line import title_of_file
 from wiki.infrastructure.watched_file import file_stamp
 
 _INDEX_FOLDER = ".index"  # dans le dossier du workspace, à côté de son wiki
@@ -288,6 +289,13 @@ class IndexFiles(WikiFiles):
                     and (not (entry.is_symlink() or folder_is_link) or self._is_inside_root(child))
                 ):
                     visit(child, page_id.child(child.stem), entry.stat())
+                elif entry.name in FICHE_FOLDERS and entry.is_dir(follow_symlinks=False) and not (folder / f"{entry.name}{_EXTENSION}").exists():
+                    visit_fiches(child, page_id.child(entry.name))  # un dossier de fiches n'a pas de page
+
+        def visit_fiches(folder: Path, folder_id: PageId) -> None:
+            for entry in sorted(os.scandir(folder), key=lambda entry: entry.name):
+                if entry.name.endswith(_EXTENSION) and not entry.name.startswith(".") and entry.is_file() and not entry.is_symlink():
+                    visit(Path(entry.path), folder_id.child(Path(entry.path).stem), entry.stat())
 
         main_file = directory / f"{main_page.segments[0]}{_EXTENSION}"
         if not self._is_inside_root(main_file):
@@ -311,5 +319,4 @@ def _head_title(path: Path) -> str:
         head = file.read(_HEAD)
         if head.startswith("---") and "\n---" not in head[3:]:
             head += file.read()  # en-tête plus long que le début lu : le fichier entier
-    meta, _ = split_front_matter(head)
-    return _title(meta, path)
+    return title_of_file(head, path.stem)

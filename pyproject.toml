@@ -22,6 +22,7 @@ dependencies = [
 wiki = "wiki.main:run"
 wiki-compte = "wiki.accounts_cli:main"
 wiki-cle = "wiki.keys_cli:main"
+wiki-convertir = "wiki.convert_cli:main"
 
 [build-system]
 requires = ["uv_build>=0.11.26,<0.12.0"]

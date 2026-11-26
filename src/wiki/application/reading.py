@@ -6,7 +6,8 @@ from __future__ import annotations
 from collections.abc import Collection
 from dataclasses import dataclass
 
-from wiki.application.ports import WorkspaceRepository
+from wiki.application.ports import PageNotFound, WorkspaceRepository
+from wiki.domain.crm import is_fiche_folder
 from wiki.domain.model import (
     Page,
     PageId,
@@ -127,12 +128,18 @@ class OpenPage:
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
 
+    def _ancestor(self, workspace: str, page_id: PageId) -> PageSummary | None:
+        """Un ancêtre du fil d'Ariane ; None pour un dossier de fiches, qui n'a pas de page."""
+        try:
+            return self._repository.get_page(workspace, page_id).summary
+        except PageNotFound:
+            if is_fiche_folder(page_id):
+                return None
+            raise
+
     def __call__(self, workspace: str, page_id: PageId) -> PageView:
         page = self._repository.get_page(workspace, page_id)
-        ancestors = tuple(
-            self._repository.get_page(workspace, ancestor).summary
-            for ancestor in page_id.lineage[:-1]
-        )
+        ancestors = tuple(a for a in (self._ancestor(workspace, ancestor) for ancestor in page_id.lineage[:-1]) if a)
         children = tuple(_children(self._repository, workspace, page))
         linked = page_links(page.blocks)
         return PageView(

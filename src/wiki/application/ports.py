@@ -262,9 +262,9 @@ class PageStore(Protocol):
         ...
 
     def write_property(
-        self, workspace: str, page_id: PageId, name: str, value: str | None, expected_version: str
+        self, workspace: str, page_id: PageId, name: str, value: str | list[str] | None, expected_version: str
     ) -> PageSource:
-        """Ajoute ou change une propriété texte, ou la retire (value None) ; VersionConflict comme write_source."""
+        """Ajoute ou change une propriété (un texte, ou une liste), ou la retire (value None) ; VersionConflict comme write_source."""
         ...
 
     def create_page(

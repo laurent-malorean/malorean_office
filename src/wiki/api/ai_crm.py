@@ -21,9 +21,10 @@ from wiki.application.crm import (
     OpenPerson,
 )
 from wiki.application.clock import SYSTEM_CLOCK
+from wiki.application.crm_person import AssignPersons
 from wiki.application.crm_urgency import ActionUrgency, Urgency
 from wiki.application.ports import Clock, WorkspaceRepository
-from wiki.domain.crm import CRM_TYPE, NODATA
+from wiki.domain.crm import CRM_TYPE
 from wiki.domain.model import TYPE_PROPERTY, PageId, PageSummary
 
 STATUS_FIELD = ("Un statut du CRM : TODO, ses étapes (Progress et WaitingFor tant qu'il n'a pas choisi les siennes ; read_crm les donne dans "
@@ -35,10 +36,20 @@ class AiFiche(BaseModel):
     title: str
 
 
+class AiActionPerson(BaseModel):
+    page: str = Field(description="La page de la personne : pour read_crm_person.")
+    title: str
+    company: str = Field(description="Son entreprise au moment où elle a été donnée à l'action (NODATA : sans entreprise).")
+
+
+class AiActionNote(BaseModel):
+    title: str
+    page: str | None = Field(None, description="La page de la note si une note du workspace porte ce titre.")
+
+
 class AiAction(BaseModel):
     page: str = Field(description="La page de l'action : pour update_crm_action.")
     title: str
-    direction: str = Field(description="IN : vient de la personne vers nous ; OUT : de nous vers elle ; vide : sans sens.")
     status: str = Field(description=STATUS_FIELD)
     date: str = Field(description="AAAA-MM-JJ : à faire (en cours) ou faite (terminée).")
     late_days: int = Field(description="Jours de retard : 0 si elle n'est pas en retard (en cours et datée d'avant aujourd'hui).")
@@ -47,10 +58,8 @@ class AiAction(BaseModel):
     description: str
     color: str = Field(description="Sa couleur, parmi celles des projets ; vide : sans couleur.")
     tags: list[str] = Field(description="Ses tags : des mots courts, plusieurs par action.")
-    author: str
-    company: str = Field(description="L'entreprise de la personne au moment de l'action (NODATA : sans entreprise).")
-    person: str | None = Field(None, description="Le nom de sa personne (dans read_crm).")
-    person_page: str | None = None
+    notes: list[AiActionNote] = Field(description="Ses notes liées (titres de notes du workspace).")
+    persons: list[AiActionPerson] = Field(description="Ses personnes (zéro, une ou plusieurs), chacune avec son entreprise du moment.")
 
 
 class AiPersonLine(BaseModel):
@@ -112,13 +121,14 @@ class AiCompany(BaseModel):
     former: list[AiCompanyPerson] = Field(description="Les anciens contacts de l'entreprise.")
 
 
-def _action(entry: ActionEntry, titles: Mapping[str, str], urgency: Urgency, person: PageSummary | None = None) -> AiAction:
+def _action(entry: ActionEntry, urgency: Urgency) -> AiAction:
     a = entry.action
     return AiAction(
-        page=str(entry.id), title=a.title, direction=a.direction, status=a.status, date=a.date, late_days=urgency.late_days,
+        page=str(entry.id), title=a.title, status=a.status, date=a.date, late_days=urgency.late_days,
         due_today=urgency.due_today, channel=a.channel,
-        description=a.description, color=a.color, tags=list(a.tags), author=a.author, company=titles.get(a.company, a.company) or NODATA,
-        person=person.title if person else None, person_page=str(person.id) if person else None,
+        description=a.description, color=a.color, tags=list(a.tags),
+        persons=[AiActionPerson(page=str(p.page.id), title=p.page.title, company=p.company) for p in entry.persons],
+        notes=[AiActionNote(title=n.title, page=str(n.page) if n.page else None) for n in entry.notes],
     )
 
 
@@ -134,13 +144,14 @@ class AiCrmTools:
         self._change_company = ChangeCompany(repository)
         self._add_action = AddAction(repository)
         self._change_action = ChangeAction(repository)
+        self._assign_persons = AssignPersons(repository)
 
     def create_crm(self, workspace: str, parent: PageId, title: str, section: str | None) -> PageSummary:
         return self._create_at_end(workspace, parent, title, "", {TYPE_PROPERTY: CRM_TYPE}, section).page
 
     def read_crm(self, workspace: str, crm: PageId) -> AiCrm:
         view = self._open_crm(workspace, crm)
-        actions = [_action(a, view.company_titles, self._urgency.of(a.action), a.person) for a in view.actions]
+        actions = [_action(a, self._urgency.of(a.action)) for a in view.actions]
         late, due_today = self._urgency.counts(a.action for a in view.actions)
         return AiCrm(
             workspace=workspace, page=str(crm), title=view.page.title,
@@ -157,17 +168,16 @@ class AiCrmTools:
             workspace=workspace, page=str(person), title=view.page.title, crm=str(view.crm.id), company=view.company,
             fields=dict(view.fields), notes=view.notes,
             career=[AiCareerStep(company=s.company, start=s.start, end=s.end) for s in view.career],
-            actions=[_action(a, view.company_titles, self._urgency.of(a.action)) for a in view.actions],
+            actions=[_action(a, self._urgency.of(a.action)) for a in view.actions],
             same_email=[AiFiche(page=str(p.id), title=p.title) for p in view.same_email],
         )
 
     def read_company(self, workspace: str, company: PageId) -> AiCompany:
         view = self._open_company(workspace, company)
-        titles = {company.segments[-1]: view.page.title}
 
         def person(p) -> AiCompanyPerson:
             return AiCompanyPerson(page=str(p.page.id), title=p.page.title, function=p.function,
-                                   actions=[_action(a, titles, self._urgency.of(a.action)) for a in p.actions])
+                                   actions=[_action(a, self._urgency.of(a.action)) for a in p.actions])
 
         return AiCompany(
             workspace=workspace, page=str(company), title=view.page.title, crm=str(view.crm.id), fields=dict(view.fields),
@@ -183,8 +193,12 @@ class AiCrmTools:
     def change_company(self, workspace: str, person: PageId, company: PageId | None, day: str | None) -> str:
         return self._change_company(workspace, person, company, day)
 
-    def add_action(self, workspace: str, person: PageId, author: str, **fields) -> PageSummary:
-        return self._add_action(workspace, person, NewAction(**fields | {"tags": tuple(fields.get("tags", ()))}), author)
+    def add_action(self, workspace: str, crm: PageId, **fields) -> PageSummary:
+        given = fields | {"tags": tuple(fields.get("tags", ())), "persons": tuple(fields.get("persons", ())), "notes": tuple(fields.get("notes", ()))}
+        return self._add_action(workspace, crm, NewAction(**given))
 
-    def update_action(self, workspace: str, action: PageId, **changes) -> str:
-        return self._change_action(workspace, action, **changes)
+    def update_action(self, workspace: str, action: PageId, persons: list[PageId] | None = None, **changes) -> str:
+        version = self._change_action(workspace, action, **changes)
+        if persons is None:
+            return version
+        return self._assign_persons(workspace, action, persons, version)

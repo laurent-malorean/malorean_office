@@ -34,7 +34,7 @@ from wiki.application.imports import ImportPageAtEnd, ImportPdfAtEnd, SetTranscr
 from wiki.application.reading import GetPageTree, ListWorkspaces, OpenPage, SearchPages
 from wiki.application.trash import DeletePage, RestorePage
 from wiki.application.writing import MovePage
-from wiki.api.mcp_common import OVERWRITE, READ, WRITE, allowed_workspaces, author, parse, run, target
+from wiki.api.mcp_common import OVERWRITE, READ, WRITE, allowed_workspaces, parse, run, target
 
 
 class WorkspaceList(BaseModel):
@@ -121,7 +121,7 @@ def register_writing_tools(server: MCPServer, repository: WorkspaceRepository) -
         workspace: str, page: str, markdown: str, ctx: Context, section: str | None = None
     ) -> Saved:
         name = target(ctx, workspace)
-        return run(lambda: saved(name, page, append(name, parse(page), markdown, section, author(ctx))))
+        return run(lambda: saved(name, page, append(name, parse(page), markdown, section)))
 
 
 def register_editing_tools(server: MCPServer, repository: WorkspaceRepository) -> None:
@@ -136,14 +136,14 @@ def register_editing_tools(server: MCPServer, repository: WorkspaceRepository) -
                  "le titre est absent ou en double.", annotations=OVERWRITE)
     def replace_section(workspace: str, page: str, section: str, markdown: str, ctx: Context) -> Saved:
         name = target(ctx, workspace)
-        return run(lambda: saved(name, page, replace_in_section(name, parse(page), section, markdown, author(ctx))))
+        return run(lambda: saved(name, page, replace_in_section(name, parse(page), section, markdown)))
 
     @server.tool(description="Remplace tout le contenu d'une page (sans le titre). Lire la page d'abord (read_page) "
                  "et donner sa version : si la page a changé entre-temps, c'est refusé et il faut la relire.",
                  annotations=OVERWRITE)
     def replace_page(workspace: str, page: str, markdown: str, version: str, ctx: Context) -> Saved:
         name = target(ctx, workspace)
-        return run(lambda: saved(name, page, replace(name, parse(page), markdown, version, author(ctx))))
+        return run(lambda: saved(name, page, replace(name, parse(page), markdown, version)))
 
     @server.tool(description="Ajoute ou change une propriété texte d'une page (par exemple « source » : l'adresse "
                  "d'où vient le contenu), ou la retire avec value à null. Le reste de la page ne change pas.",

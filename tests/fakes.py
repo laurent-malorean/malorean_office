@@ -5,6 +5,7 @@ import re
 from dataclasses import replace
 
 from wiki.application.ports import LinkFix
+from wiki.domain.crm import FICHE_FOLDERS
 from wiki.application.ports import AlreadyExists, AttachmentNotFound, AttachmentTooLarge, PageNotFound, TrashEntryNotFound, VersionConflict, WorkspaceNotFound
 from wiki.infrastructure.markdown_fs.page_formats import PAGE_FORMATS
 from wiki.domain.model import InvalidPageId, Page, check_move, PageId, PageLink, PageText, linked_pages, page_text, PageSource, PageSummary, Paragraph, Property, Span, TrashEntry, Workspace
@@ -34,7 +35,16 @@ class InMemoryWorkspaceRepository:
         self._pages[(workspace, pid)] = Page(pid, page.title, blocks)
 
     def page_exists(self, workspace: str, page_id: PageId) -> bool:
-        return (workspace, page_id) in self._pages
+        return (workspace, page_id) in self._pages or self._is_fiche_folder(workspace, page_id) and self.has_children(workspace, page_id)
+
+    def _is_fiche_folder(self, workspace: str, page_id: PageId) -> bool:
+        """Un dossier de fiches d'un CRM n'est pas une page : sous son CRM, il existe tant qu'il a des fiches."""
+        return page_id.parent is not None and page_id.segments[-1] in FICHE_FOLDERS and (workspace, page_id.parent) in self._pages \
+            and (workspace, page_id) not in self._pages
+
+    def _check_container(self, workspace: str, page_id: PageId) -> None:
+        if not self._is_fiche_folder(workspace, page_id):
+            self.get_page(workspace, page_id)
 
     def list_workspaces(self) -> list[Workspace]:
         return sorted(self._workspaces.values(), key=lambda w: w.name)
@@ -56,14 +66,14 @@ class InMemoryWorkspaceRepository:
         return replace(page, version=_version(markdown), markdown=markdown)
 
     def list_children(self, workspace: str, page_id: PageId) -> list[PageSummary]:
-        self.get_page(workspace, page_id)
+        self._check_container(workspace, page_id)
         return sorted(
             (p.summary for (ws, pid), p in self._pages.items() if ws == workspace and pid.parent == page_id),
             key=lambda s: s.title,
         )
 
     def has_children(self, workspace: str, page_id: PageId) -> bool:
-        self.get_page(workspace, page_id)
+        self._check_container(workspace, page_id)
         return any(ws == workspace and pid.parent == page_id for ws, pid in self._pages)
 
     def has_branches(self, workspace: str, page_id: PageId) -> bool:
@@ -171,7 +181,7 @@ class InMemoryWorkspaceRepository:
         kept = [p for p in page.properties if p.name != name]
         if value is not None:
             existing = [i for i, p in enumerate(page.properties) if p.name == name]
-            kept.insert(existing[0] if existing else len(kept), Property(name, value))
+            kept.insert(existing[0] if existing else len(kept), Property(name, ", ".join(value) if isinstance(value, list) else value))
         self._pages[(workspace, page_id)] = replace(page, properties=tuple(kept))
         self._sources[(workspace, page_id)] = self._sources.get((workspace, page_id), "") + " "
         return self.read_source(workspace, page_id)
@@ -193,10 +203,10 @@ class InMemoryWorkspaceRepository:
 
     def create_page(self, workspace: str, page_id: PageId, title: str, markdown: str = "", properties=None) -> None:
         if page_id.parent is not None:
-            self.get_page(workspace, page_id.parent)
+            self._check_container(workspace, page_id.parent)
         if (workspace, page_id) in self._pages:
             raise AlreadyExists(page_id.segments[-1])
-        props = tuple(Property(k, v) for k, v in (properties or {}).items())
+        props = tuple(Property(k, ", ".join(v) if isinstance(v, list) else v) for k, v in (properties or {}).items())
         self._pages[(workspace, page_id)] = Page(page_id, title, (), properties=props)
         if markdown:
             self._sources[(workspace, page_id)] = markdown

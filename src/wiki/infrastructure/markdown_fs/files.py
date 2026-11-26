@@ -14,10 +14,12 @@ from pathlib import Path
 from typing import Any
 
 from wiki.application.ports import AlreadyExists, InvalidWorkspace, PageNotFound, VersionConflict, WorkspaceNotFound
+from wiki.domain.crm import is_fiche_folder
 from wiki.domain.model import Page, PageId, PageSource, Workspace
 from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_title
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter
 from wiki.infrastructure.markdown_fs.page_links import resolve_href
+from wiki.infrastructure.markdown_fs.title_line import split_title, title_of_file
 from wiki.infrastructure.watched_file import file_stamp
 
 _EXTENSION = ".md"
@@ -153,12 +155,21 @@ class WikiFiles:
         workspace_entity = self._load_workspace(directory)
         if page_id.segments[0] != workspace_entity.main_page.segments[0]:
             raise PageNotFound(str(page_id))
-        # Chaque ancêtre doit exister : un dossier sans page du même nom est ignoré.
+        # Chaque ancêtre doit exister : un dossier sans page du même nom est ignoré, sauf un dossier de fiches d'un CRM
+        # (entreprises, personnes, actions, projets), qui n'a pas de page.
         for ancestor in page_id.lineage:
             path = directory.joinpath(*ancestor.segments).with_suffix(_EXTENSION)
-            if not path.is_file() or not self._is_inside_root(path):
+            if (not path.is_file() or not self._is_inside_root(path)) and (ancestor == page_id or not is_fiche_folder(ancestor)):
                 raise PageNotFound(str(page_id))
         return path
+
+    def _folder_of(self, workspace: str, page_id: PageId) -> Path:
+        """Le dossier des enfants d'une page, ou d'un dossier de fiches (qui n'a pas de page : le dossier existe quand même,
+        ou naît avec sa première fiche)."""
+        if is_fiche_folder(page_id):
+            self._page_file(workspace, page_id.parent)  # son CRM existe
+            return directory_of(self._workspace_dir(workspace), page_id)
+        return self._page_file(workspace, page_id).with_suffix("")
 
     def _is_inside_root(self, path: Path) -> bool:
         return path.resolve().is_relative_to(self._root)
@@ -181,7 +192,7 @@ class WikiFiles:
             return page.title
         title = memory.titles.get((path, page_id), stamp)
         if title is None:
-            title = _title(_read_meta(path), path)
+            title = title_of_file(path.read_text(encoding="utf-8"), path.stem)
             memory.titles.put((path, page_id), stamp, title)
         return title
 
@@ -207,8 +218,9 @@ class WikiFiles:
 def _read_page(path: Path, page_id: PageId) -> Page:
     raw = path.read_bytes()
     meta, body = split_front_matter(raw.decode("utf-8"))
+    title, body = split_title(meta, body, path.stem)
     blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_href(page_id, href))
-    return Page(page_id, _title(meta, path), blocks, _version(raw), chunks, body, read_properties(meta))
+    return Page(page_id, title, blocks, _version(raw), chunks, body, read_properties(meta))
 
 
 def _version(raw: bytes) -> str:
@@ -226,11 +238,5 @@ def _is_page_file(path: Path) -> bool:
     return path.is_file() and path.suffix == _EXTENSION and not path.name.startswith(".")
 
 
-def _read_meta(path: Path) -> dict:
-    meta, _ = split_front_matter(path.read_text(encoding="utf-8"))
-    return meta
-
-
-def _title(meta: dict, path: Path) -> str:
-    title = meta.get("title")
-    return str(title) if title else path.stem
+def directory_of(wiki_directory: Path, page_id: PageId) -> Path:
+    return wiki_directory.joinpath(*page_id.segments)

@@ -283,3 +283,19 @@ def test_the_pages_that_have_a_sub_page_of_a_given_name_with_sub_pages_of_its_ow
     assert repo.pages_with_folder("doc", "architecture") == [DOC]  # « architecture » a une sous-page : c'est un dossier
     assert repo.pages_with_folder("doc", "api") == []  # « api » n'a pas de sous-page
     assert repo.pages_with_folder("doc", "absent") == []
+
+
+def test_a_fiche_of_a_crm_lives_in_a_folder_that_is_not_a_page(repo):
+    clients, person = PageId.parse("doc/clients"), PageId.parse("doc/clients/personnes/jean")
+    repo.create_page("doc", clients, "Clients", "", {"type": "crm"})
+    assert not repo.page_exists("doc", person.parent)
+
+    repo.create_page("doc", person, "Jean", "", {"type": "crm-personne"})
+
+    assert repo.page_exists("doc", person.parent)
+    assert titles(repo.list_children("doc", person.parent)) == ["Jean"]
+    with pytest.raises(PageNotFound):
+        repo.get_page("doc", person.parent)
+    entry = repo.trash_page("doc", person)
+    repo.restore_page("doc", entry.id, person.parent)
+    assert repo.get_page("doc", person).title == "Jean"

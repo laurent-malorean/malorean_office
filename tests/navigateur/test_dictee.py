@@ -66,7 +66,7 @@ def saved_in(wiki, folder, wanted):
 def test_the_description_of_an_action_is_dictated_live_then_saved(wiki):
     wiki.page.add_init_script(FAUSSE_VOIX)
     page = open_jean(wiki)
-    page.get_by_role("button", name="Nouvelle action OUT").click()
+    page.get_by_role("button", name="Nouvelle action").click()
     description = page.get_by_label("Description")
 
     page.get_by_role("button", name="Dicter").click()
@@ -90,7 +90,7 @@ def test_the_description_of_an_action_is_dictated_live_then_saved(wiki):
 def test_the_dictated_text_goes_where_the_caret_is_and_replaces_the_selection(wiki):
     wiki.page.add_init_script(FAUSSE_VOIX)
     page = open_jean(wiki)
-    page.get_by_role("button", name="Nouvelle action OUT").click()
+    page.get_by_role("button", name="Nouvelle action").click()
     description = page.get_by_label("Description")
     description.fill("début fin")
     description.evaluate("(t) => t.setSelectionRange(5, 5)")
@@ -108,7 +108,7 @@ def test_the_state_of_the_dictation_is_shown_under_the_field(wiki):
     """Un message en bas de l'écran peut être caché par le clavier d'un téléphone : l'état est sous le champ."""
     wiki.page.add_init_script(FAUSSE_VOIX)
     page = open_jean(wiki)
-    page.get_by_role("button", name="Nouvelle action OUT").click()
+    page.get_by_role("button", name="Nouvelle action").click()
     status = page.locator(".dictation-status")
 
     page.get_by_role("button", name="Dicter").click()
@@ -126,7 +126,7 @@ def test_a_microphone_that_never_opens_says_what_to_check(wiki):
     wiki.page.clock.install()
     wiki.page.add_init_script(FAUSSE_VOIX)
     page = open_jean(wiki)
-    page.get_by_role("button", name="Nouvelle action OUT").click()
+    page.get_by_role("button", name="Nouvelle action").click()
 
     page.get_by_role("button", name="Dicter").click()
     page.clock.fast_forward(7000)
@@ -138,7 +138,7 @@ def test_a_microphone_that_never_opens_says_what_to_check(wiki):
 def test_a_refused_dictation_stays_written_under_the_field(wiki):
     wiki.page.add_init_script(FAUSSE_VOIX)
     page = open_jean(wiki)
-    page.get_by_role("button", name="Nouvelle action OUT").click()
+    page.get_by_role("button", name="Nouvelle action").click()
 
     page.get_by_role("button", name="Dicter").click()
     page.evaluate("() => window.__voix.refuser('service-not-allowed')")
@@ -150,7 +150,7 @@ def test_a_refused_dictation_stays_written_under_the_field(wiki):
 def test_a_refused_dictation_says_what_to_do_and_the_button_comes_back(wiki):
     wiki.page.add_init_script(FAUSSE_VOIX)
     page = open_jean(wiki)
-    page.get_by_role("button", name="Nouvelle action OUT").click()
+    page.get_by_role("button", name="Nouvelle action").click()
 
     page.get_by_role("button", name="Dicter").click()
     page.evaluate("() => window.__voix.refuser('service-not-allowed')")
@@ -162,7 +162,7 @@ def test_a_refused_dictation_says_what_to_do_and_the_button_comes_back(wiki):
 def test_without_speech_recognition_in_the_browser_there_is_no_microphone_button(wiki):
     wiki.page.add_init_script(SANS_VOIX)
     page = open_jean(wiki)
-    page.get_by_role("button", name="Nouvelle action OUT").click()
+    page.get_by_role("button", name="Nouvelle action").click()
 
     expect(page.get_by_label("Description")).to_be_visible()
     expect(page.get_by_role("button", name="Dicter")).to_have_count(0)

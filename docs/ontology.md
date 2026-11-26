@@ -61,40 +61,42 @@ Code : `MindMap`, `Root`, `Node`.
 | **Kanban** | L'onglet d'un CRM qui montre ses actions en colonnes, une par statut (TODO, ses étapes, Done, Cancel). Ce n'est **pas** un type de page : le type de page « Kanban » d'avant est retiré, le CRM le remplace. | — |
 | **Ancienne page Kanban** | Une page d'un tableau Kanban d'avant (ou d'une de ses cartes) : elle s'ouvre comme une page ordinaire, son texte et ses propriétés tels quels, ses cartes en sous-pages ; rien n'est perdu. | — |
 | **Carte** | Une action, telle qu'elle se montre dans une colonne du Kanban d'un CRM. | — |
-| **Colonne** | Un statut du CRM, dans le Kanban. Les étapes changent en donnant la liste voulue, chacune avec le nom qu'elle portait. | `ColumnChange`, `ColumnPlan` |
+| **Colonne** | Un statut du CRM, dans le Kanban. Les étapes changent en donnant la liste voulue, chacune avec le nom qu'elle portait. Une colonne terminée (Done, Cancel) montre ses 10 plus récentes ; « Afficher 10 de plus (N restantes) » en montre davantage. | `ColumnChange`, `ColumnPlan` |
 | **Corps d'une action** | Ce qu'une action écrit dans le texte de sa page : la description, puis les checklists, puis les commentaires ; et ses tags et son rang en propriétés. Un corps invalide (commentaire vide, checklist sans nom) est refusé. | `card_body`, `split_card_body`, `InvalidCard` |
-| **Tag** | Un mot court sur une action du CRM, plusieurs par action ; sa couleur est tirée de son nom (la même partout). Se crée en l'ajoutant ; filtre le Kanban et « Ma semaine » d'un CRM. | `Action.tags` |
-| **Checklist** | Des éléments à cocher, sur une action du CRM : un nom et des éléments, chacun coché ou non. Une action peut en avoir plusieurs. | `Checklist` |
-| **Commentaire** | Texte **signé et daté par le wiki**, jamais au nom d'un autre, sur une action du CRM : le plus récent d'abord, l'auteur modifie et supprime les siens seulement. | `Comment` |
+| **Tag** | Un mot court sur une action du CRM, plusieurs par action ; sa couleur est tirée de son nom (la même partout). Se crée en l'ajoutant ; filtre le Kanban et « Ma semaine » d'un CRM. Écrit en liste dans la page (`tags: [a, b]`). Le CRM, une entreprise, une personne et un projet en portent aussi (`ChangeTags`) ; un bouton par tag filtre les onglets Personnes, Entreprises et Projets, comme le Kanban filtre les actions. | `Action.tags`, `ChangeTags` |
+| **Checklist** | Des éléments à cocher, sur une action du CRM : un nom et des éléments, chacun coché ou non. Une action peut en avoir plusieurs. Écrite `#### Liste à cocher : nom` dans la page (l'ancien `#### Checklist : nom` est lu aussi). | `Checklist` |
+| **Commentaire** | Un texte **daté**, **sans auteur**, ajouté à une action du CRM : le plus récent d'abord ; on modifie et supprime n'importe lequel (une seule personne écrit, comme dans MALOREAN_NOTES). Écrit `- AAAA-MM-JJ HH:MM · texte` dans la page de l'action. | `Comment` |
 | **Lien dans un commentaire** | Une adresse internet (http ou https) écrite dans un commentaire, seule, entre `<` `>` ou en `[texte](adresse)` : elle s'affiche comme un lien cliquable, qui s'ouvre dans un nouvel onglet ; le reste du commentaire s'affiche tel qu'écrit. | `commentParts` (interface) |
 
 **Pourquoi le type de page Kanban a été retiré** : le Kanban d'un CRM faisait déjà tout ce que faisait un tableau Kanban (colonnes, cartes rangées à la main, couleur, tags, checklists, commentaires, ajout rapide, action sans personne ni sens). Deux modules presque identiques, c'étaient deux façons de faire la même chose, deux codes à tenir à jour et deux comportements qui finissaient par diverger. On garde le seul CRM : un tableau de tâches est un CRM dont les actions n'ont ni personne ni sens. Rien n'est converti : une ancienne page Kanban reste lisible comme une page ordinaire.
 
-Code : `sign_page_comments` signe les commentaires d'une action ; `order_pages` range les actions d'une colonne. `checked_page` vérifie qu'une page est du type attendu (CRM, fiche, projet) ; `card_entries` lit les actions d'un CRM, en laissant de côté celles rendues illisibles ou supprimées pendant la lecture.
+Code : `order_pages` range les actions d'une colonne. `checked_page` vérifie qu'une page est du type attendu (CRM, fiche, projet) ; `card_entries` lit les actions d'un CRM, en laissant de côté celles rendues illisibles ou supprimées pendant la lecture.
 
 
 ### CRM
 | Concept | Définition |
 |---|---|
 | **CRM** | Type de page. Le suivi des entreprises, des personnes et des actions échangées avec elles. Un workspace peut en avoir plusieurs, indépendants. |
-| **Fiche** | Une page d'un CRM : entreprise, personne ou action. Une page par fiche, rangée dans le dossier de sa sorte. |
-| **Dossier** (de fiches) | Page d'un CRM qui range les fiches d'une sorte : Entreprises, Personnes, Actions. |
+| **Fiche** | Une page d'un CRM : entreprise, personne, action ou projet. Une page par fiche, rangée dans le dossier de sa sorte. Son **titre** est le premier titre `#` de son texte (pas une propriété) ; le **texte** est ce qui suit. |
+| **Dossier** (de fiches) | Le dossier d'un CRM qui range les fiches d'une sorte : entreprises, personnes, actions, projets. Ce n'est **pas** une page : aucun fichier ne le représente, il naît avec sa première fiche. Les anciens dossiers-pages (`crm-dossier`) restent lus, jamais recréés. | `FOLDER_TYPE` (ancien) |
+| **Format commun** | Le contrat de fichiers d'un CRM, partagé avec MALOREAN_NOTES : un dossier de CRM copié de l'un à l'autre marche sans conversion. Décrit dans `docs/format-crm.md`, avec un dossier d'exemple commun (`tests/fixtures/crm-iso/`) et un test de conformité. La référence est le format de MALOREAN_NOTES. | — |
 | **Entreprise** | Une organisation. Son nom est unique dans le CRM. |
 | **NODATA** | L'absence d'entreprise. Ce n'est **pas** une fiche : toujours présente, ni renommée ni supprimée. |
-| **Personne** | Quelqu'un, rattaché à **une** entreprise à la fois (NODATA sinon). Son nom est unique dans le CRM. |
+| **Personne** | Quelqu'un, rattaché à **une** entreprise à la fois (NODATA sinon). Son nom est unique dans le CRM. Supprimée, elle va à la corbeille et est retirée de ses actions, qui restent (la restaurer ne la remet pas dans ses actions). | `DeletePerson` |
 | **Parcours** | Les entreprises par lesquelles une personne est passée, avec leurs dates. |
 | **Passage** | Un élément du parcours : une entreprise, du … au … (fin vide : elle y est encore). |
-| **Action** | Un échange entre nous et **une personne précise**, facultative (une action peut n'avoir personne, et la recevoir ou la perdre après coup, `AssignPerson`) : sens (facultatif), statut, date, titre, canal, description, couleur (facultative), tags, checklists, commentaires. Auteur et entreprise sont fixés par le wiki. |
+| **Action** | Un échange ou une tâche : ce qu'on a à faire, ou qu'on a fait, avec **zéro, une ou plusieurs personnes** (on en donne et on en retire après coup, `AssignPersons`) : statut, date, titre, canal, description, couleur (facultative), tags, checklists, commentaires. L'entreprise de chaque personne est celle du moment où elle a été donnée. |
+| **Personnes d'une action** | Les personnes de l'action, sans doublon, chacune avec **son entreprise du moment**. Une action sans personne est dans NODATA. Écrites `personnes: ['[[jean-dupont]] · [[acme]]', '[[marie-durand]]']` ; sans « · », la personne était dans NODATA. Une personne supprimée du CRM n'est plus montrée. | `Action.persons`, `ActionPerson`, `ActionPersonLine` |
+| **Entreprise du moment** | L'entreprise qu'avait une personne quand elle a été donnée à l'action (NODATA sinon) : elle ne change pas quand la personne change d'entreprise, ni quand l'entreprise est supprimée. | `ActionPerson.company` |
+| **Note liée** | Une note (page ordinaire) du workspace à laquelle une action renvoie, par son titre. Se lie et se délie depuis la fenêtre de l'action (recherche de notes) ; la carte en dit le nombre ; une note liée sans page reste liée. Écrite `notes: ['[[titre]]']`. | `Action.notes`, `ActionNoteLine` |
 | **Étape** (d'un CRM) | Une colonne du Kanban du CRM entre TODO et Done ; chaque CRM a les siennes (Progress et WaitingFor tant qu'il n'a pas choisi). TODO, Done et Cancel sont fixes ; seules Done et Cancel terminent une action. Une étape renommée garde ses actions ; une étape retirée renvoie les siennes en TODO. | `check_steps`, `statuses_of`, `ColumnChange`, `ChangeSteps`, `InvalidSteps` |
 | **Rang** (d'une action) | Sa place choisie à la main dans la colonne de son statut du Kanban. Les actions classées passent avant les autres (rangées par date) ; changer de statut l'efface. | `Action.rank`, `OrderActions` |
-| **Sens** | **IN** : de la personne vers nous. **OUT** : de nous vers la personne. Facultatif : une action peut n'avoir **aucun sens** (« sans sens »), le choix par défaut à sa création. | `Action.direction` (vide : sans sens) |
 | **Statut** | TODO, Progress, WaitingFor, Done, Cancel. On passe librement de l'un à l'autre. |
 | **Date** (d'une action) | Pour une action en cours, la date où elle est à faire (la date butoir) ; pour une action terminée, le jour où elle a été faite. | `Action.date` |
 | **En retard** | Une action **en cours** dont la date est passée, à partir du jour qui suit sa date. Une action terminée (Done) ou annulée (Cancel) n'est jamais en retard. | `isLate` (interface), `late_days` (domaine, pour les IA) |
 | **Arbre des entreprises** | L'onglet Entreprises : trois niveaux qui se déplient, l'**entreprise**, ses **personnes**, puis les **actions en cours** de chaque personne (une par ligne, la plus en retard d'abord). Chaque niveau replié dit combien d'actions sont en retard et à faire aujourd'hui. | `companiesPanel` (interface) |
 | **Ma journée** | Une vue du workspace : les actions **en retard** et **à faire aujourd'hui** de **tous les CRM** du workspace, regroupées par CRM, la plus en retard d'abord. | `OpenDay` (application), `renderDay` (interface) |
 | **Ma semaine** | Un onglet **d'un CRM** : les actions **en cours** de ce CRM rangées par jour, du **lundi au dimanche**, plus une colonne **« En retard »** pour celles d'avant la semaine affichée. Un seul CRM : les CRM sont isolés. | `weekColumns` (interface) |
-| **Historique d'une action** | La liste des changements de **statut** et de **date** d'une action, du plus récent au plus ancien : quand, par qui, de quelle valeur à quelle valeur ; la première ligne dit sa création. Tiré des versions de la page de l'action (l'historique du wiki). | `action_changes` (domaine), `ActionHistory` (application) |
 | **À faire aujourd'hui** | Une action en cours dont la date est aujourd'hui : pas encore en retard, mais c'est le dernier jour. | `isDueToday` (interface), `is_due_today` (domaine, pour les IA) |
 | **Projet** (d'un CRM) | Un regroupement d'actions, propre à un CRM : une action a **un seul** projet, ou aucun. Un nom (unique dans le CRM) et une couleur. Une page du dossier des projets. **Pas** le « Projet » de la section 1, qui réunit des workspaces. | `crm-projet` |
 | **Contexte d'une action** | Dans une liste d'actions du CRM, ce que l'écran ne dit pas déjà, avant le titre de l'action : sa **personne et son entreprise** (onglet Projets, liste d'un statut du Kanban), son **projet** dans sa couleur (onglets Personnes et Entreprises, fiches d'une personne et d'une entreprise, liste d'un statut du Kanban). Une action sans personne ou sans projet n'en dit rien. | `actionLead`, `actionItems` (interface) |
@@ -155,8 +157,9 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 
 - **Version** : l'empreinte d'une page (conflits) **≠** un enregistrement de l'historique. Dans le texte, dire « version de la page » pour l'une, « version enregistrée » pour l'autre.
 - **Branche** : un niveau de l'arborescence **≠** une branche git. Le wiki n'utilise pas les branches git.
-- **Action** : une action du CRM (IN / OUT) **≠** un geste de la personne ou de l'IA, qui s'appelle **intention**.
+- **Action** : une action du CRM (un échange ou une tâche) **≠** un geste de la personne ou de l'IA, qui s'appelle **intention**.
 - **Projet** : un projet **du CRM** (regroupe des actions, a une couleur) **≠** le « Projet » de la section 1 (réunit des workspaces, presque inutilisé). Dire « projet du CRM » quand le doute est possible.
+- **Tag = étiquette** : le wiki dit « tag » (interface, API, MCP) ; MALOREAN_NOTES dit « étiquette » ; c'est la même chose, écrite `tags` dans le fichier. De même, la « checklist » du wiki est la « liste à cocher » du format commun.
 - **Tag ≠ projet** : un tag est un mot sur une action du CRM (plusieurs par action, créé en l'ajoutant) ; un projet est un regroupement d'actions du CRM (un seul par action, avec une couleur, créé dans l'onglet Projets). Une action peut avoir un projet et des tags.
 - **Étape ≠ passage** : une **étape** est une colonne du Kanban d'un CRM ; un **passage** est un séjour d'une personne dans une entreprise (son parcours).
 - **Carte** : une carte du Kanban d'un CRM (une action) **≠** une carte mentale. Dire « carte mentale » en entier ; « carte » seule = une action dans le Kanban.
@@ -165,7 +168,7 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 - **Entreprise / NODATA** : NODATA n'est pas une entreprise, c'est l'absence d'entreprise.
 - **Dictée** : saisie à la voix dans un champ **≠** transcription (le texte d'un PDF ou d'une page web importés). Dire « dictée » pour la voix, « transcription » pour un import.
 - **Clé** : la clé d'API d'une IA **≠** la clé secrète de signature des sessions.
-- **À faire ≠ en cours** : sur les pastilles de la bannière du CRM, « à faire » est le statut TODO et « en cours » le statut Progress. Ailleurs (arbre, personnes, projets), « actions en cours » désigne encore TODO, Progress et WaitingFor.
+- **En cours** : « actions en cours » désigne TODO, les étapes du CRM (Progress, WaitingFor…) ; les terminées sont Done et Cancel.
 - **Ma journée ≠ Ma semaine** : « Ma journée » est une vue du workspace (tous ses CRM, en retard et du jour) ; « Ma semaine » est un onglet d'un seul CRM (les sept jours).
 
 ### Mots refusés dans l'interface

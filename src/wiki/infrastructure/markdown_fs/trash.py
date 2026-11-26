@@ -11,8 +11,9 @@ from pathlib import Path
 
 from wiki.application.ports import AlreadyExists, PageNotFound, TrashEntryNotFound
 from wiki.domain.model import PageId, TrashEntry
-from wiki.infrastructure.markdown_fs.files import _EXTENSION, _TRASH, _TRASH_META, _read_meta, _title
+from wiki.infrastructure.markdown_fs.files import _EXTENSION, _TRASH, _TRASH_META
 from wiki.infrastructure.markdown_fs.links import LinkFiles
+from wiki.infrastructure.markdown_fs.title_line import title_of_file
 
 
 class TrashFiles(LinkFiles):
@@ -21,7 +22,7 @@ class TrashFiles(LinkFiles):
         folder = path.with_suffix("")
         with self._write_lock_of(workspace):
             try:
-                title = _title(_read_meta(path), path)
+                title = _read_title(path)
             except FileNotFoundError:  # déjà supprimée par une requête simultanée
                 raise PageNotFound(str(page_id)) from None
             deleted_at = datetime.now(UTC)
@@ -75,7 +76,7 @@ class TrashFiles(LinkFiles):
             except (FileNotFoundError, NotADirectoryError):  # absente, ou déjà restaurée par une requête simultanée
                 raise TrashEntryNotFound(entry_id) from None
             # Sous le verrou : la page parente peut avoir été supprimée entre-temps.
-            folder = self._page_file(workspace, parent_id).with_suffix("")
+            folder = self._folder_of(workspace, parent_id)
             name = original.segments[-1]
             _check_name_is_free(folder, name)
             folder.mkdir(exist_ok=True)
@@ -96,6 +97,11 @@ class TrashFiles(LinkFiles):
         meta = json.loads((entry_dir / _TRASH_META).read_text(encoding="utf-8"))
         pages = sum(1 for f in entry_dir.rglob(f"*{_EXTENSION}") if not f.name.startswith("."))
         return TrashEntry(entry_dir.name, PageId.parse(meta["original"]), meta["title"], meta["deleted_at"], pages)
+
+
+def _read_title(path: Path) -> str:
+    """Le titre d'une page, lu dans son fichier."""
+    return title_of_file(path.read_text(encoding="utf-8"), path.stem)
 
 
 def _check_name_is_free(folder: Path, name: str) -> None:

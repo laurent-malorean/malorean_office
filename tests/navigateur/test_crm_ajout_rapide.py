@@ -21,7 +21,7 @@ def test_a_title_and_enter_create_an_action_and_the_field_stays_open_for_the_nex
     title.fill("Relance par e-mail")
     title.press("Enter")
 
-    saved(wiki, f"{ACTIONS}/{TODAY}-relance-par-e-mail.md", "personne: '[[jean-dupont]]'\nstatut: WaitingFor\n")
+    saved(wiki, f"{ACTIONS}/{TODAY}-relance-par-e-mail.md", "personnes: ['[[jean-dupont]]']\nstatut: WaitingFor\n")
     expect(board_column(page, "WaitingFor").locator(".crm-card-title")).to_have_text(["Relance par e-mail"])
     expect(title).to_have_value("")
     expect(title).to_be_focused()
@@ -40,11 +40,11 @@ def test_the_person_is_chosen_in_the_list_and_remembered_for_the_next_action(wik
     page.get_by_label("Personne", exact=True).select_option(label="Marie Martin · NODATA")
     title.fill("Appeler Marie")
     title.press("Enter")
-    saved(wiki, f"{ACTIONS}/{TODAY}-appeler-marie.md", "personne: '[[marie-martin]]'")
+    saved(wiki, f"{ACTIONS}/{TODAY}-appeler-marie.md", "personnes: ['[[marie-martin]]']")
 
     title.fill("La relancer")
     title.press("Enter")
-    saved(wiki, f"{ACTIONS}/{TODAY}-la-relancer.md", "personne: '[[marie-martin]]'")
+    saved(wiki, f"{ACTIONS}/{TODAY}-la-relancer.md", "personnes: ['[[marie-martin]]']")
 
 
 def test_escape_closes_the_quick_field_and_an_empty_title_creates_nothing(wiki):
@@ -70,7 +70,7 @@ def test_more_details_opens_the_full_window_with_the_title_and_the_person(wiki):
     window = page.locator("dialog.crm-dialog[open]")
     expect(window.get_by_label("Titre de l'action")).to_have_value("Préparer la démo")
     expect(window.get_by_label("Statut")).to_have_value("Progress")
-    expect(window.get_by_label("Personne", exact=True).locator("option:checked")).to_have_text("Jean Dupont · NODATA")
+    expect(window.locator(".crm-action-person")).to_contain_text("Jean Dupont · NODATA")
 
 
 def test_without_any_person_the_button_opens_the_full_window(wiki):

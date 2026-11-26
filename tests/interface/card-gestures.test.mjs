@@ -11,7 +11,7 @@ function setup() {
     const kept = change() !== false; // un changement refusé (false) n'est pas enregistré
     log.applied.push({ kept, options });
   };
-  const gestures = cardGestures({ target: () => card, apply, setEditing: (what) => log.editing.push(what), login: () => "laurent" });
+  const gestures = cardGestures({ target: () => card, apply, setEditing: (what) => log.editing.push(what) });
   return { card, log, gestures };
 }
 
@@ -36,11 +36,10 @@ test("ajouter ou renommer une checklist ferme la saisie, ajouter un élément la
   assert.deepEqual(log.editing, [null]);
 });
 
-test("un commentaire est signé de la personne connectée, daté, et la carte est relue ensuite (le wiki le signe lui-même)", () => {
+test("un commentaire est daté, sans auteur, et la carte est relue ensuite", () => {
   const { card, gestures, log } = setup();
   gestures.comment("Penser au micro");
   assert.equal(card.comments.length, 1);
-  assert.equal(card.comments[0].author, "laurent");
   assert.match(card.comments[0].date, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
   assert.deepEqual(log.applied[0].options, { reload: true });
 });

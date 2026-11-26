@@ -6,15 +6,16 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from wiki.application.card_pages import card_entries, checked_page
-from wiki.application.ports import AlreadyExists, WorkspaceRepository
+from wiki.application.ports import WorkspaceRepository
 from wiki.domain.crm import (
     ACTIONS_FOLDER,
     COMPANIES_FOLDER,
+    PEOPLE_FOLDER,
     CRM_TYPE,
-    FOLDER_TYPE,
     NODATA,
     PROJECTS_FOLDER,
     Action,
+    ActionPerson,
     InvalidAction,
     NotACompany,
     NotACrm,
@@ -22,6 +23,7 @@ from wiki.domain.crm import (
     NotAPerson,
     NotAProject,
     action_of,
+    company_of,
     is_action,
     is_company,
     is_crm,
@@ -29,9 +31,11 @@ from wiki.domain.crm import (
     is_project,
     project_color_of,
     statuses_of,
+    TAGS_PROPERTY,
 )
+from wiki.domain.search import normalize
+from wiki.domain.card_body import tags_from
 from wiki.domain.model import (
-    TYPE_PROPERTY,
     InvalidProperty,
     Page,
     PageId,
@@ -41,12 +45,34 @@ from wiki.domain.model import (
 
 
 @dataclass(frozen=True)
+class ActionPersonLine:
+    """Une personne d'une action pour l'affichage : sa fiche, et son entreprise du moment (celle qu'elle avait quand on l'a
+    donnée à l'action : sa fiche si elle est encore dans le CRM, NODATA sans entreprise)."""
+
+    page: PageSummary
+    company_id: PageId | None
+    company: str  # son titre ; le nom de sa page si elle n'est plus dans le CRM
+
+
+@dataclass(frozen=True)
+class ActionNoteLine:
+    """Une note liée d'une action : son titre, et sa page si une note du workspace porte ce titre (la casse et les accents ne comptent
+    pas) ; sans page, la note liée reste liée (comme un lien vers une note absente)."""
+
+    title: str
+    page: PageId | None
+
+
+@dataclass(frozen=True)
 class ActionEntry:
-    """Une action avec de quoi la modifier : sa page et sa version."""
+    """Une action avec de quoi la modifier : sa page et sa version ; ses personnes encore dans le CRM (une personne supprimée
+    n'est plus montrée)."""
 
     id: PageId
     version: str
     action: Action
+    persons: tuple[ActionPersonLine, ...] = ()
+    notes: tuple[ActionNoteLine, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -57,6 +83,7 @@ class ProjectLine:
     page: PageSummary
     color: str
     version: str = ""
+    tags: tuple[str, ...] = ()
 
 
 def crm_of(page_id: PageId) -> PageId:
@@ -95,7 +122,7 @@ def project_pages(repository: WorkspaceRepository, workspace: str, crm_id: PageI
 
 def project_lines(repository: WorkspaceRepository, workspace: str, crm_id: PageId) -> tuple[ProjectLine, ...]:
     """Les projets du CRM, avec leur couleur et leur version : pour les choisir, ou les modifier."""
-    return tuple(ProjectLine(p.summary, project_color_of(p), p.version) for p in project_pages(repository, workspace, crm_id))
+    return tuple(ProjectLine(p.summary, project_color_of(p), p.version, tags_of(p)) for p in project_pages(repository, workspace, crm_id))
 
 
 def project_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
@@ -109,16 +136,9 @@ def project_in(repository: WorkspaceRepository, workspace: str, crm_id: PageId, 
     project_page(repository, workspace, project_id)
 
 
-def folder_of(repository: WorkspaceRepository, workspace: str, crm_id: PageId, folder: tuple[str, str]) -> PageId:
-    """Le dossier du CRM, créé s'il manque (avec la fiche qui en a besoin la première)."""
-    name, title = folder
-    folder_id = crm_id.child(name)
-    if not repository.page_exists(workspace, folder_id):
-        try:
-            repository.create_page(workspace, folder_id, title, "", {TYPE_PROPERTY: FOLDER_TYPE})
-        except AlreadyExists:
-            pass  # créé entre-temps par un autre geste
-    return folder_id
+def folder_of(crm_id: PageId, folder: tuple[str, str]) -> PageId:
+    """Le dossier de fiches du CRM : il n'a pas de page, il naît avec sa première fiche."""
+    return crm_id.child(folder[0])
 
 
 def pages_of(repository: WorkspaceRepository, workspace: str, crm_id: PageId, folder: tuple[str, str], kind) -> list[Page]:
@@ -129,27 +149,52 @@ def pages_of(repository: WorkspaceRepository, workspace: str, crm_id: PageId, fo
     return [page for page in pages if kind(page)]
 
 
+def titles_in(repository: WorkspaceRepository, workspace: str, crm_id: PageId, folder: tuple[str, str]) -> dict[str, PageSummary]:
+    """Les fiches d'un dossier du CRM, par le nom de leur page (aucune si le dossier n'existe pas encore)."""
+    folder_id = crm_id.child(folder[0])
+    if not repository.page_exists(workspace, folder_id):
+        return {}
+    return {child.id.segments[-1]: child for child in repository.list_children(workspace, folder_id)}
+
+
 def actions_of(repository: WorkspaceRepository, workspace: str, crm_id: PageId) -> list[ActionEntry]:
-    """Les actions du CRM ; une action rendue illisible à la main (statut inconnu…), ou supprimée pendant la lecture, est laissée
-    de côté."""
+    """Les actions du CRM, chacune avec ses personnes ; une action rendue illisible à la main (statut inconnu…), ou supprimée
+    pendant la lecture, est laissée de côté."""
     entries = card_entries(repository, workspace, crm_id.child(ACTIONS_FOLDER[0]), is_action, action_of, (InvalidAction,))
-    return [ActionEntry(page.id, page.version, action) for page, action in entries]
+    people = titles_in(repository, workspace, crm_id, PEOPLE_FOLDER)
+    companies = {name: page.title for name, page in titles_in(repository, workspace, crm_id, COMPANIES_FOLDER).items()}
+    pages = _note_pages(repository, workspace) if any(action.notes for _, action in entries) else {}
+    return [ActionEntry(page.id, page.version, action, person_lines(crm_id, action, people, companies),
+                        tuple(ActionNoteLine(title, pages.get(normalize(title))) for title in action.notes)) for page, action in entries]
+
+
+def _note_pages(repository: WorkspaceRepository, workspace: str) -> dict[str, PageId]:
+    """Les pages du workspace par leur titre (sans compter majuscules ni accents) : la première de chaque titre."""
+    pages: dict[str, PageId] = {}
+    for summary in repository.page_titles(workspace):
+        pages.setdefault(normalize(summary.title), summary.id)
+    return pages
+
+
+def person_lines(crm_id: PageId, action: Action, people: Mapping[str, PageSummary], companies: Mapping[str, str]) -> tuple[ActionPersonLine, ...]:
+    """Les personnes de l'action qui sont encore dans le CRM, avec leur entreprise du moment."""
+    return tuple(
+        ActionPersonLine(people[p.person], *company_ref(crm_id, p.company, companies, missing=p.company or NODATA))
+        for p in action.persons if p.person in people
+    )
 
 
 def property_of(page: Page, name: str) -> str:
     return next((p.value for p in page.properties if p.name == name), "")
 
 
+def tags_of(page: Page) -> tuple[str, ...]:
+    """Les tags d'une fiche (le CRM, une entreprise, une personne, un projet) : sa propriété « tags »."""
+    return tags_from(property_of(page, TAGS_PROPERTY))
+
+
 def crm_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
     return checked_page(repository, workspace, page_id, is_crm, NotACrm, "un CRM")
-
-
-def owner_of(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> tuple[PageId, Page | None]:
-    """Le CRM et la personne d'une action à créer : page_id est une personne (le CRM est au-dessus d'elle) ou le CRM lui-même
-    (une action sans personne)."""
-    if is_crm(repository.get_page(workspace, page_id)):
-        return page_id, None
-    return crm_of(page_id), person_page(repository, workspace, page_id)
 
 
 def person_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
@@ -184,3 +229,15 @@ def action_page(repository: WorkspaceRepository, workspace: str, page_id: PageId
 
 def company_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
     return checked_page(repository, workspace, page_id, is_company, NotACompany, "une entreprise d'un CRM")
+
+
+def person_entries(repository: WorkspaceRepository, workspace: str, crm_id: PageId, persons) -> tuple[ActionPerson, ...]:
+    """Les personnes à donner à une action (leurs pages, du CRM) avec leur entreprise de ce moment (NODATA : vide) ; une page
+    qui n'est pas une personne de ce CRM : NotAPerson. Sans doublon."""
+    entries = []
+    for person_id in persons:
+        if crm_of(person_id) != crm_id:
+            raise NotAPerson(f"« {person_id.segments[-1]} » n'est pas une personne de ce CRM")
+        company = company_of(person_page(repository, workspace, person_id))
+        entries.append(ActionPerson(person_id.segments[-1], "" if company == NODATA else company))
+    return tuple(entries)
