@@ -8,10 +8,7 @@ from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from wiki.application.card_comments import signed_card_page
-from wiki.application.clock import SYSTEM_CLOCK
 from wiki.application.ports import (
-    Clock,
     LinkFix,
     WorkspaceRepository,
 )
@@ -110,22 +107,15 @@ class Created:
 class AppendToPage:
     """Ajoute du Markdown à la fin d'une page, sur sa version du moment (pour une IA qui ne suit pas les versions)."""
 
-    def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
+    def __init__(self, repository: WorkspaceRepository) -> None:
         self._edit = EditBlocks(repository)
         self._repository = repository
-        self._clock = clock
 
-    def __call__(
-        self, workspace: str, page_id: PageId, markdown: str, section: str | None = None, author: str = ""
-    ) -> Written:
-        """section : titre sous lequel ajouter (à la fin de sa section) ; la fin de la page par défaut. author : qui
-        écrit, pour signer les commentaires ajoutés à une carte ou à une action."""
+    def __call__(self, workspace: str, page_id: PageId, markdown: str, section: str | None = None) -> Written:
+        """section : titre sous lequel ajouter (à la fin de sa section) ; la fin de la page par défaut."""
         page = self._repository.get_page(workspace, page_id)
         position = section_end(page.block_sources, section) if section else len(page.block_sources)
         links = self._repository.fix_links(workspace, page_id, markdown)
-        chunks = InsertBlock(position, links.markdown).apply(page.block_sources)
-        if (signed := signed_card_page(page, "\n\n".join(chunks), author, self._clock)) is not None:
-            return Written(self._repository.write_typed(workspace, page_id, *signed, page.version), links)
         view = self._edit(workspace, page_id, page.version, InsertBlock(position, links.markdown))
         return Written(view.page.version, links)
 
@@ -133,39 +123,29 @@ class AppendToPage:
 class ReplacePage:
     """Remplace tout le Markdown d'une page, à condition qu'elle n'ait pas changé entre-temps (pour une IA)."""
 
-    def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
+    def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
         self._open = OpenPage(repository)
-        self._clock = clock
 
-    def __call__(self, workspace: str, page_id: PageId, markdown: str, version: str, author: str = "") -> Written:
-        """author : qui écrit, pour signer les commentaires ajoutés à une carte ou à une action."""
+    def __call__(self, workspace: str, page_id: PageId, markdown: str, version: str) -> Written:
         before = self._open(workspace, page_id)
         links = self._repository.fix_links(workspace, page_id, markdown)
-        if (signed := signed_card_page(before.page, links.markdown, author, self._clock)) is not None:
-            self._repository.write_typed(workspace, page_id, *signed, version)
-        else:
-            self._repository.write_source(workspace, page_id, links.markdown, version)
+        self._repository.write_source(workspace, page_id, links.markdown, version)
         return _written(before, self._open(workspace, page_id), links)
 
 
 class ReplaceSection:
     """Remplace le contenu d'une section (sous un titre) sur la version du moment, sans toucher au reste de la page."""
 
-    def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
+    def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
         self._open = OpenPage(repository)
-        self._clock = clock
 
-    def __call__(self, workspace: str, page_id: PageId, section: str, markdown: str, author: str = "") -> Written:
-        """author : qui écrit, pour signer les commentaires ajoutés à une carte ou à une action."""
+    def __call__(self, workspace: str, page_id: PageId, section: str, markdown: str) -> Written:
         before = self._open(workspace, page_id)
         links = self._repository.fix_links(workspace, page_id, markdown)
         chunks = replace_section(before.page.block_sources, section, links.markdown)
-        if (signed := signed_card_page(before.page, "\n\n".join(chunks), author, self._clock)) is not None:
-            self._repository.write_typed(workspace, page_id, *signed, before.page.version)
-        else:
-            self._repository.write_blocks(workspace, page_id, chunks, before.page.version)
+        self._repository.write_blocks(workspace, page_id, chunks, before.page.version)
         return _written(before, self._open(workspace, page_id), links)
 
 

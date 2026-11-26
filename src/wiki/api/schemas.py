@@ -82,19 +82,17 @@ class ChecklistIO(BaseModel):
 
 
 class CommentIO(BaseModel):
-    """Un commentaire : à l'enregistrement, le wiki le signe et le date lui-même (auteur et date reçus sont ignorés pour
-    un commentaire neuf)."""
+    """Un commentaire : sa date (« AAAA-MM-JJ HH:MM », heure de l'appareil qui l'écrit) et son texte, sans auteur."""
 
-    author: str = ""
-    date: str = ""
+    date: str
     text: str
 
     @classmethod
     def of(cls, comment: Comment) -> CommentIO:
-        return cls(author=comment.author, date=comment.date, text=comment.text)
+        return cls(date=comment.date, text=comment.text)
 
     def to_domain(self) -> Comment:
-        return Comment(self.author, self.date, self.text)
+        return Comment(self.date, self.text)
 
 
 class ColumnChangeIn(BaseModel):

@@ -3,7 +3,6 @@ chacune), les modifier et les envoyer à la corbeille, enregistrer les notes d'u
 
 from pathlib import Path
 
-import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -59,7 +58,7 @@ def test_create_a_crm_under_a_page(root, client):
     assert response.status_code == 201
     assert response.json() == {"id": "accueil/clients", "title": "Clients"}
     assert client.get("/api/workspaces/doc/pages/accueil/clients").json()["crm"] is True
-    assert (root / "doc/wiki/accueil/clients.md").read_text(encoding="utf-8") == "---\ntitle: Clients\ntype: crm\n---\n"
+    assert (root / "doc/wiki/accueil/clients.md").read_text(encoding="utf-8") == "---\ntype: crm\n---\n# Clients\n"
 
 
 def test_create_a_person_then_open_it(client):
@@ -415,20 +414,28 @@ def test_without_a_history_an_action_has_no_history_lines(client):
     assert client.get("/api/workspaces/doc/crm-action-history/accueil/clients/actions/2026-10-26-demande-de-devis").json() == []
 
 
-def test_a_comment_added_to_an_action_is_signed_and_dated_by_the_wiki(client):
+def test_a_comment_added_to_an_action_keeps_its_date_and_has_no_author(client):
     create_jean(client)
     add(client)
     body = {"direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis"}
 
-    comment = {"author": "quelqu'un d'autre", "date": "1999-01-01 00:00", "text": "Relancé par téléphone"}
+    comment = {"date": "2026-11-02 10:12", "text": "Relancé par téléphone"}
     assert client.put(DEVIS, json={**body, "version": action_version(client), "comments": [comment]}).status_code == 200
     saved = client.get(PERSON).json()["actions"][0]["comments"]
-    assert [(c["author"], c["text"]) for c in saved] == [("laurent", "Relancé par téléphone")]
-    assert re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}", saved[0]["date"])
+    assert saved == [comment]
 
     assert client.put(DEVIS, json={**body, "version": action_version(client)}).status_code == 200
     assert client.get(PERSON).json()["actions"][0]["comments"] == saved  # omis : gardés
 
+
+def test_a_comment_with_a_wrong_date_is_refused(client):
+    create_jean(client)
+    add(client)
+    body = {"direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis"}
+
+    refused = client.put(DEVIS, json={**body, "version": action_version(client), "comments": [{"date": "hier", "text": "Relancé"}]})
+
+    assert refused.status_code == 422
 
 
 def test_the_actions_of_a_column_are_ordered_by_hand_and_the_rank_is_read_back(client):
@@ -448,21 +455,6 @@ def test_ordering_something_that_is_not_an_action_of_the_crm_is_refused(client):
     wrong = client.put("/api/workspaces/doc/crm-order/accueil/clients", json={"ids": ["accueil/clients/personnes/jean-dupont"]})
 
     assert wrong.status_code == 422
-
-
-def test_changing_the_comment_of_someone_else_on_an_action_is_refused_with_a_message_about_comments(root, client):
-    create_jean(client)
-    add(client)
-    path = next((root / "doc/wiki/accueil/clients/actions").glob("*.md"))
-    path.write_text(path.read_text(encoding="utf-8") + "\n#### Commentaires\n- **marie** · 2026-11-01 10:00 · Mien\n", encoding="utf-8")
-    body = {"direction": "IN", "status": "TODO", "date": "2026-10-26", "title": "Demande de devis"}
-
-    refused = client.put(DEVIS, json={**body, "version": action_version(client),
-                                      "comments": [{"author": "marie", "date": "2026-11-01 10:00", "text": "Autre texte"}]})
-
-    assert refused.status_code == 422
-    assert "commentaire" in refused.json()["detail"]
-    assert "tableau" not in refused.json()["detail"]
 
 
 def test_an_action_is_created_for_the_crm_without_a_person_then_gets_one_or_loses_it(client):

@@ -43,7 +43,7 @@ from wiki.domain.crm import (
     ordered,
     updated,
 )
-from wiki.domain.card_body import Checklist, Comment, card_body, sign_page_comments
+from wiki.domain.card_body import Checklist, Comment, card_body
 from wiki.domain.model import (
     TYPE_PROPERTY,
     Block,
@@ -192,7 +192,7 @@ class CreateCompany:
         title = clean_title(title)
         crm_page(self._repository, workspace, crm_id)
         properties = {TYPE_PROPERTY: COMPANY_TYPE} | clean_fields(fields, COMPANY_FIELDS)
-        company_id = folder_of(self._repository, workspace, crm_id, COMPANIES_FOLDER).child(page_name(title))
+        company_id = folder_of(crm_id, COMPANIES_FOLDER).child(page_name(title))
         self._repository.create_page(workspace, company_id, title, "", properties)
         return PageSummary(company_id, title)
 
@@ -244,7 +244,7 @@ class CreatePerson:
         if company is not None:
             company_in(self._repository, workspace, crm_id, company)
             career = change_company(Career(), company.segments[-1], self._clock.today())
-        person_id = folder_of(self._repository, workspace, crm_id, PEOPLE_FOLDER).child(page_name(title))
+        person_id = folder_of(crm_id, PEOPLE_FOLDER).child(page_name(title))
         self._repository.create_page(workspace, person_id, title, "", properties)
         if career is not None:
             self._repository.write_typed(workspace, person_id, PERSON_TYPE, career, self._repository.get_page(workspace, person_id).version)
@@ -333,7 +333,7 @@ class AddAction:
                         given.title, given.channel, given.description, author, company_of(page) if page else "",
                         person_id.segments[-1] if page else "", given.project.segments[-1] if given.project else "", given.checklists,
                         color=given.color, tags=given.tags)
-        folder = folder_of(self._repository, workspace, crm_id, ACTIONS_FOLDER)
+        folder = folder_of(crm_id, ACTIONS_FOLDER)
         body = card_body(action.description, action.checklists, action.comments)
         action_id = create_numbered_page(self._repository, workspace, folder, page_name(f"{action.date} {action.title}"), action.title,
                                          body, action_properties(action))
@@ -343,22 +343,19 @@ class AddAction:
 class UpdateAction:
     """Modifie une action ; son auteur, son entreprise et sa personne ne changent pas."""
 
-    def __init__(self, repository: WorkspaceRepository, clock: Clock = SYSTEM_CLOCK) -> None:
+    def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository
-        self._clock = clock
 
     def __call__(self, workspace: str, action_id: PageId, version: str, fields: Action,
-                 checklists: tuple[Checklist, ...] | None = None, comments: tuple[Comment, ...] | None = None,
-                 author: str = "") -> str:
+                 checklists: tuple[Checklist, ...] | None = None, comments: tuple[Comment, ...] | None = None) -> str:
         """fields : sens, statut, date, titre, canal, description, couleur et tags ; l'auteur, l'entreprise et la personne sont ceux de
-        l'action. checklists, comments : les nouveaux ; sans eux (None), ceux de l'action restent. Les commentaires
-        sont signés author et datés par le wiki (sign_page_comments)."""
+        l'action. checklists, comments : les nouveaux ; sans eux (None), ceux de l'action restent."""
         page = action_page(self._repository, workspace, action_id)
         check_status(self._repository, workspace, crm_of(action_id), fields.status)
         if fields.project:
             project_in(self._repository, workspace, crm_of(action_id), project_id_of(action_id, fields.project))
         current = action_of(page)
-        signed = current.comments if comments is None else sign_page_comments(current.comments, comments, author, self._clock.now())
+        signed = current.comments if comments is None else comments
         after = updated(current, replace(fields, checklists=current.checklists if checklists is None else checklists, comments=signed))
         return self._repository.write_typed(workspace, action_id, ACTION_TYPE, after, version)
 

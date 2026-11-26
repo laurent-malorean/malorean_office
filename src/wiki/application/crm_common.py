@@ -6,12 +6,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from wiki.application.card_pages import card_entries, checked_page
-from wiki.application.ports import AlreadyExists, WorkspaceRepository
+from wiki.application.ports import WorkspaceRepository
 from wiki.domain.crm import (
     ACTIONS_FOLDER,
     COMPANIES_FOLDER,
     CRM_TYPE,
-    FOLDER_TYPE,
     NODATA,
     PROJECTS_FOLDER,
     Action,
@@ -31,7 +30,6 @@ from wiki.domain.crm import (
     statuses_of,
 )
 from wiki.domain.model import (
-    TYPE_PROPERTY,
     InvalidProperty,
     Page,
     PageId,
@@ -109,16 +107,9 @@ def project_in(repository: WorkspaceRepository, workspace: str, crm_id: PageId, 
     project_page(repository, workspace, project_id)
 
 
-def folder_of(repository: WorkspaceRepository, workspace: str, crm_id: PageId, folder: tuple[str, str]) -> PageId:
-    """Le dossier du CRM, créé s'il manque (avec la fiche qui en a besoin la première)."""
-    name, title = folder
-    folder_id = crm_id.child(name)
-    if not repository.page_exists(workspace, folder_id):
-        try:
-            repository.create_page(workspace, folder_id, title, "", {TYPE_PROPERTY: FOLDER_TYPE})
-        except AlreadyExists:
-            pass  # créé entre-temps par un autre geste
-    return folder_id
+def folder_of(crm_id: PageId, folder: tuple[str, str]) -> PageId:
+    """Le dossier de fiches du CRM : il n'a pas de page, il naît avec sa première fiche."""
+    return crm_id.child(folder[0])
 
 
 def pages_of(repository: WorkspaceRepository, workspace: str, crm_id: PageId, folder: tuple[str, str], kind) -> list[Page]:

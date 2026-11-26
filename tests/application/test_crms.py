@@ -90,11 +90,9 @@ def test_a_person_is_created_in_the_people_folder_with_its_fields_empty_ones_lef
     summary = jean(repo, fonction="Responsable maintenance", email=" ", telephone="06 12 34 56 78")
 
     assert summary.id == JEAN
-    assert (root / "doc/wiki/accueil/clients/personnes.md").read_text(encoding="utf-8") == (
-        "---\ntitle: Personnes\ntype: crm-dossier\n---\n"
-    )
+    assert not (root / "doc/wiki/accueil/clients/personnes.md").exists()  # un dossier de fiches n'est pas une page
     assert (root / "doc/wiki/accueil/clients/personnes/jean-dupont.md").read_text(encoding="utf-8") == (
-        "---\ntitle: Jean Dupont\ntype: crm-personne\nfonction: Responsable maintenance\ntelephone: 06 12 34 56 78\n---\n"
+        "---\ntype: crm-personne\nfonction: Responsable maintenance\ntelephone: 06 12 34 56 78\n---\n# Jean Dupont\n"
     )
 
 
@@ -113,7 +111,7 @@ def test_a_person_is_created_only_in_a_crm(repo):
 def test_a_crm_and_its_folders_have_no_other_sub_pages(repo):
     jean(repo)
 
-    for page in (CRM, JEAN.parent, JEAN):
+    for page in (CRM, JEAN):
         with pytest.raises(PageHasNoSubPages):
             CreateChildPage(repo)("doc", page, "Une page", 0, version(repo, page))
 
@@ -125,8 +123,8 @@ def test_an_action_is_a_page_of_the_actions_folder(repo, root):
 
     assert summary.id == DEVIS
     assert (root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md").read_text(encoding="utf-8") == (
-        "---\ntitle: Demande de devis\ntype: crm-action\npersonne: '[[jean-dupont]]'\nsens: IN\nstatut: TODO\n"
-        "date: '2026-10-26'\ncanal: e-mail\nauteur: laurent\nentreprise: NODATA\n---\nPour **3** postes.\n"
+        "---\ntype: crm-action\npersonne: '[[jean-dupont]]'\nsens: IN\nstatut: TODO\n"
+        "date: '2026-10-26'\ncanal: e-mail\nauteur: laurent\nentreprise: NODATA\n---\n# Demande de devis\n\nPour **3** postes.\n"
     )
 
 
@@ -310,7 +308,7 @@ def test_a_company_is_created_in_the_companies_folder_with_its_fields(repo, root
 
     assert summary.id == ACME
     assert (root / "doc/wiki/accueil/clients/entreprises/acme.md").read_text(encoding="utf-8") == (
-        "---\ntitle: Acme\ntype: crm-entreprise\nsecteur: Industrie\n---\n"
+        "---\ntype: crm-entreprise\nsecteur: Industrie\n---\n# Acme\n"
     )
     with pytest.raises(AlreadyExists):
         CreateCompany(repo)("doc", CRM, "ACME", {})
@@ -323,7 +321,7 @@ def test_a_person_created_in_a_company_starts_its_career_there(repo, root):
     CreatePerson(repo, FixedClock("2026-10-26"))("doc", CRM, "Jean Dupont", {}, company=ACME)
 
     assert (root / "doc/wiki/accueil/clients/personnes/jean-dupont.md").read_text(encoding="utf-8") == (
-        "---\ntitle: Jean Dupont\ntype: crm-personne\nentreprise: '[[acme]]'\nparcours: ['[[acme]] · 2026-10-26 →']\n---\n"
+        "---\ntype: crm-personne\nentreprise: '[[acme]]'\nparcours: ['[[acme]] · 2026-10-26 →']\n---\n# Jean Dupont\n"
     )
     view = OpenPerson(repo)("doc", JEAN)
     assert (view.company_id, view.company) == (ACME, "Acme")
@@ -588,7 +586,7 @@ def test_a_project_is_created_in_the_projects_folder_with_the_least_used_color(r
     summary = CreateProject(repo)("doc", CRM, "Refonte du site")
 
     assert summary.id == SITE
-    assert (root / SITE_FILE).read_text(encoding="utf-8") == "---\ntitle: Refonte du site\ntype: crm-projet\ncouleur: rouge\n---\n"
+    assert (root / SITE_FILE).read_text(encoding="utf-8") == "---\ntype: crm-projet\ncouleur: rouge\n---\n# Refonte du site\n"
     CreateProject(repo)("doc", CRM, "Site mobile")
     assert project_names(repo) == [("Refonte du site", "rouge"), ("Site mobile", "orange")]
     with pytest.raises(AlreadyExists):
@@ -637,7 +635,7 @@ def test_a_project_is_renamed_and_recolored_in_one_version(repo, root):
     new_version = ChangeProject(repo)("doc", SITE, version(repo, SITE), title="Refonte 2027", color="bleu")
 
     assert new_version == version(repo, SITE)
-    assert (root / SITE_FILE).read_text(encoding="utf-8") == "---\ntitle: Refonte 2027\ntype: crm-projet\ncouleur: bleu\n---\n"
+    assert (root / SITE_FILE).read_text(encoding="utf-8") == "---\ntype: crm-projet\ncouleur: bleu\n---\n# Refonte 2027\n"
     assert project_names(repo) == [("Refonte 2027", "bleu"), ("Site mobile", "orange")]
 
 
@@ -826,34 +824,34 @@ def test_the_history_of_a_page_that_is_not_an_action_is_refused(repo):
         ActionHistory(repo, FakeHistory())("doc", JEAN)
 
 
-def test_an_action_update_signs_new_comments_with_the_author_and_the_clock_and_keeps_them_when_not_given(repo):
+def test_an_action_update_replaces_the_comments_when_given_and_keeps_them_when_not(repo):
     from wiki.domain.card_body import Comment
 
     jean(repo)
     add(repo)
     plain = Action("IN", "TODO", "2026-10-26", "Devis")
-    update = UpdateAction(repo, FixedClock("2026-11-02"))
+    update = UpdateAction(repo)
 
-    update("doc", DEVIS, version(repo, DEVIS), plain, comments=(Comment("n'importe qui", "1999-01-01 00:00", "Relancé"),), author="laurent")
-    signed = (Comment("laurent", "2026-11-02 09:30", "Relancé"),)
-    assert OpenPerson(repo)("doc", JEAN).actions[0].action.comments == signed
+    update("doc", DEVIS, version(repo, DEVIS), plain, comments=(Comment("2026-11-02 09:30", "Relancé"),))
+    kept = (Comment("2026-11-02 09:30", "Relancé"),)
+    assert OpenPerson(repo)("doc", JEAN).actions[0].action.comments == kept
 
-    update("doc", DEVIS, version(repo, DEVIS), plain, author="marie")
-    assert OpenPerson(repo)("doc", JEAN).actions[0].action.comments == signed
+    update("doc", DEVIS, version(repo, DEVIS), plain)
+    assert OpenPerson(repo)("doc", JEAN).actions[0].action.comments == kept
 
 
-def test_a_comment_written_in_the_markdown_of_an_action_is_signed_by_the_wiki(repo):
+def test_a_comment_written_in_the_markdown_of_an_action_is_kept_as_written(repo):
     from wiki.application.writing import SavePageSource
     from wiki.domain.card_body import Comment
 
     jean(repo)
     add(repo)
     source = repo.read_source("doc", DEVIS)
-    forged = source.markdown.rstrip("\n") + "\n\n#### Commentaires\n- **laurent** · 1999-01-01 00:00 · Écrit par une IA\n"
+    written = source.markdown.rstrip("\n") + "\n\n#### Commentaires\n- 2026-11-02 09:30 · Écrit par une IA\n"
 
-    SavePageSource(repo, FixedClock("2026-11-02"))("doc", DEVIS, forged, version(repo, DEVIS), "clé chatgpt")
+    SavePageSource(repo)("doc", DEVIS, written, version(repo, DEVIS))
 
-    assert OpenPerson(repo)("doc", JEAN).actions[0].action.comments == (Comment("clé chatgpt", "2026-11-02 09:30", "Écrit par une IA"),)
+    assert OpenPerson(repo)("doc", JEAN).actions[0].action.comments == (Comment("2026-11-02 09:30", "Écrit par une IA"),)
 
 
 def test_the_actions_of_a_column_are_ranked_in_the_order_given_and_a_status_change_clears_the_rank(repo):
@@ -1072,9 +1070,9 @@ def test_an_action_gets_tags_at_creation_and_changes_them(repo, root):
     jean(repo)
     summary = add(repo, tags=("Urgent", "Démo"))
     page = root / "doc/wiki/accueil/clients/actions/2026-10-26-demande-de-devis.md"
-    assert "tags: Urgent, Démo" in page.read_text(encoding="utf-8")
+    assert "tags: [Urgent, Démo]" in page.read_text(encoding="utf-8")
 
     ChangeAction(repo)("doc", summary.id, tags=["Démo"])
-    assert "tags: Démo" in page.read_text(encoding="utf-8")
+    assert "tags: [Démo]" in page.read_text(encoding="utf-8")
     ChangeAction(repo)("doc", summary.id, tags=[])
     assert "tags:" not in page.read_text(encoding="utf-8")

@@ -72,7 +72,7 @@ ONTOLOGY_TOLERATED = {
     "CreateCrm", "CreateMindMap", "CreatePageAtEnd", "CreatePerson", "CreateProject", "CreateWorkspace", "Created",
     "CrmAction", "CrmView", "DayAction", "DayCrm", "DayView", "DeleteAction", "DeleteBlock", "DeleteCompany",
     "DeletePage", "DeleteProject", "Divider", "Download", "EditBlocks", "Extractor", "FetchError", "Fetcher",
-    "FindPages", "FinishIntents", "ForbiddenAddress", "ForeignComment", "FoundPage", "GetBacklinks", "GetBranch",
+    "FindPages", "FinishIntents", "ForbiddenAddress", "FoundPage", "GetBacklinks", "GetBranch",
     "GetPageSource", "GetPageTree", "GetWorkspace", "ImportPage", "ImportPageAtEnd", "ImportPdf", "ImportPdfAtEnd",
     "ImportResult", "Indexes", "InsertBlock", "InvalidAction", "InvalidAddress", "InvalidAttachment",
     "InvalidBlockPosition", "InvalidBoard", "InvalidCompanyChange", "InvalidMindMap", "InvalidPageId",

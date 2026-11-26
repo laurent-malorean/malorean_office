@@ -81,7 +81,7 @@ def test_an_action_may_have_no_direction_and_its_page_then_has_no_direction_prop
     assert a.direction == ""
     assert "sens" not in action_properties(a)
     page = Page(PageId.parse("accueil/clients/actions/x"), a.title, (),
-                properties=tuple(Property(k, v) for k, v in action_properties(a).items()))
+                properties=tuple(Property(k, ", ".join(v) if isinstance(v, list) else v) for k, v in action_properties(a).items()))
     assert action_of(page) == a
 
 
@@ -104,11 +104,11 @@ def test_an_action_written_with_an_unknown_color_by_hand_is_read_without_color()
     assert action_of(page).color == ""
 
 
-def test_an_action_has_tags_kept_in_one_property_without_duplicates():
+def test_an_action_has_tags_kept_in_one_list_property_without_duplicates():
     a = action(tags=("Urgent", " Site  mobile ", "urgent"))
 
     assert a.tags == ("Urgent", "Site mobile")
-    assert action_properties(a)["tags"] == "Urgent, Site mobile"
+    assert action_properties(a)["tags"] == ["Urgent", "Site mobile"]
     assert "tags" not in action_properties(action())
     page = Page(PageId.parse("accueil/clients/actions/x"), a.title, (),
                 properties=tuple(Property(k, v) for k, v in action_properties(a).items()))

@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass, replace
+from typing import Any
 from datetime import date as calendar
 
 from wiki.domain.days import is_day
@@ -22,9 +23,8 @@ from wiki.domain.card_body import (
     rank_value,
     split_card_body,
     tags_from,
-    tags_value,
 )
-from wiki.domain.model import TYPE_PROPERTY, Page, PageType, page_type
+from wiki.domain.model import TYPE_PROPERTY, Page, PageId, PageType, page_type
 
 CRM_TYPE = "crm"
 FOLDER_TYPE = "crm-dossier"
@@ -50,6 +50,18 @@ COMPANIES_FOLDER = ("entreprises", "Entreprises")
 PROJECTS_FOLDER = ("projets", "Projets")
 PEOPLE_FOLDER = ("personnes", "Personnes")
 ACTIONS_FOLDER = ("actions", "Actions")
+# Les noms des dossiers de fiches d'un CRM. Un dossier de fiches n'est pas une page : aucun fichier ne le représente (les
+# anciens, `crm-dossier`, restent lus).
+FICHE_FOLDERS = (COMPANIES_FOLDER[0], PROJECTS_FOLDER[0], PEOPLE_FOLDER[0], ACTIONS_FOLDER[0])
+
+
+def is_fiche_folder(page_id: PageId) -> bool:
+    """Un dossier de fiches d'un CRM : une page sans fichier, rangée sous son CRM (docs/format-crm.md § 2)."""
+    return page_id.parent is not None and page_id.segments[-1] in FICHE_FOLDERS
+
+
+# Les types dont le titre est le premier titre « # » du texte, et non une propriété « title » (format commun).
+HEADING_TITLE_TYPES = (CRM_TYPE, COMPANY_TYPE, PROJECT_TYPE, PERSON_TYPE, ACTION_TYPE)
 # L'entreprise des personnes qui n'en ont pas : pas une page, l'absence d'entreprise. Elle existe donc toujours, ne
 # se renomme pas et ne se supprime pas.
 NODATA = "NODATA"
@@ -61,9 +73,10 @@ PROJECT_PROPERTY = "projet"
 RANK_PROPERTY = "rang"
 DIRECTION_PROPERTY = "sens"
 COLOR_PROPERTY = "couleur"  # celle d'un projet, et celle d'une action (de la même palette)
-TAGS_PROPERTY = "tags"  # ceux d'une action, séparés par des virgules
+TAGS_PROPERTY = "tags"  # ceux d'une action : une liste
 # Les propriétés qu'une page d'action n'a que si l'action a la valeur (sans projet, rang, sens, couleur ni tag).
-OPTIONAL_ACTION_PROPERTIES = (PROJECT_PROPERTY, RANK_PROPERTY, DIRECTION_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY)
+CHANNEL_PROPERTY = "canal"
+OPTIONAL_ACTION_PROPERTIES = (PROJECT_PROPERTY, RANK_PROPERTY, DIRECTION_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY, CHANNEL_PROPERTY)
 STEPS_PROPERTY = "etapes"  # sur la page du CRM : ses étapes, dans l'ordre de ses colonnes
 # Les 10 couleurs des projets, par leur nom : les teintes sont dans l'interface. Bien distinctes ; plusieurs projets d'un
 # CRM peuvent avoir la même.
@@ -254,20 +267,20 @@ def is_due_today(action: Action, today: str) -> bool:
 
 
 # Les champs d'une action dans les propriétés de sa page, dans leur ordre : la propriété → le champ.
-_FIELDS = {"personne": "person", DIRECTION_PROPERTY: "direction", "statut": "status", "date": "date", "canal": "channel",
+_FIELDS = {"personne": "person", DIRECTION_PROPERTY: "direction", "statut": "status", "date": "date", CHANNEL_PROPERTY: "channel",
            "auteur": "author", "entreprise": "company", PROJECT_PROPERTY: "project", COLOR_PROPERTY: "color"}
 
 
-def action_properties(action: Action) -> dict[str, str]:
-    """Les propriétés de la page d'une action (son type d'abord ; sa personne en lien, comme dans Obsidian)."""
-    values = {name: getattr(action, field) for name, field in _FIELDS.items()}
+def action_properties(action: Action) -> dict[str, str | list[str]]:
+    """Les propriétés de la page d'une action (son type d'abord ; sa personne en lien, comme dans Obsidian ; ses tags en liste)."""
+    values: dict = {name: getattr(action, field) for name, field in _FIELDS.items()}
     values["personne"] = f"[[{action.person}]]" if action.person else ""
     if action.project:  # sans projet, la page n'a pas la propriété
         values[PROJECT_PROPERTY] = f"[[{action.project}]]"
     else:
         del values[PROJECT_PROPERTY]
-    values[TAGS_PROPERTY] = tags_value(action.tags)
-    for name in (DIRECTION_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY):  # sans sens, couleur ni tag : la page n'a pas la propriété
+    values[TAGS_PROPERTY] = list(action.tags)
+    for name in (DIRECTION_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY, CHANNEL_PROPERTY):  # sans sens, couleur, tag ni canal : pas de propriété
         if not values[name]:
             del values[name]
     if action.rank is not None:  # sans rang, la page n'a pas la propriété
@@ -275,10 +288,11 @@ def action_properties(action: Action) -> dict[str, str]:
     return {TYPE_PROPERTY: ACTION_TYPE, **values}
 
 
-def action_from(properties: dict[str, str], title: str, description: str) -> Action:
-    """L'action d'après les propriétés de sa page ; InvalidAction si elles ne forment pas une action."""
+def action_from(properties: dict[str, Any], title: str, description: str) -> Action:
+    """L'action d'après les propriétés de sa page (des textes, ou des listes pour les tags) ; InvalidAction si elles ne forment
+    pas une action."""
     fields: dict = {field: properties.get(name, "") for name, field in _FIELDS.items()}
-    fields["tags"] = tags_from(properties.get(TAGS_PROPERTY, ""))
+    fields["tags"] = tags_from(properties.get(TAGS_PROPERTY))
     fields["person"] = _unlinked(fields["person"])
     fields["project"] = _unlinked(fields["project"])
     fields["color"] = palette_color(fields["color"].strip())  # une couleur écrite à la main hors palette : sans couleur

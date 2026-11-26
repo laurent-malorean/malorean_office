@@ -196,14 +196,14 @@ def test_restoring_while_a_concurrent_request_just_restored_the_entry_is_not_fou
 def test_trashing_while_a_concurrent_request_just_trashed_the_page_is_not_found(repo, monkeypatch):
     from wiki.infrastructure.markdown_fs import trash as repository  # là où les pages vont à la corbeille
 
-    read_meta = repository._read_meta
+    read_title = repository._read_title
 
     def trashed_by_the_other_request_first(path):
-        monkeypatch.setattr(repository, "_read_meta", read_meta)
+        monkeypatch.setattr(repository, "_read_title", read_title)
         FileSystemWorkspaceRepository(repo._root).trash_page("doc", API)
-        return read_meta(path)
+        return read_title(path)
 
-    monkeypatch.setattr(repository, "_read_meta", trashed_by_the_other_request_first)
+    monkeypatch.setattr(repository, "_read_title", trashed_by_the_other_request_first)
 
     with pytest.raises(PageNotFound):
         repo.trash_page("doc", API)

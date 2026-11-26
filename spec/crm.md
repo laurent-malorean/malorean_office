@@ -27,7 +27,7 @@ CRM (un ou plusieurs par workspace)
 - La commande **« /crm »** demande un nom et crée le CRM sous la page, à l'endroit de la commande (son lien y apparaît) ; le fichier porte le nom en kebab-case.
 - Un workspace peut avoir **plusieurs CRM** (ex. « Clients », « Partenaires »). Ils sont **indépendants** : chacun a ses entreprises, ses personnes, ses actions et son NODATA.
 - Le CRM est la porte d'entrée, en onglets (voir 2.0) : le Kanban des actions, les personnes (et bientôt les entreprises).
-- Sous le CRM, **un dossier par sorte de fiche** : Entreprises, Personnes, Actions ; **une page par fiche**. Un dossier naît avec sa première fiche. On n'y crée pas d'autres pages.
+- Sous le CRM, **un dossier par sorte de fiche** : Entreprises, Personnes, Actions ; **une page par fiche**. Un dossier naît avec sa première fiche ; ce n'est **pas** une page (aucun fichier ne le représente : le wiki n'en crée plus, et lit encore les anciens). On n'y crée pas d'autres pages.
 
 ### 1.2 Entreprise
 
@@ -56,7 +56,7 @@ CRM (un ou plusieurs par workspace)
   - **entreprise** : celle de la personne au moment de l'action, fixée par le wiki. Une action passée reste ainsi attachée à l'ancienne entreprise quand la personne change ;
   - **projet** : **un seul**, ou aucun (« Sans projet ») ; se choisit dans une liste déroulante, voir 1.6 ;
   - **couleur**, facultative : l'une des 10 couleurs des projets (1.6), sans rapport avec celle de son projet. Elle se choisit dans la fenêtre de l'action (une pastille par couleur, et « Sans couleur ») et se voit sur sa carte : toute la carte en prend la teinte (un fond clair de sa couleur, et un bord de sa couleur ; le bord gauche reste celui de son sens). Propriété `couleur` de sa page, absente sans couleur ; une couleur écrite à la main hors de la palette se lit « sans couleur » ;
-  - **tags** : des mots courts, **plusieurs** par action, **en plus** de son projet (couleur tirée du nom ; sans doublon, la casse ne compte pas, ni virgule ni chevron). Ils s'ajoutent depuis la fenêtre de l'action (champ « Ajouter un tag », Entrée pour le suivant ; il propose ceux du CRM ; « × » pour retirer) et se voient sur sa carte. Propriété `tags` de sa page, séparés par des virgules (`tags: Urgent, Salon`), absente sans tag.
+  - **tags** : des mots courts, **plusieurs** par action, **en plus** de son projet (couleur tirée du nom ; sans doublon, la casse ne compte pas, ni virgule ni chevron). Ils s'ajoutent depuis la fenêtre de l'action (champ « Ajouter un tag », Entrée pour le suivant ; il propose ceux du CRM ; « × » pour retirer) et se voient sur sa carte. Propriété `tags` de sa page, en liste (`tags: [Urgent, Salon]` ; l'ancienne chaîne à virgules est lue aussi), absente sans tag.
 - On **modifie** et **supprime** une action (confirmation pour la suppression). Tout le monde peut modifier toutes les actions : l'équipe est petite. Une action n'est **affectée à personne**.
 
 ### 1.6 Projet
@@ -94,8 +94,8 @@ Le statut d'une action est la **colonne** où elle est dans le Kanban de son CRM
   - **Enregistrement à chaque geste**, pour une action **existante** : le statut, la date, le canal, la personne, le projet et le sens dès qu'on les change ; le titre à **Entrée** ou en quittant le champ ; la description en quittant le champ ; les checklists et les commentaires à chaque geste. La fenêtre reste ouverte ; le Kanban et les fiches derrière se mettent à jour. Pas de bouton « Enregistrer » : seulement « Supprimer ». Un titre ou une date vidés reprennent leur valeur. Fermer la fenêtre enregistre ce qui ne l'est pas encore. Changée ailleurs entre-temps : l'écran est relu, la fenêtre se ferme, le geste est à refaire.
   - Une **nouvelle** action garde son bouton **« Enregistrer »** (Entrée dans le titre aussi), qui la crée.
   - À côté du **nom de la personne** (dans la ligne des liens), un lien **« Copier l'e-mail »** copie son e-mail dans le presse-papiers et le dit (« E-mail copié. »). Il n'apparaît que si la personne a un e-mail.
-  - **Checklists** : plusieurs, chacune avec son nom, ses éléments à cocher et son avancement en pourcentage, sous la description. Elles se modifient dans le panneau et s'enregistrent **à chaque geste**, comme le reste. Sur la carte de l'action, un repère « 1/2 » (éléments cochés / éléments), sans rien si elle n'a pas d'élément. Dans la page de l'action, elles suivent la description : `#### Checklist : nom` puis une ligne `- [ ]` ou `- [x]` par élément. La description d'une action, pour une IA, ne contient pas ses checklists ; une IA qui modifie une action les garde.
-  - **Commentaires** : sous les checklists (pas sur une action en cours de création). Chaque commentaire est **signé de la personne connectée et daté par le wiki**, quoi qu'écrive l'appelant ; le plus récent d'abord ; on modifie et supprime **les siens**, jamais ceux des autres (une IA comprise). Ils s'enregistrent **à chaque geste** ; un commentaire écrit mais pas encore ajouté l'est à la fermeture de la fenêtre. Sur la carte de l'action, trois repères comme sur une carte de Kanban : « ≡ » (elle a une description), « 1/2 » (checklists), et le nombre de commentaires. Dans la page de l'action ils suivent les checklists (les parties — description, checklists, commentaires — se lisent **dans n'importe quel ordre**, comme sur une carte de Kanban : rien ne se perd) : `#### Commentaires` puis `- **auteur** · AAAA-MM-JJ HH:MM · texte` (les lignes suivantes d'un commentaire en retrait). Les descriptions déjà écrites restent telles quelles, sans devenir des commentaires. Une adresse internet écrite dans un commentaire (seule, entre `<` `>` ou en `[texte](adresse)`) s'affiche comme un lien cliquable, ouvert dans un nouvel onglet.
+  - **Checklists** : plusieurs, chacune avec son nom, ses éléments à cocher et son avancement en pourcentage, sous la description. Elles se modifient dans le panneau et s'enregistrent **à chaque geste**, comme le reste. Sur la carte de l'action, un repère « 1/2 » (éléments cochés / éléments), sans rien si elle n'a pas d'élément. Dans la page de l'action, elles suivent la description : `#### Liste à cocher : nom` (l'ancien `#### Checklist : nom` est lu aussi) puis une ligne `- [ ]` ou `- [x]` par élément. La description d'une action, pour une IA, ne contient pas ses checklists ; une IA qui modifie une action les garde.
+  - **Commentaires** : sous les checklists (pas sur une action en cours de création). Chaque commentaire est **daté** (le jour et l'heure de l'appareil qui l'écrit) et **sans auteur** ; le plus récent d'abord ; on modifie et supprime n'importe lequel. Ils s'enregistrent **à chaque geste** ; un commentaire écrit mais pas encore ajouté l'est à la fermeture de la fenêtre. Sur la carte de l'action, trois repères comme sur une carte de Kanban : « ≡ » (elle a une description), « 1/2 » (checklists), et le nombre de commentaires. Dans la page de l'action ils suivent les checklists (les parties — description, checklists, commentaires — se lisent **dans n'importe quel ordre**, comme sur une carte de Kanban : rien ne se perd) : `#### Commentaires` puis `- AAAA-MM-JJ HH:MM · texte` (les lignes suivantes d'un commentaire en retrait ; l'ancien `- **auteur** · date · texte` est lu aussi, l'auteur ignoré). Les descriptions déjà écrites restent telles quelles, sans devenir des commentaires. Une adresse internet écrite dans un commentaire (seule, entre `<` `>` ou en `[texte](adresse)`) s'affiche comme un lien cliquable, ouvert dans un nouvel onglet.
 
 ### 2.01 Historique d'une action
 
@@ -189,30 +189,29 @@ Le statut d'une action est la **colonne** où elle est dans le Kanban de son CRM
 
 Les listes affichées (actions d'une personne, personnes d'une entreprise, Kanban du CRM) sont **calculées** à l'affichage, jamais recopiées dans les fichiers : chaque information n'est écrite qu'à un endroit.
 
-Un dossier par sorte de fiche, une page par fiche :
+Le format est celui de `docs/format-crm.md`, commun avec MALOREAN_NOTES (dossier d'exemple : `tests/fixtures/crm-iso/`). Un dossier par sorte de fiche, une page par fiche, **sans page de dossier** :
 
 ```
 clients.md                                          type: crm
-clients/projets.md                                  type: crm-dossier
 clients/projets/refonte-du-site.md                  type: crm-projet
-clients/entreprises.md                              type: crm-dossier
 clients/entreprises/acme.md                         type: crm-entreprise
-clients/personnes.md                                type: crm-dossier
 clients/personnes/jean-dupont.md                    type: crm-personne
-clients/actions.md                                  type: crm-dossier
 clients/actions/2026-10-26-demande-de-devis.md      type: crm-action
 ```
+
+Le **titre** du CRM et de chaque fiche est le premier titre `#` de son texte (plus de propriété `title`, lue encore en repli et jamais réécrite) ; le texte de la fiche est ce qui le suit.
 
 **Entreprise** — les champs en propriétés, les notes en texte :
 
 ```markdown
 ---
-title: Acme
 type: crm-entreprise
 site: https://acme.fr
 secteur: Industrie
 telephone: 01 23 45 67 89
 ---
+# Acme
+
 Notes libres sur l'entreprise.
 ```
 
@@ -220,13 +219,14 @@ Notes libres sur l'entreprise.
 
 ```markdown
 ---
-title: Jean Dupont
 type: crm-personne
 fonction: Responsable maintenance
 entreprise: '[[acme]]'
 parcours: ['[[globex]] · 2024-01-10 → 2026-03-01', '[[acme]] · 2026-03-01 →']
 email: jean.dupont@acme.fr
 ---
+# Jean Dupont
+
 Notes libres sur la personne.
 ```
 
@@ -234,7 +234,6 @@ Notes libres sur la personne.
 
 ```markdown
 ---
-title: Demande de devis
 type: crm-action
 personne: '[[jean-dupont]]'
 sens: IN
@@ -244,6 +243,8 @@ canal: e-mail
 auteur: laurent
 entreprise: NODATA
 ---
+# Demande de devis
+
 Pour 3 postes.
 ```
 

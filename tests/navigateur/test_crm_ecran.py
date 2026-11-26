@@ -113,7 +113,7 @@ def test_an_out_action_is_done_unless_another_status_is_chosen(wiki):
     page.get_by_role("button", name="Enregistrer l'action").click()
 
     saved(wiki, f"{ACTIONS}/{TODAY}-livre-blanc-envoye.md",
-          f"sens: OUT\nstatut: WaitingFor\ndate: '{TODAY}'\ncanal: e-mail\nauteur: testeur\nentreprise: NODATA\n---\nVersion **2026**.\n")
+          f"sens: OUT\nstatut: WaitingFor\ndate: '{TODAY}'\ncanal: e-mail\nauteur: testeur\nentreprise: NODATA\n---\n# Livre blanc envoyé\n\nVersion **2026**.\n")
 
 
 def test_an_action_changes_status_and_goes_to_the_closed_ones(wiki):
@@ -561,7 +561,7 @@ def test_an_action_has_checklists_like_a_kanban_card(wiki):
 
     expect(page.locator(".kanban-card").first.locator(".kanban-badge-checklist")).to_have_text("1/2")  # comme sur une carte de Kanban
     file = wiki.fichier(f"{ACTIONS}/{DEVIS[0]}.md")
-    assert "#### Checklist : Préparation\n- [x] Chiffrer\n- [ ] Relire" in file
+    assert "#### Liste à cocher : Préparation\n- [x] Chiffrer\n- [ ] Relire" in file
 
     page.keyboard.press("Escape")  # la fenêtre reste ouverte après un enregistrement : on la ferme
     page.locator(".kanban-card").first.click()  # rouverte : les cases sont retrouvées

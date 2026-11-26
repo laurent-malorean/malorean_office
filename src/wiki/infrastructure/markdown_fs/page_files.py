@@ -7,12 +7,14 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from wiki.application.ports import AlreadyExists, InvalidWorkspace, PageNotFound, WorkspaceNotFound
+from wiki.domain.crm import HEADING_TITLE_TYPES, is_fiche_folder
 from wiki.domain.model import Block, Page, PageId, PageSource, PageSummary
-from wiki.infrastructure.markdown_fs.files import WikiFiles, _EXTENSION, _is_page_file, _title, _version, _write_atomically
-from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_property, with_title, without_property
+from wiki.infrastructure.markdown_fs.files import WikiFiles, _EXTENSION, _is_page_file, _version, _write_atomically
+from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_property, with_title, with_yaml_property, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
 from wiki.infrastructure.markdown_fs.page_links import resolve_href
+from wiki.infrastructure.markdown_fs.title_line import keeps_title_in_text, new_page_text, split_title, with_heading_title, with_text
 
 
 class PageFiles(WikiFiles):
@@ -31,6 +33,10 @@ class PageFiles(WikiFiles):
 
     def write_source(self, workspace: str, page_id: PageId, markdown: str, expected_version: str) -> PageSource:
         def replace_body(text: str) -> str:
+            meta, _ = split_front_matter(text)
+            if meta.get("type") in HEADING_TITLE_TYPES:  # le titre est dans le texte : seul ce qui le suit est remplacé
+                title = split_title(meta, split_header(text)[1], "")[0]
+                return with_text(with_heading_title(text, title), markdown.strip("\n"))
             header, _ = split_header(text)
             body = markdown.strip("\n")
             return header + (body + "\n" if body else "")
@@ -44,6 +50,8 @@ class PageFiles(WikiFiles):
 
     def write_title(self, workspace: str, page_id: PageId, title: str, expected_version: str) -> PageSource:
         def replace_title(text: str) -> str:
+            if keeps_title_in_text(split_front_matter(text)[0]) or split_front_matter(text)[0].get("type") in HEADING_TITLE_TYPES:
+                return with_heading_title(text, title)
             header, body = split_header(text)
             return with_title(header, title) + body
 
@@ -52,8 +60,9 @@ class PageFiles(WikiFiles):
     def page_from_text(self, workspace: str, page_id: PageId, text: str) -> Page:
         path = self._page_file(workspace, page_id)
         meta, body = split_front_matter(text)
+        title, body = split_title(meta, body, path.stem)
         blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_href(page_id, href))
-        return Page(page_id, _title(meta, path), blocks, _version(text.encode()), chunks, body, read_properties(meta))
+        return Page(page_id, title, blocks, _version(text.encode()), chunks, body, read_properties(meta))
 
     def write_file(self, workspace: str, page_id: PageId, text: str, expected_version: str) -> PageSource:
         return self._rewrite(workspace, page_id, expected_version, lambda _: text)
@@ -68,19 +77,24 @@ class PageFiles(WikiFiles):
         return self._rewrite(workspace, page_id, expected_version, replace_property)
 
     def create_page(
-        self, workspace: str, page_id: PageId, title: str, markdown: str = "", properties: Mapping[str, str] = {}
+        self, workspace: str, page_id: PageId, title: str, markdown: str = "", properties: Mapping[str, str | list[str]] = {}
     ) -> None:
         """Crée le fichier de la page, avec son titre et son contenu, en une seule écriture."""
         if page_id.parent is None:
             raise InvalidWorkspace("un workspace n'a qu'une page principale")
-        parent_file = self._page_file(workspace, page_id.parent)
-        folder = parent_file.with_suffix("")
+        folder = self._folder_of(workspace, page_id.parent)
         name = page_id.segments[-1]
         with self._write_lock_of(workspace):
             if folder.is_dir() and any(entry.stem.lower() == name.lower() for entry in folder.iterdir()):
                 raise AlreadyExists(name)
-            folder.mkdir(exist_ok=True)
+            folder.mkdir(parents=True, exist_ok=True)  # la première fiche d'un CRM crée aussi le dossier de ses fiches
             body = markdown.strip("\n")
+            if properties.get("type") in HEADING_TITLE_TYPES:  # une fiche : son titre est le premier titre « # » du texte
+                header = ""
+                for key, value in properties.items():
+                    header = with_yaml_property(header, key, value) if isinstance(value, list) else with_property(header, key, value)
+                _write_atomically(folder / f"{name}{_EXTENSION}", new_page_text(header, title, body))
+                return
             header = with_title("", title)
             for key, value in properties.items():
                 header = with_property(header, key, value)
@@ -99,11 +113,18 @@ class PageFiles(WikiFiles):
         try:
             self._page_file(workspace, page_id)
         except (WorkspaceNotFound, PageNotFound, InvalidWorkspace):
-            return False
+            return self._fiche_folder_exists(workspace, page_id)
         return True
 
+    def _fiche_folder_exists(self, workspace: str, page_id: PageId) -> bool:
+        """Un dossier de fiches n'a pas de page : il « existe » quand son dossier est là."""
+        try:
+            return is_fiche_folder(page_id) and self._folder_of(workspace, page_id).is_dir()
+        except (WorkspaceNotFound, PageNotFound, InvalidWorkspace):
+            return False
+
     def list_children(self, workspace: str, page_id: PageId) -> list[PageSummary]:
-        folder = self._page_file(workspace, page_id).with_suffix("")
+        folder = self._folder_of(workspace, page_id)
         if not folder.is_dir():
             return []
         children = [
@@ -114,11 +135,11 @@ class PageFiles(WikiFiles):
         return sorted(children, key=lambda child: child.title.casefold())
 
     def has_children(self, workspace: str, page_id: PageId) -> bool:
-        return self._has_pages(self._page_file(workspace, page_id).with_suffix(""))
+        return self._has_pages(self._folder_of(workspace, page_id))
 
     def has_branches(self, workspace: str, page_id: PageId) -> bool:
         """Une sous-page a-t-elle elle-même des sous-pages ? Les dossiers seuls sont regardés, aucun fichier n'est lu."""
-        folder = self._page_file(workspace, page_id).with_suffix("")
+        folder = self._folder_of(workspace, page_id)
         try:
             with os.scandir(folder) as entries:
                 subfolders = [Path(e.path) for e in entries if e.is_dir() and not e.name.startswith(".")]

@@ -343,7 +343,7 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
         ))
 
     @router.put("/api/workspaces/{workspace}/crm-action/{page_id:path}")
-    def put_action(workspace: str, page_id: str, body: ActionIn, request: Request) -> SavedOut:
+    def put_action(workspace: str, page_id: str, body: ActionIn) -> SavedOut:
         action_id = parse_page_id(page_id)
         version = update_action(
             workspace, action_id, body.version,
@@ -351,7 +351,6 @@ def _action_routes(repository: WorkspaceRepository) -> APIRouter:
                    project=parse_page_id(body.project).segments[-1] if body.project else "", color=body.color, tags=tuple(body.tags)),
             None if body.checklists is None else _domain_checklists(body.checklists),
             None if body.comments is None else tuple(c.to_domain() for c in body.comments),
-            request.state.login,
         )
         if body.person is not None:  # « » : plus de personne ; sans « person » : la personne ne change pas
             version = assign_person(workspace, action_id, parse_page_id(body.person) if body.person else None, version)

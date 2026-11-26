@@ -892,7 +892,6 @@ dialog.confirm p.confirm-type { margin: 0 0 8px; }
 .kanban-item.done label { color: var(--muted); text-decoration: line-through; }
 .kanban-comment { padding: 8px 0; border-top: 1px solid var(--border); }
 .kanban-comment-meta { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
-.kanban-comment-author { font-weight: 600; }
 .kanban-comment-date { color: var(--muted); }
 .kanban-comment-text { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .kanban-link-button { padding: 0 2px; font-size: 13px; text-decoration: underline; }

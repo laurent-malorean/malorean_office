@@ -63,14 +63,14 @@ Code : `MindMap`, `Root`, `Node`.
 | **Carte** | Une action, telle qu'elle se montre dans une colonne du Kanban d'un CRM. | — |
 | **Colonne** | Un statut du CRM, dans le Kanban. Les étapes changent en donnant la liste voulue, chacune avec le nom qu'elle portait. | `ColumnChange`, `ColumnPlan` |
 | **Corps d'une action** | Ce qu'une action écrit dans le texte de sa page : la description, puis les checklists, puis les commentaires ; et ses tags et son rang en propriétés. Un corps invalide (commentaire vide, checklist sans nom) est refusé. | `card_body`, `split_card_body`, `InvalidCard` |
-| **Tag** | Un mot court sur une action du CRM, plusieurs par action ; sa couleur est tirée de son nom (la même partout). Se crée en l'ajoutant ; filtre le Kanban et « Ma semaine » d'un CRM. | `Action.tags` |
-| **Checklist** | Des éléments à cocher, sur une action du CRM : un nom et des éléments, chacun coché ou non. Une action peut en avoir plusieurs. | `Checklist` |
-| **Commentaire** | Texte **signé et daté par le wiki**, jamais au nom d'un autre, sur une action du CRM : le plus récent d'abord, l'auteur modifie et supprime les siens seulement. | `Comment` |
+| **Tag** | Un mot court sur une action du CRM, plusieurs par action ; sa couleur est tirée de son nom (la même partout). Se crée en l'ajoutant ; filtre le Kanban et « Ma semaine » d'un CRM. Écrit en liste dans la page (`tags: [a, b]`). | `Action.tags` |
+| **Checklist** | Des éléments à cocher, sur une action du CRM : un nom et des éléments, chacun coché ou non. Une action peut en avoir plusieurs. Écrite `#### Liste à cocher : nom` dans la page (l'ancien `#### Checklist : nom` est lu aussi). | `Checklist` |
+| **Commentaire** | Un texte **daté**, **sans auteur**, ajouté à une action du CRM : le plus récent d'abord ; on modifie et supprime n'importe lequel (une seule personne écrit, comme dans MALOREAN_NOTES). Écrit `- AAAA-MM-JJ HH:MM · texte` dans la page de l'action. | `Comment` |
 | **Lien dans un commentaire** | Une adresse internet (http ou https) écrite dans un commentaire, seule, entre `<` `>` ou en `[texte](adresse)` : elle s'affiche comme un lien cliquable, qui s'ouvre dans un nouvel onglet ; le reste du commentaire s'affiche tel qu'écrit. | `commentParts` (interface) |
 
 **Pourquoi le type de page Kanban a été retiré** : le Kanban d'un CRM faisait déjà tout ce que faisait un tableau Kanban (colonnes, cartes rangées à la main, couleur, tags, checklists, commentaires, ajout rapide, action sans personne ni sens). Deux modules presque identiques, c'étaient deux façons de faire la même chose, deux codes à tenir à jour et deux comportements qui finissaient par diverger. On garde le seul CRM : un tableau de tâches est un CRM dont les actions n'ont ni personne ni sens. Rien n'est converti : une ancienne page Kanban reste lisible comme une page ordinaire.
 
-Code : `sign_page_comments` signe les commentaires d'une action ; `order_pages` range les actions d'une colonne. `checked_page` vérifie qu'une page est du type attendu (CRM, fiche, projet) ; `card_entries` lit les actions d'un CRM, en laissant de côté celles rendues illisibles ou supprimées pendant la lecture.
+Code : `order_pages` range les actions d'une colonne. `checked_page` vérifie qu'une page est du type attendu (CRM, fiche, projet) ; `card_entries` lit les actions d'un CRM, en laissant de côté celles rendues illisibles ou supprimées pendant la lecture.
 
 
 ### CRM

@@ -1,7 +1,7 @@
 // Les parties de la fenêtre d'une action du CRM (tags, checklists, commentaires) et le renommage sur place d'une étape,
 // construites à partir de l'état (ui), sans rien modifier : chaque geste appelle une action (act) de l'écran (crm-parts.js).
 //
-// ui : { login, editing, known }.
+// ui : { editing, known }.
 //
 // ui.editing : ce qu'on modifie : ["item", k], ["checklist"], ["checklist-name", k], ["comment", n], ou « tag ».
 
@@ -115,7 +115,7 @@ export function checklistsSection(c, ui, act) {
 const commentPart = ({ text, href }) =>
   href ? el("a", { class: "link-external", href, target: "_blank", rel: "noopener noreferrer" }, [text]) : text;
 
-// Commentaires : du plus récent au plus ancien ; on modifie ou supprime les siens.
+// Commentaires : du plus récent au plus ancien ; on les modifie et les supprime.
 export function commentsSection(c, ui, act) {
   const input = el("textarea", { class: "kanban-comment-input", "aria-label": "Écrire un commentaire", placeholder: "Écrire un commentaire…", rows: 2 });
   const comments = c.comments.map((comment, n) => ({ comment, n })).reverse().map(({ comment, n }) => {
@@ -132,14 +132,9 @@ export function commentsSection(c, ui, act) {
     }
     return el("div", { class: "kanban-comment" }, [
       el("div", { class: "kanban-comment-meta" }, [
-        el("span", { class: "kanban-comment-author" }, [comment.author]),
         el("span", { class: "kanban-comment-date" }, [comment.date]),
-        ...(comment.author === ui.login
-          ? [
-              el("button", { type: "button", class: "kanban-link-button", "aria-label": "Modifier le commentaire", onclick: () => act.edit(["comment", n]) }, ["Modifier"]),
-              el("button", { type: "button", class: "kanban-link-button", "aria-label": "Supprimer le commentaire", onclick: () => act.deleteComment(n) }, ["Supprimer"]),
-            ]
-          : []),
+        el("button", { type: "button", class: "kanban-link-button", "aria-label": "Modifier le commentaire", onclick: () => act.edit(["comment", n]) }, ["Modifier"]),
+        el("button", { type: "button", class: "kanban-link-button", "aria-label": "Supprimer le commentaire", onclick: () => act.deleteComment(n) }, ["Supprimer"]),
       ]),
       el("div", { class: "kanban-comment-text" }, commentParts(comment.text).map(commentPart)),
     ]);

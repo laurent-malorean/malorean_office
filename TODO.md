@@ -306,10 +306,10 @@ Rendre le CRM du wiki identique, pour le **format des fichiers** et le **fonctio
 Décisions : plusieurs personnes par action ; commentaire sans auteur ni signature (plus de règle « on ne modifie que les siens ») ; « Ma journée » gardée ; retirés : sens IN/OUT, auteur, propriété `entreprise` d'une action, historique des changements d'une action, pastilles de compteurs au bout des onglets, page « Voir tout » d'un statut terminé ; ajoutés : notes liées, tags sur CRM / entreprise / personne / projet, filtre par tag.
 
 - [x] Ontologie, document du format commun (`docs/format-crm.md`) et dossier d'exemple commun
-- [ ] Titre d'une fiche et du CRM en premier titre `#` du texte (plus de propriété `title` ; `title` lu en repli, jamais réécrit) ; un dossier de fiches n'est plus une page : le wiki marche sans, n'en crée plus, lit les anciens
-- [ ] `tags` et `etapes` écrits en liste YAML (lus aussi en chaîne à virgules) ; `etapes: []` = aucune étape, absente = Progress puis WaitingFor
-- [ ] Liste à cocher écrite `#### Liste à cocher : nom` (`#### Checklist : nom` lu aussi)
-- [ ] Commentaire écrit `- AAAA-MM-JJ HH:MM · texte`, sans auteur ; plus de signature ni de règle « on ne modifie que les siens » (domaine, API, MCP, interface)
+- [x] Titre d'une fiche et du CRM en premier titre `#` du texte (plus de propriété `title` ; `title` lu en repli, jamais réécrit) ; un dossier de fiches n'est plus une page : le wiki marche sans, n'en crée plus, lit les anciens
+- [x] `tags` et `etapes` écrits en liste YAML (lus aussi en chaîne à virgules) ; `etapes: []` = aucune étape, absente = Progress puis WaitingFor
+- [x] Liste à cocher écrite `#### Liste à cocher : nom` (`#### Checklist : nom` lu aussi)
+- [x] Commentaire écrit `- AAAA-MM-JJ HH:MM · texte`, sans auteur ; plus de signature ni de règle « on ne modifie que les siens » (domaine, API, MCP, interface)
 - [ ] Plusieurs personnes par action : domaine et format (`personnes: ['[[p]] · [[e]]']`, entreprise du moment ; `personne` lue en repli), cas d'usage (donner, retirer une personne), lecture du CRM, des fiches et de « Ma journée »
 - [ ] Plusieurs personnes par action : API et outils MCP (`docs/mcp.md`)
 - [ ] Plusieurs personnes par action : fenêtre de l'action (donner, retirer, copier les e-mails), cartes, ajout rapide, lignes d'action
@@ -323,6 +323,7 @@ Décisions : plusieurs personnes par action ; commentaire sans auteur ni signatu
 - [ ] Retirer la page « Voir tout » d'un statut terminé : « Afficher 10 de plus (N restantes) » au pied de la colonne
 - [ ] Notes liées d'une action (`notes: ['[[titre]]']`) : fenêtre, carte, liens entrants, recherche
 - [ ] Tags sur le CRM, une entreprise, une personne et un projet ; filtre par tag
+- [ ] Commande de conversion `wiki-convertir` (une fois par workspace de production) : à blanc par défaut (liste ce qu'elle changerait), `--appliquer` réécrit tous les CRM et toutes les cartes mentales au nouveau format en une version par workspace ; idempotente, refuse si le serveur écrit, jamais d'effacement, fichier illisible laissé tel quel et listé ; essai de bout en bout sur une copie d'un CRM à l'ancien format ; procédure de production dans `docs/migration.md`
 - [ ] Tests dans le navigateur, documentation finale (`spec/crm.md`, `docs/mcp.md`, `docs/migration.md`), vérification d'ensemble
 
 ## Plus tard

@@ -74,7 +74,7 @@ def test_checklists_and_comments_are_saved_at_each_gesture_even_quick_ones(wiki)
     panel.get_by_role("checkbox", name="Chiffrer").check()
     panel.get_by_role("checkbox", name="Relire").check()
 
-    saved(wiki, FILE, "#### Checklist : Préparation\n- [x] Chiffrer\n- [x] Relire\n- [ ] Envoyer")
+    saved(wiki, FILE, "#### Liste à cocher : Préparation\n- [x] Chiffrer\n- [x] Relire\n- [ ] Envoyer")
 
     panel.get_by_label("Écrire un commentaire").fill("Relancé par téléphone")
     panel.get_by_role("button", name="Commenter").click()

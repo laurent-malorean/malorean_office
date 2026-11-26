@@ -21,6 +21,5 @@ def test_a_checklist_and_a_comment_are_described_once():
     assert crm.CommentIO is CommentIO
     checklist = Checklist("Préparation", (ChecklistItem("Slides", True), ChecklistItem("Répétition")))
     assert ChecklistIO.of(checklist).to_domain() == checklist
-    comment = Comment("laurent", "2026-11-02 10:12", "Penser au micro")
+    comment = Comment("2026-11-02 10:12", "Penser au micro")
     assert CommentIO.of(comment).to_domain() == comment
-    assert CommentIO(text="Neuf").to_domain().text == "Neuf"  # auteur et date : ignorés pour un commentaire neuf (le wiki signe)

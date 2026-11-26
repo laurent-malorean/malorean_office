@@ -176,7 +176,7 @@ const dialogFoot = ({ isNew, confirmRemove, submit }) =>
     : el("button", { type: "button", class: "button danger", "aria-label": "Supprimer l'action", onclick: confirmRemove }, ["Supprimer"])]);
 
 // Un commentaire écrit dans le panneau mais pas encore ajouté : ajouté à l'action.
-const addTypedComment = (dialog, a) => checklists.addComment(a, login(), dateTime(), dialog.querySelector(".kanban-comment-input")?.value ?? "");
+const addTypedComment = (dialog, a) => checklists.addComment(a, dateTime(), dialog.querySelector(".kanban-comment-input")?.value ?? "");
 
 // Une action existante s'enregistre à chaque geste, comme une carte de Kanban. read() rend l'action saisie ; un titre
 // ou une date vidés reprennent leur valeur (restore). Fermer la fenêtre enregistre ce qui reste (un champ quitté, un
@@ -200,9 +200,7 @@ function autoSave(dialog, save, read, restore) {
 // Les gestes sur les checklists et les commentaires d'une action (ceux de la carte d'un Kanban, card-gestures.js) ; again(changement)
 // l'applique puis redessine, setEditing(ce qu'on modifie) dit ce qui est en saisie.
 const checklistActs = (a, again, setEditing) =>
-  ({ edit: (what) => again(() => setEditing(what)), ...cardGestures({ target: () => a, apply: again, setEditing, login }) });
-
-const login = () => document.getElementById("session-login").textContent;
+  ({ edit: (what) => again(() => setEditing(what)), ...cardGestures({ target: () => a, apply: again, setEditing }) });
 
 // Le bouton d'un sens (IN, OUT) ; pick() le choisit, ou le retire s'il était choisi (le sens est facultatif).
 const directionButton = (a, d, pick) =>
@@ -276,7 +274,7 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       field("Description", dictatable(c.description)),
       tagsSection(a, { editing, known: tags }, act),
       checklistsSection(a, { editing }, act),
-      ...(isNew ? [] : [commentsSection(a, { editing, login: login() }, act)]),
+      ...(isNew ? [] : [commentsSection(a, { editing }, act)]),
       ...(isNew ? [] : [el("p", { class: "crm-meta" }, [`Saisie par ${a.author || "inconnu"} · entreprise : ${a.company || "NODATA"}`])]),
       dialogFoot({ isNew, confirmRemove, submit }),
       ...historyPart,
