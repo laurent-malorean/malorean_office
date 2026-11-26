@@ -20,7 +20,7 @@ from pathlib import Path
 from wiki.application.ports import PageNotFound
 from wiki.domain.search import normalize
 from wiki.domain.model import InvalidPageId, Page, PageId, PageSummary, PageText, file_links, linked_pages, page_text
-from wiki.infrastructure.markdown_fs.files import WikiFiles, _EXTENSION, _read_page, _title, _write_atomically
+from wiki.infrastructure.markdown_fs.files import WikiFiles, _EXTENSION, _page_title, _read_page, _write_atomically
 from wiki.infrastructure.markdown_fs.markdown_parser import split_front_matter
 from wiki.infrastructure.watched_file import file_stamp
 
@@ -312,4 +312,4 @@ def _head_title(path: Path) -> str:
         if head.startswith("---") and "\n---" not in head[3:]:
             head += file.read()  # en-tête plus long que le début lu : le fichier entier
     meta, _ = split_front_matter(head)
-    return _title(meta, path)
+    return _page_title(meta, path)

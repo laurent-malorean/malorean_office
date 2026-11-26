@@ -25,7 +25,13 @@ from wiki.infrastructure.markdown_fs.markdown_parser import split_front_matter, 
 _ITEM = re.compile(r"^([ \t]*)[-*+][ \t]+(.*\S)[ \t]*$")
 _QUOTE = re.compile(r"^([ \t]*)>[ ]?(.*)$")
 _COLOR = re.compile(r"\s*<!--\s*couleur\s*:\s*([^\s>]*)\s*-->\s*$")
+_HEADING = re.compile(r"^#[ \t]+(.*\S)[ \t]*$")
 _INDENT = "  "
+
+
+def mindmap_heading(body: str) -> str:
+    """Le titre écrit dans le corps d'une carte (« # Titre », comme le fait Malorean Notes) ; vide s'il n'y en a pas."""
+    return next((match[1] for line in body.splitlines() if (match := _HEADING.match(line))), "")
 
 
 def read_mindmap(file: str) -> MindMap:

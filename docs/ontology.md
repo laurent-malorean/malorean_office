@@ -52,8 +52,9 @@ Les noms de la colonne « Dans le code » sont ceux des classes et des types ; l
 | **Carte mentale** | Type de page. Des racines placées librement sur une surface, chacune portant un arbre de nœuds. |
 | **Racine** | Un nœud de départ, avec sa place sur la surface (seule chose gardée en position). |
 | **Nœud** | Un titre d'une ligne, des enfants, une note et une couleur facultatives. Se désigne par son chemin. |
+| **Titre d'une carte mentale** | Sa propriété « title: » ; sinon la ligne « # Titre » du corps, celle qu'écrit Malorean Notes (le format du fichier est le même dans les deux applications, la valeur du type est « mindmapping ») ; sinon le nom du fichier. Si les deux existent, « title: » l'emporte. Le même titre partout : liste, arbre, recherche, corbeille, carte ouverte. |
 
-Code : `MindMap`, `Root`, `Node`.
+Code : `MindMap`, `Root`, `Node` ; `mindmap_heading` (la ligne « # Titre »).
 
 ### Kanban (d'un CRM)
 | Concept | Définition | Dans le code |

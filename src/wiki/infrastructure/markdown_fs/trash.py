@@ -11,7 +11,7 @@ from pathlib import Path
 
 from wiki.application.ports import AlreadyExists, PageNotFound, TrashEntryNotFound
 from wiki.domain.model import PageId, TrashEntry
-from wiki.infrastructure.markdown_fs.files import _EXTENSION, _TRASH, _TRASH_META, _read_meta, _title
+from wiki.infrastructure.markdown_fs.files import _EXTENSION, _TRASH, _TRASH_META, _page_title, _read_meta
 from wiki.infrastructure.markdown_fs.links import LinkFiles
 
 
@@ -21,7 +21,7 @@ class TrashFiles(LinkFiles):
         folder = path.with_suffix("")
         with self._write_lock_of(workspace):
             try:
-                title = _title(_read_meta(path), path)
+                title = _page_title(_read_meta(path), path)
             except FileNotFoundError:  # déjà supprimée par une requête simultanée
                 raise PageNotFound(str(page_id)) from None
             deleted_at = datetime.now(UTC)

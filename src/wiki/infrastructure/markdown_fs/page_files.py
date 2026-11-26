@@ -8,7 +8,7 @@ from pathlib import Path
 
 from wiki.application.ports import AlreadyExists, InvalidWorkspace, PageNotFound, WorkspaceNotFound
 from wiki.domain.model import Block, Page, PageId, PageSource, PageSummary
-from wiki.infrastructure.markdown_fs.files import WikiFiles, _EXTENSION, _is_page_file, _title, _version, _write_atomically
+from wiki.infrastructure.markdown_fs.files import WikiFiles, _EXTENSION, _is_page_file, _page_title, _version, _write_atomically
 from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_property, with_title, without_property
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.markdown_writer import assemble
@@ -53,7 +53,7 @@ class PageFiles(WikiFiles):
         path = self._page_file(workspace, page_id)
         meta, body = split_front_matter(text)
         blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_href(page_id, href))
-        return Page(page_id, _title(meta, path), blocks, _version(text.encode()), chunks, body, read_properties(meta))
+        return Page(page_id, _page_title(meta, path, body), blocks, _version(text.encode()), chunks, body, read_properties(meta))
 
     def write_file(self, workspace: str, page_id: PageId, text: str, expected_version: str) -> PageSource:
         return self._rewrite(workspace, page_id, expected_version, lambda _: text)

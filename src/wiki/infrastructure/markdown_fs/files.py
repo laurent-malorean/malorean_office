@@ -14,9 +14,11 @@ from pathlib import Path
 from typing import Any
 
 from wiki.application.ports import AlreadyExists, InvalidWorkspace, PageNotFound, VersionConflict, WorkspaceNotFound
-from wiki.domain.model import Page, PageId, PageSource, Workspace
+from wiki.domain.mindmap import MINDMAP_TYPE
+from wiki.domain.model import TYPE_PROPERTY, Page, PageId, PageSource, Workspace
 from wiki.infrastructure.markdown_fs.front_matter import read_properties, with_title
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_document, split_front_matter
+from wiki.infrastructure.markdown_fs.mindmap_format import mindmap_heading
 from wiki.infrastructure.markdown_fs.page_links import resolve_href
 from wiki.infrastructure.watched_file import file_stamp
 
@@ -181,7 +183,7 @@ class WikiFiles:
             return page.title
         title = memory.titles.get((path, page_id), stamp)
         if title is None:
-            title = _title(_read_meta(path), path)
+            title = _page_title(_read_meta(path), path)
             memory.titles.put((path, page_id), stamp, title)
         return title
 
@@ -208,7 +210,7 @@ def _read_page(path: Path, page_id: PageId) -> Page:
     raw = path.read_bytes()
     meta, body = split_front_matter(raw.decode("utf-8"))
     blocks, chunks = parse_document(body, resolve_link=lambda href: resolve_href(page_id, href))
-    return Page(page_id, _title(meta, path), blocks, _version(raw), chunks, body, read_properties(meta))
+    return Page(page_id, _page_title(meta, path, body), blocks, _version(raw), chunks, body, read_properties(meta))
 
 
 def _version(raw: bytes) -> str:
@@ -229,6 +231,16 @@ def _is_page_file(path: Path) -> bool:
 def _read_meta(path: Path) -> dict:
     meta, _ = split_front_matter(path.read_text(encoding="utf-8"))
     return meta
+
+
+def _page_title(meta: dict, path: Path, body: str | None = None) -> str:
+    """Le titre d'une page ; celui d'une carte mentale sans « title: » est la ligne « # » de son corps (lue dans le
+    fichier quand on n'a que l'en-tête)."""
+    if not meta.get("title") and meta.get(TYPE_PROPERTY) == MINDMAP_TYPE:
+        text = split_front_matter(path.read_text(encoding="utf-8"))[1] if body is None else body
+        if heading := mindmap_heading(text):
+            return heading
+    return _title(meta, path)
 
 
 def _title(meta: dict, path: Path) -> str:

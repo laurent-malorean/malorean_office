@@ -57,6 +57,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] Cartes mentales : réordonner les frères, titres mis en forme et liens, mise à jour en direct, Ctrl+Z, replier une branche, couleurs, export PNG
 - [x] 45. Kanban (interface)
 - [x] ~~Kanban : outils pour ChatGPT~~ — sans objet : le type de page Kanban est retiré (le CRM le remplace)
+- [x] Cartes mentales : le titre se lit aussi dans la ligne « # Titre » du corps quand « title: » est absent (format commun avec Malorean Notes)
 - [ ] Cartes mentales : branches des deux côtés de la racine, recherche dans la carte, flèches du clavier, boutons + enfant / + frère sur écran tactile, liste ↔ carte
 - [ ] Sauvegarde hors du Pi (envoi du dépôt git ailleurs)
 
