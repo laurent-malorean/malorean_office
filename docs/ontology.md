@@ -77,14 +77,18 @@ Code : `sign_page_comments` signe les commentaires d'une action ; `order_pages` 
 | Concept | Définition |
 |---|---|
 | **CRM** | Type de page. Le suivi des entreprises, des personnes et des actions échangées avec elles. Un workspace peut en avoir plusieurs, indépendants. |
-| **Fiche** | Une page d'un CRM : entreprise, personne ou action. Une page par fiche, rangée dans le dossier de sa sorte. |
-| **Dossier** (de fiches) | Page d'un CRM qui range les fiches d'une sorte : Entreprises, Personnes, Actions. |
+| **Fiche** | Une page d'un CRM : entreprise, personne, action ou projet. Une page par fiche, rangée dans le dossier de sa sorte. Son **titre** est le premier titre `#` de son texte (pas une propriété) ; le **texte** est ce qui suit. |
+| **Dossier** (de fiches) | Le dossier d'un CRM qui range les fiches d'une sorte : entreprises, personnes, actions, projets. Ce n'est **pas** une page : aucun fichier ne le représente, il naît avec sa première fiche. Les anciens dossiers-pages (`crm-dossier`) restent lus, jamais recréés. | `FOLDER_TYPE` (ancien) |
+| **Format commun** | Le contrat de fichiers d'un CRM, partagé avec MALOREAN_NOTES : un dossier de CRM copié de l'un à l'autre marche sans conversion. Décrit dans `docs/format-crm.md`, avec un dossier d'exemple commun (`tests/fixtures/crm-iso/`) et un test de conformité. La référence est le format de MALOREAN_NOTES. | — |
 | **Entreprise** | Une organisation. Son nom est unique dans le CRM. |
 | **NODATA** | L'absence d'entreprise. Ce n'est **pas** une fiche : toujours présente, ni renommée ni supprimée. |
 | **Personne** | Quelqu'un, rattaché à **une** entreprise à la fois (NODATA sinon). Son nom est unique dans le CRM. |
 | **Parcours** | Les entreprises par lesquelles une personne est passée, avec leurs dates. |
 | **Passage** | Un élément du parcours : une entreprise, du … au … (fin vide : elle y est encore). |
-| **Action** | Un échange entre nous et **une personne précise**, facultative (une action peut n'avoir personne, et la recevoir ou la perdre après coup, `AssignPerson`) : sens (facultatif), statut, date, titre, canal, description, couleur (facultative), tags, checklists, commentaires. Auteur et entreprise sont fixés par le wiki. |
+| **Action** | Un échange ou une tâche : ce qu'on a à faire, ou qu'on a fait, avec **zéro, une ou plusieurs personnes** (on en donne et on en retire après coup, `AssignPerson`) : sens (facultatif), statut, date, titre, canal, description, couleur (facultative), tags, checklists, commentaires. L'entreprise de chaque personne est celle du moment où elle a été donnée. |
+| **Personnes d'une action** | Les personnes de l'action, sans doublon, chacune avec **son entreprise du moment**. Une action sans personne est dans NODATA. | — |
+| **Entreprise du moment** | L'entreprise qu'avait une personne quand elle a été donnée à l'action (NODATA sinon) : elle ne change pas quand la personne change d'entreprise. | — |
+| **Note liée** | Une note (page ordinaire) du workspace à laquelle une action renvoie, par son titre. Se lie et se délie depuis la fenêtre de l'action. | — |
 | **Étape** (d'un CRM) | Une colonne du Kanban du CRM entre TODO et Done ; chaque CRM a les siennes (Progress et WaitingFor tant qu'il n'a pas choisi). TODO, Done et Cancel sont fixes ; seules Done et Cancel terminent une action. Une étape renommée garde ses actions ; une étape retirée renvoie les siennes en TODO. | `check_steps`, `statuses_of`, `ColumnChange`, `ChangeSteps`, `InvalidSteps` |
 | **Rang** (d'une action) | Sa place choisie à la main dans la colonne de son statut du Kanban. Les actions classées passent avant les autres (rangées par date) ; changer de statut l'efface. | `Action.rank`, `OrderActions` |
 | **Sens** | **IN** : de la personne vers nous. **OUT** : de nous vers la personne. Facultatif : une action peut n'avoir **aucun sens** (« sans sens »), le choix par défaut à sa création. | `Action.direction` (vide : sans sens) |
@@ -157,6 +161,7 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 - **Branche** : un niveau de l'arborescence **≠** une branche git. Le wiki n'utilise pas les branches git.
 - **Action** : une action du CRM (IN / OUT) **≠** un geste de la personne ou de l'IA, qui s'appelle **intention**.
 - **Projet** : un projet **du CRM** (regroupe des actions, a une couleur) **≠** le « Projet » de la section 1 (réunit des workspaces, presque inutilisé). Dire « projet du CRM » quand le doute est possible.
+- **Tag = étiquette** : le wiki dit « tag » (interface, API, MCP) ; MALOREAN_NOTES dit « étiquette » ; c'est la même chose, écrite `tags` dans le fichier. De même, la « checklist » du wiki est la « liste à cocher » du format commun.
 - **Tag ≠ projet** : un tag est un mot sur une action du CRM (plusieurs par action, créé en l'ajoutant) ; un projet est un regroupement d'actions du CRM (un seul par action, avec une couleur, créé dans l'onglet Projets). Une action peut avoir un projet et des tags.
 - **Étape ≠ passage** : une **étape** est une colonne du Kanban d'un CRM ; un **passage** est un séjour d'une personne dans une entreprise (son parcours).
 - **Carte** : une carte du Kanban d'un CRM (une action) **≠** une carte mentale. Dire « carte mentale » en entier ; « carte » seule = une action dans le Kanban.

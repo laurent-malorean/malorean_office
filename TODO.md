@@ -299,6 +299,32 @@ Saisir à la voix dans les champs de texte (description d'une action CRM, notes,
 
 - [x] Une adresse internet collée dans un bloc devient un lien cliquable (`<adresse>`, ou `[texte](adresse)` sur un texte sélectionné) ; pas dans du code ni là où un lien s'écrit déjà
 
+## CRM iso avec MALOREAN_NOTES
+
+Rendre le CRM du wiki identique, pour le **format des fichiers** et le **fonctionnel**, à celui de MALOREAN_NOTES (la référence) : un dossier de CRM copié de l'un à l'autre marche sans conversion. Contrat : `docs/format-crm.md` ; exemple commun : `tests/fixtures/crm-iso/`. Lecture tolérante de l'ancien format, écriture du seul nouveau (procédure dans `docs/migration.md`). Chaque tâche : ontologie d'abord, test qui échoue, code, suite verte, un commit.
+
+Décisions : plusieurs personnes par action ; commentaire sans auteur ni signature (plus de règle « on ne modifie que les siens ») ; « Ma journée » gardée ; retirés : sens IN/OUT, auteur, propriété `entreprise` d'une action, historique des changements d'une action, pastilles de compteurs au bout des onglets, page « Voir tout » d'un statut terminé ; ajoutés : notes liées, tags sur CRM / entreprise / personne / projet, filtre par tag.
+
+- [x] Ontologie, document du format commun (`docs/format-crm.md`) et dossier d'exemple commun
+- [ ] Titre d'une fiche et du CRM en premier titre `#` du texte (plus de propriété `title` ; `title` lu en repli, jamais réécrit) ; un dossier de fiches n'est plus une page : le wiki marche sans, n'en crée plus, lit les anciens
+- [ ] `tags` et `etapes` écrits en liste YAML (lus aussi en chaîne à virgules) ; `etapes: []` = aucune étape, absente = Progress puis WaitingFor
+- [ ] Liste à cocher écrite `#### Liste à cocher : nom` (`#### Checklist : nom` lu aussi)
+- [ ] Commentaire écrit `- AAAA-MM-JJ HH:MM · texte`, sans auteur ; plus de signature ni de règle « on ne modifie que les siens » (domaine, API, MCP, interface)
+- [ ] Plusieurs personnes par action : domaine et format (`personnes: ['[[p]] · [[e]]']`, entreprise du moment ; `personne` lue en repli), cas d'usage (donner, retirer une personne), lecture du CRM, des fiches et de « Ma journée »
+- [ ] Plusieurs personnes par action : API et outils MCP (`docs/mcp.md`)
+- [ ] Plusieurs personnes par action : fenêtre de l'action (donner, retirer, copier les e-mails), cartes, ajout rapide, lignes d'action
+- [ ] Plusieurs personnes par action : filtres, onglets Personnes / Entreprises / Projets, « Ma semaine », recherche
+- [ ] Supprimer une personne : retirée de ses actions, qui restent ; supprimer une entreprise : les actions gardent l'entreprise du moment
+- [ ] Un geste ne change que le champ touché, octet pour octet ; test de conformité sur le dossier d'exemple commun (chargé, réécrit sans changement)
+- [ ] Retirer le sens IN/OUT d'une action (fonction et champ)
+- [ ] Retirer l'auteur et la propriété `entreprise` d'une action
+- [ ] Retirer l'historique des changements d'une action
+- [ ] Retirer les pastilles de compteurs au bout des onglets du CRM
+- [ ] Retirer la page « Voir tout » d'un statut terminé : « Afficher 10 de plus (N restantes) » au pied de la colonne
+- [ ] Notes liées d'une action (`notes: ['[[titre]]']`) : fenêtre, carte, liens entrants, recherche
+- [ ] Tags sur le CRM, une entreprise, une personne et un projet ; filtre par tag
+- [ ] Tests dans le navigateur, documentation finale (`spec/crm.md`, `docs/mcp.md`, `docs/migration.md`), vérification d'ensemble
+
 ## Plus tard
 
 - [x] Mise en ligne : Tailscale Funnel + `.env` (WIKI_SECURE_COOKIES) — voir docs/chatgpt.md
