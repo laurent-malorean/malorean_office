@@ -52,7 +52,7 @@ def test_create_a_mindmap_under_a_page(root, client):
     assert page["mindmap"] is True
     assert client.get("/api/workspaces/doc/pages/accueil").json()["mindmap"] is False
     assert (root / "doc/wiki/accueil/lancement-produit.md").read_text(encoding="utf-8") == (
-        "---\ntitle: Lancement produit\ntype: mindmapping\n---\n"
+        "---\ntype: mindmapping\n---\n# Lancement produit\n\n"
     )
 
 

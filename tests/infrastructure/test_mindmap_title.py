@@ -3,7 +3,8 @@ Malorean Notes), sinon le nom du fichier. Partout où le wiki montre un titre, c
 
 from pathlib import Path
 
-from wiki.application.mindmaps import OpenMindMap
+from wiki.application.mindmaps import CreateMindMap, OpenMindMap
+from wiki.application.writing import RenamePage
 from wiki.domain.model import PageId
 from wiki.infrastructure.markdown_fs.repository import FileSystemWorkspaceRepository
 
@@ -96,3 +97,85 @@ def test_a_title_changed_in_the_file_is_seen_at_once(tmp_path):
 
     assert {str(p.id): p.title for p in repo.page_titles("doc")}["accueil/carte"] == "Autre nom"
     assert repo.get_page("doc", CARTE).title == "Autre nom"
+
+
+# --- Écrire le titre : la ligne « # Titre », comme Malorean Notes ---
+
+NOTES_EXAMPLE = Path(__file__).parent / "fichiers" / "carte-mentale-notes.md"
+
+
+def source(root: Path) -> str:
+    return (root / "doc/wiki/accueil/carte.md").read_text(encoding="utf-8")
+
+
+def rename(repo: FileSystemWorkspaceRepository, title: str) -> None:
+    RenamePage(repo)("doc", CARTE, title, repo.get_page("doc", CARTE).version)
+
+
+def test_a_new_mindmap_is_written_with_the_title_line_and_without_title_property(tmp_path):
+    repo = repo_with(tmp_path, "---\n---\n")
+    (tmp_path / "doc/wiki/accueil/carte.md").unlink()
+    version = repo.get_page("doc", PageId.parse("accueil")).version
+
+    CreateMindMap(repo)("doc", PageId.parse("accueil"), "Carte", 0, version)
+
+    assert source(tmp_path) == "---\ntype: mindmapping\n---\n# Carte\n\n"
+    assert repo.get_page("doc", CARTE).title == "Carte"
+
+
+def test_renaming_a_mindmap_changes_its_title_line_and_nothing_else(tmp_path):
+    repo = repo_with(tmp_path, FROM_NOTES)
+
+    rename(repo, "Autre nom")
+
+    assert source(tmp_path) == FROM_NOTES.replace("Lancement du produit", "Autre nom")
+
+
+def test_renaming_a_mindmap_keeps_the_title_property_in_line_with_the_title_line(tmp_path):
+    file = FROM_NOTES.replace("type:", "title: Ancien\ntype:")
+    repo = repo_with(tmp_path, file)
+
+    rename(repo, "Autre nom")
+
+    assert source(tmp_path) == file.replace("Ancien", "Autre nom").replace("Lancement du produit", "Autre nom")
+
+
+def test_renaming_a_mindmap_with_only_a_title_property_changes_that_property(tmp_path):
+    file = "---\ntitle: Ancien\ntype: mindmapping\n---\n- Clients\n"
+    repo = repo_with(tmp_path, file)
+
+    rename(repo, "Autre nom")
+
+    assert source(tmp_path) == file.replace("Ancien", "Autre nom")
+
+
+def test_renaming_a_mindmap_without_any_title_writes_the_title_line(tmp_path):
+    repo = repo_with(tmp_path, "---\ntype: mindmapping\n---\n- Clients\n")
+
+    rename(repo, "Autre nom")
+
+    assert source(tmp_path) == "---\ntype: mindmapping\n---\n# Autre nom\n\n- Clients\n"
+
+
+def test_a_mindmap_of_notes_renamed_then_read_again_differs_only_by_its_title_line(tmp_path):
+    example = NOTES_EXAMPLE.read_text(encoding="utf-8")
+    repo = repo_with(tmp_path, example)
+
+    rename(repo, "Maintenance productive")
+
+    assert source(tmp_path) == example.replace("# MINDMAP_FAKE", "# Maintenance productive")
+    assert repo.get_page("doc", CARTE).title == "Maintenance productive"
+
+
+def test_every_view_sees_the_new_title_of_a_renamed_mindmap(tmp_path):
+    repo = repo_with(tmp_path, FROM_NOTES)
+    repo.page_titles("doc")
+
+    rename(repo, "Autre nom")
+
+    assert [c.title for c in repo.list_children("doc", PageId.parse("accueil"))] == ["Autre nom"]
+    assert {str(p.id): p.title for p in repo.page_titles("doc")}["accueil/carte"] == "Autre nom"
+    assert {str(t.page.id): t.folded_title for t in repo.page_texts("doc")}["accueil/carte"] == "autre nom"
+    assert OpenMindMap(repo)("doc", CARTE).page.title == "Autre nom"
+    repo.trash_page("doc", CARTE)
+    assert [entry.title for entry in repo.list_trash("doc")] == ["Autre nom"]

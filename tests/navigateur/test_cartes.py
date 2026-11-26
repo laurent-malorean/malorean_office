@@ -27,19 +27,24 @@ def add_root(page, x, y, text):
 
 
 def saved(wiki, expected):
-    """Attend que le fichier de la carte contienne ce Markdown (l'enregistrement suit chaque changement)."""
+    """Attend que la liste du fichier de la carte soit ce Markdown (l'enregistrement suit chaque changement)."""
     for _ in range(50):
-        body = wiki.fichier(FILE).split("---\n", 2)[2]
-        if body == expected:
+        if body_of(wiki) == expected:
             return
         wiki.page.wait_for_timeout(100)
-    assert wiki.fichier(FILE).split("---\n", 2)[2] == expected
+    assert body_of(wiki) == expected
+
+
+def body_of(wiki):
+    """Le fichier de la carte sans son en-tête ni la ligne « # Lancement » écrite à sa création."""
+    return wiki.fichier(FILE).split("---\n", 2)[2].removeprefix("# Lancement\n\n")
 
 
 def test_mindmapping_creates_a_mindmap_under_the_page_with_its_link(wiki):
     page = new_mindmap(wiki)
 
     assert "type: mindmapping" in wiki.fichier(FILE)
+    assert wiki.fichier(FILE).endswith("---\n# Lancement\n\n") and "title:" not in wiki.fichier(FILE)
     expect(page.locator(".mindmap")).to_be_visible()
     expect(page.locator(".mindmap-empty")).to_contain_text("Double-cliquez")
     assert "[Lancement](glossaire-metier/lancement.md)" in wiki.fichier("accueil/glossaire-metier.md")

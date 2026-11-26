@@ -60,6 +60,7 @@ Suivi des étapes restantes, coché au fur et à mesure. Détail et décisions :
 - [x] Cartes mentales : le titre se lit aussi dans la ligne « # Titre » du corps quand « title: » est absent (format commun avec Malorean Notes)
 - [x] Cartes mentales, fichier iso avec Malorean Notes : l'enregistrement ne perd aucune ligne hors format et ne réécrit que ce que le geste change (cas de conformité : l'exemple complet de Notes) ; les positions des racines ne sont écrites que si elles diffèrent de celles par défaut
 - [x] Cartes mentales, palette de Notes : les 10 couleurs du CRM (mêmes noms et valeurs hexadécimales, une valeur pour les deux thèmes, fond à 18 %) ; « cyan » s'affiche en turquoise ; une couleur inconnue reste dans le fichier
+- [x] Cartes mentales, titre iso avec Malorean Notes : une carte nouvelle s'écrit avec la ligne « # Titre » et sans « title: » ; renommer change cette ligne (et « title: » seulement s'il existe)
 - [ ] Cartes mentales : branches des deux côtés de la racine, recherche dans la carte, flèches du clavier, boutons + enfant / + frère sur écran tactile, liste ↔ carte
 - [ ] Sauvegarde hors du Pi (envoi du dépôt git ailleurs)
 

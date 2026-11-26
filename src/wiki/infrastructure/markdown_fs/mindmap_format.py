@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 
 from wiki.domain.mindmap import ROOT_SPACING, ROOTS_PROPERTY, MindMap, Root
-from wiki.infrastructure.markdown_fs.front_matter import with_yaml_property
+from wiki.infrastructure.markdown_fs.front_matter import with_title, with_yaml_property
 from wiki.infrastructure.markdown_fs.markdown_parser import split_front_matter, split_header
 from wiki.infrastructure.markdown_fs.mindmap_list import merge_list, parse_list
 
@@ -29,6 +29,29 @@ _HEADING = re.compile(r"^#[ \t]+(.*\S)[ \t]*$")
 def mindmap_heading(body: str) -> str:
     """Le titre écrit dans le corps d'une carte (« # Titre », comme le fait Malorean Notes) ; vide s'il n'y en a pas."""
     return next((match[1] for line in body.splitlines() if (match := _HEADING.match(line))), "")
+
+
+def with_mindmap_heading(body: str, title: str) -> str:
+    """Le corps avec cette ligne « # Titre » : celle du corps est remplacée sur place, sinon elle est ajoutée en tête,
+    suivie d'une ligne vide. Le reste du corps ne change pas."""
+    lines = body.split("\n")
+    for number, line in enumerate(lines):
+        if _HEADING.match(line.rstrip("\r")):
+            lines[number] = f"# {title}" + ("\r" if line.endswith("\r") else "")
+            return "\n".join(lines)
+    return f"# {title}\n\n{body}"
+
+
+def mindmap_retitled(file: str, title: str) -> str:
+    """Le fichier d'une carte renommée : la ligne « # Titre » change, et « title: » seulement s'il existe déjà, pour qu'il
+    ne la contredise pas. Une carte sans aucun des deux reçoit la ligne « # Titre ». Le reste ne change pas."""
+    header, body = split_header(file)
+    meta, _ = split_front_matter(file)
+    if "title" in meta:
+        header = with_title(header, title)
+    if mindmap_heading(body) or "title" not in meta:
+        body = with_mindmap_heading(body, title)
+    return header + body
 
 
 def read_mindmap(file: str) -> MindMap:

@@ -41,7 +41,8 @@ def call(client, tool, **arguments):
 
 
 def body(root):
-    return (root / FILE).read_text(encoding="utf-8").split("---\n", 2)[2]
+    """La liste de la carte : le fichier sans son en-tête ni sa ligne « # Titre »."""
+    return (root / FILE).read_text(encoding="utf-8").split("---\n", 2)[2].removeprefix("# Plan\n\n")
 
 
 def test_an_ai_builds_a_mindmap_node_by_node_with_mcp(root, client):
