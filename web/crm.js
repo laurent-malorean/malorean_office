@@ -12,7 +12,7 @@ import { filterBar } from "./crm-filters.js";
 import { companiesPanel, peoplePanel } from "./crm-lists.js";
 import { actionTags } from "./crm-model.js";
 import { today } from "./dates.js";
-import { actionDialog, actionOpener } from "./crm-parts.js";
+import { actionDialog, actionOpener, send, tagsEditor } from "./crm-parts.js";
 import { projectsPanel } from "./crm-projects.js";
 import { weekPanel } from "./crm-week.js";
 import { el } from "./dom.js";
@@ -32,7 +32,7 @@ function crmTabs({ board, week, people, companies, projects, filters }) {
     week: tabPanel("Ma semaine", [week.el]),
     people: people.el,
     companies: companies.el,
-    projects: tabPanel("Projets", [el("div", { class: "crm-toolbar" }, [projects.toolbar]), projects.row, projects.rows]),
+    projects: tabPanel("Projets", [el("div", { class: "crm-toolbar" }, [projects.toolbar]), projects.row, projects.tagRow, projects.rows]),
   };
 
   function show(name) {
@@ -65,7 +65,20 @@ export async function attachCrm({ container, workspace, pageId, api }) {
 
   const ui = crmTabs({ board, week, people, companies, projects, filters });
   const show = ui.show;
-  container.replaceChildren(...ui.nodes, dialog);
+  const crmTags = el("div", { class: "crm-own-tags" }); // les tags du CRM lui-même, au-dessus des onglets
+  container.replaceChildren(crmTags, ...ui.nodes, dialog);
+  let shownTags = null;
+  const drawTags = () => {
+    if (JSON.stringify(shownTags) === JSON.stringify(crm.tags)) return; // pas de nouvelle saisie tant que rien n'a changé
+    shownTags = crm.tags;
+    crmTags.replaceChildren(tagsEditor({
+      tags: crm.tags ?? [], known: actionTags([...crm.actions, ...crm.people, ...crm.projects]),
+      save: (tags) => send(async () => {
+        const { version } = await api(pageUrl(workspace, "pages", pageId)); // la version de la page du CRM
+        await api(pageUrl(workspace, "crm-tags", pageId), { method: "PUT", body: { tags, version } });
+      }, null, reload),
+    }));
+  };
 
   // Depuis l'onglet « Projets » : le Kanban, filtré sur ce projet seul.
   function showProject(projectId) {
@@ -77,6 +90,7 @@ export async function attachCrm({ container, workspace, pageId, api }) {
 
   function render() {
     filters.render(crm);
+    drawTags();
     board.render();
     week.render(filters.shown(), today());
     people.render();

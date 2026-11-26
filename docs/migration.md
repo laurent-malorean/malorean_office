@@ -50,6 +50,8 @@
 
 - **Sens, auteur, historique, pastilles et « Voir tout » retirés du CRM** : rien à faire. Les propriétés `sens`, `auteur` et `entreprise` d'une action (ancien format) ne veulent plus rien dire : elles sont ignorées à la lecture et retirées à la prochaine écriture de l'action. Une action naît au statut de sa colonne (TODO sinon) : plus de « IN naît en TODO, OUT en Done ». L'historique d'une action (changements de statut et de date) n'existe plus (la route `crm-action-history` est retirée) ; l'historique des versions du wiki, lui, reste. Une colonne terminée montre 10 actions et « Afficher 10 de plus ». *Actualiser* le plugin ChatGPT : `direction` retiré de `add_crm_action` et `update_crm_action`, `direction` et `author` retirés des réponses de `read_crm`, `read_crm_person` et `read_crm_company`.
 
+- **Notes liées et tags des fiches du CRM** : rien à faire. Une action peut porter `notes: ['[[titre de la note]]']`, le CRM, une entreprise, une personne et un projet `tags: [a, b]` : propriétés facultatives, absentes tant qu'on n'en donne pas. *Actualiser* le plugin ChatGPT (`notes` dans `add_crm_action` et `update_crm_action` ; `notes` dans les réponses de `read_crm`, `read_crm_person` et `read_crm_company`).
+
 ## Convertir les CRM et les cartes mentales au nouveau format (une fois par workspace)
 
 Le CRM et les cartes mentales se lisent et s'écrivent au format commun avec MALOREAN_NOTES (`docs/format-crm.md`). Le wiki lit encore l'ancien format et le remplace fiche par fiche, à chaque écriture ; la commande `wiki-convertir` le fait **d'un coup** pour un workspace (utile avant de copier un dossier de CRM vers l'autre logiciel, ou pour ne plus avoir de fichier à l'ancien format). Elle n'est pas obligatoire pour que le wiki marche.

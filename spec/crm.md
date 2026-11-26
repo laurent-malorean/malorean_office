@@ -55,6 +55,7 @@ CRM (un ou plusieurs par workspace)
   - **projet** : **un seul**, ou aucun (« Sans projet ») ; se choisit dans une liste déroulante, voir 1.6 ;
   - **couleur**, facultative : l'une des 10 couleurs des projets (1.6), sans rapport avec celle de son projet. Elle se choisit dans la fenêtre de l'action (une pastille par couleur, et « Sans couleur ») et se voit sur sa carte : toute la carte en prend la teinte (un fond clair de sa couleur, et un bord de sa couleur ; le bord gauche reste celui de son sens). Propriété `couleur` de sa page, absente sans couleur ; une couleur écrite à la main hors de la palette se lit « sans couleur » ;
   - **tags** : des mots courts, **plusieurs** par action, **en plus** de son projet (couleur tirée du nom ; sans doublon, la casse ne compte pas, ni virgule ni chevron). Ils s'ajoutent depuis la fenêtre de l'action (champ « Ajouter un tag », Entrée pour le suivant ; il propose ceux du CRM ; « × » pour retirer) et se voient sur sa carte. Propriété `tags` de sa page, en liste (`tags: [Urgent, Salon]` ; l'ancienne chaîne à virgules est lue aussi), absente sans tag.
+  - **notes liées** : des notes (pages ordinaires) du workspace, désignées par leur titre ; propriété `notes: ['[[titre de la note]]']`, absente sans note liée. Dans la fenêtre : la liste des notes liées (un clic sur une note l'ouvre, « × » la délie) et « + Lier une note », qui cherche parmi les notes du workspace. Une note liée dont aucune page ne porte le titre reste liée (affichée sans lien). La carte en dit le nombre (« ⧉ N »). La recherche d'actions du Kanban cherche aussi dans les commentaires et les titres des notes liées ;
 - On **modifie** et **supprime** une action (confirmation pour la suppression). Tout le monde peut modifier toutes les actions : l'équipe est petite. Une action n'est **affectée à personne**.
 
 ### 1.6 Projet
@@ -126,6 +127,7 @@ Le statut d'une action est la **colonne** où elle est dans le Kanban de son CRM
 
 ### 2.1 Fiche entreprise
 
+- **Tags** : l'entreprise, comme une personne, un projet et le CRM lui-même, porte des tags (propriété `tags`, en liste, absente sans tag), qu'on ajoute et retire sur sa fiche (le CRM : au-dessus des onglets ; un projet : sous sa ligne). Sous la recherche des onglets Personnes, Entreprises et Projets, un bouton par tag filtre la liste (au moins un des tags cochés ; NODATA n'a pas de tag).
 - Le détail de l'entreprise (champs modifiables en cliquant dessus, comme les propriétés d'une page).
 - La **liste des personnes** de l'entreprise, par ordre alphabétique. Pour chacune, ses **10 dernières actions**, de la plus récente à la plus ancienne, au format :
   `2026-10-26 · Done · Appel téléphonique pour proposer une démo`

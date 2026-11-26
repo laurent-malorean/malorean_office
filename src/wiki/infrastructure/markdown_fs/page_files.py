@@ -68,11 +68,13 @@ class PageFiles(WikiFiles):
         return self._rewrite(workspace, page_id, expected_version, lambda _: text)
 
     def write_property(
-        self, workspace: str, page_id: PageId, name: str, value: str | None, expected_version: str
+        self, workspace: str, page_id: PageId, name: str, value: str | list[str] | None, expected_version: str
     ) -> PageSource:
         def replace_property(text: str) -> str:
             header, body = split_header(text)
-            return (without_property(header, name) if value is None else with_property(header, name, value)) + body
+            if value is None:
+                return without_property(header, name) + body
+            return (with_yaml_property(header, name, value) if isinstance(value, list) else with_property(header, name, value)) + body
 
         return self._rewrite(workspace, page_id, expected_version, replace_property)
 

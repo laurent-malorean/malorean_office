@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionLead, personLabel, actionsOf, uniqueActions, personsLine, companiesOf, addDays, boardColumns, moreShown, weekColumns, weekStart, searchActions, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, openCount, orderedWith, stepsOf, addStep, renameStep, removeStep, moveStep,
+  actionLead, personLabel, actionsOf, uniqueActions, personsLine, companiesOf, addDays, filterByTags, boardColumns, moreShown, weekColumns, weekStart, searchActions, filterCompanies, openByUrgency, urgencyOf, filterPeople, initialStatus, isDueToday, isLate, lateCount, lateDays, openCount, orderedWith, stepsOf, addStep, renameStep, removeStep, moveStep,
   keptProjects, projectForNewAction, splitActions, toggleProject, visibleActions, actionTags,
 } from "../../web/crm-model.js";
 
@@ -357,4 +357,21 @@ test("« Afficher 10 de plus » : une colonne terminée montre 10 actions de plu
   assert.deepEqual([boardColumns(closed, STATUSES, { Done: 20 })[3].cards.length, boardColumns(closed, STATUSES, { Done: 20 })[3].remaining], [25, 0]);
   assert.equal(moreShown({ Done: 10 }, "Done"), 20);
   assert.equal(moreShown({}, "Done"), 10);
+});
+
+test("la recherche d'actions cherche aussi dans les commentaires et dans les titres des notes liées", () => {
+  const actions = [
+    { title: "A", description: "", persons: [], comments: [{ text: "Rappeler le comptable" }], notes: [] },
+    { title: "B", description: "", persons: [], comments: [], notes: [{ title: "Cahier des charges" }] },
+    { title: "C", description: "", persons: [] },
+  ];
+  assert.deepEqual(searchActions(actions, { query: "comptable" }).map((a) => a.title), ["A"]);
+  assert.deepEqual(searchActions(actions, { query: "cahier" }).map((a) => a.title), ["B"]);
+});
+
+test("le filtre par tag des onglets : au moins un des tags cochés ; aucun coché : tout", () => {
+  const items = [{ title: "a", tags: ["Client"] }, { title: "b", tags: ["Salon", "Urgent"] }, { title: "c" }];
+  assert.deepEqual(filterByTags(items, new Set()).map((i) => i.title), ["a", "b", "c"]);
+  assert.deepEqual(filterByTags(items, new Set(["client"])).map((i) => i.title), ["a"]);
+  assert.deepEqual(filterByTags(items, new Set(["Salon", "Client"])).map((i) => i.title), ["a", "b"]);
 });

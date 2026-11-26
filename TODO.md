@@ -321,10 +321,10 @@ Décisions : plusieurs personnes par action ; commentaire sans auteur ni signatu
 - [x] Retirer l'historique des changements d'une action
 - [x] Retirer les pastilles de compteurs au bout des onglets du CRM
 - [x] Retirer la page « Voir tout » d'un statut terminé : « Afficher 10 de plus (N restantes) » au pied de la colonne
-- [ ] Notes liées d'une action (`notes: ['[[titre]]']`) : fenêtre, carte, liens entrants, recherche
-- [ ] Tags sur le CRM, une entreprise, une personne et un projet ; filtre par tag
+- [x] Notes liées d'une action (`notes: ['[[titre]]']`) : fenêtre, carte, liens entrants, recherche
+- [x] Tags sur le CRM, une entreprise, une personne et un projet ; filtre par tag
 - [x] Commande de conversion `wiki-convertir` (une fois par workspace de production) : à blanc par défaut (liste ce qu'elle changerait), `--appliquer` réécrit tous les CRM et toutes les cartes mentales au nouveau format en une version par workspace ; idempotente, refuse si le serveur écrit, jamais d'effacement, fichier illisible laissé tel quel et listé ; essai de bout en bout sur une copie d'un CRM à l'ancien format ; procédure de production dans `docs/migration.md`
-- [ ] Tests dans le navigateur, documentation finale (`spec/crm.md`, `docs/mcp.md`, `docs/migration.md`), vérification d'ensemble
+- [x] Tests dans le navigateur, documentation finale (`spec/crm.md`, `docs/mcp.md`, `docs/migration.md`), vérification d'ensemble
 
 ## Plus tard
 

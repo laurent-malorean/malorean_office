@@ -154,18 +154,21 @@ export const openCount = (actions) => actions.filter((a) => isOpen(a.status)).le
 // Les actions montrées : celles des projets cochés (une action sans projet n'est montrée que quand aucun n'est coché).
 export const visibleActions = (actions, selected) => (selected.size === 0 ? actions : actions.filter((a) => selected.has(a.project_id)));
 
-// La recherche d'actions : un mot du titre ou de la description (sans compter majuscules ni accents), une personne (sa page),
+// La recherche d'actions : un mot du titre, de la description, d'un commentaire ou d'une note liée (sans compter majuscules ni accents), une personne (sa page),
 // une entreprise (son titre, NODATA comprise), des tags cochés (au moins un) ; une action reste si au moins une de ses
 // personnes (ou de ses entreprises) correspond ; ce qui est donné s'additionne, ce qui ne l'est pas ne filtre pas.
 export function searchActions(actions, { query = "", person = "", company = "", tags = new Set() }) {
   const text = wanted(query);
   const ticked = new Set([...tags].map(plain));
   return actions.filter((a) =>
-    (!text || plain(`${a.title} ${a.description ?? ""}`).includes(text)) &&
+    (!text || plain(`${a.title} ${a.description ?? ""} ${(a.comments ?? []).map((c) => c.text).join(" ")} ${(a.notes ?? []).map((n) => n.title).join(" ")}`).includes(text)) &&
     (!person || a.persons.some((p) => p.id === person)) &&
     (!company || companiesOf(a).includes(company)) &&
     (ticked.size === 0 || (a.tags ?? []).some((tag) => ticked.has(plain(tag)))));
 }
+
+// Les éléments d'un onglet (personnes, entreprises, projets) qui portent au moins un des tags cochés ; aucun coché : tous.
+export const filterByTags = (items, tags) => (tags.size === 0 ? items : items.filter((i) => (i.tags ?? []).some((tag) => [...tags].some((ticked) => plain(ticked) === plain(tag)))));
 
 // Les tags du CRM : ceux de ses actions, chacun une fois, par ordre alphabétique.
 export const actionTags = tagsOf;

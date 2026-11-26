@@ -41,6 +41,7 @@ export const actionBody = (a) => ({
   checklists: a.checklists, // sans elles (undefined), celles de l'action restent
   comments: a.comments, // idem : le wiki les signe et les date à l'enregistrement
   persons: (a.persons ?? []).map((person) => person.id), // ses personnes, dans l'ordre (aucune : une action sans personne)
+  notes: (a.notes ?? []).map((note) => note.title), // les titres de ses notes liées
   project: a.project_id ?? null, // la page de son projet ; null : sans projet (toujours envoyé : une action modifiée garde son projet)
   color: a.color ?? "", // sa couleur, de la palette des projets ; « » : sans couleur
   tags: a.tags ?? [],
@@ -101,6 +102,7 @@ export function actionOpener({ dialog, api, workspace, reload, lists }) {
       ...lists(),
       workspace,
       emails: (persons) => personEmails(api, workspace, persons),
+      searchNotes: (query) => api(workspaceUrl(workspace, `search?q=${encodeURIComponent(query)}`)),
       save: (body) => saves.run(() => put(body)),
       remove: () => send(() => api(url, { method: "DELETE" }), "Action envoyée à la corbeille.", reload),
     });
@@ -139,6 +141,35 @@ function actionControls(a, { statuses, channels, projects }) {
   const read = () => Object.assign(a, { status: status.value, date: date.value, channel: channel.value, title: title.value, description: description.value },
     project ? { project_id: project.value || null } : {});
   return { status, date, channel, title, description, project, read };
+}
+
+// Les notes liées de l'action : chacune cliquable (sa page s'ouvre) avec « × » pour la délier ; « Lier une note » ouvre la recherche de
+// notes du workspace. Une note liée dont aucune page ne porte le titre reste liée, sans lien. change(geste) applique le geste à l'action.
+function notesSection(a, { workspace, close, change, searchNotes }) {
+  const picker = el("div", { class: "crm-note-picker", hidden: true });
+  const open = () => {
+    const input = el("input", { class: "crm-input", type: "search", "aria-label": "Rechercher une note à lier", placeholder: "Rechercher une note…" });
+    const results = el("ul", { class: "crm-note-results" });
+    input.addEventListener("input", async () => {
+      const found = input.value.trim() ? await searchNotes(input.value.trim()) : [];
+      const known = new Set(a.notes.map((n) => n.title.toLowerCase()));
+      results.replaceChildren(...found.filter((r) => !known.has(r.title.toLowerCase())).slice(0, 8).map((r) => el("li", {}, [
+        el("button", { type: "button", class: "kanban-link-button", onclick: () => change(() => a.notes.push({ title: r.title, page: r.id })) }, [r.title]),
+      ])));
+    });
+    picker.replaceChildren(input, results);
+    picker.hidden = false;
+    input.focus();
+  };
+  const row = (note) => el("li", { class: "crm-action-note" }, [
+    note.page ? el("a", { href: pageHref(workspace, note.page), onclick: close }, [note.title]) : el("span", { class: "crm-note-missing" }, [note.title]),
+    el("button", { type: "button", class: "kanban-icon-button", "aria-label": `Délier ${note.title}`, onclick: () => change(() => (a.notes = a.notes.filter((x) => x !== note))) }, ["×"]),
+  ]);
+  return el("div", { class: "crm-label crm-notes-linked" }, [
+    el("span", {}, ["Notes liées"]),
+    el("ul", { class: "crm-action-notes" }, a.notes.map(row)),
+    ...(searchNotes ? [el("button", { type: "button", class: "kanban-link-button", onclick: open }, ["+ Lier une note"]), picker] : []),
+  ]);
 }
 
 // Le lien « Copier les e-mails » des personnes de l'action : caché tant que leurs e-mails ne sont pas lus, et si aucune n'en a.
@@ -233,10 +264,10 @@ function listen(c, onEnter, commit) {
 // a : l'action saisie (id null : nouvelle, créée par « Enregistrer » ; sinon enregistrée à chaque geste). save(corps)
 // et remove() l'envoient et rendent true si c'est fait. Une action existante a des liens vers sa page (pièces
 // jointes…) et, dans le Kanban, vers sa personne. people : les personnes du CRM, à donner à l'action.
-export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, emails = null, people = null, projects = [], tags = [] }) {
+export function openActionDialog(dialog, a, { statuses, channels, save, remove, workspace, emails = null, searchNotes = null, people = null, projects = [], tags = [] }) {
   const isNew = !a.id;
   let editing = null; // ce qu'on modifie dans les checklists et les commentaires (comme dans la carte d'un Kanban)
-  Object.assign(a, { persons: [...(a.persons ?? [])], tags: [...(a.tags ?? [])], checklists: structuredClone(a.checklists ?? []), comments: structuredClone(a.comments ?? []) }); // modifiés ici, puis envoyés
+  Object.assign(a, { persons: [...(a.persons ?? [])], notes: [...(a.notes ?? [])], tags: [...(a.tags ?? [])], checklists: structuredClone(a.checklists ?? []), comments: structuredClone(a.comments ?? []) }); // modifiés ici, puis envoyés
   let c = null; // les champs affichés
   let auto = { commit: () => {}, pause: () => {}, resume: () => {} }; // une nouvelle action ne s'enregistre pas d'elle-même
   const close = () => closeModal(dialog);
@@ -267,6 +298,7 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
       field("Description", dictatable(c.description)),
       tagsSection(a, { editing, known: tags }, act),
       checklistsSection(a, { editing }, act),
+      notesSection(a, { workspace, close, change: again, searchNotes }),
       ...(isNew ? [] : [commentsSection(a, { editing }, act)]),
       dialogFoot({ isNew, confirmRemove, submit }),
     );
@@ -281,6 +313,28 @@ export function openActionDialog(dialog, a, { statuses, channels, save, remove, 
 }
 
 // --- Les éléments d'une fiche ---
+
+// Les tags d'une fiche (le CRM, une entreprise, une personne, un projet) : ceux qu'elle porte (retirables) et un champ pour en ajouter
+// (Entrée : le suivant). known : les tags proposés ; save(tags) enregistre la liste complète voulue.
+export function tagsEditor({ tags, known, save }) {
+  const target = { tags: [...tags] };
+  const holder = el("div", { class: "crm-fiche-tags" });
+  let editing = null;
+  const again = (change) => {
+    const before = JSON.stringify(target.tags);
+    const done = change();
+    draw();
+    if (JSON.stringify(target.tags) !== before) save([...target.tags]);
+    return done;
+  };
+  const act = { edit: (what) => again(() => ((editing = what), true)), ...cardGestures({ target: () => target, apply: again, setEditing: (what) => (editing = what) }) };
+  function draw() {
+    holder.replaceChildren(tagsSection(target, { editing, known }, act));
+    if (editing === "tag") holder.querySelector(".kanban-tag-input")?.focus();
+  }
+  draw();
+  return holder;
+}
 
 // Les champs d'une fiche, modifiables d'un clic (des propriétés de sa page) : fields [[nom, libellé]…], values,
 // save(nom, valeur, libellé).

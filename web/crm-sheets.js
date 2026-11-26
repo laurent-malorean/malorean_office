@@ -3,11 +3,11 @@
 // entreprise : ses champs, ses notes, ses personnes avec leurs dernières actions (« Nouvelle personne »), ses anciens
 // contacts. Une action s'ouvre dans la fenêtre commune (crm-parts.js).
 
-import { pageUrl } from "./api-client.js";
+import { pageUrl, workspaceUrl } from "./api-client.js";
 import { el, pageHref } from "./dom.js";
 import { actionTags, initialStatus, splitActions } from "./crm-model.js";
 import { today } from "./dates.js";
-import { actionDialog, actionItems, actionOpener, fieldList, nameInput, notesEditor, openActionDialog, send } from "./crm-parts.js";
+import { actionDialog, actionItems, actionOpener, fieldList, nameInput, notesEditor, openActionDialog, send, tagsEditor } from "./crm-parts.js";
 
 const PERSON_FIELDS = [["fonction", "Fonction"], ["email", "E-mail"], ["telephone", "Téléphone"], ["linkedin", "LinkedIn"]];
 const COMPANY_FIELDS = [["site", "Site"], ["secteur", "Secteur"], ["adresse", "Adresse"], ["telephone", "Téléphone"]];
@@ -31,7 +31,11 @@ function sheetOf({ container, workspace, pageId, api, route }) {
     save: (text) => send(() => api(pageUrl(workspace, "crm-notes", pageId), { method: "PUT", body: { notes: text, version: state.data.version } }), "Notes enregistrées.", reload),
   });
   const openAction = actionOpener({ dialog, api, workspace, reload, lists: () => ({ statuses: state.data.statuses, channels: state.data.channels, projects: state.data.projects, people: state.data.crm_people, tags: actionTags(state.data.actions ?? []) }) });
-  return { url, sheet, dialog, state, reload, fields, notes, openAction };
+  const tags = () => tagsEditor({
+    tags: state.data.tags ?? [], known: actionTags(state.data.crm_people ?? []),
+    save: (list) => send(() => api(pageUrl(workspace, "crm-tags", pageId), { method: "PUT", body: { tags: list, version: state.data.version } }), null, reload),
+  });
+  return { url, sheet, dialog, state, reload, fields, notes, tags, openAction };
 }
 
 // --- La fiche d'une personne ---
@@ -66,6 +70,7 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
         ]))),
       ])] : []),
       s.fields(PERSON_FIELDS),
+      s.tags(),
       s.notes.section(s.sheet),
       el("div", { class: "crm-actions-head" }, [
         el("h2", {}, ["Actions"]),
@@ -104,7 +109,7 @@ export async function attachCrmPerson({ container, workspace, pageId, api }) {
     const a = { id: null, persons: [person], status: initialStatus(), date: today(), title: "", channel: "", description: "", project_id: null };
     const { statuses, channels, projects, crm_people: people } = s.state.data;
     openActionDialog(s.dialog, a, {
-      statuses, channels, projects, people, workspace,
+      statuses, channels, projects, people, workspace, searchNotes: (query) => api(workspaceUrl(workspace, `search?q=${encodeURIComponent(query)}`)),
       save: (body) => send(() => api(pageUrl(workspace, "crm-actions", s.state.data.crm.id), { method: "POST", body }), "Action ajoutée.", s.reload),
     });
   }
@@ -145,6 +150,7 @@ export async function attachCrmCompany({ container, workspace, pageId, api }) {
     s.sheet.replaceChildren(
       el("p", { class: "crm-company" }, [el("a", { href: pageHref(workspace, company.crm.id) }, [company.crm.title])]),
       s.fields(COMPANY_FIELDS),
+      s.tags(),
       s.notes.section(s.sheet),
       el("div", { class: "crm-actions-head" }, [el("h2", {}, ["Personnes"]), newPerson.button]),
       newPerson.row,

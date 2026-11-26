@@ -42,6 +42,11 @@ class AiActionPerson(BaseModel):
     company: str = Field(description="Son entreprise au moment où elle a été donnée à l'action (NODATA : sans entreprise).")
 
 
+class AiActionNote(BaseModel):
+    title: str
+    page: str | None = Field(None, description="La page de la note si une note du workspace porte ce titre.")
+
+
 class AiAction(BaseModel):
     page: str = Field(description="La page de l'action : pour update_crm_action.")
     title: str
@@ -53,6 +58,7 @@ class AiAction(BaseModel):
     description: str
     color: str = Field(description="Sa couleur, parmi celles des projets ; vide : sans couleur.")
     tags: list[str] = Field(description="Ses tags : des mots courts, plusieurs par action.")
+    notes: list[AiActionNote] = Field(description="Ses notes liées (titres de notes du workspace).")
     persons: list[AiActionPerson] = Field(description="Ses personnes (zéro, une ou plusieurs), chacune avec son entreprise du moment.")
 
 
@@ -122,6 +128,7 @@ def _action(entry: ActionEntry, urgency: Urgency) -> AiAction:
         due_today=urgency.due_today, channel=a.channel,
         description=a.description, color=a.color, tags=list(a.tags),
         persons=[AiActionPerson(page=str(p.page.id), title=p.page.title, company=p.company) for p in entry.persons],
+        notes=[AiActionNote(title=n.title, page=str(n.page) if n.page else None) for n in entry.notes],
     )
 
 
@@ -187,7 +194,7 @@ class AiCrmTools:
         return self._change_company(workspace, person, company, day)
 
     def add_action(self, workspace: str, crm: PageId, **fields) -> PageSummary:
-        given = fields | {"tags": tuple(fields.get("tags", ())), "persons": tuple(fields.get("persons", ()))}
+        given = fields | {"tags": tuple(fields.get("tags", ())), "persons": tuple(fields.get("persons", ())), "notes": tuple(fields.get("notes", ()))}
         return self._add_action(workspace, crm, NewAction(**given))
 
     def update_action(self, workspace: str, action: PageId, persons: list[PageId] | None = None, **changes) -> str:

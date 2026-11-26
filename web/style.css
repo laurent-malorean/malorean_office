@@ -1142,3 +1142,11 @@ dialog.crm-dialog::backdrop { background: rgb(0 0 0 / 0.4); }
 /* Les personnes d'une action, dans sa fenetre : une ligne chacune, "x" pour la retirer. */
 .crm-action-persons { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .crm-action-person { display: flex; align-items: center; gap: 6px; }
+.crm-action-notes { list-style: none; margin: 0 0 4px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.crm-action-note { display: flex; align-items: center; gap: 6px; }
+.crm-note-missing { color: var(--muted); }
+.crm-note-results { list-style: none; margin: 4px 0 0; padding: 0; }
+.crm-tab-tags:empty, .crm-own-tags:empty { display: none; }
+.crm-tab-tags { margin: 0 0 10px; }
+.crm-fiche-tags { margin: 6px 0; }
+.crm-own-tags { margin: 0 0 8px; }

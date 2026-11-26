@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from wiki.application.clock import SYSTEM_CLOCK
 from wiki.application.ports import Clock, TrashEntry, WorkspaceRepository
@@ -56,7 +56,7 @@ from wiki.domain.model import (
 
 from wiki.application.crm_common import (
     ActionEntry, ProjectLine, action_page, actions_of, clean_fields, company_in, company_page, company_ref, crm_of, crm_page, folder_of, pages_of,
-    check_status, crm_statuses, person_entries, person_page, project_id_of, project_in, project_lines, property_of, titles_of,
+    check_status, crm_statuses, person_entries, person_page, project_id_of, project_in, project_lines, property_of, tags_of, titles_of,
 )
 from wiki.application.card_pages import create_numbered_page
 from wiki.application.intent_log import run_intent
@@ -74,6 +74,7 @@ class PersonLine:
     company: str  # le titre de son entreprise, ou NODATA
     function: str
     open_actions: int = 0  # ses actions en cours
+    tags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -84,6 +85,8 @@ class CrmView:
     actions: tuple[ActionEntry, ...]  # toutes ses actions, en cours d'abord
     projects: tuple[ProjectLine, ...] = ()
     statuses: tuple[str, ...] = statuses_of(DEFAULT_STEPS)  # les colonnes de son Kanban, dans l'ordre
+    tags: tuple[str, ...] = ()  # les siens
+    company_tags: Mapping[str, tuple[str, ...]] = field(default_factory=dict)  # la page d'une entreprise → ses tags
 
     @property
     def open_actions(self) -> int:
@@ -118,6 +121,7 @@ class PersonView:
     projects: tuple[ProjectLine, ...] = ()  # ceux du CRM, pour le projet d'une action
     statuses: tuple[str, ...] = statuses_of(DEFAULT_STEPS)  # ceux du CRM, pour le statut d'une action
     crm_people: tuple[PersonLine, ...] = ()  # celles du CRM, pour les personnes d'une action
+    tags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -143,6 +147,7 @@ class CompanyView:
     projects: tuple[ProjectLine, ...] = ()  # ceux du CRM, pour le projet d'une action
     statuses: tuple[str, ...] = statuses_of(DEFAULT_STEPS)  # ceux du CRM, pour le statut d'une action
     crm_people: tuple[PersonLine, ...] = ()  # celles du CRM, pour les personnes d'une action
+    tags: tuple[str, ...] = ()
 
 
 class CreateCrm:
@@ -160,7 +165,7 @@ def people_lines(repository: WorkspaceRepository, workspace: str, crm_id: PageId
     titles = titles_of(pages_of(repository, workspace, crm_id, COMPANIES_FOLDER, is_company))
     open_by_person = Counter(p.person for a in actions if is_open(a.action.status) for p in a.action.persons)
     return tuple(
-        PersonLine(p.summary, *company_ref(crm_id, company_of(p), titles), property_of(p, "fonction"), open_by_person[p.id.segments[-1]])
+        PersonLine(p.summary, *company_ref(crm_id, company_of(p), titles), property_of(p, "fonction"), open_by_person[p.id.segments[-1]], tags_of(p))
         for p in pages_of(repository, workspace, crm_id, PEOPLE_FOLDER, is_person)
     )
 
@@ -175,7 +180,7 @@ class OpenCrm:
         actions = ordered(actions_of(self._repository, workspace, crm_id))
         lines = people_lines(self._repository, workspace, crm_id, actions)
         return CrmView(page.summary, tuple(c.summary for c in companies), lines, actions, project_lines(self._repository, workspace, crm_id),
-                       crm_statuses(self._repository, workspace, crm_id))
+                       crm_statuses(self._repository, workspace, crm_id), tags_of(page), {str(c.id): tags_of(c) for c in companies})
 
 
 class CreateCompany:
@@ -219,7 +224,7 @@ class OpenCompany:
         return CompanyView(
             page.summary, page.version, crm.summary, {n: property_of(page, n) for n in COMPANY_FIELDS},
             page.markdown.strip("\n"), page.blocks, tuple(people), tuple(former), project_lines(self._repository, workspace, crm_id),
-            crm_statuses(self._repository, workspace, crm_id), people_lines(self._repository, workspace, crm_id, actions),
+            crm_statuses(self._repository, workspace, crm_id), people_lines(self._repository, workspace, crm_id, actions), tags_of(page),
         )
 
 
@@ -292,7 +297,7 @@ class OpenPerson:
             {name: property_of(page, name) for name in PERSON_FIELDS}, page.markdown.strip("\n"), page.blocks,
             ordered(mine), steps, tuple(c.summary for c in companies), same,
             project_lines(self._repository, workspace, crm_id), crm_statuses(self._repository, workspace, crm_id),
-            people_lines(self._repository, workspace, crm_id, actions),
+            people_lines(self._repository, workspace, crm_id, actions), tags_of(page),
         )
 
 
@@ -311,6 +316,7 @@ class NewAction:
     checklists: tuple[Checklist, ...] = ()
     color: str = ""  # une couleur de la palette des projets ; vide : sans couleur
     tags: tuple[str, ...] = ()
+    notes: tuple[str, ...] = ()  # les titres de ses notes liées
 
 
 class AddAction:
@@ -331,7 +337,7 @@ class AddAction:
         persons = person_entries(self._repository, workspace, crm_id, given.persons)
         action = Action(initial_status(given.status), given.date or self._clock.today(), given.title, given.channel,
                         given.description, persons, given.project.segments[-1] if given.project else "", given.checklists,
-                        color=given.color, tags=given.tags)
+                        color=given.color, tags=given.tags, notes=given.notes)
         folder = folder_of(crm_id, ACTIONS_FOLDER)
         body = card_body(action.description, action.checklists, action.comments)
         action_id = create_numbered_page(self._repository, workspace, folder, page_name(f"{action.date} {action.title}"), action.title,
@@ -363,7 +369,7 @@ class ChangeAction:
     """Change d'une action seulement ce qui est donné ; le reste ne change pas. Sur la version du moment : une IA ne
     suit pas les versions. Rend la nouvelle version."""
 
-    _FIELDS = ("status", "date", "title", "channel", "description", "color", "tags")
+    _FIELDS = ("status", "date", "title", "channel", "description", "color", "tags", "notes")
 
     def __init__(self, repository: WorkspaceRepository) -> None:
         self._repository = repository

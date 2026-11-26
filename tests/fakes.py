@@ -181,7 +181,7 @@ class InMemoryWorkspaceRepository:
         kept = [p for p in page.properties if p.name != name]
         if value is not None:
             existing = [i for i, p in enumerate(page.properties) if p.name == name]
-            kept.insert(existing[0] if existing else len(kept), Property(name, value))
+            kept.insert(existing[0] if existing else len(kept), Property(name, ", ".join(value) if isinstance(value, list) else value))
         self._pages[(workspace, page_id)] = replace(page, properties=tuple(kept))
         self._sources[(workspace, page_id)] = self._sources.get((workspace, page_id), "") + " "
         return self.read_source(workspace, page_id)

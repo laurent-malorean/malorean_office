@@ -4,7 +4,8 @@
 
 import { pageUrl } from "./api-client.js";
 import { plural, unfoldButton, urgencyPills } from "./crm-cards.js";
-import { actionsOf, filterCompanies, filterPeople, openByUrgency, openCount, uniqueActions } from "./crm-model.js";
+import { actionsOf, filterByTags, filterCompanies, filterPeople, openByUrgency, openCount, uniqueActions } from "./crm-model.js";
+import { tagFilter } from "./crm-filters.js";
 import { today } from "./dates.js";
 import { actionItems, nameInput } from "./crm-parts.js";
 import { el, pageHref } from "./dom.js";
@@ -20,8 +21,8 @@ function newFiche({ workspace, api, pageId, route, button, label }) {
 }
 
 // Le panneau de l'onglet : sa barre (recherche, bouton), sa ligne de saisie, sa liste.
-function panel(name, search, add, list) {
-  return el("div", { role: "tabpanel", "aria-label": name }, [el("div", { class: "crm-toolbar" }, [search, add.button]), add.row, list]);
+function panel(name, search, add, list, tagRow) {
+  return el("div", { role: "tabpanel", "aria-label": name }, [el("div", { class: "crm-toolbar" }, [search, add.button]), add.row, tagRow, list]);
 }
 
 // Une personne qui se déplie sur ses actions : son nom (un lien vers sa fiche), `aside`, le nombre de ses actions en cours ;
@@ -47,6 +48,8 @@ export function peoplePanel({ workspace, api, pageId, openAction, crm, unfolded 
   const search = searchBox("une personne");
   const add = newFiche({ workspace, api, pageId, route: "crm-people", button: "Nouvelle personne", label: "Prénom et nom" });
   const list = el("div", { class: "crm-people" });
+  const tagFilters = tagFilter(() => render(), "personnes");
+  const tagRow = el("div", { class: "crm-tab-tags" });
   search.addEventListener("input", () => ((query = search.value), render()));
 
   function row(p) {
@@ -56,14 +59,15 @@ export function peoplePanel({ workspace, api, pageId, openAction, crm, unfolded 
   }
 
   function render() {
-    const shown = filterPeople(crm().people, query);
+    tagRow.replaceChildren(...tagFilters.row(crm().people));
+    const shown = filterByTags(filterPeople(crm().people, query), tagFilters.ticked());
     if (!crm().people.length) return list.replaceChildren(el("p", { class: "crm-empty" }, ["Aucune personne pour l'instant."]));
     if (!shown.length) return list.replaceChildren(el("p", { class: "crm-empty" }, ["Aucune personne ne correspond."]));
     list.replaceChildren(...shown.map(row));
   }
 
   return {
-    el: panel("Personnes", search, add, list),
+    el: panel("Personnes", search, add, list, tagRow),
     render,
     // Une saisie ou une recherche en cours : l'écran n'est pas relu par-dessus.
     busy: () => add.open() || (search.matches(":focus") && query !== ""),
@@ -77,6 +81,8 @@ export function companiesPanel({ workspace, api, pageId, openAction, crm, unfold
   const search = searchBox("une entreprise");
   const add = newFiche({ workspace, api, pageId, route: "crm-companies", button: "Nouvelle entreprise", label: "Nom de l'entreprise" });
   const list = el("div", { class: "crm-companies" });
+  const tagFilters = tagFilter(() => render(), "entreprises");
+  const tagRow = el("div", { class: "crm-tab-tags" });
   search.addEventListener("input", () => ((query = search.value), render()));
 
   // Une personne d'une entreprise : se déplie sur ses actions en cours.
@@ -105,12 +111,14 @@ export function companiesPanel({ workspace, api, pageId, openAction, crm, unfold
 
   function render() {
     const day = today();
-    const nodata = query.trim() ? [] : [{ id: null, title: "NODATA" }];
-    list.replaceChildren(...[...nodata, ...filterCompanies(crm().companies, query)].map((c) => node(c, day)));
+    tagRow.replaceChildren(...tagFilters.row(crm().companies));
+    const filtered = tagFilters.ticked().size > 0 || query.trim(); // NODATA n'a ni nom à chercher ni tag
+    const nodata = filtered ? [] : [{ id: null, title: "NODATA" }];
+    list.replaceChildren(...[...nodata, ...filterByTags(filterCompanies(crm().companies, query), tagFilters.ticked())].map((c) => node(c, day)));
   }
 
   return {
-    el: panel("Entreprises", search, add, list),
+    el: panel("Entreprises", search, add, list, tagRow),
     render,
     busy: () => add.open() || (search.matches(":focus") && query !== ""),
   };

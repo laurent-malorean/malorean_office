@@ -43,7 +43,7 @@ PERSON_PAGE_TYPE = PageType(PERSON_TYPE, "une personne du CRM", {
 })
 # Les champs d'une action se changent dans le CRM : à la main, une valeur invalide la rendrait illisible.
 ACTION_PAGE_TYPE = PageType(ACTION_TYPE, "une action du CRM", {
-    name: f"« {name} » se change dans le CRM" for name in ("personnes", "statut", "date", "canal", "projet", "couleur", "tags")
+    name: f"« {name} » se change dans le CRM" for name in ("personnes", "statut", "date", "canal", "projet", "couleur", "tags", "notes")
 })
 # Les dossiers d'un CRM : (nom de la page, titre).
 COMPANIES_FOLDER = ("entreprises", "Entreprises")
@@ -76,11 +76,13 @@ TAGS_PROPERTY = "tags"  # ceux d'une action : une liste
 # Les propriétés qu'une page d'action n'a que si l'action a la valeur (sans projet, rang, sens, couleur ni tag).
 CHANNEL_PROPERTY = "canal"
 PERSONS_PROPERTY = "personnes"
+NOTES_PROPERTY = "notes"  # les notes liées d'une action : des liens `[[titre de la note]]`
+_NOTE_LINK = re.compile(r"\[\[([^\]]+)\]\]")
 # Écrites par une version plus ancienne, retirées au prochain enregistrement de l'action (« personne » et « entreprise » sont
 # remplacées par « personnes » ; le sens et l'auteur n'existent plus).
 LEGACY_ACTION_PROPERTIES = ("personne", "entreprise", "sens", "auteur")
 OPTIONAL_ACTION_PROPERTIES = (PROJECT_PROPERTY, RANK_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY, CHANNEL_PROPERTY,
-                              PERSONS_PROPERTY, *LEGACY_ACTION_PROPERTIES)
+                              PERSONS_PROPERTY, NOTES_PROPERTY, *LEGACY_ACTION_PROPERTIES)
 STEPS_PROPERTY = "etapes"  # sur la page du CRM : ses étapes, dans l'ordre de ses colonnes
 # Les 10 couleurs des projets, par leur nom : les teintes sont dans l'interface. Bien distinctes ; plusieurs projets d'un
 # CRM peuvent avoir la même.
@@ -241,6 +243,7 @@ class Action:
     rank: int | None = None  # sa place choisie à la main dans la colonne de son statut ; None : classée par date
     color: str = ""  # une couleur de la palette des projets ; vide : sans couleur
     tags: tuple[str, ...] = ()  # des mots courts ; sans doublon (la casse ne compte pas)
+    notes: tuple[str, ...] = ()  # les titres des notes liées (pages ordinaires du workspace) ; sans doublon (la casse ne compte pas)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "tags", clean_tags(tuple(self.tags), InvalidAction))
@@ -261,6 +264,7 @@ class Action:
         object.__setattr__(self, "description", clean_block(self.description))
         object.__setattr__(self, "project", " ".join(self.project.split()))
         object.__setattr__(self, "persons", _clean_persons(self.persons))
+        object.__setattr__(self, "notes", _clean_notes(self.notes))
 
 
 def _clean_persons(persons: tuple[ActionPerson, ...]) -> tuple[ActionPerson, ...]:
@@ -277,6 +281,16 @@ def _clean_persons(persons: tuple[ActionPerson, ...]) -> tuple[ActionPerson, ...
 def has_person(action: Action, person: str) -> bool:
     """La personne (le nom de sa page) est l'une des personnes de l'action."""
     return any(p.person == person for p in action.persons)
+
+
+def _clean_notes(notes: tuple[str, ...]) -> tuple[str, ...]:
+    """Les titres des notes liées, sur une ligne, sans doublon (la casse ne compte pas) ni titre vide."""
+    kept: dict[str, str] = {}
+    for note in notes:
+        title = " ".join(note.split())
+        if title:
+            kept.setdefault(title.casefold(), title)
+    return tuple(kept.values())
 
 
 def late_days(action: Action, today: str) -> int:
@@ -300,12 +314,13 @@ def action_properties(action: Action) -> dict[str, str | list[str]]:
     """Les propriétés de la page d'une action (son type d'abord ; sa personne en lien, comme dans Obsidian ; ses tags en liste)."""
     values: dict = {PERSONS_PROPERTY: [person_entry(p) for p in action.persons]}
     values |= {name: getattr(action, field) for name, field in _FIELDS.items()}
+    values[NOTES_PROPERTY] = [f"[[{title}]]" for title in action.notes]
     if action.project:  # sans projet, la page n'a pas la propriété
         values[PROJECT_PROPERTY] = f"[[{action.project}]]"
     else:
         del values[PROJECT_PROPERTY]
     values[TAGS_PROPERTY] = list(action.tags)
-    for name in (PERSONS_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY, CHANNEL_PROPERTY):  # sans sens, couleur, tag ni canal : pas de propriété
+    for name in (PERSONS_PROPERTY, COLOR_PROPERTY, TAGS_PROPERTY, CHANNEL_PROPERTY, NOTES_PROPERTY):  # sans sens, couleur, tag ni canal : pas de propriété
         if not values[name]:
             del values[name]
     if action.rank is not None:  # sans rang, la page n'a pas la propriété
@@ -319,6 +334,7 @@ def action_from(properties: dict[str, Any], title: str, description: str) -> Act
     fields: dict = {field: properties.get(name, "") for name, field in _FIELDS.items()}
     fields["tags"] = tags_from(properties.get(TAGS_PROPERTY))
     fields["persons"] = _persons_from(properties)
+    fields["notes"] = tuple(_NOTE_LINK.findall(str(properties.get(NOTES_PROPERTY) or "") if not isinstance(properties.get(NOTES_PROPERTY), list) else " ".join(properties[NOTES_PROPERTY])))
     fields["project"] = _unlinked(fields["project"])
     fields["color"] = palette_color(fields["color"].strip())  # une couleur écrite à la main hors palette : sans couleur
     description, checklists, comments = split_card_body(description)

@@ -74,31 +74,31 @@ def register_crm_writing_tools(server: MCPServer, repository: WorkspaceRepositor
     @server.tool(description="Ajoute une action à un CRM (crm : sa page), avec zéro, une ou plusieurs personnes (persons : leurs pages ; "
                  "chacune entre avec son entreprise de ce moment) : un titre, une date (AAAA-MM-JJ, aujourd'hui par défaut), un canal (appel, "
                  "e-mail, rendez-vous, courrier, salon, réseau social, autre), une description et une couleur (rouge, orange, jaune, vert, turquoise, bleu, violet, "
-                 "rose, marron, ardoise) et des tags (des mots courts, sans virgule) facultatifs. Elle naît "
+                 "rose, marron, ardoise) et des tags (des mots courts, sans virgule) et des notes liées (notes : les titres de notes du workspace) facultatifs. Elle naît "
                  f"au statut donné, TODO par défaut ({STATUS_FIELD})",
                  annotations=WRITE)
     def add_crm_action(  # noqa: PLR0913 — un paramètre par champ : c'est le contrat de l'outil, lu par l'IA
         workspace: str, crm: str, title: str, ctx: Context, persons: list[str] | None = None,
         date: str | None = None, status: str | None = None, channel: str = "", description: str = "", color: str = "",
-        tags: list[str] | None = None,
+        tags: list[str] | None = None, notes: list[str] | None = None,
     ) -> PageRef:
         name = target(ctx, workspace)
         return run(lambda: fiche(name, crm_tools.add_action(
             name, parse(crm), title=title, date=date, status=status,
-            channel=channel, description=description, color=color, tags=tags or [], persons=[parse(p) for p in persons or []],
+            channel=channel, description=description, color=color, tags=tags or [], notes=notes or [], persons=[parse(p) for p in persons or []],
         )))
 
     @server.tool(description=f"Modifie une action d'un CRM (page donnée par read_crm ou read_crm_person) : seulement "
-                 f"ce qui est donné (statut : {STATUS_FIELD} titre, date, canal, description, couleur, tags, persons ; couleur vide : sans couleur ; tags : la liste "
+                 f"ce qui est donné (statut : {STATUS_FIELD} titre, date, canal, description, couleur, tags, notes, persons ; notes : la liste complète des titres de notes liées voulus, vide pour n'en garder aucune ; couleur vide : sans couleur ; tags : la liste "
                  "complète voulue, vide pour n'en garder aucun ; persons : la liste complète des pages des personnes voulues, vide pour n'en garder aucune : "
                  "celles qui y sont gardent leur entreprise du moment, celles qu'on ajoute entrent avec leur entreprise de ce moment).", annotations=WRITE)
     def update_crm_action(  # noqa: PLR0913 — un paramètre par champ : c'est le contrat de l'outil, lu par l'IA
         workspace: str, action: str, ctx: Context, status: str | None = None, title: str | None = None,
         date: str | None = None, channel: str | None = None, description: str | None = None,
-        color: str | None = None, tags: list[str] | None = None, persons: list[str] | None = None,
+        color: str | None = None, tags: list[str] | None = None, persons: list[str] | None = None, notes: list[str] | None = None,
     ) -> Saved:
         name = target(ctx, workspace)
         return run(lambda: Saved(workspace=name, page=action, version=crm_tools.update_action(
             name, parse(action), status=status, title=title, date=date, channel=channel, description=description,
-            color=color, tags=tags, persons=None if persons is None else [parse(p) for p in persons],
+            color=color, tags=tags, notes=notes, persons=None if persons is None else [parse(p) for p in persons],
         )))

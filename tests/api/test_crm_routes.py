@@ -169,12 +169,12 @@ def test_the_crm_lists_its_people_and_the_actions_for_its_board(client):
     assert crm["title"] == "Clients"
     assert crm["people"] == [{
         "id": "accueil/clients/personnes/jean-dupont", "title": "Jean Dupont", "company": "NODATA", "company_id": None,
-        "function": "Acheteur",
+        "function": "Acheteur", "tags": [],
     }]
     assert crm["actions"] == [{
         "id": "accueil/clients/actions/2026-10-26-demande-de-devis", "version": action_version(client),
         "persons": [{"id": "accueil/clients/personnes/jean-dupont", "title": "Jean Dupont", "company": "NODATA", "company_id": None}],
-        "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "channel": "e-mail",
+        "notes": [], "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "channel": "e-mail",
         "description": "", "project_id": None, "checklists": [], "comments": [], "rank": None, "color": "", "tags": [],
     }]
     assert crm["statuses"] == ["TODO", "Progress", "WaitingFor", "Done", "Cancel"]
@@ -237,7 +237,7 @@ def test_the_crm_lists_its_companies(client):
 
     crm = client.get("/api/workspaces/doc/crm/accueil/clients").json()
 
-    assert crm["companies"] == [{"id": "accueil/clients/entreprises/acme", "title": "Acme"}]
+    assert crm["companies"] == [{"id": "accueil/clients/entreprises/acme", "title": "Acme", "tags": []}]
 
 
 def test_a_known_email_is_reported(client):
@@ -521,3 +521,42 @@ def test_an_action_has_tags_given_at_creation_and_changed_by_put(client):
     body = {"version": action_version(client), "status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "tags": ["Urgent", "Démo"]}
     assert client.put(DEVIS, json=body).status_code == 200
     assert client.get(PERSON).json()["actions"][0]["tags"] == ["Urgent", "Démo"]
+
+
+def test_an_action_has_linked_notes_given_at_creation_and_changed_by_put(client):
+    create_jean(client)
+    created = client.post("/api/workspaces/doc/children/accueil", json={"title": "Cahier des charges", "position": 0, "version": client.get("/api/workspaces/doc/pages/accueil").json()["version"]})
+    assert created.status_code == 201, created.text
+    assert add(client, notes=["Cahier des charges", "Note absente"]).status_code == 201
+
+    notes = client.get(PERSON).json()["actions"][0]["notes"]
+    assert [(n["title"], n.get("page")) for n in notes] == [("Cahier des charges", "accueil/cahier-des-charges"), ("Note absente", None)]
+
+    body = {"status": "TODO", "date": "2026-10-26", "title": "Demande de devis", "version": action_version(client)}
+    assert client.put(DEVIS, json={**body, "notes": ["Plan"]}).status_code == 200
+    assert [n["title"] for n in client.get(PERSON).json()["actions"][0]["notes"]] == ["Plan"]
+
+
+def test_the_tags_of_a_company_a_person_a_project_and_the_crm_are_changed_and_read(client):
+    create_jean(client)
+    client.post("/api/workspaces/doc/crm-companies/accueil/clients", json={"title": "Acme"})
+    client.post(PROJECTS, json={"title": "Refonte du site"})
+
+    for page in ("accueil/clients", "accueil/clients/entreprises/acme", "accueil/clients/personnes/jean-dupont", "accueil/clients/projets/refonte-du-site"):
+        version = client.get(f"/api/workspaces/doc/pages/{page}").json()["version"]
+        assert client.put(f"/api/workspaces/doc/crm-tags/{page}", json={"version": version, "tags": ["Client", "client", "Salon"]}).status_code == 200
+
+    crm = client.get("/api/workspaces/doc/crm/accueil/clients").json()
+    assert crm["tags"] == ["Client", "Salon"]
+    assert crm["companies"][0]["tags"] == ["Client", "Salon"] and crm["people"][0]["tags"] == ["Client", "Salon"] and crm["projects"][0]["tags"] == ["Client", "Salon"]
+    assert client.get(PERSON).json()["tags"] == ["Client", "Salon"]
+    assert client.get("/api/workspaces/doc/crm-company/accueil/clients/entreprises/acme").json()["tags"] == ["Client", "Salon"]
+
+
+def test_tags_changed_on_a_stale_version_or_on_another_page_are_refused(client):
+    create_jean(client)
+
+    stale = client.put("/api/workspaces/doc/crm-tags/accueil/clients/personnes/jean-dupont", json={"version": "périmée", "tags": ["x"]})
+    other = client.put("/api/workspaces/doc/crm-tags/accueil", json={"version": client.get("/api/workspaces/doc/pages/accueil").json()["version"], "tags": ["x"]})
+
+    assert (stale.status_code, other.status_code) == (409, 422)

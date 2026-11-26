@@ -2,7 +2,7 @@
 // terminée montre 10 actions, « Afficher 10 de plus » en montre davantage), et ce qui se fait depuis une colonne ou un jour de
 // « Ma semaine » : lâcher une carte, ajouter une action.
 
-import { pageUrl } from "./api-client.js";
+import { pageUrl, workspaceUrl } from "./api-client.js";
 import { boardColumn } from "./board-view.js";
 import { actionCard, lateInColumn } from "./crm-cards.js";
 import { actionTags, boardColumns, FIRST_OPEN_STATUS, initialStatus, moreShown, projectForNewAction } from "./crm-model.js";
@@ -49,7 +49,7 @@ export function boardPanel({ workspace, api, reload, openAction, dialog, filters
     const first = crm().people.find((p) => p.id === preset.personId);
     const a = { id: null, persons: first ? [{ id: first.id, title: first.title, company: first.company || "NODATA" }] : [], status: initialStatus(status), date, title: preset.title ?? "", channel: "", description: "", project_id: projectForNewAction(filters.selected()) };
     openActionDialog(dialog, a, {
-      statuses: crm().statuses, channels: crm().channels, workspace, people: crm().people, projects: crm().projects, tags: actionTags(crm().actions),
+      statuses: crm().statuses, channels: crm().channels, workspace, searchNotes: (query) => api(workspaceUrl(workspace, `search?q=${encodeURIComponent(query)}`)), people: crm().people, projects: crm().projects, tags: actionTags(crm().actions),
       save: (body) => send(() => api(pageUrl(workspace, "crm-actions", crm().id), { method: "POST", body }), "Action ajoutée.", reload),
     });
   }

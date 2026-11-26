@@ -31,7 +31,10 @@ from wiki.domain.crm import (
     is_project,
     project_color_of,
     statuses_of,
+    TAGS_PROPERTY,
 )
+from wiki.domain.search import normalize
+from wiki.domain.card_body import tags_from
 from wiki.domain.model import (
     InvalidProperty,
     Page,
@@ -52,6 +55,15 @@ class ActionPersonLine:
 
 
 @dataclass(frozen=True)
+class ActionNoteLine:
+    """Une note liée d'une action : son titre, et sa page si une note du workspace porte ce titre (la casse et les accents ne comptent
+    pas) ; sans page, la note liée reste liée (comme un lien vers une note absente)."""
+
+    title: str
+    page: PageId | None
+
+
+@dataclass(frozen=True)
 class ActionEntry:
     """Une action avec de quoi la modifier : sa page et sa version ; ses personnes encore dans le CRM (une personne supprimée
     n'est plus montrée)."""
@@ -60,6 +72,7 @@ class ActionEntry:
     version: str
     action: Action
     persons: tuple[ActionPersonLine, ...] = ()
+    notes: tuple[ActionNoteLine, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -70,6 +83,7 @@ class ProjectLine:
     page: PageSummary
     color: str
     version: str = ""
+    tags: tuple[str, ...] = ()
 
 
 def crm_of(page_id: PageId) -> PageId:
@@ -108,7 +122,7 @@ def project_pages(repository: WorkspaceRepository, workspace: str, crm_id: PageI
 
 def project_lines(repository: WorkspaceRepository, workspace: str, crm_id: PageId) -> tuple[ProjectLine, ...]:
     """Les projets du CRM, avec leur couleur et leur version : pour les choisir, ou les modifier."""
-    return tuple(ProjectLine(p.summary, project_color_of(p), p.version) for p in project_pages(repository, workspace, crm_id))
+    return tuple(ProjectLine(p.summary, project_color_of(p), p.version, tags_of(p)) for p in project_pages(repository, workspace, crm_id))
 
 
 def project_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
@@ -149,7 +163,17 @@ def actions_of(repository: WorkspaceRepository, workspace: str, crm_id: PageId) 
     entries = card_entries(repository, workspace, crm_id.child(ACTIONS_FOLDER[0]), is_action, action_of, (InvalidAction,))
     people = titles_in(repository, workspace, crm_id, PEOPLE_FOLDER)
     companies = {name: page.title for name, page in titles_in(repository, workspace, crm_id, COMPANIES_FOLDER).items()}
-    return [ActionEntry(page.id, page.version, action, person_lines(crm_id, action, people, companies)) for page, action in entries]
+    pages = _note_pages(repository, workspace) if any(action.notes for _, action in entries) else {}
+    return [ActionEntry(page.id, page.version, action, person_lines(crm_id, action, people, companies),
+                        tuple(ActionNoteLine(title, pages.get(normalize(title))) for title in action.notes)) for page, action in entries]
+
+
+def _note_pages(repository: WorkspaceRepository, workspace: str) -> dict[str, PageId]:
+    """Les pages du workspace par leur titre (sans compter majuscules ni accents) : la première de chaque titre."""
+    pages: dict[str, PageId] = {}
+    for summary in repository.page_titles(workspace):
+        pages.setdefault(normalize(summary.title), summary.id)
+    return pages
 
 
 def person_lines(crm_id: PageId, action: Action, people: Mapping[str, PageSummary], companies: Mapping[str, str]) -> tuple[ActionPersonLine, ...]:
@@ -162,6 +186,11 @@ def person_lines(crm_id: PageId, action: Action, people: Mapping[str, PageSummar
 
 def property_of(page: Page, name: str) -> str:
     return next((p.value for p in page.properties if p.name == name), "")
+
+
+def tags_of(page: Page) -> tuple[str, ...]:
+    """Les tags d'une fiche (le CRM, une entreprise, une personne, un projet) : sa propriété « tags »."""
+    return tags_from(property_of(page, TAGS_PROPERTY))
 
 
 def crm_page(repository: WorkspaceRepository, workspace: str, page_id: PageId) -> Page:
