@@ -16,6 +16,13 @@ ROOTS_PROPERTY = "racines"
 MINDMAP_COLORS = CANVAS_COLORS
 
 
+def mindmap_color(name: str) -> str:
+    """Une couleur de la palette d'après son nom écrit dans un fichier (majuscules et espaces ne comptent pas) ; vide si
+    elle est inconnue."""
+    name = name.strip().lower()
+    return name if name in MINDMAP_COLORS else ""
+
+
 class InvalidMindMap(ValueError):
     pass
 
