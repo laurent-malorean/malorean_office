@@ -31,3 +31,9 @@ workspaces/.resumes-des-pages.json
 
 # Chaque workspace versionne ses données avec son propre dépôt git (wiki/.git) : aucun n'est suivi ici
 workspaces/*
+
+# Fichiers locaux
+tmp/
+CLAUDE.local.md
+.claude/
+wiki.log
