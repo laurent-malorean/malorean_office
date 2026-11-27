@@ -188,6 +188,25 @@ class Divider:
     pass
 
 
+Cell = tuple[Span, ...]
+
+
+@dataclass(frozen=True)
+class Table:
+    """Tableau de texte : une ligne d'en-tête, des lignes de cellules, et l'alignement de chaque colonne
+    (« left », « center », « right » ou « » : non précisé). Une ligne plus courte que l'en-tête a des cellules vides."""
+
+    header: tuple[Cell, ...]
+    rows: tuple[tuple[Cell, ...], ...]
+    aligns: tuple[str, ...]
+
+    @property
+    def cells(self) -> Iterator[Cell]:
+        yield from self.header
+        for row in self.rows:
+            yield from row
+
+
 @dataclass(frozen=True)
 class ColumnMarker:
     """Repère de colonnes, propre au wiki : « start » ouvre les colonnes, « column » en commence une (avec son titre),
@@ -205,7 +224,7 @@ class LinkDefinitions:
 
 
 # Union des types de blocs ; s'étend à chaque nouveau type.
-Block = Paragraph | Heading | BulletItem | NumberedItem | Todo | Quote | Callout | CodeBlock | Divider | ColumnMarker | LinkDefinitions
+Block = Paragraph | Heading | BulletItem | NumberedItem | Todo | Quote | Callout | CodeBlock | Divider | Table | ColumnMarker | LinkDefinitions
 
 
 def block_spans(block: Block) -> Iterator[Span]:
@@ -221,6 +240,9 @@ def block_spans(block: Block) -> Iterator[Span]:
                 yield from block_spans(child)
         case Paragraph(spans=spans) | Heading(spans=spans) | Todo(spans=spans) | Quote(spans=spans):
             yield from spans
+        case Table() as table:
+            for cell in table.cells:
+                yield from cell
 
 
 def page_links(blocks: Iterable[Block]) -> set[PageId]:
@@ -401,6 +423,8 @@ def page_text(blocks: Iterable[Block]) -> str:
     for block in blocks:
         if isinstance(block, CodeBlock):
             parts.append(block.text)
+        elif isinstance(block, Table):
+            parts.extend("".join(span.text for span in cell) for cell in block.cells)
         else:
             parts.append("".join(span.text for span in block_spans(block)))
     return re.sub(r"\s+", " ", " ".join(parts)).strip()

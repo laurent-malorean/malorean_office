@@ -30,6 +30,7 @@ from wiki.domain.model import (
     Paragraph,
     Quote,
     Span,
+    Table,
     Todo,
     callout_kind,
     callout_title,
@@ -38,7 +39,7 @@ from wiki.domain.model import (
 # Traduit un lien relatif (sans schéma) ; None : le lien n'est pas pris en charge.
 LinkResolver = Callable[[str], Link | None]
 
-_md = MarkdownIt("commonmark").enable("strikethrough")
+_md = MarkdownIt("commonmark").enable(["strikethrough", "table"])
 
 # Ouverture / fermeture d'une mise en forme en ligne.
 _MARK_TOKENS: dict[str, tuple[Mark, bool]] = {
@@ -64,6 +65,7 @@ _CALLOUT_HEADER = re.compile(r"^\[!([^\]\s]+)\]([+-]?)[ \t]*(.*)$")
 _COLUMNS_START = re.compile(r"^:::[ \t]*colonnes[ \t]*$")
 _COLUMN = re.compile(r"^:::[ \t]*colonne(?:[ \t]+(.*?))?[ \t]*$")
 _COLUMNS_END = re.compile(r"^:::[ \t]*$")
+_ALIGN = re.compile(r"text-align:\s*(left|center|right)")
 _SCHEME = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*):")
 _EXTERNAL_SCHEMES = {"http", "https", "mailto"}
 
@@ -153,11 +155,29 @@ class _Parser:
                 return [(self._callout_or_quote(tokens[1:-1]), chunk)]
             case "hr":
                 return [(Divider(), chunk)]
+            case "table_open":
+                return [(self._table(tokens), chunk)]
             case "fence" | "code_block":
                 return [(CodeBlock(token.content.removesuffix("\n")), chunk)]
         # Bloc non pris en charge : on garde sa source telle quelle.
         raw = self._raw_source(token)
         return [(Paragraph((Span(raw),)), chunk)] if raw else []
+
+    def _table(self, tokens: list[Token]) -> Table:
+        """tokens : un tableau complet. Chaque ligne a autant de cellules que l'en-tête."""
+        aligns: list[str] = []
+        rows: list[list[tuple[Span, ...]]] = []
+        for i, token in enumerate(tokens):
+            if token.type == "tr_open":
+                rows.append([])
+            elif token.type in ("th_open", "td_open"):
+                rows[-1].append(self._inline(tokens[i + 1]))
+                if token.type == "th_open":
+                    aligned = _ALIGN.search(str(token.attrGet("style") or ""))
+                    aligns.append(aligned.group(1) if aligned else "")
+        width = len(rows[0])
+        body = tuple(tuple(row[:width]) + ((),) * (width - len(row)) for row in rows[1:])
+        return Table(tuple(rows[0]), body, tuple(aligns))
 
     def _list_blocks(self, tokens: list[Token]) -> list[tuple[Block, str]]:
         """Chaque élément d'une liste de premier niveau est un bloc, avec ses sous-éléments."""

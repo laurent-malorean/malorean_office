@@ -96,6 +96,8 @@ export function pageCommand(value) {
 export const isListStart = (value) => LIST_MARKER.test(value);
 export const isEmptyListItem = (value) => ONLY_MARKER.test(value);
 export const isCode = (value) => value.startsWith("```") || value.startsWith("    ");
+// Un tableau de texte : une ligne d'en-tête, puis la ligne de tirets (|---|:---:|).
+export const isTable = (value) => /^[^\n]*\|[^\n]*\n\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*(\n|$)/.test(value);
 
 // Après Entrée sur un élément de liste : le début du suivant (même marqueur, case décochée, numéro 1), sinon « ».
 export function continuation(value) {

@@ -1,7 +1,7 @@
 import pytest
 
 
-from wiki.domain.model import BulletItem, Callout, ColumnMarker, ExternalLink, CodeBlock, Divider, Heading, Mark, NumberedItem, Paragraph, Quote, Span, Todo
+from wiki.domain.model import BulletItem, Callout, ColumnMarker, ExternalLink, CodeBlock, Divider, Heading, Mark, NumberedItem, Paragraph, Quote, Span, Table, Todo
 from wiki.infrastructure.markdown_fs.markdown_parser import parse_blocks, split_front_matter
 
 B = frozenset({Mark.BOLD})
@@ -366,3 +366,30 @@ def test_a_column_without_title_and_spaces_after_the_colons_are_accepted():
 
 def test_a_text_that_only_starts_with_colons_stays_a_paragraph():
     assert parse_blocks("::: autre chose") == (Paragraph((Span("::: autre chose"),)),)
+
+
+def test_markdown_table_is_a_table_with_its_alignments_and_formatting():
+    source = "avant\n\n| Nom | Prix | Qté |\n|:---|---:|:---:|\n| **Pomme** | 2 | [site](https://x.fr) |\n| Poire | 3 |"
+    table = parse_blocks(source)[1]
+    assert table == Table(
+        header=((Span("Nom"),), (Span("Prix"),), (Span("Qté"),)),
+        rows=(
+            ((Span("Pomme", B),), (Span("2"),), (Span("site", link=ExternalLink("https://x.fr")),)),
+            ((Span("Poire"),), (Span("3"),), ()),
+        ),
+        aligns=("left", "right", "center"),
+    )
+
+
+def test_table_without_alignment_and_right_after_a_paragraph_line():
+    assert parse_blocks("| A | B |\n|---|---|\n| 1 | 2 |") == (
+        Table(header=((Span("A"),), (Span("B"),)), rows=(((Span("1"),), (Span("2"),)),), aligns=("", "")),
+    )
+
+
+def test_table_keeps_its_source_chunk():
+    from wiki.infrastructure.markdown_fs.markdown_parser import parse_document
+
+    source = "| A | B |\n|---|---|\n| 1 | 2 |\n\nsuite"
+    _, chunks = parse_document(source)
+    assert chunks == ("| A | B |\n|---|---|\n| 1 | 2 |", "suite")

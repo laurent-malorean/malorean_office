@@ -24,6 +24,7 @@ from wiki.domain.model import (
     CodeBlock,
     ColumnMarker,
     Divider,
+    Table,
     LinkDefinitions,
     ExternalLink,
     FileLink,
@@ -289,6 +290,15 @@ class DividerOut(BaseModel):
     type: Literal["divider"] = "divider"
 
 
+class TableOut(BaseModel):
+    """Un tableau de texte : en-tête et lignes de cellules (chacune une suite de segments), alignement de chaque colonne."""
+
+    type: Literal["table"] = "table"
+    header: list[list[SpanOut]]
+    rows: list[list[list[SpanOut]]]
+    aligns: list[str]
+
+
 class ColumnsOut(BaseModel):
     """Un repère de colonnes : role « start », « column » (avec son titre) ou « end »."""
 
@@ -315,6 +325,7 @@ BlockOut = (
     | CalloutOut
     | CodeOut
     | DividerOut
+    | TableOut
     | ColumnsOut
     | DefinitionsOut
 )
@@ -355,6 +366,12 @@ def _leaf_out(block: Block, spans_out: Callable[[tuple[Span, ...]], list[SpanOut
             return CodeOut(text=text)
         case Divider():
             return DividerOut()
+        case Table(header=header, rows=rows, aligns=aligns):
+            return TableOut(
+                header=[spans_out(cell) for cell in header],
+                rows=[[spans_out(cell) for cell in row] for row in rows],
+                aligns=list(aligns),
+            )
         case ColumnMarker(role=role, title=title):
             return ColumnsOut(role=role, title=title)
         case LinkDefinitions(text=text):

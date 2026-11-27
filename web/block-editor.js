@@ -314,7 +314,7 @@ export function attachBlockEditor({ container, page, workspace, api, onChange, f
         event.preventDefault();
         textarea.setRangeText("\n> ", textarea.selectionStart, textarea.selectionEnd, "end");
         resize();
-      } else if (event.key === "Enter" && !event.shiftKey && !rules.isCode(textarea.value)) {
+      } else if (event.key === "Enter" && !event.shiftKey && !rules.isCode(textarea.value) && !rules.isTable(textarea.value)) {
         event.preventDefault();
         if (rules.isEmptyListItem(textarea.value)) {
           // Entrée sur un élément de liste vide : on sort de la liste.

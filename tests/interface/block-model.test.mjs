@@ -51,6 +51,14 @@ test("le contenu à enregistrer : un « / » seul ne crée rien ; une ligne vide
   assert.ok(blocks.isCode("```\nx") && blocks.isCode("    x") && !blocks.isCode("x"));
 });
 
+test("un tableau de texte (en-tête, ligne de tirets) garde ses lignes : Entrée y ajoute une ligne, comme dans un bloc de code", () => {
+  assert.ok(blocks.isTable("| A | B |\n|---|---|"));
+  assert.ok(blocks.isTable("A | B\n:---:|---:\n1 | 2"));
+  assert.ok(!blocks.isTable("| A | B |"));
+  assert.ok(!blocks.isTable("un paragraphe\n---"));
+  assert.ok(!blocks.isTable("| A |\n| 1 |"));
+});
+
 test("glisser un bloc : le déplacement d'après la place où il est lâché", () => {
   assert.equal(blocks.dropOffset(1, 4), 2); // lâché avant le bloc 4 : il passe après le bloc 3
   assert.equal(blocks.dropOffset(3, 0), -3);

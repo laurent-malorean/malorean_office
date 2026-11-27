@@ -77,11 +77,25 @@ const blockRenderers = {
   quote: (block, ctx) => el("blockquote", { class: "block-quote" }, renderSpans(block.spans, ctx)),
   code: (block) => el("pre", { class: "block-code" }, [el("code", {}, [block.text])]),
   divider: () => el("hr", { class: "block-divider" }),
+  table: renderTable,
   // Un repère de colonnes hors de colonnes (ou ouvrant/fermant des colonnes) : une ligne discrète, modifiable.
   columns: (block) => el("div", { class: `block-columns-mark role-${block.role}` }, [columnsMarkLabel[block.role](block)]),
   // Adresses de liens écrites à part : gardées dans la page, jamais affichées (comme dans Obsidian).
   definitions: () => el("div", { class: "block-definitions", hidden: true }),
 };
+
+// Tableau de texte : l'alignement de chaque colonne (gauche, centre, droite) vient du Markdown.
+function renderTable(block, ctx) {
+  const cell = (tag, spans, column) =>
+    el(tag, { style: block.aligns[column] ? `text-align: ${block.aligns[column]}` : null }, renderSpans(spans, ctx));
+  const row = (tag) => (cells) => el("tr", {}, cells.map((spans, column) => cell(tag, spans, column)));
+  return el("div", { class: "block-table-scroll" }, [
+    el("table", { class: "block-table" }, [
+      el("thead", {}, [row("th")(block.header)]),
+      el("tbody", {}, block.rows.map(row("td"))),
+    ]),
+  ]);
+}
 
 const columnsMarkLabel = {
   start: () => "Colonnes",

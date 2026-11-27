@@ -331,6 +331,10 @@ Décisions : plusieurs personnes par action ; commentaire sans auteur ni signatu
 - [x] Tests dans le navigateur, documentation finale (`spec/crm.md`, `docs/mcp.md`, `docs/migration.md`), vérification d'ensemble
 - [ ] Plus tard : liens entrants des notes liées (une note montre les actions qui la listent en notes liées) et recherche globale du wiki dans les notes liées, les commentaires et les tags des actions
 
+## Tableau de texte (bloc Markdown)
+
+- [x] Un tableau Markdown s'affiche en vrai tableau (en-tête, lignes, alignement, mise en forme et liens dans les cellules) au lieu d'un paragraphe de barres ; le fichier reste octet pour octet ; recherche dans le texte des cellules ; Entrée ajoute une ligne dans un tableau en saisie ; ontologie, spec, tests
+
 ## Plus tard
 
 - [x] Mise en ligne : Tailscale Funnel + `.env` (WIKI_SECURE_COOKIES) — voir docs/chatgpt.md

@@ -1,4 +1,4 @@
-from wiki.domain.model import CodeBlock, Heading, LinkDefinitions, Page, PageId, Paragraph, Span
+from wiki.domain.model import CodeBlock, Heading, LinkDefinitions, Page, PageId, Paragraph, Span, Table
 from wiki.domain.search import match_page, normalize, query_words
 
 
@@ -78,3 +78,10 @@ def test_the_words_found_are_marked_in_the_text_without_case_or_accents():
     assert marked("Été brûlant, été", ["ete"]) == [("Été", True), (" brûlant, ", False), ("été", True)]
     assert marked("Rien", ["x"]) == [("Rien", False)]
     assert marked("", ["x"]) == []
+
+
+def test_page_text_reads_the_cells_of_a_table():
+    from wiki.domain.model import page_text
+
+    table = Table(header=((Span("Nom"),), (Span("Prix"),)), rows=(((Span("Pomme"),), (Span("deux"),)),), aligns=("", ""))
+    assert page_text((table,)) == "Nom Prix Pomme deux"

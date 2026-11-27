@@ -27,7 +27,8 @@ Les noms de la colonne « Dans le code » sont ceux des classes et des types ; l
 
 | Concept | Définition | Dans le code |
 |---|---|---|
-| **Bloc** | Un élément de premier niveau du contenu : paragraphe, titre, puce, liste numérotée, case à cocher, citation, callout, code, séparateur. Garde son Markdown d'origine. | `Block` (`Paragraph`, `Heading`, …) |
+| **Bloc** | Un élément de premier niveau du contenu : paragraphe, titre, puce, liste numérotée, case à cocher, citation, callout, code, séparateur, tableau. Garde son Markdown d'origine. | `Block` (`Paragraph`, `Heading`, …) |
+| **Tableau (de texte)** | Un bloc fait de lignes de cellules séparées par des barres verticales, avec une ligne d'en-tête suivie d'une ligne de tirets, comme en Markdown (Obsidian l'affiche de même). Affiché en vrai tableau : en-tête, lignes, alignement des colonnes (`:---`, `:---:`, `---:`), mise en forme et liens dans les cellules. Le Markdown reste le fichier : modifier le bloc, c'est modifier ce texte. | `Table` |
 | **Retour à la ligne** | Un simple retour à la ligne dans un paragraphe, une puce ou une citation : affiché tel quel, comme dans Obsidian (pas fondu en une espace). Une ligne vide sépare deux blocs. | — |
 | **Colonnes** | Des blocs mis côte à côte, chacun sous le titre de sa colonne, entre un repère d'ouverture et un repère de fin. Sur un petit écran, les colonnes passent les unes sous les autres. Dans un autre outil Markdown, on lit les mêmes blocs à la suite. | `groupColumns` |
 | **Repère de colonne** | Une ligne seule, propre au wiki, qui ouvre les colonnes (`:::colonnes`), commence une colonne (`::: colonne Titre`) ou ferme les colonnes (`:::`). C'est un bloc, qu'on modifie ou supprime comme les autres. | `ColumnMarker` |
@@ -167,6 +168,7 @@ Code : `Action`, `Career`, `Stint`, et les fonctions `is_open`, `change_company`
 - **Tag ≠ projet** : un tag est un mot sur une action du CRM (plusieurs par action, créé en l'ajoutant) ; un projet est un regroupement d'actions du CRM (un seul par action, avec une couleur, créé dans l'onglet Projets). Une action peut avoir un projet et des tags.
 - **Étape ≠ passage** : une **étape** est une colonne du Kanban d'un CRM ; un **passage** est un séjour d'une personne dans une entreprise (son parcours).
 - **Carte** : une carte du Kanban d'un CRM (une action) **≠** une carte mentale. Dire « carte mentale » en entier ; « carte » seule = une action dans le Kanban.
+- **Tableau** : un tableau de texte (bloc de cellules d'une page) **≠** un tableau d'un CRM (colonnes de cartes, liste de personnes). Dire « tableau de texte » quand le doute est possible.
 - **Séparateur** : le trait horizontal d'un bloc `---` **≠** un repère de colonne (`:::`). Dire « séparateur » pour le trait, « repère de colonne » pour les colonnes.
 - **Fiche** : une page d'un CRM **≠** une page ordinaire.
 - **Entreprise / NODATA** : NODATA n'est pas une entreprise, c'est l'absence d'entreprise.

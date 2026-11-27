@@ -113,6 +113,7 @@ Projet
 | Callout | selon le modèle d'Obsidian (voir 2.3) ; peut contenir tous les blocs |
 | Bloc de code | sans précision de langage |
 | Séparateur horizontal | |
+| Tableau | format Markdown : une ligne d'en-tête, une ligne de tirets, puis les lignes, cellules séparées par des barres verticales ; alignement par colonne (`:---`, `:---:`, `---:`) ; mise en forme et liens dans les cellules ; modifié comme un bloc de texte |
 | Repère de colonnes | `:::colonnes` (ouvre), `::: colonne Titre` (commence une colonne), `:::` (ferme) ; chacun sur sa ligne, entouré de lignes vides |
 
 **Imbrication** : les puces et les listes numérotées peuvent contenir d'autres éléments ; un callout peut contenir tous les blocs, y compris d'autres callouts. Tous les autres blocs sont à plat.
@@ -265,6 +266,6 @@ Pas de soulignement.
 - Suppression d'un workspace
 - Callout repliable, bloc repliable
 - Langage du bloc de code
-- Tableau, vidéo, intégration, formule, table des matières, couleur, mention
+- Vidéo, intégration, formule, table des matières, couleur, mention
 
 Hors de cette spécification, car techniques : accès et droits, édition simultanée, historique des versions.

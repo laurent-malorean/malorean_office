@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from tests.fakes import InMemoryAccounts, InMemoryWorkspaceRepository
 from wiki.api.app import create_app
 from wiki.application.ports import InvalidWorkspace
-from wiki.domain.model import BulletItem, Callout, ColumnMarker, CodeBlock, ExternalLink, PageLink, Divider, Heading, Mark, NumberedItem, Page, PageId, Paragraph, Property, Quote, Span, Todo
+from wiki.domain.model import BulletItem, Callout, ColumnMarker, CodeBlock, ExternalLink, PageLink, Divider, Heading, Mark, NumberedItem, Page, PageId, Paragraph, Property, Quote, Span, Table, Todo
 
 
 @pytest.fixture
@@ -584,3 +584,22 @@ def test_a_page_says_when_its_transcript_is_still_coming(client, repo):
 
     assert client.get("/api/workspaces/doc/pages/accueil/rapport").json()["transcript_pending"] is True
     assert client.get("/api/workspaces/doc/pages/accueil").json()["transcript_pending"] is False
+
+
+def test_table_serialization(repo, client):
+    repo._pages[("doc", PageId.parse("accueil"))] = Page(
+        PageId.parse("accueil"),
+        "Accueil",
+        (Table(header=((Span("Nom"),), (Span("Prix"),)), rows=(((Span("Pomme", frozenset({Mark.BOLD})),), (Span("2"),)),), aligns=("left", "")),),
+    )
+
+    blocks = client.get("/api/workspaces/doc/pages/accueil").json()["blocks"]
+
+    assert blocks == [
+        {
+            "type": "table",
+            "header": [[{"text": "Nom", "marks": []}], [{"text": "Prix", "marks": []}]],
+            "rows": [[[{"text": "Pomme", "marks": ["bold"]}], [{"text": "2", "marks": []}]]],
+            "aligns": ["left", ""],
+        }
+    ]
