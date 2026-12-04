@@ -18,17 +18,21 @@ source $HOME/.local/bin/env
 
 (Les terminaux ouverts ensuite le connaissent d'office.) Vérifier avec `uv --version`. Si la réponse est « uv: command not found », vérifier que `~/.local/bin/uv` existe ; sinon, relancer l'installation.
 
-## 2. Copier le projet
+## 2. Récupérer le projet
 
 Le dossier `_SECRET/` et le fichier `.env` ne sont pas dans git : c'est voulu. Sur le Raspberry Pi, on recrée les comptes et les clés plutôt que de les copier.
 
-Depuis le Mac, par exemple, avec `pi` l'utilisateur et `raspberrypi` le nom de la machine :
+Depuis une version publiée (page **Releases** du dépôt ; remplacer `v0.1.0` par la dernière) :
+
+```sh
+git clone --branch v0.1.0 --depth 1 https://github.com/laurent-malorean/malorean_office.git ~/wiki
+```
+
+Ou, pendant le développement, depuis le Mac, avec `pi` l'utilisateur et `raspberrypi` le nom de la machine :
 
 ```sh
 rsync -a --exclude .venv --exclude _SECRET --exclude .env ./ pi@raspberrypi:~/wiki/
 ```
-
-(Ou `git clone` si le dépôt est publié quelque part.)
 
 ## 3. Remplir l'environnement virtuel
 
@@ -154,7 +158,17 @@ Si une sauvegarde par cron (`git add -A && git commit` toutes les 5 minutes) ava
 
 ## Mettre à jour
 
-Recopier le projet, **sans écraser les pages** écrites sur le Raspberry Pi :
+Installé depuis une version publiée : les pages, les comptes, les clés et `.env` ne sont pas suivis par git, la mise à jour ne les touche pas. Lire d'abord les notes de la version (migration éventuelle : [migration.md](migration.md)), puis, sur le Raspberry Pi :
+
+```sh
+cd ~/wiki
+git fetch --depth 1 origin tag v0.2.0
+git checkout v0.2.0
+uv sync --no-dev
+sudo systemctl restart wiki
+```
+
+Installé par copie depuis le Mac : recopier le projet, **sans écraser les pages** écrites sur le Raspberry Pi :
 
 ```sh
 rsync -a --exclude .venv --exclude _SECRET --exclude .env --exclude workspaces ./ pi@raspberrypi:~/wiki/
